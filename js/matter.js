@@ -15,6 +15,11 @@ const KINDS = {
   plaster: { draw: 'plaster', size: 4.8, gain: 1, relief: .8, rough: 1, wear: .8 },
   stone: { draw: 'plaster', size: 3.4, gain: 1, relief: .8, rough: 1, wear: .9 },
   trim: { draw: 'trim', size: 2.4, gain: 1, relief: .8, rough: 1, wear: .8 },
+  precast: { draw: 'precast', size: 4.8, gain: 1, relief: .8, rough: 1, wear: 1.1 },  // concrete panels, 4.8 m wide
+  weather: { draw: 'boards', size: 2.6, gain: 1, relief: 1, rough: 1, wear: .7 },      // painted weatherboards, 162 mm apart
+  // lies: 1 is for surfaces that rain falls on: they weather in patches, not in streaks
+  iron: { draw: 'iron', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },           // corrugated iron on a flat surface, ribs 76 mm apart, running up the picture
+  sheet: { draw: 'sheet', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },         // the same metal where the ribs are real (corrugated() in solids.js)
 };
 /** every material by name: `brick_r` is the worn one, `brick_r_old` and `brick_r_fresh` its neighbours */
 export const MATTER = {};

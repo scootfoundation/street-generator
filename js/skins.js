@@ -26,7 +26,7 @@ function cracks(N, n, len, seed, steep = .5) {
 /** f(u, v, i) in metres gives [brightness, warmth, roughness, height in mm, rust]; rust is optional. Everything is relative to the surface's own colour. */
 function drawn(N, size, f) {
   const c = new ImageData(N, N), r = new ImageData(N, N), n = new ImageData(N, N), h = new Float32Array(N * N), mm = size * 1000 / N;
-  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const [b, w, q, z, k] = f(x / N * size, (N - 1 - y) / N * size, i), o = i * 4, L = cl(b) * 250; h[i] = z; c.data[o] = L * (1 + w * .5); c.data[o + 1] = L; c.data[o + 2] = L * (1 - w); if (k) { c.data[o] += (128 - c.data[o]) * k; c.data[o + 1] += (74 - c.data[o + 1]) * k; c.data[o + 2] += (44 - c.data[o + 2]) * k } r.data[o] = r.data[o + 1] = r.data[o + 2] = cl(q) * 255; c.data[o + 3] = r.data[o + 3] = 255 }
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const [b, w, q, z, k] = f(x / N * size, (N - 1 - y) / N * size, i), o = i * 4, L = cl(b) * 250; h[i] = z; c.data[o] = L * (1 + w * .5); c.data[o + 1] = L; c.data[o + 2] = L * (1 - w); if (k) { c.data[o] += (205 - c.data[o]) * k; c.data[o + 1] += (118 - c.data[o + 1]) * k; c.data[o + 2] += (78 - c.data[o + 2]) * k } r.data[o] = r.data[o + 1] = r.data[o + 2] = cl(q) * 255; c.data[o + 3] = r.data[o + 3] = 255 }
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const R = y * N, dx = (h[R + (x + 1) % N] - h[R + (x + N - 1) % N]) / (2 * mm), dy = (h[(y + N - 1) % N * N + x] - h[(y + 1) % N * N + x]) / (2 * mm), l = 1 / Math.hypot(dx, dy, 1), o = i * 4; n.data[o] = 127.5 - dx * l * 127.5; n.data[o + 1] = 127.5 - dy * l * 127.5; n.data[o + 2] = 127.5 + l * 127.5; n.data[o + 3] = 255 }
   return { map: tex(c, N, size, 1), rough: tex(r, N, size), normal: tex(n, N, size) };
 }
@@ -42,7 +42,25 @@ const DRAW = {
     const N = 1024, a = noise(N, 6, 11), b = noise(N, 26, 12), c = noise(N, 120, 13), d = noise(N, 400, 14), k = cracks(N, 7, 26, 31, .2);
     return drawn(N, size, (u, v, i) => { const chip = ss(.78, .82, c[i] * .5 + b[i] * .5 + (a[i] - .5) * .14), soil = ss(.52, .85, a[i] * .5 + b[i] * .5), z = d[(i % N >> 3) + (i / N | 0) * N]; return [.94 + (z - .5) * .05 + (d[i] - .5) * .035 - soil * .09 - chip * .14 - k[i] * .18, soil * .05 + chip * .04, .66 + a[i] * .16 + (c[i] - .5) * .16 + chip * .25, b[i] * 1.6 + c[i] * .5 + z * .25 - chip * .5 - k[i] * .7] });
   },
+  /** concrete cast in panels: pores, tie holes, water stains below the joints */
+  precast(size) {
+    const N = 1024, a = noise(N, 4, 21), b = noise(N, 22, 22), c = noise(N, 90, 23), d = noise(N, 380, 24), e = noise(N, 48, 25);
+    return drawn(N, size, (u, v, i) => { const ju = Math.min(u, size - u), jv = Math.min(v, size - v), j = 1 - ss(.006, .014, Math.min(ju, jv)), hole = [.2, .8].some(X => [.2, .8].some(Y => Math.hypot(u / size - X, v / size - Y) * size < .022)) ? 1 : 0, run = ss(.5, .8, e[Math.min(N - 1, (i % N)) + (i / N >> 4) * N]) * ss(1.6, 0, size - v), pore = ss(.8, .9, d[i] * .75 + c[i] * .25); return [.88 + (a[i] - .5) * .16 + (b[i] - .5) * .09 + (c[i] - .5) * .05 - j * .5 - hole * .4 - run * .15 - pore * .13, run * .05 + (a[i] - .5) * .04, .84 + (b[i] - .5) * .2, b[i] * 2 + c[i] * .7 - j * 9 - hole * 9 - pore * 1.4] });
+  },
+  /** weatherboards: each lower edge stands proud of the board below and shades it; grime gathers under the laps */
+  boards(size) {
+    const N = 1024, n = 16, a = noise(N, 6, 41), b = noise(N, 30, 42), c = noise(N, 200, 43), g = noise(N, 128, 44), lot = k => Math.abs(Math.sin(k * 91.7) * 4375.5) % 1;
+    return drawn(N, size, (u, v, i) => { const y = v / size * n, k = y | 0, t = y - k, x = i % N, end = Math.abs(((u / size + lot(k)) % .5) - .25) * size < .002 ? 1 : 0, grain = g[x + ((y * 23 | 0) % N) * N] * .6 + c[i] * .4, lap = ss(.9, .955, t), soil = ss(.55, .95, t) * ss(.4, .8, b[i]), flake = ss(.79, .83, c[i] * .35 + b[i] * .45 + a[i] * .2); return [.93 + (lot(k + 7) - .5) * .05 + (grain - .5) * .05 - lap * .42 - soil * .14 - end * .3 - flake * .2, soil * .05 + flake * .08, .74 + (a[i] - .5) * .2 + (grain - .5) * .14, (1 - t) * 13 + grain * .5 - end * 2 - flake * .5] });
+  },
+  iron(size) { return metal(size, 40) },
+  sheet(size) { return metal(size, 0) },
 };
+/** painted or galvanised roofing in sheets 0.76 m wide: each faded differently, rust at the laps and around the screws */
+function metal(size, ribs) {
+  const N = 1024, a = noise(N, 7, 51), b = noise(N, 34, 52), c = noise(N, 150, 53), lot = k => Math.abs(Math.sin(k * 57.3 + 1) * 9731.7) % 1;
+  return drawn(N, size, (u, v, i) => { const s = u / size * 4, k = s | 0, e = Math.min(s - k, 1 - s + k) * .76, lay = (v + lot(k) * 1.2) % size, lap = ss(.02, .004, Math.min(lay, size - lay)), su = ((u / .152) % 1 - .5) * .152, sv = ((v / .76) % 1 - .5) * .76, screw = Math.hypot(su, sv), worn = a[i] * .5 + b[i] * .35 + c[i] * .15;
+    const rust = ss(.7, .9, worn + ss(.35, 0, lay) * .2 + ss(.06, 0, e) * .09 + ss(.03, .008, screw) * .22 + lot(k + 3) * .06), wave = ribs ? Math.sin(u / size * ribs * 6.2832) : 0; return [.86 + (lot(k) - .5) * .12 + (b[i] - .5) * .1 + wave * .05 - lap * .3 - (screw < .006 ? .3 : 0), 0, .52 + b[i] * .2 + rust * .35, wave * 9 + (c[i] - .5) * .4 - lap * 1, ribs ? rust * .7 : 0] }); // where the ribs are real, the builder colours the rust itself
+}
 const made = new Map();
 /** { map, rough, normal } for an entry in matter.js; a holds the loaded scans */
 export function skin(a, q) { const id = q.draw ? q.draw + q.size : q.scan + !!q.paint; if (!made.has(id)) made.set(id, q.draw ? DRAW[q.draw](q.size) : scanned(a, q)); return made.get(id) }
