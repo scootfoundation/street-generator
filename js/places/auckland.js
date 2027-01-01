@@ -13,7 +13,7 @@ export const AKL_PRESETS = {
 export const AKL_PATTERNS = { aklshops: 'Auckland shops', aklvilla: 'Auckland villas' };
 export const AKL_SURF = { peak: 'asphalt' };
 /** what is different about the street itself here */
-export const AKL = {  signal: 'signalnz', kerb: [.3, .31, .32], centre: 'white', ground: '#66774e', bins: false, balcony: { back: 24, out: 3.2, y: 11.6, to: 22, x: 1.5, ty: 0 }, ladder: false, tactile: 'tactileY' };
+export const AKL = {  signal: 'signalnz', kerb: [.3, .31, .32], centre: 'white', ground: '#66774e', exposure: .72, absent: ['hydrant', 'mailbox'], balcony: { back: 24, out: 3.2, y: 11.6, to: 22, x: 1.5, ty: 0 }, tactile: 'tactileY' };
 
 export function dominion(preset, id) {
   const sec = (s, n) => ({ id: id(), u: s / 300, strips: preset(n) });
@@ -21,7 +21,7 @@ export function dominion(preset, id) {
     v: 1, place: 'auckland', name: 'Dominion Road', drive: 'left', seed: 11, pts: [{ x: -150, z: 0 }, { x: 0, z: 0 }, { x: 150, z: 0 }],
     cross: [{ id: id(), u: 84 / 300, cw: 9 }, { id: id(), u: 236 / 300, cw: 7.5 }], active: 'before',
     ver: { before: [sec(60, 'Dominion Road shops today')], after: [sec(18, 'Light rail street'), sec(66, 'Light rail stop'), sec(140, 'Light rail stop'), sec(190, 'Light rail street')] },
-    build: { L: { mix: 'aklshops', min: 2, max: 3 }, R: { mix: 'aklshops', min: 2, max: 3 } }, sun: .3, busy: .65,
+    build: { L: { mix: 'aklshops', min: 2, max: 3 }, R: { mix: 'aklshops', min: 2, max: 3 } }, sun: .3, busy: .5,
   };
 }
 
@@ -77,6 +77,8 @@ function shops(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
   const { F, R, L, B, P, quad, inst, box, reveal, slope, at } = kit(o, O, U, N, w, d), Y = .15, G = 3.95, fh = 3.35, n = q.n || Math.max(1, Math.round(w / 5.2)), st = q.style, brick = st === 'brick', flat = st === 'infill' || st === 'flats';
   const mat = brick ? 'brick' : 'plaster', whole = rnd() < .45, base = brick ? pick(rnd, BRICK) : pick(rnd, PLASTER), trim = brick ? pick(rnd, CREAM) : rnd() < .6 ? pick(rnd, CREAM) : base.map(v => Math.min(.9, v * .55 + .02)), cols = [...Array(Math.max(n, 6))].map(() => whole || brick || flat ? base : pick(rnd, PLASTER));
   const H0 = Y + G, top = H0 + (q.fl - 1) * fh, par = top + (flat ? .7 : st === 'deco' ? 1.25 : 1.35), frame = rnd() < .7 ? WHITE : DARK, vf = pick(rnd, VFAS), winK = rnd() < .5 ? 2 : 3, ped = rnd(), dep = 2.7, VY = 3.1, iron = pick(rnd, IRON);
+
+  o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, d: Math.min(d, 14), h: par, c: base.map(v => v * .72 + .03) }); // for the bounced light
 
   function ground(f, W, k) {
     const uw = W / k, gh = 2.72; for (let i = 0; i < k; i++) {
@@ -134,6 +136,7 @@ function shops(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
 
 function villa(o, { O, U, N, w, d, rnd }) {
   const ins = 1.1, W = w - 2 * ins, dd = 10.5 + rnd() * 2, set = 3.6, p = [O[0] + U[0] * ins - N[0] * set, O[1] + U[1] * ins - N[1] * set], K = kit(o, p, U, N, W, dd), { F, R, L, B, quad, inst, box, slope, P } = K, c = pick(rnd, BOARD), t = WHITE, iron = pick(rnd, IRON), h = 3.9, v0 = .55, flip = rnd() < .5, bw = W * .42, X = u => flip ? W - u : u, bay = 1.5;
+  o.boxes.push({ x: p[0], z: p[1], ux: U[0], uz: U[1], w: W, d: dd, h: 4.8, c: c.map(v => v * .72 + .03) });
   for (const [f, l] of [[F, W], [R, dd], [L, dd], [B, W]]) { quad('weather', f, 0, 0, l, h, 0, c); box(f, l / 2, h - .28, 0, l + .1, .26, .06, t); for (const u of [.06, l - .06]) box(f, u, 0, 0, .12, h, .04, t) }
   const win = (f, u, n, ww = .95) => { inst('win', f, u, 1.25, n + .02, ww, 1.9, 1, t); inst('glass', f, u, 1.25, n + .05, ww - .06, 1.84, 1, [1, 1, 1], rnd() * 16 | 0); box(f, u, 1.13, n, ww + .25, .12, .14, t); box(f, u, 3.15, n, ww + .3, .14, .12, t) };
   for (const f of [R, L]) for (const u of [2.6, 6.4]) win(f, u, 0); win(B, W * .3, 0); win(B, W * .7, 0);
