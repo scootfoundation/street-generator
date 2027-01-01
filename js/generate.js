@@ -132,6 +132,7 @@ export function generate(R) {
       if (q.t === 'plaza') {
         loop(13.5, 4, (s, k) => tree(s, X(s, inner ? .2 : .8), .15, .9), 9);
         loop(4.5, 1, (s, k) => { const m = ((k % 6) + 6) % 6, x = X(s, .5); if (m === 2 && r(s).w > 3) { placeSide('canopy', s, x, .15, 1, [1, 1, 1], undefined, k & 3); for (const a of [-1, 1]) person(s + a * .7, x + .3 * a, .15, a > 0 ? 3.1 : 0, 'talk'); placeSide('stall', s + .6, x, .15, side); return }
+          if (m === 5) { for (let j = 0; j < 4; j++) { const z = s - 1.5 + j * .9; placeSide('rack', z, x, .15, 1); for (const e of [-.16, .16]) if (rnd() < .6) placeSide('bike', z + e, x, .15, e > 0 ? 1 : -1, 1, hex(CARS[rnd() * 10 | 0])) } return }
           const n = r(s).w > 3.4 ? 2 : 1; for (let j = 0; j < n; j++) { const xx = X(s, n > 1 ? .28 + j * .44 : .5), z = s + (j ? 1.6 : 0); placeSide('cafe', z, xx, .15, rnd() < .5 ? 1 : -1, 1); if (rnd() < .45) placeSide('brolly', z, xx, .15, 1, 1, hex(SHED[rnd() * 5 | 0])); for (const a of [-1, 1]) if (rnd() < st.busy) person(z, xx + a * .84, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 6);
         loop(3, 1.5, (s, k) => { if (k % 3) placeSide('planter', s, X(s, inner ? .92 : .08), .15, side) }, 7);
       }
