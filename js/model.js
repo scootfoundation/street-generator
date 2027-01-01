@@ -2,6 +2,9 @@
 // can move to a desktop or native renderer unchanged. All lengths are metres.
 // Plan axes: x to the right, z down the page. "left/right" are as seen looking from the start of the street to its end.
 
+import { RAIL_TYPES } from './lightrail.js';
+import { AKL_TYPES, AKL_PRESETS, AKL_PATTERNS, dominion } from './places/auckland.js';
+
 export const TYPES = {
   foot: { name: 'Footway', w: 4, min: 1.8, h: .15, c: '#c9c6be' },
   furn: { name: 'Trees and furniture', w: 2, min: 1.2, h: .15, c: '#b4aea0' },
@@ -15,6 +18,7 @@ export const TYPES = {
   stop: { name: 'Bus boarding island', w: 3, min: 2.4, h: .15, c: '#bcb9b4' },
   dine: { name: 'Street dining', w: 2.6, min: 2.2, h: .15, c: '#c79a62' },
   med: { name: 'Concrete median', w: 1.5, min: .6, h: .15, c: '#a9a8a4' },
+  ...RAIL_TYPES, ...AKL_TYPES,
 };
 const S = s => s.split(' ').map(q => { const m = q.match(/^([a-z]+)([\d.]+)([<>]?)$/); return { t: m[1], w: +m[2], d: m[3] === '<' ? -1 : 1 } });
 export const PRESETS = {
@@ -25,14 +29,18 @@ export const PRESETS = {
   'Two-way bus corridor': 'foot4 furn1.8 bike2< stop2.6 bus3.3< bus3.3> stop2.6 bike2> furn1.8 foot4',
   'Quiet side street': 'foot3.6 furn1.2 park2.3 lane3.4 park2.3 furn1.2 foot3.6',
   'Linear park': 'foot3.5 plaza5 green3 bike3 green3 lane3.1 furn1.8 foot3.5',
+  ...AKL_PRESETS,
 };
 export const preset = n => S(PRESETS[n].replace(/(\D)\./g, '$10.'));
 let uid = 1; export const id = () => 'i' + (uid++) + Math.random().toString(36).slice(2, 6);
 
 export const PATTERNS = {
-  avenue: 'Avenue mix', walkup: 'Walk-ups with shops', brown: 'Brownstones', loft: 'Cast-iron lofts', apart: 'Pre-war apartments', tower: 'Modern and towers',
+  avenue: 'Avenue mix', walkup: 'Walk-ups with shops', brown: 'Brownstones', loft: 'Cast-iron lofts', apart: 'Pre-war apartments', tower: 'Modern and towers', ...AKL_PATTERNS,
 };
-export function sample() {
+/** the street a page opens with: <html data-sample="dominion">, or ?sample=dominion in the address */
+if (globalThis.document && /[?&]sample=dominion\b/.test(location.search)) document.documentElement.dataset.sample = 'dominion';
+export function sample(name = globalThis.document?.documentElement?.dataset.sample) {
+  if (name === 'dominion') return dominion(preset, id);
   const sec = (u, n) => ({ id: id(), u, strips: preset(n) });
   return {
     v: 1, name: 'First Avenue', drive: 'right', seed: 7,

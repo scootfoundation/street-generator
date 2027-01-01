@@ -4,7 +4,7 @@ const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; retu
 const H = a => a.map(hex), pickOf = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 const BRICK = H(['#9c5f4a', '#85503f', '#744438', '#a98468', '#a8957e', '#c9bda8', '#64453c', '#917463', '#8a8176', '#77706a']), LIGHT = H(['#e2dccd', '#d5cbb8', '#cdbfa6', '#dcd9d0']), PAINT = H(['#4d5158', '#d9d2c2', '#a3aeb0', '#c7b59b', '#a8503f', '#e2ddd0', '#474c4a', '#c4a566']), STONE = H(['#d9d1c0', '#cbbfa9', '#b9b0a0']), BROWN = H(['#7c5240', '#6c4638', '#8a5f4a', '#a0705a']);
 const TRIM = H(['#e9e4d8', '#3b3f3d', '#5a2f28', '#2f4a3f', '#cfc6b2']), DARK = hex('#23262a'), WHITE = [.86, .86, .84], BLACK = [.025, .027, .03], STEEL = [.42, .44, .46], TAR = [.34, .34, .35];
-const AWN = H(['#a32620', '#1f4d3a', '#1d3557', '#d9a520', '#2b2b2b', '#e7e1d2', '#b4532a']);
+const AWN = H(['#7d2a24', '#234a3a', '#22344f', '#2b2b2b', '#33302c', '#d8d2c4', '#8c4a30', '#3f4a4c']);
 
 // kind: w = plot width, fh = floor height, g = ground floor height, bay = window spacing, win = window size
 const K = {
