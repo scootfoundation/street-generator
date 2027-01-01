@@ -1,6 +1,7 @@
 // New York building patterns. Each is a small set of rules (bay width, floor height, window, base, cornice, extras).
 import { addSign, boardColour } from './signs.js';
 import { EXT } from './model.js';
+import { brick } from './matter.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
 const H = a => a.map(hex), pickOf = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 const BRICK = H(['#9c5f4a', '#85503f', '#744438', '#a98468', '#a8957e', '#c9bda8', '#64453c', '#917463', '#8a8176', '#77706a']), LIGHT = H(['#e2dccd', '#d5cbb8', '#cdbfa6', '#dcd9d0']), PAINT = H(['#4d5158', '#d9d2c2', '#a3aeb0', '#c7b59b', '#a8503f', '#e2ddd0', '#474c4a', '#c4a566']), STONE = H(['#d9d1c0', '#cbbfa9', '#b9b0a0']), BROWN = H(['#7c5240', '#6c4638', '#8a5f4a', '#a0705a']);
@@ -36,8 +37,8 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
   const at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b];
   const F = face(O[0], O[1], U[0], U[1], N[0], N[1]), pr = at(w, 0), R = face(pr[0], pr[1], -N[0], -N[1], U[0], U[1]), pl = at(0, d), Lf = face(pl[0], pl[1], N[0], N[1], -U[0], -U[1]), pb = at(w, d), Bk = face(pb[0], pb[1], -U[0], -U[1], -N[0], -N[1]);
   const P = (f, u, v, n = 0) => [f.ox + f.ux * u + f.nx * n, v, f.oz + f.uz * u + f.nz * n];
-  const coat = k.mat === 'brick' && rnd() < (q.k === 'corner' ? .6 : .36), km = coat ? 'paint' : k.mat !== 'brick' ? k.mat : pickOf(rnd, ['brick', 'brick_r', 'brick_w']); // some brick is painted
-  const sh = (.86 + rnd() * .24) * 1, c0 = coat ? COAT[q.k === 'corner' ? [0, 3, 1, 4][rnd() * 4 | 0] : rnd() * 8 | 0] : pickOf(rnd, k.cols), gy = c0[0] * .3 + c0[1] * .5 + c0[2] * .2, col = c0.map(v => (v * .8 + gy * .2) * sh), trim = coat || km === 'paint' ? col.map(v => v < .2 ? v * .8 : Math.min(1, v * 1.08 + .02)) : pickOf(rnd, rnd() < .6 ? STONE : TRIM), frame = rnd() < (coat ? .97 : .7) ? WHITE : rnd() < .6 ? DARK : pickOf(rnd, TRIM), uo = rnd() * 20;
+  const coat = k.mat === 'brick' && rnd() < (q.k === 'corner' ? .6 : .36), scan = !coat && k.mat === 'brick' && pickOf(rnd, ['brick', 'brick_r', 'brick_w']); // some brick is painted
+  const sh = (.86 + rnd() * .24) * 1, c0 = coat ? COAT[q.k === 'corner' ? [0, 3, 1, 4][rnd() * 4 | 0] : rnd() * 8 | 0] : pickOf(rnd, k.cols), B = brick({ tone: c0, scan: scan || 'brick', paint: coat && c0, light: sh }), km = coat || scan ? B.m : k.mat, col = B.c, trim = coat || km === 'paint' ? col.map(v => v < .2 ? v * .8 : Math.min(1, v * 1.08 + .02)) : pickOf(rnd, rnd() < .6 ? STONE : TRIM), frame = rnd() < (coat ? .97 : .7) ? WHITE : rnd() < .6 ? DARK : pickOf(rnd, TRIM), uo = rnd() * 20;
   const quad = (m, f, u0, v0, u1, v1, n = 0, c = col) => { if (u1 - u0 > .005 && v1 - v0 > .005) o.quad(m, P(f, u0, v0, n), P(f, u1, v0, n), P(f, u1, v1, n), P(f, u0, v1, n), [f.nx, 0, f.nz], [u0 + uo, v0, u1 + uo, v0, u1 + uo, v1, u0 + uo, v1], c) };
   const inst = (k, f, u, v, n, su = 1, sv = 1, sn = 1, c, cell) => { const p = P(f, u, v, n); o.put(k, [f.ux * su, 0, f.uz * su, 0, 0, sv, 0, 0, f.nx * sn, 0, f.nz * sn, 0, p[0], p[1], p[2], 1], c, cell) };
   const box = (f, u, v, n, su, sv, sn, c) => inst('box', f, u, v, n, su, sv, sn, c); // u centre, v bottom, n back

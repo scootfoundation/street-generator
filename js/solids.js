@@ -55,3 +55,9 @@ export function panel(o, mat, f, pts, n0, n1, c, uo = 0) {
   for (const [n, s] of [[n1, 1], [n0, -1]]) { const e = m.p.length / 3; for (const q of R) { m.p.push(...at(q, n)); m.n.push(f.nx * s, 0, f.nz * s); m.uv.push(q[0] + uo, q[1]); m.c.push(...c) } for (let i = 1; i < pts.length; i++) s > 0 ? m.i.push(e, e + i + 1, e + i) : m.i.push(e, e + i, e + i + 1) }
   for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[1] - b[1]) / l, y = (b[0] - a[0]) / l; o.quad(mat, at(a, n1), at(b, n1), at(b, n0), at(a, n0), [f.ux * x, y, f.uz * x], [a[0], 0, a[0] + l, 0, a[0] + l, n1 - n0, a[0], n1 - n0], c.map(v => v * .8)) }
 }
+/** corrugated sheet on face f from u0 to u1, falling from a = [out, up] to b; col(u, t) is the colour u along the wall and t (0 to 1) down the fall */
+export function corrugated(o, mat, f, u0, u1, a, b, col, { pitch = .095, amp = .011, rows = 4, uo = 0 } = {}) {
+  const m = o.m(mat), base = m.p.length / 3, n = Math.max(4, Math.round((u1 - u0) / pitch) * 4), L = Math.hypot(b[0] - a[0], b[1] - a[1]), s = [(a[1] - b[1]) / L, (b[0] - a[0]) / L], w = 2 * Math.PI / pitch;
+  for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, h = Math.sin((u - u0) * w) * amp, g = -Math.cos((u - u0) * w) * amp * w, l = Math.hypot(1, g); for (let j = 0; j <= rows; j++) { const t = j / rows, x = a[0] + (b[0] - a[0]) * t + s[0] * h, y = a[1] + (b[1] - a[1]) * t + s[1] * h; m.p.push(f.ox + f.ux * u + f.nx * x, y, f.oz + f.uz * u + f.nz * x); m.n.push((f.ux * g + f.nx * s[0]) / l, s[1] / l, (f.uz * g + f.nz * s[0]) / l); m.uv.push(u + uo, t * L); m.c.push(...col(u, t)) } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const q = base + i * (rows + 1) + j; m.i.push(q, q + 1, q + rows + 2, q, q + rows + 2, q + rows + 1) }
+}
