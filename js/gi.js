@@ -3,7 +3,7 @@
 // ground. Six directions are kept per point. No renderer in here.
 const N = 96, DIR = []; for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996323; DIR.push([Math.cos(a) * r, y, Math.sin(a) * r]) }
 const GROUND = [.3, .285, .26];
-export const skyRadiance = (y, warm, o = []) => { const g = Math.sqrt(Math.max(0, y)), w = warm * .7; o[0] = .8 + w * .2 - g * .42; o[1] = .9 - g * .33; o[2] = 1.02 - w * .24 - g * .06; return o };
+export const skyRadiance = (y, warm, o = []) => { const g = Math.sqrt(Math.max(0, y)), w = warm * .7; o[0] = .86 + w * .2 - g * .32; o[1] = .92 - g * .26; o[2] = .99 - w * .24 - g * .14; return o };
 
 /** boxes: {x,z,ux,uz,w,d,h,c}: front-left corner, direction along the front, size, colour. Depth runs to the back. */
 export class Bounce {

@@ -4,6 +4,7 @@ const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; retu
 const H = a => a.map(hex), pickOf = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 const BRICK = H(['#9c5f4a', '#85503f', '#744438', '#a98468', '#a8957e', '#c9bda8', '#64453c', '#917463', '#8a8176', '#77706a']), LIGHT = H(['#e2dccd', '#d5cbb8', '#cdbfa6', '#dcd9d0']), PAINT = H(['#4d5158', '#d9d2c2', '#a3aeb0', '#c7b59b', '#a8503f', '#e2ddd0', '#474c4a', '#c4a566']), STONE = H(['#d9d1c0', '#cbbfa9', '#b9b0a0']), BROWN = H(['#7c5240', '#6c4638', '#8a5f4a', '#a0705a']);
 const TRIM = H(['#e9e4d8', '#3b3f3d', '#5a2f28', '#2f4a3f', '#cfc6b2']), DARK = hex('#23262a'), WHITE = [.86, .86, .84], BLACK = [.025, .027, .03], STEEL = [.42, .44, .46], TAR = [.34, .34, .35];
+const COAT = H(['#4b4f57', '#565a60', '#3f4349', '#e4ddcd', '#d8cfba', '#ece8de', '#8d9a9c', '#b9a88c']);
 const AWN = H(['#7d2a24', '#234a3a', '#22344f', '#2b2b2b', '#33302c', '#d8d2c4', '#8c4a30', '#3f4a4c']);
 
 // kind: w = plot width, fh = floor height, g = ground floor height, bay = window spacing, win = window size
@@ -30,8 +31,8 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
   const at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b];
   const F = face(O[0], O[1], U[0], U[1], N[0], N[1]), pr = at(w, 0), R = face(pr[0], pr[1], -N[0], -N[1], U[0], U[1]), pl = at(0, d), Lf = face(pl[0], pl[1], N[0], N[1], -U[0], -U[1]), pb = at(w, d), Bk = face(pb[0], pb[1], -U[0], -U[1], -N[0], -N[1]);
   const P = (f, u, v, n = 0) => [f.ox + f.ux * u + f.nx * n, v, f.oz + f.uz * u + f.nz * n];
-  const km = k.mat !== 'brick' ? k.mat : pickOf(rnd, ['brick', 'brick_r', 'brick_w']);
-  const sh = .86 + rnd() * .24, c0 = pickOf(rnd, k.cols), gy = c0[0] * .3 + c0[1] * .5 + c0[2] * .2, col = c0.map(v => (v * .8 + gy * .2) * sh), trim = km === 'paint' ? col.map(v => Math.min(1, v * 1.12 + .03)) : pickOf(rnd, rnd() < .6 ? STONE : TRIM), frame = rnd() < .55 ? WHITE : rnd() < .6 ? DARK : pickOf(rnd, TRIM), uo = rnd() * 20;
+  const coat = k.mat === 'brick' && rnd() < (q.k === 'corner' ? .6 : .36), km = coat ? 'brick_w' : k.mat !== 'brick' ? k.mat : pickOf(rnd, ['brick', 'brick_r', 'brick_w']); // some brick is painted
+  const sh = (.86 + rnd() * .24) * (coat ? 1.35 : 1), c0 = coat ? COAT[q.k === 'corner' ? [0, 3, 1, 4][rnd() * 4 | 0] : rnd() * 8 | 0] : pickOf(rnd, k.cols), gy = c0[0] * .3 + c0[1] * .5 + c0[2] * .2, col = c0.map(v => (v * .8 + gy * .2) * sh), trim = coat || km === 'paint' ? col.map(v => Math.min(1, v * 1.12 + .03)) : pickOf(rnd, rnd() < .6 ? STONE : TRIM), frame = rnd() < (coat ? .9 : .55) ? WHITE : rnd() < .6 ? DARK : pickOf(rnd, TRIM), uo = rnd() * 20;
   const quad = (m, f, u0, v0, u1, v1, n = 0, c = col) => { if (u1 - u0 > .005 && v1 - v0 > .005) o.quad(m, P(f, u0, v0, n), P(f, u1, v0, n), P(f, u1, v1, n), P(f, u0, v1, n), [f.nx, 0, f.nz], [u0 + uo, v0, u1 + uo, v0, u1 + uo, v1, u0 + uo, v1], c) };
   const inst = (k, f, u, v, n, su = 1, sv = 1, sn = 1, c, cell) => { const p = P(f, u, v, n); o.put(k, [f.ux * su, 0, f.uz * su, 0, 0, sv, 0, 0, f.nx * sn, 0, f.nz * sn, 0, p[0], p[1], p[2], 1], c, cell) };
   const box = (f, u, v, n, su, sv, sn, c) => inst('box', f, u, v, n, su, sv, sn, c); // u centre, v bottom, n back
@@ -85,7 +86,7 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
   }
   function cornice(f, W, s, c = trim) { const v = roof; box(f, W / 2, v - .5 * s, 0, W, .16, .12, c); box(f, W / 2, v + .1, 0, W + .1, .55 * s, .18 * s, c); box(f, W / 2, v + .1 + .55 * s, 0, W + .5 * s, .16, .62 * s, c); box(f, W / 2, v + .26 + .55 * s, 0, W + .6 * s, .12, .74 * s, c); if (!far || W < 12) for (let u = .35; u < W - .1; u += .62) box(f, u, v + .12, .1, .16, .55 * s, .42 * s, c) }
   function escape(f, W, n) { // fire escape across two bays
-    const bw = W / n, j = Math.max(0, Math.floor((n - 2) / 2)), uc = (j + 1) * bw, pw = Math.min(W - .6, bw + k.win[0] + 1.5); for (let i = 0; i < q.fl - 1; i++) { const v = H0 + i * k.fh + .28; inst('escplat', f, uc, v, .02, pw / 3.4, 1, 1, BLACK); if (i < q.fl - 2) inst('escstair', f, uc, v, .5, (i % 2 ? -1 : 1) * pw / 3.4, k.fh / 3, 1, BLACK); else inst('escladder', f, uc + pw * .36, v, .12, 1, (roof - v + 1.3) / 4, 1, BLACK) } inst('escladder', f, uc - pw * .3, Y + 2.4, .75, 1, (k.g - 2.1) / 4, 1, BLACK);
+    const bw = W / n, j = Math.max(0, Math.floor((n - 2) / 2)), uc = (j + 1) * bw, pw = Math.min(W - .6, bw + k.win[0] + 1.5); for (let i = 0; i < q.fl - 1; i++) { const v = H0 + i * k.fh + .28; inst('escplat', f, uc, v, .02, pw / 3.4, 1, 1, BLACK); if (rnd() < .22) for (const e of [-.34, -.16]) { const p = P(f, uc + e * pw, v + .05, .78), t = .42 + rnd() * .2; o.at('bushB', p[0], p[1], p[2], f.nx, f.nz, [t * 1.3, t * 1.5, t], [.95, 1, .7]) } if (i < q.fl - 2) inst('escstair', f, uc, v, .5, (i % 2 ? -1 : 1) * pw / 3.4, k.fh / 3, 1, BLACK); else inst('escladder', f, uc + pw * .36, v, .12, 1, (roof - v + 1.3) / 4, 1, BLACK) } inst('escladder', f, uc - pw * .3, Y + 2.4, .75, 1, (k.g - 2.1) / 4, 1, BLACK);
   }
   const fl = q.fl - 1, base = k.base ? Math.min(k.base, fl) : 0, opt = { base, sc: trim };
   const street = [[F, w, 1]]; if (openR) street.push([R, d, 0]); if (openL) street.push([Lf, d, 0]);
