@@ -78,3 +78,9 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 Dominion Road sample: street lines, building outlines and trees (js/places/valley-road-map.js) are derived from OpenStreetMap.
 © OpenStreetMap contributors, Open Database Licence 1.0. https://www.openstreetmap.org/copyright
+
+Path tracing in the browser (vendor/pathtracer.js, vendor/denoise.tza)
+----------------------------------------------------------------------
+three-gpu-pathtracer and three-mesh-bvh, Copyright © 2018-2026 Garrett Johnson, MIT licence
+oidn-webgpu, Copyright © Yi Shen (pissang), MIT licence
+Open Image Denoise trained weights (rt_hdr_alb_nrm), Copyright Intel Corporation, Apache License 2.0

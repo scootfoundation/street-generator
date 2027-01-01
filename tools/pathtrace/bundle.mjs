@@ -1,0 +1,2 @@
+import {build} from 'esbuild';const core={name:'core',setup(b){b.onResolve({filter:/^three$|three\.core\.js$/},()=>({path:'./three.core.js',external:true}));b.onResolve({filter:/^three\/examples\//},a=>({path:process.cwd()+'/node_modules/'+a.path}))}};
+const r=await build({entryPoints:['entry.js'],bundle:true,format:'esm',minify:true,target:'es2022',outfile:process.argv[2],plugins:[core],legalComments:'none',loader:{'.wasm':'binary'}});console.log(r.errors.length)
