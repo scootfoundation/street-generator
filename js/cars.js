@@ -3,7 +3,7 @@
 // Axes: x right, y up, z forward, metres, wheels on y = 0. Outlines are [z, y] from the side, [x, z] from above
 // and [x, y] from the back or front; only the x > 0 half is given where a shape is symmetrical.
 import * as T from 'three';
-import { figure } from './figures.js';
+import { place } from './figures.js';
 
 /* ---- outlines ---- */
 const spline = (p, n = 8, closed = false) => { // smooth curve through points; a point marked with a third value stays sharp
@@ -35,7 +35,7 @@ function solid(c) {
 class Mesh { p = []; n = []; c = []; u = []; i = []; vert(p, n, c) { this.p.push(...p); this.n.push(...n); this.c.push(...c); this.u.push(0, 0); return this.p.length / 3 - 1 }
   add(g, col, m) { g = g.clone(); if (m) g.applyMatrix4(m); const o = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal, c = new T.Color(col).toArray(); for (let i = 0; i < P.count; i++) this.vert([P.getX(i), P.getY(i), P.getZ(i)], [N.getX(i), N.getY(i), N.getZ(i)], c); const ix = g.index?.array || [...Array(P.count).keys()]; for (const k of ix) this.i.push(o + k); return this }
   box(x, y, z, a, b, c, col, rx = 0, ry = 0, rz = 0) { return this.add(new T.BoxGeometry(a, b, c), col, new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x, y, z)) }
-  geo() { const g = new T.BufferGeometry(); for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['uv', this.u, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(a, s)); g.setIndex(this.i); return g } }
+  geo() { const g = new T.BufferGeometry(); for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['uv', this.u, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(a, s)); g.setIndex(this.i); if (this.places) g.userData.places = this.places; return g } }
 
 const WHITE = [1, 1, 1], lin = h => new T.Color(h).toArray();
 /** builder for one car: body, then outlines laid on it */
@@ -87,11 +87,11 @@ function word(k, t, z0, y0, h, w, col = '#131417') { for (const s of [1, -1]) [.
 function badge(k, z, y, r) { const ring = []; for (let i = 0; i < 20; i++) ring.push([z + Math.cos(i * .314) * r, y + Math.sin(i * .314) * r]); k.sides(ring, 'plain', '#131417', .006); k.sides(k.ribbon([[z - r * .54, y + r * .35], [z + r * .54, y + r * .35]], r * .28), 'paint', 0, .009); k.sides(k.ribbon([[z, y + r * .35], [z, y - r * .6]], r * .28), 'paint', 0, .009) }
 
 const RED = '#8e1512', TRIM = '#121416', LINE = '#08090a', HEAD = '#f1f4f4', CHROME = '#c9cdd0', PLATE = '#e9e2c4';
-/** what shows through the windows: a dark lining, seats, dashboard, wheel, and a driver in the taxis */
+/** what shows through the windows: a dark lining, seats, dashboard and wheel; in taxis (driver) people ride in the back */
 function cabin(k, { rows, y, dash, roof, wall, driver }) { const { plain: X } = k.out, D = '#1d1e21', S = '#33353a'; if (k.lo) return; k.shell(.035); const hw = k.hw;
   rows.forEach((z, i) => { for (const x of i ? [-.37, 0, .37] : [-.37, .37]) { const w = i ? .37 : .48; X.box(x, y, z, w, .14, .5, S).box(x, y + .32, z - .27, w * .96, .56, .12, S, -.2).box(x, y + .68, z - .345, .25, .15, .08, S, -.12) } });
   X.box(0, dash[1] - .09, dash[0] - .12, hw * 1.62, .16, .42, D, .08).box(0, dash[1] - .4, dash[0] - .05, hw * 1.6, .5, .3, D).box(0, y - .02, rows[0] + .1, .2, .2, .8, D); X.add(new T.TorusGeometry(.175, .016, 6, 18), '#101113', new T.Matrix4().makeRotationX(-.45).setPosition(.37, dash[1] - .03, dash[0] - .4)); X.box(0, roof - .1, dash[0] - .62, .22, .06, .02, '#15161a'); if (wall) for (let h = .34; h < roof + .1; h += .12) { const q = k.hit([0, h + .12, wall], [1, 0, 0], 1.5); if (q) X.box(0, h + .06, wall, (q[0] - .05) * 2, .12, .04, '#8d9194') } // bulkhead, cut to the inside of the body
-  if (driver) figure(X, .37, y - .36, rows[0] - .04, 0, 1, '#4a5a6c', '#a87857', '#1b1613') }
+  rows.forEach((z, i) => { for (const x of i ? [-.37, .37] : [.37, -.37]) place(X, x, y - .4, z - .03, 1, i ? driver ? .35 : .08 : x > 0 ? 1 : driver ? 0 : .2, 0, .93) }) }
 function finish(k, c) { // body, wheels, wells, underside, plates
   k.shell();
   const { out: { gloss: G, plain: X } } = k, hw = c.w / 2; for (const s of [-1, 1]) for (const z of c.ax) { wheel(X, G, s * (hw - .125), z, c.r, c.spokes || 5, c.lo); const w = new T.CylinderGeometry(c.r + .057, c.r + .057, .3, 20, 1, true, .06, Math.PI - .12); w.index.array.reverse(); { const n = w.attributes.normal.array; for (let i = 0; i < n.length; i++) n[i] *= -1 } w.rotateZ(Math.PI / 2); X.add(w, '#0a0b0c', new T.Matrix4().makeTranslation(s * (hw - .2), c.r, z)); X.add(new T.CircleGeometry(c.r + .057, 20, -.15, Math.PI + .3), '#0a0b0c', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (hw - .34), c.r, z)) }
@@ -206,9 +206,9 @@ function bus(o = {}) {
   const pod = (z, l, w, h, col) => { const g = new T.BoxGeometry(w, h, l, 1, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * .86); p.setZ(i, p.getZ(i) - Math.sign(p.getZ(i)) * .25) } const f = g.toNonIndexed(); f.computeVertexNormals(); Q.add(f, col, new T.Matrix4().makeTranslation(0, 3.08 + h / 2, z)) }; pod(1.3, 4.6, 2, .2, '#1f3678'); pod(-3.2, 2.8, 1.9, .28, '#c9ced1'); if (!c.lo) { for (const z of [-3.9, -3.2, -2.5]) X.add(new T.CylinderGeometry(.24, .24, .02, 18), '#2a2e31', new T.Matrix4().makeTranslation(0, 3.37, z)); for (const z of [.2, 1.3, 2.4]) X.box(0, 3.325, z, 1.7, .006, .02, '#142a66'); X.box(0, 3.13, 4.7, .7, .05, .7, '#1f3678') }
   for (const s of [-1, 1]) { X.add(new T.TubeGeometry(new T.CatmullRomCurve3([[1.12, 2.86, 5.5], [1.3, 2.9, 5.85], [1.42, 2.72, 6.02]].map(([x, y, z]) => new T.Vector3(s * x, y, z))), 8, .022, 6), '#15181c'); Q.add(new T.SphereGeometry(1, 12, 8), '#15181c', new T.Matrix4().compose(new T.Vector3(s * 1.43, 2.42, 6.02), new T.Quaternion(), new T.Vector3(.11, .28, .08))) }
   if (!c.lo) { // inside: pale lining, floor, lights, seats in pairs, poles, passengers and the driver
-    k.shell(.04); X.box(0, .42, 0, 2.3, .04, 11.6, '#4b5056'); for (const s of [-1, 1]) X.box(s * .5, 2.78, 0, .12, .02, 10.5, '#f5f2df'); const tops = ['#b9c4cc', '#7c2f33', '#33475c', '#d8d3c6', '#4a5a42', '#98703f'], skins = ['#c99a7c', '#8d5f45', '#e0b596', '#6a4632']; let n = 77; const r = m => (n = n * 16807 % 2147483647) % m;
-    for (let z = -5; z < 3.3; z += .82) for (const s of [-1, 1]) { if (s === D && doors.some(([a, b]) => z < a + .35 && z > b - .5)) continue; const y = z < -1.6 ? .95 : .85; for (const q of [.55, .98]) { X.box(s * q, y, z, .41, .09, .42, '#2c4f9e').box(s * q, y + .36, z - .22, .41, .66, .06, '#2c4f9e', -.12).box(s * q, y - .22, z, .06, .4, .3, '#777d81'); if (r(10) < 3) figure(X, s * q, y - .42, z - .03, 0, 1, tops[r(6)], skins[r(4)], ['#1b1613', '#3a2a1c', '#5d4a35'][r(3)]) } X.add(new T.CylinderGeometry(.016, .016, 1.9, 6), '#e0b52c', new T.Matrix4().makeTranslation(s * .33, 1.75, z - .25)) }
-    X.box(0, 1.02, 5.35, 2.2, .3, .5, '#1d1f22').box(.62, 1, 4.55, .5, .1, .48, '#26282c').box(.62, 1.36, 4.3, .5, .7, .1, '#26282c').box(.62, 1.5, 4.05, 1, 1.6, .03, '#55595d'); X.add(new T.TorusGeometry(.23, .018, 6, 20), '#101113', new T.Matrix4().makeRotationX(-1.05).setPosition(.62, 1.26, 5.02)); figure(X, .62, .62, 4.58, 0, 1, '#2f4468', '#8d5f45', '#1b1613') }
+    k.shell(.04); X.box(0, .42, 0, 2.3, .04, 11.6, '#4b5056'); for (const s of [-1, 1]) X.box(s * .5, 2.78, 0, .12, .02, 10.5, '#f5f2df');
+    for (let z = -5; z < 3.3; z += .82) for (const s of [-1, 1]) { if (s === D && doors.some(([a, b]) => z < a + .35 && z > b - .5)) continue; const y = z < -1.6 ? .95 : .85; for (const q of [.55, .98]) { X.box(s * q, y, z, .41, .09, .42, '#2c4f9e').box(s * q, y + .36, z - .22, .41, .66, .06, '#2c4f9e', -.12).box(s * q, y - .22, z, .06, .4, .3, '#777d81'); place(X, s * q, y - .42, z - .03, 1, .32) } X.add(new T.CylinderGeometry(.016, .016, 1.9, 6), '#e0b52c', new T.Matrix4().makeTranslation(s * .33, 1.75, z - .25)) }
+    X.box(0, 1.02, 5.35, 2.2, .3, .5, '#1d1f22').box(.62, 1, 4.55, .5, .1, .48, '#26282c').box(.62, 1.36, 4.3, .5, .7, .1, '#26282c').box(.62, 1.5, 4.05, 1, 1.6, .03, '#55595d'); X.add(new T.TorusGeometry(.23, .018, 6, 20), '#101113', new T.Matrix4().makeRotationX(-1.05).setPosition(.62, 1.26, 5.02)); place(X, .62, .6, 4.58) }
   finish(k, { ...c, spokes: 10 }); return done(k);
 }
 /** each vehicle near to and, as name_lo, from a distance. bus has its doors on the right of the vehicle, busL on the left. */

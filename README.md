@@ -16,7 +16,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/skins.js` the pictures for those materials: colour, roughness and relief, from a scan or drawn in code.
 - `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
-- `js/figures.js` simple seated and standing people for drivers and passengers inside vehicles.
+- `js/figures.js` where drivers and passengers sit and stand in vehicles. They are the same people as on the pavement.
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
 - `js/furniture.js` bins, market tents, kiosks, planters, umbrellas and mail boxes.
