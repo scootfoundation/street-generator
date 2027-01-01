@@ -16,6 +16,12 @@ function scanned(a, { scan, paint, joint }) {
   return { map: paint || joint ? tex(d, N, size, 1) : t, rough: tex(r, N, size), normal: a[scan + '_n'] };
 }
 
+/** ground: the picture as it is, with joints and cracks lower and rougher than worn faces, read from how dark they are */
+function trodden(t) {
+  const N = Math.min(1024, t.image.width), c = sheet(N), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(t.image, 0, 0, N, N); const p = x.getImageData(0, 0, N, N).data, at = (X, Y) => { const i = ((Y + N) % N * N + (X + N) % N) * 4; return p[i] * .3 + p[i + 1] * .6 + p[i + 2] * .1 }; let m = 0; for (let i = 0; i < N * N; i++) m += p[i * 4 + 1]; m /= N * N;
+  const q = drawn(N, 1 / t.repeat.x, (u, v, i) => { const L = at(i % N, i / N | 0) / m - 1; return [1, 0, .93 - cl(L, -.5, .4) * .4, cl(L, -.6, .5) * 6] }); return { map: t, rough: q.rough, normal: q.normal };
+}
+
 /* ---- drawn ---- */
 /** thin branching lines that carry on over the edges of the picture, as darkness 0 to 1 */
 function cracks(N, n, len, seed, steep = .5) {
@@ -62,5 +68,5 @@ function metal(size, ribs) {
     const rust = ss(.7, .9, worn + ss(.35, 0, lay) * .2 + ss(.06, 0, e) * .09 + ss(.03, .008, screw) * .22 + lot(k + 3) * .06), wave = ribs ? Math.sin(u / size * ribs * 6.2832) : 0; return [.86 + (lot(k) - .5) * .12 + (b[i] - .5) * .1 + wave * .05 - lap * .3 - (screw < .006 ? .3 : 0), 0, .52 + b[i] * .2 + rust * .35, wave * 9 + (c[i] - .5) * .4 - lap * 1, ribs ? rust * .7 : 0] }); // where the ribs are real, the builder colours the rust itself
 }
 const made = new Map();
-/** { map, rough, normal } for an entry in matter.js; a holds the loaded scans */
-export function skin(a, q) { const id = q.draw ? q.draw + q.size : q.scan + !!q.paint; if (!made.has(id)) made.set(id, q.draw ? DRAW[q.draw](q.size) : scanned(a, q)); return made.get(id) }
+/** { map, rough, normal } for an entry in matter.js; a holds the loaded scans, t the textures drawn in textures.js */
+export function skin(a, q, t) { const id = q.draw ? q.draw + q.size : q.scan + !!q.paint; if (!made.has(id)) made.set(id, q.draw ? DRAW[q.draw](q.size) : q.lies ? trodden(a[q.scan]?.image && q.scan !== 'conc' ? a[q.scan] : t[q.scan]) : scanned(a, q)); return made.get(id) }

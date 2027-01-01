@@ -20,6 +20,12 @@ const KINDS = {
   // lies: 1 is for surfaces that rain falls on: they weather in patches, not in streaks
   iron: { draw: 'iron', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },           // corrugated iron on a flat surface, ribs 76 mm apart, running up the picture
   sheet: { draw: 'sheet', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },         // the same metal where the ribs are real (corrugated() in solids.js)
+  // ground. tint: multiplies the picture
+  asphalt: { scan: 'road', size: 8, tint: [.565, .597, .645], relief: .5, rough: .82, lies: 1 },
+  bike: { scan: 'road', size: 8, tint: [.86, 1.78, 1.02], relief: .5, rough: .88, lies: 1 },
+  bus: { scan: 'road', size: 8, tint: [1.16, .46, .46], relief: .5, rough: .88, lies: 1 },
+  flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
+  kerb: { scan: 'kerb', size: 3, relief: .5, rough: .92, lies: 1 }, conc: { scan: 'conc', size: 4, tint: [.716, .701, .658], relief: .4, rough: .95, lies: 1 }, roof: { scan: 'roof', size: 8, relief: .4, rough: .95, lies: 1 },
 };
 /** every material by name: `brick_r` is the worn one, `brick_r_old` and `brick_r_fresh` its neighbours */
 export const MATTER = {};
@@ -59,5 +65,11 @@ const WARM = (blotch, streak, splash, age) => (splash * .075 + streak * .05) * a
 /** brightness and warmth of a weathered wall */
 export function weather(u, y, h, age, noise) { const p = Object.values(PARTS).map(f => f(u, y, h, noise)); return [Math.max(.2, TONE(...p, age)), WARM(...p, age)] }
 const body = f => String(f).replace(/^[^=]*=>\s*/, '').replace(/(?<![\w.])(\d+)(?![\w.])/g, '$1.');
+// ground: x and z in metres
+const LAND = { wide: (x, z, noise) => noise(x * .11, z * .11), mid: (x, z, noise) => noise(x * .9 + 5., z * .9), spot: (x, z, noise) => smoothstep(.6, .78, noise(x * 3.1, z * 3.1 + 9.)) };
+const LANDTONE = (wide, mid, spot) => (.72 + .5 * wide) * (.86 + .26 * mid) * (1. - .3 * spot), LANDWARM = (wide, mid, spot) => (wide - .47) * .12;
+/** brightness and warmth of ground or a roof, in patches */
+export function groundWeather(x, z, noise) { const p = Object.values(LAND).map(f => f(x, z, noise)); return [LANDTONE(...p), LANDWARM(...p)] }
 /** the same as shader code; needs float noise(float, float) */
-export const weatherGLSL = `vec2 weather(float u,float y,float h,float age){${Object.entries(PARTS).map(([k, f]) => `float ${k}=${body(f)};`).join('')}return vec2(max(.2,${body(TONE)}),${body(WARM)});}`;
+export const weatherGLSL = `vec2 weather(float u,float y,float h,float age){${Object.entries(PARTS).map(([k, f]) => `float ${k}=${body(f)};`).join('')}return vec2(max(.2,${body(TONE)}),${body(WARM)});}
+vec2 groundWeather(float x,float z){${Object.entries(LAND).map(([k, f]) => `float ${k}=${body(f)};`).join('')}return vec2(${body(LANDTONE)},${body(LANDWARM)});}`;

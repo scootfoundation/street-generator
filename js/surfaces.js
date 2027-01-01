@@ -1,7 +1,7 @@
 // How surfaces look in a path-traced picture: material changes from the live view, joints, wear and stains, and trees.
 import * as T from 'three';
 import { tree, bush, SPECIES } from './trees.js';
-import { MATTER, weather } from './matter.js';
+import { MATTER, weather, groundWeather } from './matter.js';
 const EARTH = /^(flags|plaza|white|pavers|kerb)$/, ROAD = /^(asphalt|bike|bus|tactile)$/;
 /** paving photograph with its joints and marks drawn in more strongly */
 const paved = (tex, t, n) => { if (tex.has(t)) return tex.get(t); const i = t.image, e = document.createElement('canvas'), w = e.width = i.width, h = e.height = i.height, x = e.getContext('2d'), L = w / 1536; x.drawImage(i, 0, 0); x.strokeStyle = 'rgba(38,35,31,.62)'; x.lineWidth = 5 * L; for (let k = 0; k <= n; k++) { const a = k / n * w; x.beginPath(); x.moveTo(a, 0); x.lineTo(a, h); x.moveTo(0, a); x.lineTo(w, a); x.stroke() } for (let k = 0; k < 150; k++) { const r = j => Math.abs(Math.sin(k * 91.3 + j * 17.7) * 9731) % 1; x.fillStyle = `rgba(40,37,34,${.12 + r(3) * .3})`; x.beginPath(); x.ellipse(r(1) * w, r(2) * h, (2 + r(4) * 4) * L, (2 + r(5) * 3) * L, r(6) * 3, 0, 7); x.fill() } const c = t.clone(); c.source = new T.Source(e); c.needsUpdate = true; tex.set(t, c); return c };
@@ -20,13 +20,13 @@ export function surface(m, k, map, tex, dark) {
 
 /* ---- wear: large surfaces get their unevenness, stains and dirt from a fine mesh of colours ---- */
 export const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w }, fbm = (x, y) => { let s = 0, a = .5; for (let i = 0; i < 4; i++) { s += a * vn(x, y); x = x * 2.03 + 17; y = y * 2.03 + 17; a *= .5 } return s }, step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) };
-const FLOOR = /^(asphalt|bike|bus|flags|pavers|plaza|conc|kerb|white|buslane)$/;
+const FLOOR = /^(white|yellow|buslane|track|tactile|tactileY)$/;
 export function wear(g, k, eye, H) {
   const age = MATTER[k]?.age || 1, wall = !!MATTER[k] && !MATTER[k].lies; if (!MATTER[k] && !FLOOR.test(k)) return g; const A = g.attributes, ix = g.index ? g.index.array : null, n = ix ? ix.length : A.position.count, has = ['position', 'normal', 'uv', 'color'], out = { position: [], normal: [], uv: [], color: [] }, size = Object.fromEntries(has.map(q => [q, A[q].itemSize]));
   const get = i => { const r = {}; for (const q of has) { const a = A[q].array, s = size[q]; r[q] = Array.from(a.subarray(i * s, i * s + s)) } r.i = i; return r }, mid = (a, b) => { const r = {}; for (const q of has) r[q] = a[q].map((v, i) => (v + b[q][i]) / 2); return r }, d2 = (a, b) => (a.position[0] - b.position[0]) ** 2 + (a.position[1] - b.position[1]) ** 2 + (a.position[2] - b.position[2]) ** 2;
-  const shade = v => { const [x, y, z] = v.position, c = v.color.slice(); let m, warm = 0; if (wall) { [m, warm] = weather(x + z * 1.07, y, y - H(x, z), age, fbm) } else { const q = fbm(x * .11, z * .11), r = fbm(x * .9 + 5, z * .9), sp = fbm(x * 3.1, z * 3.1 + 9); m = (.72 + .5 * q) * (.86 + .26 * r) * (1 - .3 * step(.6, .78, sp)); warm = (q - .47) * .12 } c[0] *= m * (1 + warm * .5); c[1] *= m; c[2] *= m * (1 - warm); return c };
+  const shade = v => { const [x, y, z] = v.position, c = v.color.slice(); let m, warm = 0; if (wall) { [m, warm] = weather(x + z * 1.07, y, y - H(x, z), age, fbm) } else { [m, warm] = groundWeather(x, z, fbm) } c[0] *= m * (1 + warm * .5); c[1] *= m; c[2] *= m * (1 - warm); return c };
   const coarse = k === 'trim' ? 3 : 1, order = [], kept = new Map(); // mouldings are long thin strips: cut finely they make a million slivers
-   let count = 0; // corners of pieces small enough to leave whole are shared, as mouldings have a great many
+  let count = 0; // corners of pieces small enough to leave whole are shared, as mouldings have a great many
   const put = (a, b, c) => { for (const v of [a, b, c]) { if (v.i != null) { if (kept.has(v.i)) { order.push(kept.get(v.i)); continue } kept.set(v.i, count) } order.push(count++); for (const q of ['position', 'normal', 'uv']) out[q].push(...v[q]); out.color.push(...shade(v)) } };
   const cut = (a, b, c, depth) => { const e = [d2(a, b), d2(b, c), d2(c, a)], w = e[0] > e[1] ? e[0] > e[2] ? 0 : 2 : e[1] > e[2] ? 1 : 2, L = Math.sqrt(e[w]), P = a.position, far = Math.max(0, Math.hypot(P[0] - eye.x, P[1] - eye.y, P[2] - eye.z) - L), lim = coarse * Math.max(.6, far * .035); if (L <= lim || depth > 15) return put(a, b, c); if (w === 0) { const m = mid(a, b); cut(a, m, c, depth + 1); cut(m, b, c, depth + 1) } else if (w === 1) { const m = mid(b, c); cut(a, b, m, depth + 1); cut(a, m, c, depth + 1) } else { const m = mid(c, a); cut(a, b, m, depth + 1); cut(m, b, c, depth + 1) } };
   // most pieces need no cutting: measure them straight from the arrays and make each corner once
