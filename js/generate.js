@@ -19,9 +19,9 @@ export class Out {
     for (const k in this.mesh) { const p = this.mesh[k].p; for (let i = a[k] || 0; i < p.length; i += 3) p[i + 1] += h - G.H(p[i], p[i + 2]) } for (const k in this.inst) { const q = this.inst[k]; q.fix ||= new Map(); for (let i = b[k] || 0; i < q.cell.length; i++) q.fix.set(i, h) } for (const p of this.people.slice(n)) p.y += h - G.H(p.x, p.z);
   }
   /** a building: level with the ground at its front (or its middle), on a base that runs down to the low side */
-  seat({ O, U, N, w, d }, fn, mid) {
-    const G = this.G; if (!G) return fn(); const at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b], C = [at(0, 0), at(w, 0), at(w, d), at(0, d)], h = C.map(p => G.H(...p)), y = mid ? (h[0] + h[1] + h[2] + h[3]) / 4 : (h[0] + h[1]) / 2, lo = Math.min(...h) - y - .3;
-    this.fixed(y, () => { fn(); const ns = [N, U, [-N[0], -N[1]], [-U[0], -U[1]]]; for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], l = i % 2 ? d : w; this.quad('plaster', [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], .02, b[1]], [a[0], .02, a[1]], [ns[i][0], 0, ns[i][1]], [0, lo, l, lo, l, 0, 0, 0], [.34, .33, .31]) } });
+  seat({ O, U, N, w, d, k = 0 }, fn, mid) { // k: how far the side walls lean along the street per metre of depth; the base follows them
+    const G = this.G; if (!G) return fn(); const lean = mid ? 0 : k, top = mid ? .02 : .15, at = (a, b) => [O[0] + U[0] * (a + b * lean) - N[0] * b, O[1] + U[1] * (a + b * lean) - N[1] * b], C = [at(0, 0), at(w, 0), at(w, d), at(0, d)], h = C.map(p => G.H(...p)), y = mid ? (h[0] + h[1] + h[2] + h[3]) / 4 : (h[0] + h[1]) / 2, lo = Math.min(...h) - y - .3;
+    this.fixed(y, () => { fn(); const ns = [N, U, [-N[0], -N[1]], [-U[0], -U[1]]]; for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], l = i % 2 ? d : w; this.quad('plaster', [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], [ns[i][0], 0, ns[i][1]], [0, lo, l, lo, l, top, 0, top], [.34, .33, .31]) } });
   }
   m(k) { return this.mesh[k] ||= { p: [], n: [], uv: [], c: [], i: [] } }
   /** quad a b c d counter-clockwise seen from the front */
@@ -205,7 +205,7 @@ export function generate(R) {
   }
 
   /* ---- buildings ---- */
-  const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => { const f = () => a.q.akl ? aklBuild(o, a) : building(o, a); a.q.style === 'yard' ? f() : o.seat(a, f, a.q.k === 'villa') };
+  const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => { const f = () => a.q.akl ? aklBuild(o, a) : building(o, a); a.q.style === 'yard' ? f() : o.seat(a.q.akl ? a : { ...a, k: 0 }, f, a.q.k === 'villa') };
   const B = st.build, DEP = 22;
   if (R.geo) city(o, R); else for (const side of [-1, 1]) {
     const cfg = B[side < 0 ? 'L' : 'R'], sides = cross.filter(c => armOf(c, side)), edges = [S0, ...sides.flatMap(c => { const A = armOf(c, side); return [c.s + A.o - A.hw - A.fw, c.s + A.o + A.hw + A.fw] }), S1];
