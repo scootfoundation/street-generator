@@ -16,6 +16,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
 - `js/furniture.js` bins, market tents, kiosks, planters, umbrellas and mail boxes.
+- `js/signs.js` shop signs: every design, how it is drawn and how a board is mounted. After changing the words, run `tools/sign-fonts.py`.
 - `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
@@ -43,6 +44,7 @@ Each new strip type also needs a surface in `SURF` and any objects in `generate.
 ## Places and light rail
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).
+- `tools/stops.mjs` checks that everything at a tram stop fits on its platform; the placement and real-place checks both run it.
 - `js/lightrail.js` track and stop strips, overhead wires, and how trams run and stop. Works in any place. `js/tram.js` holds the vehicle and stop furniture models.
 - A street with `place: 'auckland'` gets the Auckland street details. Open it from File, "Open the Dominion Road sample", or set `data-sample="dominion"` on `<html>` to start with it. In `dev.html`, add `st=dominion`.
 - The Dominion Road sample covers about 430 m either side of Valley Road and Walters Road, looking north. Street lines, angles, side streets, shop frontages and the houses behind come from OpenStreetMap (`js/places/valley-road-map.js`), so the credit shown in the 3D view and on rendered stills must stay. `AKL_LOTS` lists the shops on each side by their distance from the junction; names, dates and materials of the older ones follow published heritage records. Building heights, colours, ornament and shop names are assumed. The 20.1 m width is the one-chain road reserve.
