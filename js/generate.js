@@ -92,7 +92,7 @@ export function generate(R) {
         const rr = new Set(rows); if (j0) for (const d of arcs) rr.add(B.s0 + d); if (j1) for (const d of arcs) rr.add(B.s1 - d);
         grid(SURF[q.t], [...rr].sort((a, b) => a - b), xs, q.t === 'green' ? .13 : .15, null, e0, e1);
       }
-      const edge = (k, r) => [...new Set([...rows, B.s0 + (e0 ? RAD : 0), B.s1 - (e1 ? RAD : 0)])].filter(s => s >= B.s0 + (e0 ? RAD : 0) - 1e-6 && s <= B.s1 - (e1 ? RAD : 0) + 1e-6).sort((a, b) => a - b).map(s => [s, ends(s)[k]]);
+      const round = s => { const [a, b] = ends(s); return Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)) }, g0 = B.s0 + (e0 ? round(B.s0) : 0), g1 = B.s1 - (e1 ? round(B.s1) : 0), edge = (k, r) => [...new Set([...rows, g0, g1])].filter(s => s >= g0 - 1e-6 && s <= g1 + 1e-6) /* straight kerb starts where the rounded end stops, however narrow the strip */.sort((a, b) => a - b).map(s => [s, ends(s)[k]]);
       const cap = (sE, e) => { const [a, b] = ends(sE), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), x = []; if (lk) for (let k = 0; k <= 8; k++) x.push(a + r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(a); if (rk) for (let k = 8; k >= 0; k--) x.push(b - r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(b); return x.map(v => [e(v), v]) };
       if (lk) kerb(edge(0), .15); if (rk) kerb(edge(1).reverse(), .15);
       if (e1) kerb(cap(B.s1, e1), .15); else { const [a, b] = ends(B.s1); kerb([[B.s1, a], [B.s1, b]], .15, -.02, 0) }

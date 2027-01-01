@@ -4,7 +4,7 @@
 import { addSign, boardColour } from '../signs.js';
 import { rod } from '../lightrail.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
-import { block, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
+import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
 const H = a => a.map(hex), pick = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 export const AKL_TYPES = { peak: { name: 'Peak bus lane, parking', w: 3, min: 3, h: 0, c: '#6f8276', dir: 1 }, garden: { name: 'Planting and outdoor seating', w: 2, min: 1.4, h: .15, c: '#8fa86a' } };
@@ -86,6 +86,7 @@ export function aklPick(cfg, r, corner) {
   return { akl: 1, k: 'shops', w: 15 + r() * 4, n: 3, fl: Math.min(cfg.max, 4), style: 'flats' };
 }
 
+const RUST = [.2, .088, .038], hash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }, noise2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b); return (hash2(i, j) * (1 - u) + hash2(i + 1, j) * u) * (1 - w) + (hash2(i, j + 1) * (1 - u) + hash2(i + 1, j + 1) * u) * w };
 function kit(o, O, U, N, w, d, k = 0, far = 0) { // k = how far the side walls lean along the street per metre of depth, where a side street is not square
   const D = [-N[0] + U[0] * k, -N[1] + U[1] * k], m = Math.hypot(1, k);
   const face = (ox, oz, ux, uz, nx, nz) => ({ ox, oz, ux, uz, nx, nz }), at = (a, b) => [O[0] + U[0] * a + D[0] * b, O[1] + U[1] * a + D[1] * b], pr = at(w, 0), pl = at(0, d), pb = at(w, d);
@@ -102,7 +103,7 @@ function kit(o, O, U, N, w, d, k = 0, far = 0) { // k = how far the side walls l
   };
   /** sloping surface from corner points in plan (a along, b back) with heights; always faces up */
   const slope = (m, pts, c) => { const V = pts.map(([a, b, y]) => { const p = at(a, b); return [p[0], y, p[1]] }), D = V[3] || V[2], e = (p, q) => [q[0] - p[0], q[1] - p[1], q[2] - p[2]], A = e(V[0], V[1]), E = e(V[0], V[2]); let n = [A[1] * E[2] - A[2] * E[1], A[2] * E[0] - A[0] * E[2], A[0] * E[1] - A[1] * E[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); let Q = [V[0], V[1], V[2], D], uv = pts.map(p => [p[0], p[1]]); uv[3] ||= uv[2]; if (n[1] < 0) { n = n.map(v => -v); Q = [Q[1], Q[0], Q[3], Q[2]]; uv = [uv[1], uv[0], uv[3], uv[2]] } o.quad(m, ...Q, n, uv.flat(), c) };
-  return { D, F, R, L, B, P, at, quad, inst, box, reveal, slope, mould, rim, gable };
+  return { D, F, R, L, B, P, at, quad, inst, box, reveal, slope, mould, rim, gable, uo };
 }
 
 export function aklBuild(o, a) { a.q.k === 'villa' ? villa(o, a) : a.q.style === 'yard' ? yard(o, a) : shops(o, a) }
@@ -111,7 +112,7 @@ export function aklBuild(o, a) { a.q.k === 'villa' ? villa(o, a) : a.q.style ===
 function yard(o, { O, U, N, w, d, rnd }) { const { F, P, box, slope } = kit(o, O, U, N, w, d); { const n = o.G ? Math.ceil(w / 5) : 1, m = o.G ? Math.ceil(d / 5) : 1; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = w * i / n, b = w * (i + 1) / n, e = d * j / m, f = d * (j + 1) / m; slope('asphalt', [[a, e, .03], [b, e, .03], [b, f, .03], [a, f, .03]], [1, 1, 1]) } } if (w > 6) box(F, w * .32, 0, -.3, w * .6, .75, .2, [.5, .5, .47]); box(F, w / 2, 0, -d + .2, w, 2.2, .15, [.42, .4, .36]); if (w > 6) for (let u = 1.6; u < w - 1; u += 2.7) if (rnd() < .75) { const p = P(F, u, 0, -9), c = rnd() * .7 + .06; o.at(rnd() < .5 ? 'suv' : 'sedan', p[0], .03, p[2], N[0], N[1], 1, [c, c, c * 1.03]) } if (w > 6) for (const u of [w * .2, w * .75]) { const p = P(F, u, 0, -16); o.at('oakA', p[0], 0, p[2], 1, 0, .6, [.9, 1, .8]) } }
 
 function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far }) {
-  const { D, F, R, L, B, P, quad, inst, box, reveal, slope, at, mould, rim, gable } = kit(o, O, U, N, w, d, lean, far), Y = .15, G = 3.95, fh = 3.35, n = q.n || Math.max(1, Math.round(w / 5.2)), st = q.style, brick = st === 'brick', mission = st === 'mission', timber = st === 'timber', orn = st === 'plaster' || brick, sp = openL || openR ? q.sp || 0 : 0, flat = st === 'infill' || st === 'flats';
+  const { D, F, R, L, B, P, quad, inst, box, reveal, slope, at, mould, rim, gable, uo } = kit(o, O, U, N, w, d, lean, far), Y = .15, G = 3.95, fh = 3.35, n = q.n || Math.max(1, Math.round(w / 5.2)), st = q.style, brick = st === 'brick', mission = st === 'mission', timber = st === 'timber', orn = st === 'plaster' || brick, sp = openL || openR ? q.sp || 0 : 0, flat = st === 'infill' || st === 'flats';
   const mat = brick ? 'brick' : timber ? 'weather' : 'plaster', whole = rnd() < .45, base = q.c ? hex(q.c) : q.cols ? hex(q.cols[0]) : brick ? pick(rnd, BRICK) : pick(rnd, PLASTER), trim = q.t ? hex(q.t) : brick ? pick(rnd, CREAM) : rnd() < .6 ? pick(rnd, CREAM) : base.map(v => Math.min(.9, v * .55 + .02)), cols = [...Array(Math.max(n, 6))].map((_, i) => q.cols ? hex(q.cols[i % q.cols.length]) : q.c || whole || brick || flat ? base : pick(rnd, PLASTER));
   const H0 = Y + G, top = H0 + (q.fl - 1) * fh, par = top + (flat ? .7 : st === 'deco' ? 1.25 : 1.35), frame = q.fr || rnd() < .7 ? WHITE : DARK, vf = q.vf ? hex(q.vf) : pick(rnd, VFAS), winK = rnd() < .5 ? 2 : 3, ped = q.ped ? q.ped === 'arch' ? .2 : .8 : mission ? .2 : rnd(), dep = 2.7, VY = 3.1, iron = pick(rnd, IRON);
 
@@ -137,8 +138,18 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far }) {
       if (!far && rnd() < .36) { const t = P(f, u + uw * .5, Y, .78); inst('cafe', f, u + uw * .5, Y, .78, 1, 1, 1); const h = Math.atan2(f.ux, f.uz); for (const g of [-1, 1]) if (rnd() < .75) o.people.push({ x: t[0] + f.ux * g * .84, y: Y, z: t[2] + f.uz * g * .84, a: h + (g > 0 ? Math.PI : 0), pose: 'sit', seat: 2, r: rnd() }) }
     }
   }
+  const age = far ? 0 : hash2(uo, 3), rusty = (u, t) => { // each sheet has faded differently; rust starts at laps, screw lines and the gutter end
+    const sh = Math.floor((u + uo) / .76), e = Math.abs((u + uo) / .76 - sh - .5) * 2, n = noise2(u * 1.3 + uo, t * 1.7) * .6 + noise2(u * 6 + uo, t * 5) * .4, r = Math.min(1, Math.max(0, (n * .8 + t * .22 + (e > .86 ? .2 : 0) + hash2(sh, 9) * .25 + age * .46 - .94) * 3.2)), k = (.74 + hash2(sh, uo) * .22) * (.84 + n * .3) * (t > .85 ? .8 : 1); return iron.map((v, i) => (v * .85 + .04) * k * (1 - r) + RUST[i] * (.7 + n * .6) * r) };
+  const cap = (f, u, W) => { box(f, u, Y + VY, 0, W, .1, dep, [.7, .7, .67]); box(f, u, Y + VY + .1, 0, W - .04, .06, dep - .08, iron.map(v => v * .8 + .04)) }; // flat piece over a corner
   function verandah(f, W, k) { // suspended over the footpath, hung from rods
-    box(f, W / 2, Y + VY, 0, W, .1, dep, [.78, .78, .75]); box(f, W / 2, Y + VY + .1, 0, W - .1, .02, dep - .05, iron); box(f, W / 2, Y + VY - .12, dep - .06, W, .74, .07, vf); for (const u of [.035, W - .035]) box(f, u, Y + VY - .12, 0, .06, .26, dep, vf);
+    const z = Y + VY; box(f, W / 2, z, 0, W, .1, dep, [.7, .7, .67]);
+    if (far) { box(f, W / 2, z + .1, 0, W - .1, .02, dep - .05, iron); box(f, W / 2, z - .12, dep - .06, W, .74, .07, vf); for (const u of [.035, W - .035]) box(f, u, z - .12, 0, .06, .26, dep, vf) }
+    else { // ribbed iron falling to a gutter behind the front board, a flashing where it meets the wall
+      corrugated(o, 'sheet', f, .05, W - .05, [.02, z + .5], [dep - .2, z + .22], rusty, { uo });
+      box(f, W / 2, z + .47, 0, W - .06, .15, .035, iron.map(v => v * .8 + .03)); box(f, W / 2, z + .455, .03, W - .06, .045, .12, iron.map(v => v * .8 + .03)); box(f, W / 2, z + .1, dep - .2, W - .1, .1, .13, [.13, .135, .135]);
+      box(f, W / 2, z - .1, dep - .045, W, .7, .045, vf); box(f, W / 2, z + .585, dep - .07, W + .02, .045, .1, vf.map(v => v * .75 + .05)); box(f, W / 2, z - .13, dep - .06, W + .02, .05, .08, vf.map(v => v * .8 + .03)); for (const u of [.03, W - .03]) box(f, u, z - .1, .02, .05, .62, dep - .05, vf);
+      for (let u = .6; u < W; u += 1.2) box(f, u, z - .025, .1, .06, .03, dep - .25, [.62, .62, .59]);
+    }
     for (let i = 0; i <= k; i++) { const u = Math.min(W - .25, Math.max(.25, i * W / k)); rod(o, P(f, u, Math.min(H0 + 1.25, par - .2), .02), P(f, u, Y + VY + .55, dep - .1), .035, [.16, .17, .17]) }
     for (let i = 0; i < k; i++) box(f, (i + .5) * W / k, Y + VY - .025, 1.1, 1.1, .03, .12, [1.6, 1.5, 1.25]);
   }
@@ -173,7 +184,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far }) {
   }
   const dr = st === 'flats' ? 16 : 11 + rnd() * 5, sR = openR ? sp : 0, sL = openL ? sp : 0, sh = (f, u) => ({ ...f, ox: f.ox + f.ux * u, oz: f.oz + f.uz * u }), nd = Math.max(2, Math.round((dr - sp) / 5)), sides = [[sh(F, sL), w - sR - sL, n]]; if (openR) sides.push([sh(R, sR), dr - sR, nd]); if (openL) sides.push([{ ...L, ox: L.ox - D[0] * (d - dr), oz: L.oz - D[1] * (d - dr) }, dr - sL, nd]);
   if (sp) { const a = openR ? at(w - sp, 0) : at(0, sp), b = openR ? at(w, sp) : at(sp, 0), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; sides.push([{ ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux }, l, 1, 1]) }
-  for (const [f, W, k, cut] of sides) { ground(f, W, k, cut); if (!cut) verandah(f, W, k); upper(f, W, k); crown(f, W, k, cut) } if (sp) { const g = openR ? w - sp / 2 : sp / 2, e = sp + .02; box(F0, g, Y + VY, -sp, e, .1, sp, [.78, .78, .75]); const C = openR ? w + dep / 2 : -dep / 2; for (const [u, W] of [[g, e]]) box(F0, u, Y + VY, 0, W, .1, dep, [.78, .78, .75]), box(F0, u, Y + VY - .12, dep - .06, W, .74, .07, vf); const S = openR ? R : L, v = openR ? sp / 2 : d - sp / 2; box(S, v, Y + VY, 0, e, .1, dep, [.78, .78, .75]); box(S, v, Y + VY - .12, dep - .06, e, .74, .07, vf) } if (openL || openR) for (const [c, g] of [[openR, 1], [openL, -1]]) if (c) box(F, g > 0 ? w + dep / 2 : -dep / 2, Y + VY, 0, dep - .16, .1, dep - .08, [.7, .7, .68]), box(F, g > 0 ? w + dep / 2 : -dep / 2, Y + VY - .12, dep - .06, dep, .74, .07, vf), box(F, g > 0 ? w + dep - .035 : -dep + .035, Y + VY - .12, 0, .07, .74, dep, vf);
+  for (const [f, W, k, cut] of sides) { ground(f, W, k, cut); if (!cut) verandah(f, W, k); upper(f, W, k); crown(f, W, k, cut) } if (sp) { const g = openR ? w - sp / 2 : sp / 2, e = sp + .02; box(F0, g, Y + VY, -sp, e, .1, sp, [.78, .78, .75]); const C = openR ? w + dep / 2 : -dep / 2; for (const [u, W] of [[g, e]]) cap(F0, u, W), box(F0, u, Y + VY - .12, dep - .06, W, .74, .07, vf); const S = openR ? R : L, v = openR ? sp / 2 : d - sp / 2; cap(S, v, e); box(S, v, Y + VY - .12, dep - .06, e, .74, .07, vf) } if (openL || openR) for (const [c, g] of [[openR, 1], [openL, -1]]) if (c) box(F, g > 0 ? w + dep / 2 : -dep / 2, Y + VY, 0, dep - .16, .1, dep - .08, [.7, .7, .68]), box(F, g > 0 ? w + dep / 2 : -dep / 2, Y + VY - .12, dep - .06, dep, .74, .07, vf), box(F, g > 0 ? w + dep - .035 : -dep + .035, Y + VY - .12, 0, .07, .74, dep, vf);
   // party walls, then the iron roof behind the parapet, lower at the back
   const wc = (brick ? base : base.map(v => v * .8 + .05)), Lf = { ...L, ox: L.ox - D[0] * (d - dr), oz: L.oz - D[1] * (d - dr) }, back = { ...B, ox: B.ox - D[0] * (d - dr), oz: B.oz - D[1] * (d - dr) };
   if (!openR) quad(mat, R, 0, 0, dr, par - .25, 0, wc); if (!openL) quad(mat, Lf, 0, 0, dr, par - .25, 0, wc); for (const f of [R, Lf]) box(f, dr / 2, par - .27, -.22, dr, .12, .24, trim);
