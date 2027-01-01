@@ -1,5 +1,5 @@
 // Moving things: traffic, bikes and people on foot. Pure numbers, no renderer.
-import { EXT, rng } from './model.js';
+import { EXT, rng, armOf } from './model.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
 const CYC = 38, GREEN = 19, AMB = 3;
 export class Sim {
@@ -9,14 +9,14 @@ export class Sim {
     const seen = new Set(); for (const s of [5, R.L * .3, R.L / 2, R.L * .7, R.L - 5]) for (const q of R.layout(s)) { const x = (q.x0 + q.x1) / 2, k = q.t === 'track' ? 'track' + q.d : q.t + Math.round(x / 2.2) + q.d; if (!/lane|^bus|bike|track/.test(q.t) || q.w < 1.2 || seen.has(k)) continue; seen.add(k);
       const gap = q.t === 'lane' ? 26 - busy * 13 : q.t === 'bus' || q.t === 'track' ? 150 : 17 - busy * 9; for (let p = lo + r() * gap; p < hi; p += gap * (q.t === 'bike' ? .25 + r() * r() * 2.4 : .55 + r() * .9) + (q.t === 'bus' ? 15 : 3)) { const z = r(); const K = kinds.find(a => z < a[1])[0]; this.veh.push({ k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K, t: q.t, d: q.d, s: p, s0: p, x, v: q.t === 'bike' ? 4 + r() * 1.5 : 7.5 + r() * 1.5, vm: q.t === 'bike' ? 4 + r() * 2 : 7.5 + r() * 2, len: q.t === 'track' ? TRAM.len : q.t === 'bus' || q.t === 'lane' && K === 'bus' ? 12.6 : q.t === 'bike' ? 2 : 5, r: r(), j: (r() - .5) * (q.t === 'bike' ? .7 : q.t === 'track' ? 0 : .2) }) } }
     const n = Math.round((hi - lo) * (.2 + busy * .62)); for (let i = 0; i < n; i++) this.walk.push({ side: r() < .5 ? -1 : 1, f: .12 + r() * .76, s: lo + r() * (hi - lo), d: r() < .5 ? 1 : -1, v: 1.15 + r() * .5, r: r(), ph: r() });
-    for (const c of R.cross) if (!c.ghost) for (const e of [-1, 1]) for (let i = 0; i < 5 + busy * 13; i++) this.cross.push({ c, e, o: r() * 2.6, dl: r() * 9, v: 1.35 + r() * .5, d: r() < .5 ? 1 : -1, r: r(), ph: r() });
+    for (const c of R.cross) if (!c.ghost && !c.minor) for (const e of [-1, 1]) for (let i = 0; i < 5 + busy * 13; i++) this.cross.push({ c, e, o: r() * 2.6, dl: r() * 9, v: 1.35 + r() * .5, d: r() < .5 ? 1 : -1, r: r(), ph: r() });
     for (let i = 0; i < 260; i++) this.step(.12); this.t = Math.floor(this.t / CYC) * CYC + GREEN + AMB + 6.5; this.settle();
     // the opening picture: bikes spread along their lane, taxis passing through the junctions
     for (const q of this.veh) { if (q.t === 'bike') { const s = lo + ((q.s0 - lo) * 1.13 + q.r * 9) % (hi - lo), l = this.lane(q, s); if (l) { q.s = s; q.x = q.px = (l.x0 + l.x1) / 2 + q.j; q.v = q.vm; q.hid = false } } else if (!akl && q.t === 'lane' && R.cross.some(c => Math.abs(q.s - c.s) < c.hw + 2)) q.k = q.r < .6 ? 'taxi' : 'cab' }
     // nothing may start on top of something else
     for (const q of this.veh) if (this.veh.some(o => o !== q && !o.gone && o.t === q.t && Math.abs(o.x - q.x) < (q.t === 'bike' ? .6 : 1.6) && Math.abs(o.s - q.s) < (q.t === 'bike' ? 1.4 : (o.len + q.len) / 2 + .2))) q.gone = true;
     // nor stand on a crossing while people are using it
-    for (const q of this.veh) for (const c of this.R.cross) { const e = Math.abs(q.s - c.s); if (e > c.hw - q.len / 2 + 1 && e < c.hw + 5.6 + q.len / 2) q.gone = true } this.veh = this.veh.filter(q => !q.gone); seedTrams(this);
+    for (const q of this.veh) for (const c of this.R.cross) if (!c.minor) { const e = Math.abs(q.s - c.s); if (e > c.hw - q.len / 2 + 1 && e < c.hw + 5.6 + q.len / 2) q.gone = true } this.veh = this.veh.filter(q => !q.gone); seedTrams(this);
   }
   settle() { for (let i = 0; i < 50; i++) { const t = this.t; this.step(.1); this.t = t } }
   main() { const p = this.t % CYC; return p < GREEN }
@@ -26,13 +26,13 @@ export class Sim {
     for (const q of this.veh) { const l = this.lane(q, q.s + q.d * 9) || this.lane(q, q.s); q.tx = l ? (l.x0 + l.x1) / 2 : q.x }
     for (const k in by) { const a = by[k].sort((p, q) => (p.s - q.s) * p.d); // leader is later in the list
       for (let i = 0; i < a.length; i++) { const q = a[i]; let free = 60; for (let j = i + 1; j < a.length && j < i + 9; j++) if (!a[j].wait && (Math.abs(a[j].x - q.x) < (q.t === 'bike' ? .7 : 1.5) || q.t !== 'bike' && Math.abs(a[j].tx - q.tx) < 1)) { free = (a[j].s - q.s) * q.d - (a[j].len + q.len) / 2 - (q.t === 'bike' ? .6 : 1.6); break }
-        if (!g) for (const c of R.cross) { const st = (c.s - q.s) * q.d - c.hw - 6.6 - q.len / 2; if (st > -1.5 && st < free) free = st }
+        if (!g) for (const c of R.cross) if (!c.minor) { const st = (c.s - q.s) * q.d - c.hw - 6.6 - q.len / 2; if (st > -1.5 && st < free) free = st }
         if (q.k === 'tram') free = tramFree(q, free, R, dt);
         const want = Math.min(q.vm, Math.max(0, free) * .7); q.v += Math.max(-7 * dt, Math.min(2.4 * dt, want - q.v)); if (free < .1) q.v = 0; q.s += q.v * q.d * dt; if (q.s > hi || q.s < lo) { const to = q.s > hi ? lo : hi, sv = q.x; const e = this.lane({ ...q, x: q.x }, to), ex = e ? (e.x0 + e.x1) / 2 : q.x; if (a.some(o => o !== q && Math.abs(o.s - to) < (o.len + q.len) / 2 + 4 && Math.abs(o.x - ex) < (q.t === 'bike' ? .8 : 2.4))) { q.s = q.d > 0 ? hi + .01 : lo - .01; q.v = 0; q.wait = 1 } else { q.s = to; q.x = ex; q.wait = 0 } }
         const l = this.lane(q, q.s); q.hid = q.wait || !l && !R.inCross(q.s); if (l) { const tx = (l.x0 + l.x1) / 2 + Math.max(-l.w / 2 + .4, Math.min(l.w / 2 - .4, q.j)); q.px = q.x; q.x += (tx - q.x) * Math.min(1, dt * q.v * .24) } } }
-    for (const q of this.walk) { const nx = q.s + q.v * q.d * dt; let go = true; if (!g) for (const c of R.cross) { const d = (c.s - q.s) * q.d; if (d > c.hw && d < c.hw + 1 + q.r * 1.6) go = false } q.go = go; if (go) { q.s = nx; q.ph += q.v * dt / 1.45 } if (q.s > hi) q.s = lo; if (q.s < lo) q.s = hi }
+    for (const q of this.walk) { const nx = q.s + q.v * q.d * dt; let go = true; if (!g) for (const c of R.cross) if (!c.minor) { const d = (c.s - q.s) * q.d; if (d > c.hw && d < c.hw + 1 + q.r * 1.6) go = false } q.go = go; if (go) { q.s = nx; q.ph += q.v * dt / 1.45 } if (q.s > hi) q.s = lo; if (q.s < lo) q.s = hi }
   }
   /** lateral position and height of someone on foot */
-  foot(q) { const A = this.R.layout(q.s), B = q.side < 0 ? A : A.slice().reverse(); let l = B.find(a => a.t === 'foot') || B[0]; const w = l.x1 - l.x0, m = Math.min(.45, w * .2); let x = l.x0 + m + (w - 2 * m) * q.f; const c = this.R.cross.find(c => Math.abs(q.s - c.s) < c.hw + .5); let y = .15; if (c) { const d = c.hw + .1 - Math.abs(q.s - c.s); y = d > 0 ? Math.max(0, .15 - d * .5) : .15 } return [x, y] }
+  foot(q) { const A = this.R.layout(q.s), B = q.side < 0 ? A : A.slice().reverse(); let l = B.find(a => a.t === 'foot') || B[0]; const w = l.x1 - l.x0, m = Math.min(.45, w * .2); let x = l.x0 + m + (w - 2 * m) * q.f; const c = this.R.cross.find(c => { const a = armOf(c, q.side); return a && Math.abs(q.s - c.s - a.o) < a.hw + .5 }); let y = .15; if (c) { const a = armOf(c, q.side), d = a.hw + .1 - Math.abs(q.s - c.s - a.o); y = d > 0 ? Math.max(0, .15 - d * .5) : .15 } return [x, y] }
   crosser(q) { const A = this.R.layout(q.c.s + q.e * (q.c.hw + .1)); let i = 0, a = -this.R.bl, b = this.R.bl; while (i < A.length && A[i].h) a = A[i++].x1; i = A.length - 1; while (i >= 0 && A[i].h) b = A[i--].x0; const tc = this.t % CYC, T = CYC - GREEN - AMB, p = tc - GREEN - AMB, n = Math.floor(this.t / CYC) % 2 ? -1 : 1, o2 = q.r * 2.6, W = b - a + 2.4 + o2 * 2, dl = q.dl * .5, v = Math.max(q.v, W / (T - dl - .6)), f = Math.max(0, Math.min(W, (p - dl) * v)), D = q.d * n, x = D > 0 ? a - 1.2 - o2 + f : b + 1.2 + o2 - f, mv = f > 0 && f < W, g = Math.min(1, Math.max(0, tc - .5 - q.r * 3) / .9); const k = Math.min(x - a, b - x); return { s: q.c.s + q.e * (q.c.hw + 2.1 + q.o), x, y: k < 0 ? .15 : Math.max(0, .15 - k * .6), D, mv, turn: g * g * (3 - 2 * g), ph: q.ph + f / 1.45 } }
 }

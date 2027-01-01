@@ -115,12 +115,20 @@ export function align(A, B) {
 }
 const smooth = f => { f = Math.min(1, Math.max(0, f)); return f * f * (3 - 2 * f) };
 
+/** A junction and its arms. By default a side street crosses at right angles. c.L / c.R change one side: null = no street there,
+ *  else { o: metres its centre sits further along, k: metres along the main street per metre away from it, cw }. c.minor = give way, no signals. */
+function junction(c, L) {
+  const arms = ['L', 'R'].map(q => { const a = c[q]; if (a === null) return null; const k = a?.k || 0, m = Math.hypot(1, k); return { o: a?.o || 0, k, m, hw: (a?.cw ?? c.cw) / 2 * m, fw: 4.2 * m } }), on = arms.filter(Boolean); if (!on.length) on.push(arms[0] = { o: 0, k: 0, m: 1, hw: c.cw / 2, fw: 4.2 });
+  const lo = Math.min(...on.map(a => a.o - a.hw)), hi = Math.max(...on.map(a => a.o + a.hw)), mid = (lo + hi) / 2; for (const a of on) a.o -= mid; return { ...c, s: c.u * L + mid, hw: (hi - lo) / 2, fw: 4.2, arms };
+}
+export const armOf = (c, side) => c.arms[side < 0 ? 0 : 1];
+
 /** Everything derived from the state for one version ("before" = today, "after" = proposed). */
 export function resolve(st, ver = st.active) {
   const path = makePath(st.pts), L = path.len;
   const secs = st.ver[ver].map(s => ({ ...s, s: s.u * L })).sort((a, b) => a.s - b.s);
-  const cross = st.cross.map(c => ({ ...c, s: c.u * L, hw: c.cw / 2, fw: 4.2 })).sort((a, b) => a.s - b.s).filter((c, i, a) => !i || c.s - a[i - 1].s > c.hw + a[i - 1].hw + 20);
-  for (const g of [-78, L + 78]) cross.push({ id: 'g' + g, s: g, hw: 4.75, fw: 4.2, cw: 9.5, ghost: 1 });
+  const cross = st.cross.map(c => junction(c, L)).sort((a, b) => a.s - b.s).filter((c, i, a) => !i || c.s - a[i - 1].s > c.hw + a[i - 1].hw + (c.minor || a[i - 1].minor ? 8 : 20));
+  if (!st.lots) for (const g of [-78, L + 78]) cross.push({ id: 'g' + g, s: g, hw: 4.75, fw: 4.2, cw: 9.5, ghost: 1, arms: [-1, 1].map(() => ({ o: 0, k: 0, m: 1, hw: 4.75, fw: 4.2 })) });
   cross.sort((a, b) => a.s - b.s);
   let bl = 0; for (const v of ['before', 'after']) for (const s of st.ver[v]) bl = Math.max(bl, width(s.strips) / 2);
   const zones = [];

@@ -1,5 +1,5 @@
 // The top-down plan: draw the street, place cross sections and side streets, aim the 3D camera.
-import { TYPES, resolve, PRESETS, preset, id } from './model.js';
+import { TYPES, resolve, PRESETS, preset, id, armOf } from './model.js';
 let probe; const css = n => { if (!probe) { probe = document.createElement('i'); probe.hidden = true; document.body.append(probe) } probe.style.color = `var(${n})`; return getComputedStyle(probe).color };
 export class Plan {
   constructor(cv, app) {
@@ -44,8 +44,8 @@ export class Plan {
     const g = this.g, A = this.app; if (!this.w || !A.st) return; const R = this.R = A.R, { L, bl } = R, ink = css('--ink'), paper = css('--plan'), acc = css('--acc'), blk = css('--block'); g.setTransform(this.p, 0, 0, this.p, 0, 0); g.fillStyle = paper; g.fillRect(0, 0, this.w, this.h);
     if (A.under) { const u = A.under, w = u.m * this.z, h = w * u.img.height / u.img.width; g.globalAlpha = .75; g.drawImage(u.img, this.X(u.x) - w / 2, this.Y(u.z) - h / 2, w, h); g.globalAlpha = 1 }
     const t = s => () => s, a0 = 0, al = A.under ? .8 : 1; g.globalAlpha = al; // blocks of buildings
-    const ed = [-40, ...R.cross.filter(c => !c.ghost).flatMap(c => [c.s - c.hw - c.fw, c.s + c.hw + c.fw]), L + 40]; for (let i = 0; i < ed.length; i += 2) for (const s of [-1, 1]) { const a = Math.max(0, ed[i]), b = Math.min(L, ed[i + 1]); if (b - a < 2) continue; g.fillStyle = blk; if (!A.under) { this.poly(a, b, t(s * bl), t(s * (bl + 22))); g.fill() } g.strokeStyle = paper; g.lineWidth = 1.5; for (let k = a + 9; k < b; k += 9 + (k * 7 % 5)) { g.beginPath(); g.moveTo(...this.edgePt(k, s * bl)); g.lineTo(...this.edgePt(k, s * (bl + 22))); g.stroke() } }
-    for (const c of R.cross) if (!c.ghost) { g.fillStyle = TYPES.foot.c; this.poly(c.s - c.hw - c.fw, c.s + c.hw + c.fw, t(-bl - 22), t(bl + 22)); g.fill(); g.fillStyle = TYPES.lane.c; this.poly(c.s - c.hw, c.s + c.hw, t(-bl - 22), t(bl + 22)); g.fill() }
+    for (const s of [-1, 1]) { const ed = [-40, ...R.cross.filter(c => !c.ghost && armOf(c, s)).flatMap(c => { const A = armOf(c, s); return [c.s + A.o - A.hw - A.fw, c.s + A.o + A.hw + A.fw] }), L + 40]; for (let i = 0; i < ed.length; i += 2) { const a = Math.max(0, ed[i]), b = Math.min(L, ed[i + 1]); if (b - a < 2) continue; g.fillStyle = blk; if (!A.under) { this.poly(a, b, t(s * bl), t(s * (bl + 22))); g.fill() } g.strokeStyle = paper; g.lineWidth = 1.5; for (let k = a + 9; k < b; k += 9 + (k * 7 % 5)) { g.beginPath(); g.moveTo(...this.edgePt(k, s * bl)); g.lineTo(...this.edgePt(k, s * (bl + 22))); g.stroke() } } }
+    for (const c of R.cross) if (!c.ghost) for (const s of [-1, 1]) { const A = armOf(c, s); if (!A) continue; for (const [w, col] of [[A.hw + A.fw, TYPES.foot.c], [A.hw, TYPES.lane.c]]) { g.fillStyle = col; g.beginPath(); for (const [e, x] of [[-1, bl], [-1, bl + 34], [1, bl + 34], [1, bl]]) g.lineTo(...this.edgePt(c.s + A.o + e * w + A.k * (x - bl), s * x)); g.fill() } }
     g.fillStyle = TYPES.lane.c; this.poly(0, L, t(-bl), t(bl)); g.fill();
     for (let i = 0; i < R.breaks.length - 1; i++) {
       const a = Math.max(0, R.breaks[i]), b = Math.min(L, R.breaks[i + 1]); if (b - a < .05) continue; const m = (a + b) / 2, jn = R.cross.some(c => Math.abs(m - c.s) < c.hw), T = R.layout(m), at = (s, k) => R.layout(Math.min(b - .001, Math.max(a + .001, s)))[k];
@@ -53,7 +53,7 @@ export class Plan {
         if (!jn && /furn|green|plaza/.test(q.t)) { g.fillStyle = 'rgba(62,112,48,.55)'; for (let s = Math.ceil((a - 2) / 8) * 8 + 2; s < b; s += 8) { if (R.cross.some(c => Math.abs(s - c.s) < c.hw + 7)) continue; const l = at(s, k); g.beginPath(); g.arc(...this.edgePt(s, (l.x0 + l.x1) / 2), Math.max(2, 2.5 * this.z), 0, 7); g.fill() } }
         if (!jn && TYPES[q.t].dir && q.w > 1.2 && b - a > 14) { const l = at(m, k), p = this.edgePt(m, (l.x0 + l.x1) / 2), f = R.path.at(m), an = Math.atan2(f.tz * q.d, f.tx * q.d), r = Math.min(7, q.w * this.z * .28); if (r > 2 && q.t !== 'park') { g.save(); g.translate(...p); g.rotate(an); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * .7, r * .7); g.lineTo(-r * .7, -r * .7); g.fill(); g.restore() } } });
     }
-    for (const c of R.cross) if (!c.ghost) { g.fillStyle = 'rgba(255,255,255,.85)'; for (const d of [-1, 1]) for (let x = -bl + 5; x < bl - 5; x += 1.3) { const s = c.s + d * (c.hw + 1.9); this.poly(Math.min(s, s + d * 3.2), Math.max(s, s + d * 3.2), t(x), t(x + .6), 4); g.fill() } } g.globalAlpha = 1;
+    for (const c of R.cross) if (!c.ghost && !c.minor) { g.fillStyle = 'rgba(255,255,255,.85)'; for (const d of [-1, 1]) for (let x = -bl + 5; x < bl - 5; x += 1.3) { const s = c.s + d * (c.hw + 1.9); this.poly(Math.min(s, s + d * 3.2), Math.max(s, s + d * 3.2), t(x), t(x + .6), 4); g.fill() } } g.globalAlpha = 1;
     // handles
     g.font = '600 13px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const S = A.sel || {}; g.strokeStyle = acc; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); for (let s = 0; s <= L; s += 3) g.lineTo(...this.edgePt(s, 0)); g.stroke(); g.setLineDash([]);
     A.st.pts.forEach((p, i) => { g.beginPath(); g.arc(this.X(p.x), this.Y(p.z), S.pt === i ? 8 : 6, 0, 7); g.fillStyle = S.pt === i ? acc : '#fff'; g.fill(); g.strokeStyle = acc; g.lineWidth = 2.5; g.stroke() });
