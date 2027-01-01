@@ -56,7 +56,11 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
       quad(m, f, u, a, W, b, 0, c); v += k.fh;
     } return n;
   }
-  const blank = (f, W, v0, v1) => { if (q.k === 'modern') quad('metal', f, 0, v0, W, v1, 0, col); else quad(km, f, 0, v0, W, v1, 0, col.map((v, i) => v * .92 + .02)) };
+  const blank = (f, W, v0, v1) => { // side walls: glass for modern blocks, else brick with the odd small window
+    if (q.k === 'modern') { const a = P(f, 0, v0), c = P(f, W, v1), U = Math.round(W / 3), V = Math.round((v1 - v0) / 3.2); return o.quad('far2', a, [c[0], v0, c[2]], c, [a[0], v1, a[2]], [f.nx, 0, f.nz], [0, 0, U, 0, U, V, 0, V], col.map(v => .35 + v * .6)) }
+    const c = col.map((v, i) => v * .9 + .02); quad(km, f, 0, v0, W, v1, 0, c); if (far || W < 8) return;
+    for (let i = 3; i < q.fl - 1; i++) for (const u of [.2, .42, .7, .86]) if (H1(i, u * 50) > .55) { const v = H0 + i * k.fh + .9; inst('win', f, W * u, v, .02, .85, 1.35, 1, frame); inst('glass', f, W * u, v, .03, .78, 1.28, 1, [1, 1, 1], rnd() * 16 | 0); box(f, W * u, v - .1, 0, 1.05, .1, .09, trim) }
+  }, hs = rnd() * 99, H1 = (a, b) => { const x = Math.sin(a * 12.9 + b * 7.23 + hs) * 4375.5; return x - Math.floor(x) };
   function curtain(f, W, v0, fl) { // glazed wall
     const n = Math.max(2, Math.round(W / 1.5)), bw = W / n; for (let i = 0; i < fl; i++) { const v = v0 + i * k.fh; quad('metal', f, 0, v, W, v + .62, 0, col); for (let j = 0; j < n; j++) inst('glass', f, (j + .5) * bw, v + .62, -.06, bw, k.fh - .62, 1, [.75, .88, .95], rnd() < .75 ? 1 + (rnd() * 3 | 0) : rnd() * 16 | 0); box(f, W / 2, v + .56, 0, W, .08, .1, col) }
     for (let j = 0; j <= n; j++) box(f, Math.min(W - .04, Math.max(.04, j * bw)), v0, -.05, .07, fl * k.fh, j % 3 ? .11 : .2, col);

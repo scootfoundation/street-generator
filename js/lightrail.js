@@ -35,7 +35,7 @@ export const RAIL_STRIPS = {
     for (let k = 0; k < n; k++) { const a = sa + (sb - sa) * k / n, b = sa + (sb - sa) * (k + 1) / n; rod(o, W(a, X(a), WIRE), W(b, X(b), WIRE), .018, STEEL) }
     if (i !== first) return; // poles and span wires, once per pair of tracks
     for (let s = Math.ceil(sa / POLE) * POLE; s < sb; s += POLE) if (!near(s, 7)) {
-      const A = at(s), e = (k, side) => { const q = A[k]; return !q ? 0 : q.h && q.w < 4 && q.t !== 'foot' ? (q.x0 + q.x1) / 2 : side < 0 ? q.x1 - .3 : q.x0 + .3 }, xl = e(first - 1, -1), xr = e(last + 1, 1);
+      const A = at(s), e = (k, side) => { while (A[k] && !A[k].h) k += side; const q = A[k]; return !q ? 0 : q.h && q.w < 4 && q.t !== 'foot' ? (q.x0 + q.x1) / 2 : side < 0 ? q.x1 - .3 : q.x0 + .3 }, xl = e(first - 1, -1), xr = e(last + 1, 1);
       for (const x of [xl, xr]) { rod(o, W(s, x, 0), W(s, x, 7), .2, STEEL); rod(o, W(s, x, 7), W(s, x, 7.12), .26, STEEL) }
       rod(o, W(s, xl, 6.7), W(s, xr, 6.7), .022, STEEL); rod(o, W(s, xl, 5.95), W(s, xr, 5.95), .018, STEEL); T.forEach((q, k) => { if (q.t === 'track') rod(o, W(s, X(s, k), WIRE), W(s, X(s, k), 6.7), .016, STEEL) });
     }
@@ -44,7 +44,7 @@ export const RAIL_STRIPS = {
     const { o, at, i, T, sa, sb, W, c0, c1, grid, person, rnd, st, R, placeSide, tree } = c, e = s => at(s)[i], P = platforms(R).find(p => p.a === sa), X = (s, f = .5) => { const q = e(s); return q.x0 + (q.x1 - q.x0) * f };
     const a0 = P ? P.s - P.len / 2 : 0, a1 = P ? P.s + P.len / 2 : 0, tr = [T[i - 1]?.t === 'track', T[i + 1]?.t === 'track'];
     { const rows = []; for (let k = 0; k <= 16; k++) rows.push(sa + (sb - sa) * k / 16); grid('track', rows, s => { const q = e(s); return [q.x0, q.x1] }, 0) } // paving around the nose of the island
-    for (let s = sa + (c0 ? 9 : 3); s < sb - (c1 ? 8 : 3); s += 7) if ((!P || s < a0 - 4 || s > a1 + 4) && e(s).w > 1.8) { tree(s, X(s), .14, .8); for (const d of [-2, 2]) placeSide('planter', s + d, X(s), .15, 1) }
+    for (let s = sa + (c0 ? 9 : 3); s < sb - (c1 ? 9 : 3); s += 7) if ((!P || s < a0 - 4 || s > a1 + 4) && e(s).w > 1.8) { tree(s, X(s), .14, .8); for (const d of [-2, 2]) placeSide('planter', s + d, X(s), .15, 1) }
     if (!P) return;
     // slab raised to the vehicle floor, reaching past the kerb to close the gap, with a ramp at each end
     const over = .33, y = .3, edge = s => { const q = e(s); return [q.x0 - (tr[0] ? over : 0), q.x1 + (tr[1] ? over : 0)] }, rows = []; for (let k = 0; k <= 12; k++) rows.push(a0 + (a1 - a0) * k / 12);
