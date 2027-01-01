@@ -44,7 +44,7 @@ export function sample() {
       after: [sec(.12, 'Avenue, people first'), sec(.5, 'Avenue, people first'), sec(.88, 'Avenue with bus island')],
     },
     build: { L: { mix: 'avenue', min: 4, max: 14 }, R: { mix: 'avenue', min: 4, max: 14 } },
-    sun: .36, busy: .75,
+    sun: .7, busy: .8,
   };
 }
 export const width = st => st.reduce((a, s) => a + s.w, 0);
