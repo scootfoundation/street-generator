@@ -3,7 +3,7 @@
 import * as T from 'three';
 // strengths are relative: a footpath under a street lamp receives about 1. [day, dusk, night]
 const K = {
-  lamp: [[1, .74, .46], [0, 700, 700]], head: [[1, .93, .8], [0, 90, 90]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [6, 45, 30]], green: [[.05, 1, .5], [6, 40, 26]], amber: [[1, .5, .08], [4, 10, 7]],
+  lamp: [[1, .74, .46], [0, 700, 700]], head: [[1, .93, .8], [0, 90, 90]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [2.2, 20, 12]], green: [[.02, 1, .3], [1.4, 16, 9]], amber: [[1, .5, .08], [4, 10, 7]],
   lantern: [[1, .09, .03], [0, 5, 4]], screen: [[.5, .8, 1], [1, 3, 2.4]], cab: [[1, .8, .45], [0, 9, 7]]
 };
 const BY = { '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#8e1512': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
@@ -17,8 +17,6 @@ export function glowing(g) {
   for (let i = 0; i < ix.length; i += 3) { const a = ix[i], hit = REF.find(([v]) => Math.abs(v[0] - c.getX(a)) + Math.abs(v[1] - c.getY(a)) + Math.abs(v[2] - c.getZ(a)) < .004); if (!hit) continue; const o = out[hit[1]] ||= { p: [], n: [] }; for (let k = 0; k < 3; k++) { const v = ix[i + k]; o.p.push(p.getX(v) + n.getX(v) * .004, p.getY(v) + n.getY(v) * .004, p.getZ(v) + n.getZ(v) * .004); o.n.push(n.getX(v), n.getY(v), n.getZ(v)) } }
   for (const k in out) { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(out[k].p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(out[k].n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(out[k].p.length / 3 * 2), 2)); out[k] = q } return out;
 }
-/** head and tail lights for the one car that is a textured model */
-export function carLights() { const q = (x, y, z, w, h, f) => { const g = new T.PlaneGeometry(w, h); if (f < 0) g.rotateY(Math.PI); return g.translate(x, y, z) }, two = (x, y, z, w, h, f) => { const a = q(-x, y, z, w, h, f), b = q(x, y, z, w, h, f), g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, new T.Float32BufferAttribute([...a.attributes[k].array, ...b.attributes[k].array], a.attributes[k].itemSize)); g.setIndex([...a.index.array, ...[...b.index.array].map(i => i + 4)]); return g }; return { head: two(.62, .68, 2.2, .26, .09, 1), tail: two(.68, .92, -2.2, .2, .1, -1) } }
 /** whether the room behind a window is lit, 0 if dark: the same answer for the same window every time */
 export const litRoom = (x, y, z, tod) => { const t = at(tod); if (!t) return 0; const r = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1; return r < [0, .38, .46][t] ? .5 + r * 2.4 % 1 : 0 };
 /** a shop interior: floor, ceiling lights, shelves and the picture at the back. 1 wide, 1 high, 3.2 m deep behind the glass. */

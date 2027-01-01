@@ -1,0 +1,36 @@
+// How surfaces look in a path-traced picture: material changes from the live view, joints, wear and stains, and trees.
+import * as T from 'three';
+import { tree, bush, SPECIES } from './trees.js';
+const EARTH = /^(flags|plaza|white|pavers|kerb)$/, ROAD = /^(asphalt|bike|bus|tactile)$/;
+/** paving photograph with its joints and marks drawn in more strongly */
+const paved = (tex, t, n) => { if (tex.has(t)) return tex.get(t); const i = t.image, e = document.createElement('canvas'), w = e.width = i.width, h = e.height = i.height, x = e.getContext('2d'), L = w / 1536; x.drawImage(i, 0, 0); x.strokeStyle = 'rgba(38,35,31,.62)'; x.lineWidth = 5 * L; for (let k = 0; k <= n; k++) { const a = k / n * w; x.beginPath(); x.moveTo(a, 0); x.lineTo(a, h); x.moveTo(0, a); x.lineTo(w, a); x.stroke() } for (let k = 0; k < 150; k++) { const r = j => Math.abs(Math.sin(k * 91.3 + j * 17.7) * 9731) % 1; x.fillStyle = `rgba(40,37,34,${.12 + r(3) * .3})`; x.beginPath(); x.ellipse(r(1) * w, r(2) * h, (2 + r(4) * 4) * L, (2 + r(5) * 3) * L, r(6) * 3, 0, 7); x.fill() } const c = t.clone(); c.source = new T.Source(e); c.needsUpdate = true; tex.set(t, c); return c };
+/** path-tracer version of live material m, called k; map() copies a texture, dark = lights are on */
+export function surface(m, k, map, tex, dark) {
+  const q = new T.MeshPhysicalMaterial({ color: m.color, map: map(m.map), roughness: Math.max(.05, m.roughness), metalness: m.metalness, vertexColors: m.vertexColors, side: k === 'blade' ? T.FrontSide : T.DoubleSide }); if (m.normalMap) { q.normalMap = map(m.normalMap); q.normalScale.copy(m.normalScale) }
+    if (dark && k === 'vglass') { q.emissive.set(1, .85, .6); q.emissiveIntensity = .02 } if (k === 'tramdest' || k === 'tramtime') { q.emissive.set(1, 1, 1); q.emissiveMap = q.map; q.emissiveIntensity = dark ? 5 : 2 }
+    if (k === 'flags' || k === 'plaza') q.map = paved(tex, m.map, k === 'flags' ? 4 : 6);
+    if (EARTH.test(k)) q.color.multiplyScalar(.62); else if (ROAD.test(k)) q.color.multiplyScalar(.8); if (/^(paint)$/.test(k)) { q.clearcoat = 1; q.clearcoatRoughness = .06 }
+    if (/^leaf/.test(k)) { q.alphaTest = .4; q.roughness = .6; q.specularIntensity = .4; q.color.set(.95, .88, .72) } else if (m.alphaTest) q.alphaTest = .5; if (m.transparent) { q.transparent = true; q.opacity = m.opacity } return q;
+}
+
+/* ---- wear: large surfaces get their unevenness, stains and dirt from a fine mesh of colours ---- */
+export const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w }, fbm = (x, y) => { let s = 0, a = .5; for (let i = 0; i < 4; i++) { s += a * vn(x, y); x = x * 2.03 + 17; y = y * 2.03 + 17; a *= .5 } return s }, step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) };
+const WALL = /^(brick|brick_r|brick_w|paint_w|stone|plaster|weather)$/, FLOOR = /^(asphalt|bike|bus|flags|pavers|plaza|conc|kerb|white|buslane)$/;
+export function wear(g, k, eye, H) {
+  const wall = WALL.test(k); if (!wall && !FLOOR.test(k)) return g; const A = g.attributes, ix = g.index ? g.index.array : null, n = ix ? ix.length : A.position.count, has = ['position', 'normal', 'uv', 'color'], out = { position: [], normal: [], uv: [], color: [] }, size = Object.fromEntries(has.map(q => [q, A[q].itemSize]));
+  const get = i => { const r = {}; for (const q of has) { const a = A[q].array, s = size[q]; r[q] = Array.from(a.subarray(i * s, i * s + s)) } return r }, mid = (a, b) => { const r = {}; for (const q of has) r[q] = a[q].map((v, i) => (v + b[q][i]) / 2); return r }, d2 = (a, b) => (a.position[0] - b.position[0]) ** 2 + (a.position[1] - b.position[1]) ** 2 + (a.position[2] - b.position[2]) ** 2;
+  const shade = v => { const [x, y, z] = v.position, c = v.color.slice(); let m, warm = 0; if (wall) { const u = x + z * 1.07, h = y - H(x, z), q = fbm(u * .5, y * .17), st = fbm(u * 2.6, y * .11 + 7), dirt = (1 - step(.1, 2.6, h + q * 2)) * .3; m = (.78 + .4 * q) * (1 - .32 * step(.48, .74, st)) * (1 - dirt); warm = dirt * .25 + step(.5, .8, st) * .06 } else { const q = fbm(x * .11, z * .11), r = fbm(x * .9 + 5, z * .9), sp = fbm(x * 3.1, z * 3.1 + 9); m = (.72 + .5 * q) * (.86 + .26 * r) * (1 - .3 * step(.6, .78, sp)); warm = (q - .47) * .12 } c[0] *= m * (1 + warm * .5); c[1] *= m; c[2] *= m * (1 - warm); return c };
+  const put = (a, b, c) => { for (const v of [a, b, c]) { for (const q of ['position', 'normal', 'uv']) out[q].push(...v[q]); out.color.push(...shade(v)) } };
+  const cut = (a, b, c, depth) => { const e = [d2(a, b), d2(b, c), d2(c, a)], w = e[0] > e[1] ? e[0] > e[2] ? 0 : 2 : e[1] > e[2] ? 1 : 2, L = Math.sqrt(e[w]), P = a.position, far = Math.max(0, Math.hypot(P[0] - eye.x, P[1] - eye.y, P[2] - eye.z) - L), lim = Math.max(.6, far * .035); if (L <= lim || depth > 15) return put(a, b, c); if (w === 0) { const m = mid(a, b); cut(a, m, c, depth + 1); cut(m, b, c, depth + 1) } else if (w === 1) { const m = mid(b, c); cut(a, b, m, depth + 1); cut(a, m, c, depth + 1) } else { const m = mid(c, a); cut(a, b, m, depth + 1); cut(m, b, c, depth + 1) } };
+  for (let i = 0; i < n; i += 3) cut(...[0, 1, 2].map(j => get(ix ? ix[i + j] : i + j)), 0);
+  const r = new T.BufferGeometry(); for (const q of has) r.setAttribute(q, new T.BufferAttribute(Float32Array.from(out[q]), size[q])); r.setIndex(new T.BufferAttribute(Uint32Array.from({ length: out.position.length / 3 }, (_, i) => i), 1)); return r;
+}
+
+/** trees with modelled leaves, in the places the live view has its simpler ones: a few of each kind, turned and tinted differently */
+const grown = new Map();
+export function plant(v, S, inst, mat) {
+  const leaf = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .55, specularIntensity: .5, side: T.DoubleSide, transmission: .42, ior: 1.4 }); leaf.thinWall = true; const bark = mat(v.M.bark, 'bark');
+  const far = .03, eye = v.cam.position; for (const k in v.as.trees) { const sp = SPECIES[k], bu = /^bush/.test(k), q = v.out.inst[k]; if (!q || !(sp || bu)) continue; const N = 2, by = Array.from({ length: N }, () => [[], []]), n = q.cell.length;
+    for (let i = 0; i < n; i++) { const m = q.m.slice ? q.m.slice(i * 16, i * 16 + 16) : [], d = Math.hypot(m[12] - eye.x, m[14] - eye.z); if (bu && d > 170) continue; const h = Math.abs(Math.sin(m[12] * 12.9 + m[14] * 78.2) * 43758.5) % 1, b = by[h * N | 0]; b[0].push(...m); const c = q.c?.slice(i * 3, i * 3 + 3) || [1, 1, 1], t = h * 7 % 1; b[1].push(c[0] * (.85 + t * .4), c[1] * (.92 + t * .2), c[2] * (1.1 - t * .2)) }
+    by.forEach(([m, c], i) => { if (!m.length) return; const id = k + i; if (!grown.has(id)) grown.set(id, bu ? bush(k, i + 1) : tree(sp, i + 1)); const g = grown.get(id), c8 = m.length / 16; inst(g.b, bark, m, c8, null); inst(g.l, leaf, m, c8, c) }) }
+}

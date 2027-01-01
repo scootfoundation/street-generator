@@ -3,10 +3,10 @@
 import * as T from 'three';
 const GOLD = 2.39996;
 const KIND = {
-  locust: { H: 10.5, clear: .24, R: 4.5, N: 30, shape: t => Math.sin(Math.PI * Math.min(1, .24 + t * .72)) ** .6, el: [.2, .85], leaf: [.135, .056], per: 17, twig: .42, sub: .36, droop: .25, col: [.17, .235, .05], tip: .35 },
-  elm: { H: 11, clear: .24, R: 4.6, N: 28, shape: t => Math.sin(Math.PI * Math.min(1, .26 + t * .68)) ** .6, el: [.5, 1], leaf: [.135, .08], per: 11, twig: .36, sub: .36, droop: .12, col: [.115, .18, .045], tip: .2 },
-  plane: { H: 10.8, clear: .2, R: 4.9, N: 32, shape: t => Math.sin(Math.PI * Math.min(1, .28 + t * .68)) ** .6, el: [.05, .9], leaf: [.17, .15], per: 10, twig: .4, sub: .38, droop: .3, col: [.12, .185, .042], tip: .25 },
-  pear: { H: 5.5, clear: .28, R: 2.1, N: 26, shape: t => (1 - t * .75) * Math.min(1, .5 + t * 2), el: [.65, 1.2], leaf: [.1, .07], per: 13, twig: .28, sub: .3, droop: .1, col: [.1, .17, .045], tip: .3 }
+  locust: { H: 10.5, clear: .24, R: 3.5, N: 30, shape: t => Math.sin(Math.PI * Math.min(1, .24 + t * .72)) ** .6, el: [.2, .85], leaf: [.135, .056], per: 17, twig: .42, sub: .36, droop: .25, col: [.12, .2, .05], tip: .35 },
+  elm: { H: 11, clear: .24, R: 3.6, N: 28, shape: t => Math.sin(Math.PI * Math.min(1, .26 + t * .68)) ** .6, el: [.5, 1], leaf: [.135, .08], per: 11, twig: .36, sub: .36, droop: .12, col: [.09, .165, .048], tip: .2 },
+  plane: { H: 10.8, clear: .2, R: 3.9, N: 32, shape: t => Math.sin(Math.PI * Math.min(1, .28 + t * .68)) ** .6, el: [.05, .9], leaf: [.17, .15], per: 10, twig: .4, sub: .38, droop: .3, col: [.1, .175, .045], tip: .25 },
+  pear: { H: 5.5, clear: .28, R: 1.7, N: 26, shape: t => (1 - t * .75) * Math.min(1, .5 + t * 2), el: [.65, 1.2], leaf: [.1, .07], per: 13, twig: .28, sub: .3, droop: .1, col: [.1, .17, .045], tip: .3 }
 };
 export const SPECIES = { locustA: 'locust', locustB: 'elm', oakA: 'plane', young: 'pear' };
 const rand = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
@@ -43,5 +43,5 @@ export function tree(name, seed) {
 }
 /** a shrub about 1.2 m high and wide */
 export function bush(kind, seed) {
-  const k = kind === 'bushA' ? { leaf: [.1, .055], per: 11, twig: .2, droop: .1, col: [.085, .15, .04], tip: .4 } : { leaf: [.13, .042], per: 11, twig: .22, droop: .25, col: [.15, .19, .06], tip: .5 }, r = rand(seed * 331 + 7), L = new Leaves(r, k), W = new Wood(), n = 46; for (let i = 0; i < n; i++) { const a = i * GOLD, f = Math.sqrt((i + .5) / n), el = 1.45 - f * 1.05, d = V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)), len = (.62 + r() * .35) * (1.15 - f * .25), P = grow(r, V(Math.cos(a) * f * .12, 0, Math.sin(a) * f * .12), d, len, 4, -.1, .35); W.tube(P, .008, .003, 3); for (let s = .25; s < 1; s += .11) { const [q, v] = along(P, s), z = V(r() - .5, .25, r() - .5).normalize(); twig(r, k, null, L, q, v.clone().multiplyScalar(.6).addScaledVector(z, .9), k.twig * (.7 + r() * .6), s * k.tip) } twig(r, k, null, L, P[4], P[4].clone().sub(P[3]), k.twig, k.tip * 1.5) } return { b: W.geo(), l: L.geo() };
+  const k = kind === 'bushA' ? { leaf: [.1, .055], per: 11, twig: .2, droop: .1, col: [.085, .15, .04], tip: .4 } : { leaf: [.13, .042], per: 11, twig: .22, droop: .25, col: [.1, .165, .05], tip: .5 }, r = rand(seed * 331 + 7), L = new Leaves(r, k), W = new Wood(), n = 46; for (let i = 0; i < n; i++) { const a = i * GOLD, f = Math.sqrt((i + .5) / n), el = 1.45 - f * 1.05, d = V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)), len = (.62 + r() * .35) * (1.15 - f * .25), P = grow(r, V(Math.cos(a) * f * .12, 0, Math.sin(a) * f * .12), d, len, 4, -.1, .35); W.tube(P, .008, .003, 3); for (let s = .25; s < 1; s += .11) { const [q, v] = along(P, s), z = V(r() - .5, .25, r() - .5).normalize(); twig(r, k, null, L, q, v.clone().multiplyScalar(.6).addScaledVector(z, .9), k.twig * (.7 + r() * .6), s * k.tip) } twig(r, k, null, L, P[4], P[4].clone().sub(P[3]), k.twig, k.tip * 1.5) } return { b: W.geo(), l: L.geo() };
 }
