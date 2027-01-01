@@ -42,7 +42,7 @@ export function generate(R) {
   const dir = (s, d = 1) => { const f = path.at(s); return [f.tx * d, f.tz * d] };
   const place = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell) };
   const placeSide = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], -f[1], f[0], sc, col, cell) }; // +z faces right when d=1
-  const person = (s, x, y, a, pose, seat = 0) => { const p = W(s, x, y); if (near(path.nearest(p[0], p[2]).s, .15)) return; const f = dir(s), h = Math.atan2(f[0], f[1]) + a; o.people.push({ x: p[0], y: p[1], z: p[2], a: h, pose, seat, r: rnd() }) };
+  const person = (s, x, y, a, pose, seat = 0) => { const p = W(s, x, y), q = path.nearest(p[0], p[2]); if (near(q.s, .15)) return; if (R.geo && Math.abs(q.x) < bl + .3) { const A = layout(q.s), i = A.findIndex(l => q.x >= l.x0 && q.x < l.x1), l = A[i]; if (!l?.h || !A[i - 1]?.h && q.x < l.x0 + .12 || !A[i + 1]?.h && q.x > l.x1 - .12) return } const f = dir(s), h = Math.atan2(f[0], f[1]) + a; o.people.push({ x: p[0], y: p[1], z: p[2], a: h, pose, seat, r: rnd() }) };
 
   // a flat strip between two lateral edges, each row at a given s
   function grid(mat, rows, xs, y, col, sEnd0, sEnd1) { // xs(s) -> lateral positions; sEnd clamp per lateral position
@@ -78,12 +78,12 @@ export function generate(R) {
     if (cr) { T.forEach((q, i) => { if (q.t === 'plat') grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.t === 'track') { grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const c = { at, i, line, sa, sb, T, W, o, near: () => true }; STRIPS.trackbed(c); STRIPS.track(c) } if (q.t === 'bike') { grid('bike', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
     const c0 = cross.find(c => Math.abs(sa - c.s - c.hw) < .05), c1 = cross.find(c => Math.abs(sb - c.s + c.hw) < .05);
     // raised blocks
-    const blocks = []; T.forEach((q, i) => { if (!q.h) return; const l = blocks.at(-1); l && l.b === i - 1 ? l.b = i : blocks.push({ a: i, b: i }) });
+    const bare = new Set(), blocks = []; T.forEach((q, i) => { if (!q.h) return; const l = blocks.at(-1); l && l.b === i - 1 ? l.b = i : blocks.push({ a: i, b: i }) });
     for (const B of blocks) {
       const lk = B.a > 0, rk = B.b < T.length - 1, sd = !lk ? -1 : !rk ? 1 : 0, j0 = c0 && corner(c0, sd, 1), j1 = c1 && corner(c1, sd, -1), isl = lk && rk ? ISL : 0, ends = s => { const A = at(s); return [A[B.a].x0, A[B.b].x1] };
       const drop = (x, s) => { const [a, b] = ends(s), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), d = Math.min(lk ? x - a : 1e9, rk ? b - x : 1e9); return d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - Math.max(0, d)) ** 2)) };
       const e0 = j0 ? x => sa + isl + drop(x, sa + isl) : null, e1 = j1 ? x => sb - isl - drop(x, sb - isl) : null;
-      B.s0 = j0 ? sa + isl : sa; B.s1 = j1 ? sb - isl : sb; if (B.s1 - B.s0 < (isl ? 6 : 2)) continue;
+      B.s0 = j0 ? sa + isl : sa; B.s1 = j1 ? sb - isl : sb; if (B.s1 - B.s0 < (j0 && j1 && isl ? 6 : j0 || j1 ? 2 : .05)) { for (let i = B.a; i <= B.b; i++) bare.add(i); (R.bare ||= []).push({ sa, sb, a: B.a, b: B.b }); continue } // too short to build: road surface, so nothing may stand here
       // lateral sample positions (as offsets from the kerbs, dense on the corner radius)
       const arcs = []; for (let k = 0; k <= 7; k++) arcs.push(RAD * (1 - Math.cos(k / 7 * Math.PI / 2)));
       for (let i = B.a; i <= B.b; i++) {
@@ -120,12 +120,13 @@ export function generate(R) {
     });
 
     /* ---- what stands on each strip ---- */
-    const loop = (g, ph, f, m = 5) => { for (let s = Math.ceil((sa - ph) / g) * g + ph; s < sb; s += g) if (!near(s, m)) f(s, Math.round((s - ph) / g)) };
+    let isle = false; const loop = (g, ph, f, m = 5) => { if (isle) m = Math.max(m, ISL + 1.8); for (let s = Math.ceil((sa - ph) / g) * g + ph; s < sb; s += g) if (!near(s, m)) f(s, Math.round((s - ph) / g)) };
     const tree = (s, x, y, big = 1) => { if (akl && (!R.geo || R.geo.cc === 'nz') && aklTree(o, rnd, W(s, x, y), y, big)) return; const k = rnd(), h = (.68 + rnd() * .18) * big * (k >= .9 ? 1.5 : 1), sc = [h * .84, h, h * .84], a = rnd() * 6.3, p = W(s, x, y); o.at(k < .4 ? 'locustA' : k < .7 ? 'locustB' : k < .9 ? 'oakA' : 'young', p[0], p[1], p[2], Math.sin(a), Math.cos(a), sc, [.86 + rnd() * .28, .92 + rnd() * .16, .8 + rnd() * .3]) };
     const plantAt = (m, s, x, y, t = 1, h = t) => { const p = W(s, x, y), a = rnd() * 6.3, z = t * (.8 + rnd() * .45); o.at(m, p[0], p[1], p[2], Math.sin(a), Math.cos(a), [z, h * (.75 + rnd() * .5), z], [.85 + rnd() * .35, .88 + rnd() * .24, .8 + rnd() * .35]) };
     const lampAt = (s, x, side) => placeSide('lamp', s, x, .15, side > 0 ? -1 : 1);
     T.forEach((q, i) => {
-      const r = s => at(s)[i], X = (s, f = .5) => { const a = r(s); return a.x0 + (a.x1 - a.x0) * f }, side = (q.x0 + q.x1) > 0 ? 1 : -1; if (q.w < .7 || q.level) return;
+      const r = s => at(s)[i], X = (s, f = .5) => { const a = r(s); return a.x0 + (a.x1 - a.x0) * f }, side = (q.x0 + q.x1) > 0 ? 1 : -1; if (q.w < .7 || q.level || bare.has(i)) return;
+      isle = blocks.some(B => i >= B.a && i <= B.b && B.a > 0 && B.b < T.length - 1);
       const inner = side > 0 ? 0 : 1; // the edge nearest the carriageway
       if (q.t === 'furn') {
         loop(8, 2, (s, k) => { const x = X(s), h = Math.min(.75, r(s).w / 2 - .25); if (h < .3) return; grid('soil', [s - .75, s + .75], () => [x - h, x + h], .158); tree(s, x, .14) }, 7);
@@ -135,7 +136,7 @@ export function generate(R) {
         loop(13.5, 4, (s, k) => tree(s, X(s, inner ? .2 : .8), .15, .9), 9);
         loop(4.5, 1, (s, k) => { const m = ((k % 6) + 6) % 6, x = X(s, .5); if (m === 2 && r(s).w > 3) { placeSide('canopy', s, x, .15, 1, [1, 1, 1], undefined, k & 3); for (const a of [-1, 1]) person(s + a * .7, x + .3 * a, .15, a > 0 ? 3.1 : 0, 'talk'); placeSide('stall', s + .6, x, .15, side); return }
           if (m === 5) { for (let j = 0; j < 4; j++) { const z = s - 1.5 + j * .9; placeSide('rack', z, x, .15, 1); for (const e of [-.16, .16]) if (rnd() < .6) placeSide('bike', z + e, x, .15, e > 0 ? 1 : -1, 1, hex(CARS[rnd() * 10 | 0])) } return }
-          const n = r(s).w > 3.4 ? 2 : 1; for (let j = 0; j < n; j++) { const xx = X(s, n > 1 ? .28 + j * .44 : .5), z = s + (j ? 1.6 : 0); placeSide('cafe', z, xx, .15, rnd() < .5 ? 1 : -1, 1); if (rnd() < .45) placeSide('brolly', z, xx, .15, 1, 1, hex(SHED[rnd() * 5 | 0])); for (const a of [-1, 1]) if (rnd() < st.busy) person(z, xx + a * .84, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 6);
+          const n = r(s).w > 3.4 ? 2 : 1; for (let j = 0; j < n; j++) { const xx = X(s, n > 1 ? .28 + j * .44 : .5), z = s + (!j ? 0 : near(s + 1.6, 5.4) ? -1.2 : 1.6); placeSide('cafe', z, xx, .15, rnd() < .5 ? 1 : -1, 1); if (rnd() < .45) placeSide('brolly', z, xx, .15, 1, 1, hex(SHED[rnd() * 5 | 0])); for (const a of [-1, 1]) if (rnd() < st.busy) person(z, xx + a * .84, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 6);
         loop(3, 1.5, (s, k) => { if (k % 3) placeSide('planter', s, X(s, inner ? .92 : .08), .15, side) }, 7);
       }
       if (q.t === 'green') {
@@ -154,7 +155,7 @@ export function generate(R) {
       STRIPS[q.t]?.({ bed: (a, b, x, h, big) => aklBed({ o, W, grid, rnd }, a, b, x, h, big), o, R, st, path, T, q, i, sa, sb, c0, c1, mid, at, W, near, rnd, loop, grid, line, place, placeSide, person, tree, hexCar: v => hex(CARS[v * 10 | 0]) });
       if (q.t === 'med' && r(mid).w > 1.2) loop(12, 5, s => placeSide('planter', s, X(s), .15, 1), 9);
     });
-    for (const side of [-1, 1]) { // street lights, always present
+    isle = false; for (const side of [-1, 1]) { // street lights, always present
       const E = s => { const A = at(s), B = side < 0 ? blocks[0] : blocks.at(-1); if (!B || (side < 0 ? B.a !== 0 : B.b !== A.length - 1)) return null; return side < 0 ? A[B.b].x1 - .55 : A[B.a].x0 + .55 };
       loop(34, side < 0 ? akl ? 31 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
       if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c && !c.minor) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); if (akl) aklNames(o, R, s, x, side); const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
@@ -176,7 +177,8 @@ export function generate(R) {
     if (!c.ghost) for (const sd of [-1, 1]) for (const e of [-1, 1]) { // life on the corners
       const ends = layout(c.s + e * (c.hw + 3)), room = Math.min(3.6, (sd < 0 ? ends[0] : ends.at(-1)).w - 1.9), G = (u, x) => [c.s + e * (c.hw + u), sd * (bl - x)];
       const used = []; for (let i = 0; i < 2 + st.busy * 3; i++) { let s, x, t = 0; do [s, x] = G(.95 + rnd() * 8.5, .6 + rnd() * room); while (used.some(q => Math.hypot(q[0] - s, q[1] - x) < 2.1) && t++ < 14); if (t > 14) continue; used.push([s, x]); const n = rnd() < .45 ? 2 : 1, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j * 3.1416; person(s + Math.cos(a) * .45 * (n - 1), x + Math.sin(a) * .45 * (n - 1), .15, n > 1 ? Math.atan2(-Math.sin(a), -Math.cos(a)) : rnd() * 6.3, n > 1 ? 'talk' : 'idle') } }
-      if (akl) continue; const it = rnd(), [s, x] = G(6.6, 3.4); if (it < .34) placeSide('kiosk', s, x, .15, sd); else if (it < .67) placeSide('mailbox', s, x, .15, -sd); else placeSide('cabinet', s, x, .15, -sd); const [s2, x2] = G(7.6, 3.9); placeSide('hydrant', s2, x2, .15, -sd);
+      if (akl) continue; if (R.geo) { const A = layout(c.s + e * (c.hw + 7)), l = sd < 0 ? A : A.slice().reverse(); let w = 0; for (const q of l) { if (!q.h) break; w += q.w } if (w < 4.9) continue } // no room for street furniture on a narrow footway
+      const it = rnd(), [s, x] = G(6.6, 3.4); if (it < .34) placeSide('kiosk', s, x, .15, sd); else if (it < .67) placeSide('mailbox', s, x, .15, -sd); else placeSide('cabinet', s, x, .15, -sd); const [s2, x2] = G(7.6, 3.9); placeSide('hydrant', s2, x2, .15, -sd);
     }
     // footway where the junction is longer than the street on this side, or there is no street on this side
     for (const side of [-1, 1]) {
