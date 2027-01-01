@@ -1,7 +1,7 @@
 import { TYPES, PRESETS, PATTERNS, preset, sample, resolve, width, checks, id } from './model.js';
 import { Plan } from './plan.js';
 import { Section } from './section.js';
-const $ = i => document.getElementById(i), KEY = 'street-generator-1' + (document.documentElement.dataset.sample ? '-' + document.documentElement.dataset.sample : ''), clone = o => JSON.parse(JSON.stringify(o)), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const $ = i => document.getElementById(i), KEY = 'street-generator-1' + (document.documentElement.dataset.sample ? '-' + document.documentElement.dataset.sample + '-2' : ''), clone = o => JSON.parse(JSON.stringify(o)), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const valid = s => s && s.v === 1 && Array.isArray(s.pts) && s.pts.length > 1 && s.pts.every(p => isFinite(p.x) && isFinite(p.z)) && ['before', 'after'].every(v => s.ver?.[v]?.length && s.ver[v].every(q => isFinite(q.u) && q.strips?.length && q.strips.every(t => TYPES[t.t] && t.w > 0))) && Array.isArray(s.cross) && PATTERNS[s.build?.L?.mix] && PATTERNS[s.build?.R?.mix];
 let view = null, downloads = null, undo = [], redo = [], snap = null, tmr = 0;
 
@@ -57,7 +57,7 @@ function scene() {
 
 /* ---- 3D ---- */
 let fresh = true; const visible = () => innerWidth >= 900 || document.body.dataset.tab === 'view';
-function build3d() { if (!view) return; if (!visible()) { view.stale = true; return } view.stale = false; if (view.rendering) return void (view.stale = true); view.resize(); view.build(app.R); if (fresh) { fresh = false; view.look('balcony', app.R.L * .28) } plan.draw() }
+function build3d() { if (!view) return; if (!visible()) { view.stale = true; return } view.stale = false; $('osm').hidden = !app.st.lots; if (view.rendering) return void (view.stale = true); view.resize(); view.build(app.R); if (fresh) { fresh = false; view.look('balcony', app.R.cross.find(c => c.name && !c.minor)?.s ?? app.R.L * .28) } plan.draw() }
 async function start3d() {
   try { const { View, loadAssets } = await import('./view3d.js'); try { await Promise.race([document.fonts.load('700 40px Overpass'), new Promise(r => setTimeout(r, 2500))]) } catch { } const as = await loadAssets(p => { $('lb').style.width = p * 92 + '%' }); $('lt').textContent = 'Building the street'; await new Promise(r => setTimeout(r, 30)); view = new View($('gl'), as); view.onmove = () => plan.draw(); app.view = view; view.hidden = !visible(); build3d(); $('load').hidden = true; window.appReady = app }
   catch (e) { console.error(e); $('lt').textContent = /webgl/i.test(e.message) ? 'This browser has no 3D graphics (WebGL) available, so only the plan works here.' : 'The 3D view did not load. Reload the page to try again.' }
