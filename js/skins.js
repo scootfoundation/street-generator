@@ -45,7 +45,7 @@ function drawn(N, size, f) {
 /** asphalt as [r, g, b, stone] for each point, at N across 8 m. Shared by roads, patches, lanes and lines, so worn paint shows the very road beneath it */
 const roads = new Map();
 function tarmac(a, N) {
-  if (roads.has(N)) return roads.get(N); const c = sheet(N), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(a.road.image, 0, 0, N, N); const p = x.getImageData(0, 0, N, N).data, o = new Float32Array(N * N * 4), big = noise(N, 7, 71), T = [.77, .785, .81]; let s = 12345;
+  if (roads.has(N)) return roads.get(N); const c = sheet(N), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(a.road.image, 0, 0, N, N); const p = x.getImageData(0, 0, N, N).data, o = new Float32Array(N * N * 4), big = noise(N, 7, 71), T = [.68, .695, .725]; let s = 12345;
   for (let i = 0; i < N * N; i++) { s = Math.imul(s, 1664525) + 1013904223 | 0; const r = (s >>> 8) / 16777216, stone = r > .9 ? (r - .9) * 10 : 0, pit = r < .14 ? 1 - r / .14 : 0, f = (.92 + (big[i] - .5) * .2) * (1 + stone * .34 - pit * .26); for (let k = 0; k < 3; k++) o[i * 4 + k] = p[i * 4 + k] * T[k] * f; o[i * 4 + 3] = stone - pit * .5 } roads.set(N, o); return o;
 }
 const RGB = [0, 0, 0], wears = {};
