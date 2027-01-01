@@ -2,6 +2,7 @@
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { EXT, TYPES, rng, armOf } from './model.js';
 import { building, backdrop } from './buildings.js';
+import { liftAll, makeGround } from './ground.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
 import { AKL, AKL_SURF, AKL_STRIPS, aklTree, aklPick, aklBuild, aklBackdrop, AKL_LOTS, aklNames, aklBed } from './places/auckland.js';
 
@@ -9,7 +10,17 @@ const STRIPS = { ...RAIL_STRIPS, ...AKL_STRIPS }; // objects on strip types that
 
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
 export class Out {
-  mesh = {}; inst = {}; people = []; boxes = [];
+  mesh = {}; inst = {}; people = []; boxes = []; G = null;
+  /** things drawn inside fn keep one floor level, h, instead of following the slope */
+  fixed(h, fn) {
+    const G = this.G; if (!G) return fn(); const a = {}, b = {}, n = this.people.length; for (const k in this.mesh) a[k] = this.mesh[k].p.length; for (const k in this.inst) b[k] = this.inst[k].cell.length; fn();
+    for (const k in this.mesh) { const p = this.mesh[k].p; for (let i = a[k] || 0; i < p.length; i += 3) p[i + 1] += h - G.H(p[i], p[i + 2]) } for (const k in this.inst) { const q = this.inst[k]; q.fix ||= new Map(); for (let i = b[k] || 0; i < q.cell.length; i++) q.fix.set(i, h) } for (const p of this.people.slice(n)) p.y += h - G.H(p.x, p.z);
+  }
+  /** a building: level with the ground at its front (or its middle), on a base that runs down to the low side */
+  seat({ O, U, N, w, d }, fn, mid) {
+    const G = this.G; if (!G) return fn(); const at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b], C = [at(0, 0), at(w, 0), at(w, d), at(0, d)], h = C.map(p => G.H(...p)), y = mid ? (h[0] + h[1] + h[2] + h[3]) / 4 : (h[0] + h[1]) / 2, lo = Math.min(...h) - y - .3;
+    this.fixed(y, () => { fn(); const ns = [N, U, [-N[0], -N[1]], [-U[0], -U[1]]]; for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], l = i % 2 ? d : w; this.quad('plaster', [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], .02, b[1]], [a[0], .02, a[1]], [ns[i][0], 0, ns[i][1]], [0, lo, l, lo, l, 0, 0, 0], [.34, .33, .31]) } });
+  }
   m(k) { return this.mesh[k] ||= { p: [], n: [], uv: [], c: [], i: [] } }
   /** quad a b c d counter-clockwise seen from the front */
   quad(k, a, b, c, d, n, uv, col = [1, 1, 1]) { const m = this.m(k), o = m.p.length / 3; m.p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) { m.n.push(...n); m.c.push(...col) } m.uv.push(...uv); m.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
@@ -23,7 +34,7 @@ const GREY = [.5, .5, .5]; // darker setts where a side street is shared
 const SHED = ['#e8643c', '#2a7f9e', '#f2f0ea', '#e3b23c', '#3d6b4f'];
 
 export function generate(R) {
-  const o = new Out(), { path, L, cross, bl, layout, breaks, st } = R, rnd = rng(st.seed * 31 + 5), W = (s, x, y) => { const p = path.pos(s, x); return [p[0], y, p[1]] };
+  const o = new Out(); o.G = R.ground ??= makeGround(R); const { path, L, cross, bl, layout, breaks, st } = R, rnd = rng(st.seed * 31 + 5), W = (s, x, y) => { const p = path.pos(s, x); return [p[0], y, p[1]] };
   const corner = (c, sd, e) => { if (!sd) return true; const a = armOf(c, sd); return !!a && Math.abs(a.o + e * a.hw - e * c.hw) < .05 }; // does this side's street start at this end of the junction?
   const near = (s, m) => cross.some(c => Math.abs(s - c.s) < c.hw + m), UP = [0, 1, 0], RAD = 1.8, ISL = 6.6, akl = st.place === 'auckland', kcol = akl ? AKL.kerb : undefined;
   const dir = (s, d = 1) => { const f = path.at(s); return [f.tx * d, f.tz * d] };
@@ -190,7 +201,7 @@ export function generate(R) {
   }
 
   /* ---- buildings ---- */
-  const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => a.q.akl ? aklBuild(o, a) : building(o, a);
+  const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => { const f = () => a.q.akl ? aklBuild(o, a) : building(o, a); a.q.style === 'yard' ? f() : o.seat(a, f, a.q.k === 'villa') };
   const B = st.build, DEP = 22;
   for (const side of [-1, 1]) {
     const cfg = B[side < 0 ? 'L' : 'R'], sides = cross.filter(c => armOf(c, side)), edges = [S0, ...sides.flatMap(c => { const A = armOf(c, side); return [c.s + A.o - A.hw - A.fw, c.s + A.o + A.hw + A.fw] }), S1];
@@ -211,6 +222,6 @@ export function generate(R) {
     }
   }
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
-  (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
+  (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); if (o.G) liftAll(o.G, o);
   return o;
 }

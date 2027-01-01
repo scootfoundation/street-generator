@@ -113,7 +113,7 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
 
 /** Simple distant blocks so the street sits in a city. */
 export function backdrop(o, R, r) {
-  const { path, L, bl } = R, tow = (s, x, w, d, h) => {
+  const { path, L, bl } = R, tow = (s, x, w, d, h) => { const p = path.pos(s, x), f = path.at(s), U = [f.tx, f.tz], N = [-f.tz, f.tx]; o.seat({ O: [p[0] - U[0] * w / 2 + N[0] * d / 2, p[1] - U[1] * w / 2 + N[1] * d / 2], U, N, w, d }, () => tower(s, x, w, d, h), true) }, tower = (s, x, w, d, h) => {
     const p = path.pos(s, x), f = path.at(s), U = [f.tx, f.tz], V = [-f.tz, f.tx], c = pickOf(r, [...BRICK, ...LIGHT, ...LIGHT, ...H(['#8b98a3', '#a9b3b8', '#6f7f8c'])]).map(v => v * .9), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [p[0] + U[0] * a * w / 2 + V[0] * b * d / 2, p[1] + U[1] * a * w / 2 + V[1] * b * d / 2]);
     const fk = h > 55 && r() < .45 ? 'far2' : r() < .5 ? 'far' : 'far1';
     o.boxes.push({ x: C[3][0], z: C[3][1], ux: U[0], uz: U[1], w, d, h, c: c.map(v => v * .7) });

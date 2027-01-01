@@ -78,3 +78,7 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 Dominion Road sample: street lines, building outlines and trees (js/places/valley-road-map.js) are derived from OpenStreetMap.
 © OpenStreetMap contributors, Open Database Licence 1.0. https://www.openstreetmap.org/copyright
+
+Ground heights around Dominion Road (js/places/valley-road-ground.js): Terrain Tiles by Mapzen, https://registry.opendata.aws/terrain-tiles, resampled.
+New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved). CC BY 3.0 NZ.
+https://creativecommons.org/licenses/by/3.0/nz/
