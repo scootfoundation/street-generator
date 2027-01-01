@@ -3,6 +3,7 @@
 // Plan axes: x to the right, z down the page. "left/right" are as seen looking from the start of the street to its end.
 
 import { RAIL_TYPES } from './lightrail.js';
+import { placeOf } from './real/store.js';
 import { AKL_TYPES, AKL_PRESETS, AKL_PATTERNS, dominion } from './places/auckland.js';
 
 export const TYPES = {
@@ -35,7 +36,8 @@ export const preset = n => S(PRESETS[n].replace(/(\D)\./g, '$10.'));
 let uid = 1; export const id = () => 'i' + (uid++) + Math.random().toString(36).slice(2, 6);
 
 export const PATTERNS = {
-  avenue: 'Avenue mix', walkup: 'Walk-ups with shops', brown: 'Brownstones', loft: 'Cast-iron lofts', apart: 'Pre-war apartments', tower: 'Modern and towers', ...AKL_PATTERNS,
+  real: 'Match the place',
+  avenue: 'Avenue mix', walkup: 'Walk-ups with shops', brown: 'Brownstones', loft: 'Cast-iron lofts', apart: 'Pre-war apartments', tower: 'Modern and towers', euro: 'European city blocks', terrace: 'Brick terraces', asia: 'East Asian shop blocks', ...AKL_PATTERNS,
 };
 /** the street a page opens with: <html data-sample="dominion">, or ?sample=dominion in the address */
 if (globalThis.document && /[?&]sample=dominion\b/.test(location.search)) document.documentElement.dataset.sample = 'dominion';
@@ -70,8 +72,9 @@ export const rng = s => { s = (s * 2654435761) >>> 0 || 1; return () => { s |= 0
 
 /* ---- centre line ---- */
 export const EXT = 190; // the 3D street carries on this far past each end so views don't stop dead
-export function makePath(pts) {
-  const P = pts.length > 1 ? pts : [{ x: 0, z: 50 }, { x: 0, z: -50 }], raw = [];
+/** tails: { a, b } points before the start and after the end, where the real street carries on past the part being designed */
+export function makePath(pts, tails) {
+  const core = pts.length > 1 ? pts : [{ x: 0, z: 50 }, { x: 0, z: -50 }], nA = tails?.a?.length || 0, P = nA || tails?.b?.length ? [...tails.a, ...core, ...tails.b] : core, raw = [], mark = [0];
   const at = i => P[i] || (i < 0 ? { x: 2 * P[0].x - P[1].x, z: 2 * P[0].z - P[1].z } : { x: 2 * P.at(-1).x - P.at(-2).x, z: 2 * P.at(-1).z - P.at(-2).z });
   for (let i = 0; i < P.length - 1; i++) {
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], k = (p, q) => Math.max(1e-3, Math.hypot(p.x - q.x, p.z - q.z) ** .5);
@@ -82,22 +85,22 @@ export function makePath(pts) {
         const A1 = L(a[ax], b[ax], 0, t1), A2 = L(b[ax], c[ax], t1, t2), A3 = L(c[ax], d[ax], t2, t3);
         return L(L(A1, A2, 0, t2), L(A2, A3, t1, t3), t1, t2);
       }; raw.push([f('x'), f('z')]);
-    }
+    } mark.push(raw.length - 1);
   }
   const cum = [0]; for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
-  const len = cum.at(-1), N = Math.max(2, Math.ceil(len)), px = [], pz = []; let k = 0;
-  for (let i = 0; i <= N; i++) { const s = len * i / N; while (k < cum.length - 2 && cum[k + 1] < s) k++; const f = (s - cum[k]) / (cum[k + 1] - cum[k] || 1); px.push(raw[k][0] + (raw[k + 1][0] - raw[k][0]) * f); pz.push(raw[k][1] + (raw[k + 1][1] - raw[k][1]) * f) }
+  const all = cum.at(-1), off = cum[mark[nA]], len = cum[mark[nA + core.length - 1]] - off, N = Math.max(2, Math.ceil(all)), px = [], pz = []; let k = 0;
+  for (let i = 0; i <= N; i++) { const s = all * i / N; while (k < cum.length - 2 && cum[k + 1] < s) k++; const f = (s - cum[k]) / (cum[k + 1] - cum[k] || 1); px.push(raw[k][0] + (raw[k + 1][0] - raw[k][0]) * f); pz.push(raw[k][1] + (raw[k + 1][1] - raw[k][1]) * f) }
   const tx = [], tz = []; for (let i = 0; i <= N; i++) { const a = Math.max(0, i - 3), b = Math.min(N, i + 3), l = Math.hypot(px[b] - px[a], pz[b] - pz[a]) || 1; tx.push((px[b] - px[a]) / l); tz.push((pz[b] - pz[a]) / l) }
   const at2 = s => {
-    if (s <= 0) return { x: px[0] + tx[0] * s, z: pz[0] + tz[0] * s, tx: tx[0], tz: tz[0] };
-    if (s >= len) return { x: px[N] + tx[N] * (s - len), z: pz[N] + tz[N] * (s - len), tx: tx[N], tz: tz[N] };
-    const q = s / len * N, i = Math.min(N - 1, q | 0), f = q - i, m = (a) => a[i] + (a[i + 1] - a[i]) * f, X = m(tx), Z = m(tz), l = Math.hypot(X, Z) || 1;
+    s += off; if (s <= 0) return { x: px[0] + tx[0] * s, z: pz[0] + tz[0] * s, tx: tx[0], tz: tz[0] };
+    if (s >= all) return { x: px[N] + tx[N] * (s - all), z: pz[N] + tz[N] * (s - all), tx: tx[N], tz: tz[N] };
+    const q = s / all * N, i = Math.min(N - 1, q | 0), f = q - i, m = (a) => a[i] + (a[i + 1] - a[i]) * f, X = m(tx), Z = m(tz), l = Math.hypot(X, Z) || 1;
     return { x: m(px), z: m(pz), tx: X / l, tz: Z / l };
   };
   return {
-    len, at: at2,
+    len, e0: off, e1: all - off - len, at: at2,
     pos(s, x) { const f = at2(s); return [f.x - f.tz * x, f.z + f.tx * x] },
-    nearest(x, z) { let b = 0, bd = 1e9; for (let i = 0; i <= N; i++) { const d = (px[i] - x) ** 2 + (pz[i] - z) ** 2; if (d < bd) { bd = d; b = i } } const s = b / N * len, f = at2(s); return { s, d: Math.sqrt(bd), x: -(x - f.x) * f.tz + (z - f.z) * f.tx } },
+    nearest(x, z) { let b = 0, bd = 1e9; for (let i = 0; i <= N; i++) { const d = (px[i] - x) ** 2 + (pz[i] - z) ** 2; if (d < bd) { bd = d; b = i } } const s = b / N * all - off, f = at2(s); return { s, d: Math.sqrt(bd), x: -(x - f.x) * f.tz + (z - f.z) * f.tx } },
   };
 }
 
@@ -125,10 +128,10 @@ export const armOf = (c, side) => c.arms[side < 0 ? 0 : 1];
 
 /** Everything derived from the state for one version ("before" = today, "after" = proposed). */
 export function resolve(st, ver = st.active) {
-  const path = makePath(st.pts), L = path.len;
+  const path = makePath(st.pts, st.tails), L = path.len, geo = placeOf(st), ext = geo ? [path.e0, path.e1] : [EXT, EXT]; // how far the scene runs past each end
   const secs = st.ver[ver].map(s => ({ ...s, s: s.u * L })).sort((a, b) => a.s - b.s);
   const cross = st.cross.map(c => junction(c, L)).sort((a, b) => a.s - b.s).filter((c, i, a) => !i || c.s - a[i - 1].s > c.hw + a[i - 1].hw + (c.minor || a[i - 1].minor ? 8 : 20));
-  if (!st.lots) for (const g of [-78, L + 78]) cross.push({ id: 'g' + g, s: g, hw: 4.75, fw: 4.2, cw: 9.5, ghost: 1, arms: [-1, 1].map(() => ({ o: 0, k: 0, m: 1, hw: 4.75, fw: 4.2 })) });
+  if (!st.lots && !geo) for (const g of [-78, L + 78]) cross.push({ id: 'g' + g, s: g, hw: 4.75, fw: 4.2, cw: 9.5, ghost: 1, arms: [-1, 1].map(() => ({ o: 0, k: 0, m: 1, hw: 4.75, fw: 4.2 })) });
   cross.sort((a, b) => a.s - b.s);
   let bl = 0; for (const v of ['before', 'after']) for (const s of st.ver[v]) bl = Math.max(bl, width(s.strips) / 2);
   const zones = [];
@@ -145,7 +148,7 @@ export function resolve(st, ver = st.active) {
     let x = -list.reduce((a, q) => a + q.w, 0) / 2; for (const q of list) { q.x0 = x; x += q.w; q.x1 = x; q.h = TYPES[q.t].h } const A = list.filter(q => q.w > .3), e0 = A[0], e1 = A.at(-1); if (e0?.h && e0.x0 > -bl) { for (const q of list) if (q === e0) break; else q.x0 = q.x1 = -bl; e0.x0 = -bl; e0.w0 = e0.w; e0.w = e0.x1 + bl } if (e1?.h && e1.x1 < bl) { for (let i = list.length - 1; list[i] !== e1; i--) list[i].x0 = list[i].x1 = bl; e1.x1 = bl; e1.w0 ??= e1.w; e1.w = bl - e1.x0 } return list;
   }
   // places where the list of strips changes
-  const br = new Set([-EXT, L + EXT]); for (const z of zones) { br.add(z.m - z.h); br.add(z.m); br.add(z.m + z.h) } for (const c of cross) { br.add(c.s - c.hw); br.add(c.s + c.hw) }
+  const br = new Set([-ext[0], L + ext[1]]); for (const z of zones) { br.add(z.m - z.h); br.add(z.m); br.add(z.m + z.h) } for (const c of cross) { br.add(c.s - c.hw); br.add(c.s + c.hw) }
   const breaks = [...br].sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > .02);
-  return { st, ver, path, L, secs, cross, bl, layout, breaks, zones, inCross: s => cross.find(c => Math.abs(s - c.s) < c.hw) };
+  return { st, ver, path, L, ext, geo, secs, cross, bl, layout, breaks, zones, inCross: s => cross.find(c => Math.abs(s - c.s) < c.hw) };
 }

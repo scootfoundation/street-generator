@@ -1,13 +1,15 @@
 // Moving things: traffic, bikes and people on foot. Pure numbers, no renderer.
-import { EXT, rng, armOf } from './model.js';
+import { rng, armOf } from './model.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
 const CYC = 38, GREEN = 19, AMB = 3;
 export class Sim {
   constructor(R, nPeople) {
-    this.R = R; this.t = 0; const r = this.r = rng(R.st.seed * 53 + 11), busy = R.st.busy, lo = this.lo = -EXT + 15, hi = this.hi = R.L + EXT - 15; this.veh = []; this.walk = []; this.cross = [];
+    this.R = R; this.t = 0; const r = this.r = rng(R.st.seed * 53 + 11), busy = R.st.busy, lo = this.lo = -Math.max(0, R.ext[0] - 15), hi = this.hi = R.L + Math.max(0, R.ext[1] - 15); this.veh = []; this.walk = []; this.cross = [];
     const A = R.layout(R.L / 2), kinds = [['taxi', .25], ['cab', .36], ['hybrid', .6], ['sedan', .7], ['suv', .82], ['van', .93], ['truck', 1]], akl = R.st.place === 'auckland'; if (akl) kinds.splice(0, 2, ['bus', .13]);
     const seen = new Set(); for (const s of [5, R.L * .3, R.L / 2, R.L * .7, R.L - 5]) for (const q of R.layout(s)) { const x = (q.x0 + q.x1) / 2, k = q.t === 'track' ? 'track' + q.d : q.t + Math.round(x / 2.2) + q.d; if (!/lane|^bus|bike|track/.test(q.t) || q.w < 1.2 || seen.has(k)) continue; seen.add(k);
       const gap = q.t === 'lane' ? 26 - busy * 13 : q.t === 'bus' || q.t === 'track' ? 150 : 17 - busy * 9; for (let p = lo + r() * gap; p < hi; p += gap * (q.t === 'bike' ? .25 + r() * r() * 2.4 : .55 + r() * .9) + (q.t === 'bus' ? 15 : 3)) { const z = r(); const K = kinds.find(a => z < a[1])[0]; this.veh.push({ k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K, t: q.t, d: q.d, s: p, s0: p, x, v: q.t === 'bike' ? 4 + r() * 1.5 : 7.5 + r() * 1.5, vm: q.t === 'bike' ? 4 + r() * 2 : 7.5 + r() * 2, len: q.t === 'track' ? TRAM.len : q.t === 'bus' || q.t === 'lane' && K === 'bus' ? 12.6 : q.t === 'bike' ? 2 : 5, r: r(), j: (r() - .5) * (q.t === 'bike' ? .7 : q.t === 'track' ? 0 : .2) }) } }
+    // streets where trams and cars share the lane
+    if (R.geo && R.ver === 'before' && A.some(q => q.t === 'track') && !A.some(q => /lane|bus/.test(q.t))) for (const q of A) if (q.t === 'track') for (let p = lo + r() * 20; p < hi; p += 24 + r() * 34) { const z = r(); this.veh.push({ k: z < .6 ? 'hybrid' : z < .8 ? 'sedan' : z < .95 ? 'suv' : 'van', t: 'track', d: q.d, s: p, s0: p, x: (q.x0 + q.x1) / 2, v: 8, vm: 7.5 + r() * 2, len: 5, r: r(), j: 0 }) }
     const n = Math.round((hi - lo) * (.2 + busy * .62)); for (let i = 0; i < n; i++) this.walk.push({ side: r() < .5 ? -1 : 1, f: .12 + r() * .76, s: lo + r() * (hi - lo), d: r() < .5 ? 1 : -1, v: 1.15 + r() * .5, r: r(), ph: r() }); this.walk.forEach((w, i) => { w.k = ['chair', 0, 'dog', 0, 0, 'pram', 0, 0, 0, 0, 'dog', 0, 0, 0, 'pram', 0, 0, 0, 0][i % 19] || null });
     for (const c of R.cross) if (!c.ghost && !c.minor) for (const e of [-1, 1]) for (let i = 0; i < 4 + busy * 8; i++) this.cross.push({ c, e, o: (i * .618 + r() * .2) % 1 * 2.6, dl: r() * 9, v: 1.35 + r() * .5, d: r() < .5 ? 1 : -1, r: r(), ph: r() });
     for (let i = 0; i < 260; i++) this.step(.12); this.t = Math.floor(this.t / CYC) * CYC + GREEN + AMB + 6.5; this.settle();
