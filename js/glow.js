@@ -1,11 +1,15 @@
 // Things that give off light, and how strongly at each time of day. Lit parts are found by the colour they
 // are modelled in, so any prop can carry a lamp. Shared by the live view and the path tracer.
 import * as T from 'three';
-// strengths are relative: a footpath under a street lamp receives about 1. [day, dusk, night]
+// One scale for dusk and night: a footpath under a street lamp receives 1 (about 20 lux), so a brightness of 1 is about 20 cd/m2.
+// From measured streets: lamp heads 20,000 cd/m2, lit shops 60, illuminated signs 100, curtained rooms 10 to 40. Daylight has its own scale.
+// [day, dusk, night]
 const K = {
-  lamp: [[1, .7, .4], [0, 800, 1150]], head: [[1, .93, .8], [0, 110, 110]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [2.2, 20, 12]], green: [[.03, 1, .17], [1.4, 16, 9]], amber: [[1, .5, .08], [4, 10, 7]],
-  lantern: [[1, .09, .03], [0, 5, 4]], screen: [[.5, .8, 1], [1, 3, 2.4]], cab: [[1, .8, .45], [0, 9, 7]]
+  lamp: [[1, .72, .44], [0, 1000, 1000]], head: [[1, .93, .8], [0, 220, 220]], tail: [[1, .03, .015], [0, 14, 14]], red: [[1, .05, .02], [2.2, 20, 20]], green: [[.03, 1, .17], [1.4, 16, 16]], amber: [[1, .5, .08], [4, 10, 10]],
+  lantern: [[1, .09, .03], [0, 5, 5]], screen: [[.5, .8, 1], [1, 7, 7]], cab: [[1, .8, .45], [0, 9, 9]]
 };
+/** brightness of other lit things after dark: ceiling lights in shops, signs, the picture of a room behind a window */
+export const LIT = { shop: 55, sign: 4, room: 1.5, tube: 40 };
 const BY = { '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#8e1512': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
 const REF = Object.entries(BY).map(([h, k]) => [new T.Color(h).toArray(), k]);
 export const TIMES = ['day', 'dusk', 'night'], at = tod => Math.max(0, TIMES.indexOf(tod));
