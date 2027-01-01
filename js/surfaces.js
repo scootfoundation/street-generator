@@ -35,6 +35,8 @@ export function wear(g, k, eye, H) {
     const t = [0, 1, 2].map(j => ix ? ix[i + j] : i + j), [a, b, c] = t.map(v => v * 3), L = Math.sqrt(Math.max(long(a, b), long(b, c), long(c, a))); if (L > coarse * Math.max(.6, (Math.hypot(Q[a] - eye.x, Q[a + 1] - eye.y, Q[a + 2] - eye.z) - L) * .035)) { cut(...t.map(get), 0); continue }
     for (const v of t) { if (seen[v] < 0) { seen[v] = kept.get(v) ?? -1; if (seen[v] < 0) { const q = get(v); kept.set(v, seen[v] = count++); for (const k of ['position', 'normal', 'uv']) out[k].push(...q[k]); out.color.push(...shade(q)) } } order.push(seen[v]) }
   }
+  // the live view keeps layers on the road 15 to 20 mm apart so they don't flicker; seen close in a picture that is a dark gap under every line
+  const lift = { asphalt: .012, white: -.004 }[k]; if (lift) for (let i = 1; i < out.position.length; i += 3) out.position[i] += lift;
   const r = new T.BufferGeometry(); for (const q of has) r.setAttribute(q, new T.BufferAttribute(Float32Array.from(out[q]), size[q])); r.setIndex(new T.BufferAttribute(Uint32Array.from(order), 1)); return r;
 }
 
