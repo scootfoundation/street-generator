@@ -25,7 +25,8 @@ export class Out {
   }
   m(k) { return this.mesh[k] ||= { p: [], n: [], uv: [], c: [], i: [] } }
   /** quad a b c d counter-clockwise seen from the front */
-  quad(k, a, b, c, d, n, uv, col = [1, 1, 1]) { const m = this.m(k), o = m.p.length / 3; m.p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) { m.n.push(...n); m.c.push(...col) } m.uv.push(...uv); m.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+  /** col: one colour, or one for each corner */
+  quad(k, a, b, c, d, n, uv, col = [1, 1, 1]) { const m = this.m(k), o = m.p.length / 3; m.p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) { m.n.push(...n); m.c.push(...(col[0].length ? col[i] : col)) } m.uv.push(...uv); m.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
   put(k, mat, col = [1, 1, 1], cell = 0) { const q = this.inst[k] ||= { m: [], c: [], cell: [] }; q.m.push(...mat); q.c.push(...col); q.cell.push(cell) }
   /** place on the ground: heading (fx,fz) is the object's +z axis */
   at(k, x, y, z, fx = 0, fz = 1, sc = 1, col, cell) { const [sx, sy, sz] = typeof sc === 'number' ? [sc, sc, sc] : sc; this.put(k, [fz * sx, 0, -fx * sx, 0, 0, sy, 0, 0, fx * sz, 0, fz * sz, 0, x, y, z, 1], col, cell) }

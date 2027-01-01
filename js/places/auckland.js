@@ -3,7 +3,7 @@
 // order, and with the dates and materials, given in published heritage records; colours and details are invented. No renderer in here.
 import { addSign, boardColour } from '../signs.js';
 import { rod } from '../lightrail.js';
-import { brick as bricks, seeded } from '../matter.js';
+import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
@@ -114,7 +114,7 @@ function yard(o, { O, U, N, w, d, rnd }) { const { F, P, box, slope } = kit(o, O
 
 function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far }) {
   const { D, F, R, L, B, P, quad, inst, box, reveal, slope, at, mould, rim, gable, uo } = kit(o, O, U, N, w, d, lean, far), Y = .15, G = 3.95, fh = 3.35, n = q.n || Math.max(1, Math.round(w / 5.2)), st = q.style, brick = st === 'brick', mission = st === 'mission', timber = st === 'timber', orn = st === 'plaster' || brick, sp = openL || openR ? q.sp || 0 : 0, flat = st === 'infill' || st === 'flats';
-  const r = seeded(...O), lay = c => bricks({ r, tone: c, scan: q.scan || (q.c || r() < .6 ? 'brick_r' : 'brick'), age: 'old' }), mat = brick ? lay(BRICK[0]).m : timber ? 'weather' : 'plaster', whole = rnd() < .45, base = (c => brick ? lay(c).c : c)(q.c ? hex(q.c) : q.cols ? hex(q.cols[0]) : brick ? pick(rnd, BRICK) : pick(rnd, PLASTER)), trim = q.t ? hex(q.t) : brick ? pick(rnd, CREAM) : rnd() < .6 ? pick(rnd, CREAM) : base.map(v => Math.min(.9, v * .55 + .02)), cols = [...Array(Math.max(n, 6))].map((_, i) => q.cols ? hex(q.cols[i % q.cols.length]) : q.c || whole || brick || flat ? base : pick(rnd, PLASTER));
+  const r = seeded(...O), lay = c => bricks({ r, tone: c, scan: q.scan || (q.c || r() < .6 ? 'brick_r' : 'brick'), age: 'old' }), mat = brick ? lay(BRICK[0]).m : timber ? 'weather' : 'plaster', whole = rnd() < .45, base = (c => brick ? lay(c).c : paint(c))(q.c ? hex(q.c) : q.cols ? hex(q.cols[0]) : brick ? pick(rnd, BRICK) : pick(rnd, PLASTER)), trim = paint(q.t ? hex(q.t) : brick ? pick(rnd, CREAM) : rnd() < .6 ? pick(rnd, CREAM) : base.map(v => Math.min(.9, v * .55 + .02))), cols = [...Array(Math.max(n, 6))].map((_, i) => q.cols ? paint(hex(q.cols[i % q.cols.length])) : q.c || whole || brick || flat ? base : paint(pick(rnd, PLASTER)));
   const H0 = Y + G, top = H0 + (q.fl - 1) * fh, par = top + (flat ? .7 : st === 'deco' ? 1.25 : 1.35), frame = q.fr || rnd() < .7 ? WHITE : DARK, vf = q.vf ? hex(q.vf) : pick(rnd, VFAS), winK = rnd() < .5 ? 2 : 3, ped = q.ped ? q.ped === 'arch' ? .2 : .8 : mission ? .2 : rnd(), dep = 2.7, VY = 3.1, iron = pick(rnd, IRON);
 
   o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, d: Math.min(d, 14), h: par, c: base.map(v => v * .72 + .03) }); // for the bounced light
@@ -157,7 +157,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far }) {
   function upper(f, W, k) {
     const uw = W / k; for (let l = 0; l < q.fl - 1; l++) { const v = H0 + l * fh;
       for (let i = 0; i < k; i++) {
-        const c = cols[i % cols.length], u = i * uw, m = flat ? 1 : winK, ww = flat ? uw - 1.1 : winK === 3 ? .86 : 1.02, wh = flat ? 1.5 : st === 'deco' ? 1.45 : 1.85, gap = flat ? 0 : winK === 3 ? .2 : .55, tot = m * ww + (m - 1) * gap, a = v + (flat ? 1 : .85), b = a + wh; let x = u; quad(mat, f, u, v, u + uw, a, 0, c); quad(mat, f, u, b, u + uw, v + fh, 0, c);
+        const c = cols[i % cols.length], u = i * uw, m = flat ? 1 : winK, ww = flat ? uw - 1.1 : winK === 3 ? .86 : 1.02, wh = flat ? 1.5 : st === 'deco' ? 1.45 : 1.85, gap = flat ? 0 : winK === 3 ? .2 : .55, tot = m * ww + (m - 1) * gap, a = v + (flat ? 1 : .85), b = a + wh; let x = u; far ? quad(mat, f, u, v, u + uw, a, 0, c) : under((a, b, d, e, q) => quad(mat, f, a, b, d, e, 0, q), u, v, u + uw, a, Array.from({ length: m }, (_, j) => { const s = u + (uw - tot) / 2 + j * (ww + gap); return [s - .08, s + ww + .08] }), c); quad(mat, f, u, b, u + uw, v + fh, 0, c);
         for (let j = 0; j < m; j++) {
           const u0 = u + (uw - tot) / 2 + j * (ww + gap), u1 = u0 + ww, uc = (u0 + u1) / 2; quad(mat, f, x, a, u0, b, 0, c); x = u1; reveal(mat, f, u0, a, u1, b, .18, c); inst(ww > 2 ? 'win2' : 'win', f, uc, a, -.17, ww, wh, 1, frame); inst('glass', f, uc, a, -.145, ww - .06, wh - .06, 1, [1, 1, 1], rnd() * 16 | 0);
           if (!flat) { mould(f, uc - ww / 2 - .1, uc + ww / 2 + .1, a - .13, 0, 'sill', trim); if (orn || mission) { if (ped < .5) { const A = archway(uc, b - .02, ww + .1, .3, far ? 6 : 10); gable('trim', f, A, 0, .035, trim); rim(f, A, 0, 'arch', trim); if (!far) box(f, uc, b + .2, 0, .15, .25, .15, trim) } else inst(far ? 'hood_lo' : 'hood', f, uc, b, 0, ww * .96, 1, .8, trim) } }
