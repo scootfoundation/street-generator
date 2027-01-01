@@ -1,6 +1,7 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { TYPES, rng, armOf } from './model.js';
+import { roadWear } from './roadwear.js';
 import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
 import { liftAll, makeGround } from './ground.js';
@@ -73,12 +74,13 @@ export function generate(R) {
 
   /* ---- strips between junctions ---- */
   const SURF = { foot: 'flags', furn: 'pavers', plaza: 'plaza', green: 'soil', stop: 'flags', dine: 'wood', med: 'conc', bike: 'bike', bus: 'bus', lane: 'asphalt', park: 'asphalt', buf: 'asphalt', ...RAIL_SURF, ...AKL_SURF };
+  roadWear(o, { s0: S0, s1: S1, bl, W, decal, open(s, x) { if (Math.abs(x) > bl - .3) return false; const q = layout(s).find(l => x >= l.x0 + .12 && x <= l.x1 - .12); return !!q && !q.h && (SURF[q.t] === 'asphalt' || near(s, 0) && !/bike|bus|track|plat/.test(q.t)) } });
   for (let bi = 0; bi < breaks.length - 1; bi++) {
     const sa = breaks[bi], sb = breaks[bi + 1], mid = (sa + sb) / 2, cr = cross.find(c => Math.abs(mid - c.s) < c.hw), T = layout(mid), eps = 1e-3;
     const at = s => layout(Math.min(sb - eps, Math.max(sa + eps, s)));
     const rows = []; { const n = Math.max(1, Math.ceil((sb - sa) / (shifts(sa, sb) ? 1 : 3))); for (let i = 0; i <= n; i++) rows.push(sa + (sb - sa) * i / n) }
     const wear = (q0, q1, i, at) => { const n = Math.max(1, Math.ceil((q1 - q0) / 4)), m = o.m('wear'), b = m.p.length / 3; for (let k = 0; k <= n; k++) { const s = q0 + (q1 - q0) * k / n, r = at(s)[i]; for (const u of [0, 1]) { const p = path.pos(s, u ? r.x1 : r.x0); m.p.push(p[0], .003, p[1]); m.n.push(0, 1, 0); m.uv.push(u, s + i * 5); m.c.push(1, 1, 1) } } for (let k = 0; k < n; k++) { const a = b + k * 2; m.i.push(a, a + 1, a + 3, a, a + 3, a + 2) } };
-    T.forEach((q, i) => { if (/lane|bus/.test(q.t) && q.w > 2) { wear(sa, sb, i, at); for (let s = sa + 4 + rnd() * 20; s < sb - 2; s += 18 + rnd() * 30) { const r = at(s)[i]; rnd() < .6 ? decal(4, s, r.x0 + (r.x1 - r.x0) * (.2 + rnd() * .6), .76, .76, 1) : decal(5, s, (r.x0 + r.x1) / 2 + (rnd() - .5), 1 + rnd(), 1.5 + rnd() * 3, 1) } } });
+    T.forEach((q, i) => { if (/lane|bus/.test(q.t) && q.w > 2) { wear(sa, sb, i, at) } });
     if (cr) { T.forEach((q, i) => { if (q.t === 'plat') grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.t === 'track') { grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const c = { at, i, line, sa, sb, T, W, o, near: () => true }; STRIPS.trackbed(c); STRIPS.track(c) } if (q.t === 'bike') { grid('bike', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
     const c0 = cross.find(c => Math.abs(sa - c.s - c.hw) < .05), c1 = cross.find(c => Math.abs(sb - c.s + c.hw) < .05);
     // raised blocks
@@ -170,12 +172,14 @@ export function generate(R) {
 
   /* ---- junctions, crossings and side streets ---- */
   const FAR = R.geo ? .03 : 95; // in a real place the side streets beyond the building line come from the map
+  // paint goes first where wheels run over it: 0.8 m either side of the middle of each lane
+  const wheels = (l, x) => l.some(q => /lane|bus/.test(q.t) && Math.abs(Math.abs(x - (q.x0 + q.x1) / 2) - .8) < .36), across = (rows, a, b, l) => { for (let x = a, e; x < b - .01; x = e) { const old = wheels(l, x + .01); e = x + .1; while (e < b && wheels(l, e + .01) === old) e += .1; e = Math.min(e, b); const x0 = x, x1 = e; grid(old ? 'white_old' : 'white', rows, () => [x0, x1], .007) } };
   for (const c of cross) {
     const before = layout(c.s - c.hw - .05), after = layout(c.s + c.hw + .05), kl = l => { let a = -bl, b = bl, i = 0; while (i < l.length && l[i].h) a = l[i++].x1; i = l.length - 1; while (i >= 0 && l[i].h) b = l[i--].x0; return [a, b] };
     if (!c.minor) for (const [l, d] of [[before, -1], [after, 1]]) {
       const [a, b] = kl(l), s0 = c.s + d * (c.hw + 1.9), s1 = s0 + d * 3.2;
-      if (akl) for (const e of [s0, s1]) grid('white', [e - .1, e + .1], () => [a + .2, b - .2], .007); else for (let x = a + .5; x < b - .3; x += 1.05) { const s = [Math.min(s0, s1), Math.max(s0, s1)]; grid('white', s, () => [x, x + .48], .007) }
-      for (const q of l) if (/lane|bus/.test(q.t) && q.d === -d) grid('white', [Math.min(s1 + d * 1.1, s1 + d * 1.5), Math.max(s1 + d * 1.1, s1 + d * 1.5)], () => [q.x0 + .1, q.x1 - .1], .007);
+      if (akl) for (const e of [s0, s1]) across([e - .1, e + .1], a + .2, b - .2, l); else for (let x = a + .5; x < b - .3; x += 1.05) { const s = [Math.min(s0, s1), Math.max(s0, s1)]; grid(wheels(l, x + .24) ? 'white_old' : 'white', s, () => [x, x + .48], .007) }
+      for (const q of l) if (/lane|bus/.test(q.t) && q.d === -d) across([Math.min(s1 + d * 1.1, s1 + d * 1.5), Math.max(s1 + d * 1.1, s1 + d * 1.5)], q.x0 + .1, q.x1 - .1, l);
       for (const [x0, x1] of [[a - .85, a - .2], [b + .2, b + .85]]) grid(akl ? AKL.tactile : 'tactile', [Math.min(s0, s1) + .1, Math.max(s0, s1) - .1], () => [x0, x1], .158);
     }
     const P = (s, x, y) => W(c.s + s, x, y), f = path.at(c.s);
@@ -204,7 +208,7 @@ export function generate(R) {
       if (soft) for (let u = 7; u < FAR - 4; u += 6.5) { const e = (u / 6.5 | 0) % 2 ? 1 : -1, q = P(e * (C.hw - 1.3), side * (bl + u), 0), t = P(-e * (C.hw - 1.6), side * (bl + u), 0); for (const d of [-.9, .9]) { const z = P(e * (C.hw - 1.3), side * (bl + u + d), 0); o.at('planter', z[0], 0, z[2], f.tx, f.tz) } o.at('cafe', t[0], 0, t[2], f.tx, f.tz); if (rnd() < .5) o.at('brolly', t[0], 0, t[2], f.tx, f.tz, 1, hex(SHED[rnd() * 5 | 0])) }
       for (const e of [-1, 1]) { const a = e * C.hw, b = e * (C.hw + C.fw); flat('flags', Math.min(a, b), Math.max(a, b), lat, .15); const ln = e > 0 ? lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]).reverse() : lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]); kerb(ln, .15) }
       // crossing over the side street, in line with the footway
-      const cx = k + side * 1.9; if (c.minor) { for (let s = -C.hw + .3; s < -.3; s += .9) flat('white', side < 0 ? s : -s - .5, side < 0 ? s + .5 : -s, [k + side * .5 - .15, k + side * .5 + .15], .007) } else if (akl) for (const e of [cx, cx + side * 3.2]) flat('white', -C.hw + .2, C.hw - .2, [e - .1, e + .1], .007); else for (let s = -C.hw + .45; s < C.hw - .4; s += 1.05) flat('white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
+      const cx = k + side * 1.9; if (c.minor) { for (let s = -C.hw + .3; s < -.3; s += .9) flat('white', side < 0 ? s : -s - .5, side < 0 ? s + .5 : -s, [k + side * .5 - .15, k + side * .5 + .15], .007) } else if (akl) for (const e of [cx, cx + side * 3.2]) flat('white', -C.hw + .2, C.hw - .2, [e - .1, e + .1], .007); else for (let s = -C.hw + .45; s < C.hw - .4; s += 1.05) flat(Math.abs(Math.abs(Math.abs(s + .24) - C.hw / 2) - .8) < .36 ? 'white_old' : 'white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
       for (const e of [-1, 1]) flat(akl ? AKL.tactile : 'tactile', e > 0 ? C.hw + .2 : -C.hw - .85, e > 0 ? C.hw + .85 : -C.hw - .2, [Math.min(cx, cx + side * 3.2) + .1, Math.max(cx, cx + side * 3.2) - .1], .158);
       const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8 && !soft) { const p = P(e * (C.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .5 ? 'hybrid' : rnd() < .4 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz + f.tx * A.k * side, f.tx + f.tz * A.k * side, 1, hex(CARS[rnd() * 10 | 0])) }
       for (let u = 9; u < FAR; u += 9) for (const e of [-1, 1]) { const p = P(e * (C.hw + .9), side * (bl + u), .15), a = rnd() * 6; o.at(rnd() < .5 ? 'locustA' : 'oakA', p[0], .15, p[2], Math.sin(a), Math.cos(a), .5 + rnd() * .2, [.9, 1, .9]) }
