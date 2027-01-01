@@ -5,11 +5,11 @@
 /** how worn a surface is: 1 is an ordinary city wall */
 export const AGES = { fresh: .45, worn: 1, old: 1.5 };
 // scan: picture of the surface. size: metres across the picture. gain: brightness that makes the picture average to the building's own colour.
-// joint: 1 keeps pale mortar neutral on a red wall, where the scan alone turns it purple. relief: depth of the joints. rough: 0 mirror, 1 chalk; the joints are rougher than the faces.
+// vary: how far each brick's own tone is pushed from the average (1 is the scan as it is). joint: 1 keeps pale mortar neutral on a red wall, where the scan alone turns it purple. relief: depth of the joints. rough: 0 mirror, 1 chalk; the joints are rougher than the faces.
 const KINDS = {
-  brick: { scan: 'brick', size: 2.25, gain: 2.75, relief: 1, rough: .92 },      // brown, even, flush joints
-  brick_r: { scan: 'brick_r', size: 1.5, gain: 2.75, relief: 1, rough: .92, joint: 1 }, // pressed red face brick, pale joints
-  brick_w: { scan: 'brick_w', size: 2.15, gain: 2.75, relief: 1, rough: .92 },  // thick smeared joints, traces of whitewash
+  brick: { scan: 'brick', vary: 2.1, size: 2.25, gain: 2.75, relief: 1, rough: .92 },      // brown, even, flush joints
+  brick_r: { scan: 'brick_r', vary: 1.9, size: 1.5, gain: 2.75, relief: 1, rough: .92, joint: 1 }, // pressed red face brick, pale joints
+  brick_w: { scan: 'brick_w', vary: 2, size: 2.15, gain: 2.75, relief: 1, rough: .92 },  // thick smeared joints, traces of whitewash
   brick_painted: { scan: 'brick', size: 2.25, gain: 1, relief: .6, rough: .78, paint: 1 }, // the same wall under paint, chipped where it is worn
   // drawn in skins.js. wear: how strongly weathering shows, as paint is renewed more often than brick
   plaster: { draw: 'plaster', size: 4.8, gain: 1, relief: .8, rough: 1, wear: .8 },
@@ -21,9 +21,11 @@ const KINDS = {
   iron: { draw: 'iron', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },           // corrugated iron on a flat surface, ribs 76 mm apart, running up the picture
   sheet: { draw: 'sheet', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },         // the same metal where the ribs are real (corrugated() in solids.js)
   // ground. tint: multiplies the picture
-  asphalt: { scan: 'road', size: 8, tint: [.565, .597, .645], relief: .5, rough: .82, lies: 1 },
-  bike: { scan: 'road', size: 8, tint: [.86, 1.78, 1.02], relief: .5, rough: .88, lies: 1 },
-  bus: { scan: 'road', size: 8, tint: [1.16, .46, .46], relief: .5, rough: .88, lies: 1 },
+  asphalt: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1 },
+  repair: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1, over: 1 },  // patches; coloured darker when new, lighter when old
+  // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
+  bike: { draw: 'coated', size: 8, coat: [78, 126, 98], gone: .2, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [134, 66, 60], gone: .22, relief: .8, rough: 1, lies: 1 },
+  white: { draw: 'coated', size: 8, coat: [214, 213, 206], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [206, 156, 64], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
   flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
   kerb: { scan: 'kerb', size: 3, relief: .5, rough: .92, lies: 1 }, conc: { scan: 'conc', size: 4, tint: [.716, .701, .658], relief: .4, rough: .95, lies: 1 }, roof: { scan: 'roof', size: 8, relief: .4, rough: .95, lies: 1 },
 };

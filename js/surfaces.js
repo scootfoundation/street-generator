@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { tree, bush, SPECIES } from './trees.js';
 import { MATTER, weather, groundWeather } from './matter.js';
-const EARTH = /^(flags|plaza|white|pavers|kerb)$/, ROAD = /^(asphalt|bike|bus|tactile)$/;
+const EARTH = /^(flags|plaza|pavers|kerb)$/, ROAD = /^(asphalt|repair|bike|bus|white|yellow|tactile)$/;
 /** paving photograph with its joints and marks drawn in more strongly */
 const paved = (tex, t, n) => { if (tex.has(t)) return tex.get(t); const i = t.image, e = document.createElement('canvas'), w = e.width = i.width, h = e.height = i.height, x = e.getContext('2d'), L = w / 1536; x.drawImage(i, 0, 0); x.strokeStyle = 'rgba(38,35,31,.62)'; x.lineWidth = 5 * L; for (let k = 0; k <= n; k++) { const a = k / n * w; x.beginPath(); x.moveTo(a, 0); x.lineTo(a, h); x.moveTo(0, a); x.lineTo(w, a); x.stroke() } for (let k = 0; k < 150; k++) { const r = j => Math.abs(Math.sin(k * 91.3 + j * 17.7) * 9731) % 1; x.fillStyle = `rgba(40,37,34,${.12 + r(3) * .3})`; x.beginPath(); x.ellipse(r(1) * w, r(2) * h, (2 + r(4) * 4) * L, (2 + r(5) * 3) * L, r(6) * 3, 0, 7); x.fill() } const c = t.clone(); c.source = new T.Source(e); c.needsUpdate = true; tex.set(t, c); return c };
 const COAT = /^(paint|gloss)$/;
@@ -10,6 +10,7 @@ const COAT = /^(paint|gloss)$/;
 export const grime = k => COAT.test(k) ? g => { const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const f = .3 * (1 - step(.1, 1.05, p.getY(i))) * (.75 + .25 * hash(Math.round(p.getZ(i) * 3), 7)), d = [.3, .27, .23]; for (let j = 0; j < 3; j++) { const a = c.array[i * 4 + j]; c.array[i * 4 + j] = a * (1 - f) + Math.min(a, d[j]) * f } } } : null;
 /** path-tracer version of live material m, called k; map() copies a texture, dark = lights are on */
 export function surface(m, k, map, tex, dark) {
+  k = k.replace(/_(old|fresh)$/, '');
   const q = new T.MeshPhysicalMaterial({ color: m.color, map: map(m.map), roughness: Math.max(.05, m.roughness), metalness: m.metalness, vertexColors: m.vertexColors, side: k === 'blade' ? T.FrontSide : T.DoubleSide }); if (m.normalMap) { q.normalMap = map(m.normalMap); q.normalScale.copy(m.normalScale) } if (m.roughnessMap) q.roughnessMap = map(m.roughnessMap);
     if (dark && k === 'vglass') { q.emissive.set(1, .85, .6); q.emissiveIntensity = .02 } if (k === 'tramdest' || k === 'tramtime') { q.emissive.set(1, 1, 1); q.emissiveMap = q.map; q.emissiveIntensity = dark ? 5 : 2 }
     if (k === 'flags' || k === 'plaza') q.map = paved(tex, m.map, k === 'flags' ? 4 : 6);
@@ -20,7 +21,7 @@ export function surface(m, k, map, tex, dark) {
 
 /* ---- wear: large surfaces get their unevenness, stains and dirt from a fine mesh of colours ---- */
 export const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w }, fbm = (x, y) => { let s = 0, a = .5; for (let i = 0; i < 4; i++) { s += a * vn(x, y); x = x * 2.03 + 17; y = y * 2.03 + 17; a *= .5 } return s }, step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) };
-const FLOOR = /^(white|yellow|buslane|track|tactile|tactileY)$/;
+const FLOOR = /^(buslane|track|tactile|tactileY)$/;
 export function wear(g, k, eye, H) {
   const age = MATTER[k]?.age || 1, wall = !!MATTER[k] && !MATTER[k].lies; if (!MATTER[k] && !FLOOR.test(k)) return g; const A = g.attributes, ix = g.index ? g.index.array : null, n = ix ? ix.length : A.position.count, has = ['position', 'normal', 'uv', 'color'], out = { position: [], normal: [], uv: [], color: [] }, size = Object.fromEntries(has.map(q => [q, A[q].itemSize]));
   const get = i => { const r = {}; for (const q of has) { const a = A[q].array, s = size[q]; r[q] = Array.from(a.subarray(i * s, i * s + s)) } r.i = i; return r }, mid = (a, b) => { const r = {}; for (const q of has) r[q] = a[q].map((v, i) => (v + b[q][i]) / 2); return r }, d2 = (a, b) => (a.position[0] - b.position[0]) ** 2 + (a.position[1] - b.position[1]) ** 2 + (a.position[2] - b.position[2]) ** 2;
@@ -36,7 +37,7 @@ export function wear(g, k, eye, H) {
     for (const v of t) { if (seen[v] < 0) { seen[v] = kept.get(v) ?? -1; if (seen[v] < 0) { const q = get(v); kept.set(v, seen[v] = count++); for (const k of ['position', 'normal', 'uv']) out[k].push(...q[k]); out.color.push(...shade(q)) } } order.push(seen[v]) }
   }
   // the live view keeps layers on the road 15 to 20 mm apart so they don't flicker; seen close in a picture that is a dark gap under every line
-  const lift = { asphalt: .012, white: -.004 }[k]; if (lift) for (let i = 1; i < out.position.length; i += 3) out.position[i] += lift;
+  const lift = { asphalt: .009, repair: -.002, white: -.004, white_old: -.004 }[k]; // paving laid over the road is 4 mm down, so the road must stay under that if (lift) for (let i = 1; i < out.position.length; i += 3) out.position[i] += lift;
   const r = new T.BufferGeometry(); for (const q of has) r.setAttribute(q, new T.BufferAttribute(Float32Array.from(out[q]), size[q])); r.setIndex(new T.BufferAttribute(Uint32Array.from(order), 1)); return r;
 }
 
