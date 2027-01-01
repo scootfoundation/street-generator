@@ -2,14 +2,16 @@
 // (`brick({...})` gives a material name and a colour), and both the live view (materials.js) and path-traced pictures
 // (surfaces.js) are built from the same entry, so an improvement here shows up everywhere. No renderer in here.
 
+/** how much wear the whole street shows: 0 is new, 1 is a lived-in city. Walls, worn paint, road patches and cracks all follow it */
+export const WEAR = 1;
 /** how worn a surface is: 1 is an ordinary city wall */
 export const AGES = { fresh: .45, worn: 1, old: 1.5 };
 // scan: picture of the surface. size: metres across the picture. gain: brightness that makes the picture average to the building's own colour.
-// joint: 1 keeps pale mortar neutral on a red wall, where the scan alone turns it purple. relief: depth of the joints. rough: 0 mirror, 1 chalk; the joints are rougher than the faces.
+// vary: how far each brick's own tone is pushed from the average (1 is the scan as it is). joint: 1 keeps pale mortar neutral on a red wall, where the scan alone turns it purple. relief: depth of the joints. rough: 0 mirror, 1 chalk; the joints are rougher than the faces.
 const KINDS = {
-  brick: { scan: 'brick', size: 2.25, gain: 2.75, relief: 1, rough: .92 },      // brown, even, flush joints
-  brick_r: { scan: 'brick_r', size: 1.5, gain: 2.75, relief: 1, rough: .92, joint: 1 }, // pressed red face brick, pale joints
-  brick_w: { scan: 'brick_w', size: 2.15, gain: 2.75, relief: 1, rough: .92 },  // thick smeared joints, traces of whitewash
+  brick: { scan: 'brick', vary: 2.1, size: 2.25, gain: 2.75, relief: 1, rough: .92 },      // brown, even, flush joints
+  brick_r: { scan: 'brick_r', vary: 1.9, size: 1.5, gain: 2.75, relief: 1, rough: .92, joint: 1 }, // pressed red face brick, pale joints
+  brick_w: { scan: 'brick_w', vary: 2, size: 2.15, gain: 2.75, relief: 1, rough: .92 },  // thick smeared joints, traces of whitewash
   brick_painted: { scan: 'brick', size: 2.25, gain: 1, relief: .6, rough: .78, paint: 1 }, // the same wall under paint, chipped where it is worn
   // drawn in skins.js. wear: how strongly weathering shows, as paint is renewed more often than brick
   plaster: { draw: 'plaster', size: 4.8, gain: 1, relief: .8, rough: 1, wear: .8 },
@@ -21,15 +23,17 @@ const KINDS = {
   iron: { draw: 'iron', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },           // corrugated iron on a flat surface, ribs 76 mm apart, running up the picture
   sheet: { draw: 'sheet', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },         // the same metal where the ribs are real (corrugated() in solids.js)
   // ground. tint: multiplies the picture
-  asphalt: { scan: 'road', size: 8, tint: [.565, .597, .645], relief: .5, rough: .82, lies: 1 },
-  bike: { scan: 'road', size: 8, tint: [.86, 1.78, 1.02], relief: .5, rough: .88, lies: 1 },
-  bus: { scan: 'road', size: 8, tint: [1.16, .46, .46], relief: .5, rough: .88, lies: 1 },
+  asphalt: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1 },
+  repair: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1, over: 1 },  // patches; coloured darker when new, lighter when old
+  // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
+  bike: { draw: 'coated', size: 8, coat: [78, 126, 98], gone: .2, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [134, 66, 60], gone: .22, relief: .8, rough: 1, lies: 1 },
+  white: { draw: 'coated', size: 8, coat: [214, 213, 206], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [206, 156, 64], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
   flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
   kerb: { scan: 'kerb', size: 3, relief: .5, rough: .92, lies: 1 }, conc: { scan: 'conc', size: 4, tint: [.716, .701, .658], relief: .4, rough: .95, lies: 1 }, roof: { scan: 'roof', size: 8, relief: .4, rough: .95, lies: 1 },
 };
 /** every material by name: `brick_r` is the worn one, `brick_r_old` and `brick_r_fresh` its neighbours */
 export const MATTER = {};
-for (const k in KINDS) for (const a in AGES) MATTER[k + (a === 'worn' ? '' : '_' + a)] = { ...KINDS[k], age: AGES[a] * (KINDS[k].wear || 1) };
+for (const k in KINDS) for (const a in AGES) MATTER[k + (a === 'worn' ? '' : '_' + a)] = { ...KINDS[k], age: AGES[a] * (KINDS[k].wear || 1) * WEAR };
 
 /**
  * A building's brick. r: random numbers. tone: its colour before weathering (linear). scan: which brick, or any. paint: a colour
@@ -45,7 +49,7 @@ export function paint(c, age = 'worn') { const top = Math.max(...c), k = top > .
  * Rain marks: a wall under ledges (from a to b along it) is darkest just below each one and worst at the two ends. put(u0, v0, u1, v1, colours)
  * lays one piece with a colour at each corner, anticlockwise from bottom left.
  */
-export function under(put, u0, v0, u1, v1, ledges, c, k = .24) {
+export function under(put, u0, v0, u1, v1, ledges, c, k = .32) {
   const cut = [[u0, 1], [u1, 1]], d = Math.min(v1 - v0, 1.3), v = v1 - d, s = m => c.map((q, i) => q * (1 - (1 - m) * (1 + i * .08))); for (const [a, b] of ledges) cut.push([a - .1, 1], [a + .03, 1 - k], [a + .2, 1 - k * .45], [b - .2, 1 - k * .45], [b - .03, 1 - k], [b + .1, 1]);
   const q = cut.filter(p => p[0] >= u0 && p[0] <= u1).sort((a, b) => a[0] - b[0]); if (v > v0 + .01) put(u0, v0, u1, v, [c, c, c, c]); for (let i = 1; i < q.length; i++) if (q[i][0] - q[i - 1][0] > .004) put(q[i - 1][0], v, q[i][0], v1, [c, c, s(q[i][1]), s(q[i - 1][1])]);
 }
@@ -59,9 +63,10 @@ const PARTS = {
   blotch: (u, y, h, noise) => noise(u * .5, y * .17),                       // broad unevenness
   streak: (u, y, h, noise) => smoothstep(.48, .74, noise(u * 2.6, y * .11 + 7.)), // rain marks running down
   splash: (u, y, h, noise) => 1. - smoothstep(.1, 2.6, h + noise(u * .5, y * .17) * 2.), // dirt thrown up from the footway
+  foot: (u, y, h, noise) => 1. - smoothstep(.02, .55, h - noise(u * 3.1, 3.) * .35), // the dark band where wall meets pavement
 };
-const TONE = (blotch, streak, splash, age) => mix(1., (.78 + .4 * blotch) * (1. - .32 * streak) * (1. - .3 * splash), age);
-const WARM = (blotch, streak, splash, age) => (splash * .075 + streak * .05) * age;
+const TONE = (blotch, streak, splash, foot, age) => mix(1., (.8 + .36 * blotch) * (1. - .34 * streak) * (1. - .3 * splash) * (1. - .3 * foot), age);
+const WARM = (blotch, streak, splash, foot, age) => (splash * .075 + streak * .05) * age;
 /** brightness and warmth of a weathered wall */
 export function weather(u, y, h, age, noise) { const p = Object.values(PARTS).map(f => f(u, y, h, noise)); return [Math.max(.2, TONE(...p, age)), WARM(...p, age)] }
 const body = f => String(f).replace(/^[^=]*=>\s*/, '').replace(/(?<![\w.])(\d+)(?![\w.])/g, '$1.');
