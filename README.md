@@ -6,6 +6,9 @@ Draw a street in plan, set cross sections along it in metres, see it in 3D, rend
 No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks.
 `dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target.
 
+## Deploy
+Every push to `main` runs the checks and publishes to GitHub Pages at https://scootfoundation.github.io/street-generator/ (`.github/workflows/pages.yml`). Only `index.html`, `CREDITS.txt`, `js/`, `vendor/` and `assets/` are published, so add any new top-level file or folder the app loads to that workflow.
+
 ## Files
 - `js/model.js` strip types, templates, path, blending of cross sections. No DOM, no renderer.
 - `js/generate.js`, `js/buildings.js` street to scene data (meshes by material, instances by name). No renderer.
