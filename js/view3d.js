@@ -113,7 +113,7 @@ export class View {
       else for (const p of P) this.mkInst(p.g, this.M[p.m], n, q.m, q.c, cells && p.m !== 'tint' ? q.cell : null);
     }
     // moving things
-    const V = this.dyn = {}; for (const k of ['taxi', 'cab', 'hybrid', 'sedan', 'suv', 'van', 'truck', 'bus', 'rider']) { const l = this.sim.veh.filter(v => v.k === k); const col = l.map(v => /taxi|cab/.test(k) ? [.98, .48, .006] : this.carCol(v.r)), mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat())); if (l.length) V[k] = { l, col, im: mk(k === 'rider' ? 'bike' : k), lo: mk(k + '_lo') } }
+    const V = this.dyn = {}; for (const k of ['taxi', 'cab', 'hybrid', 'sedan', 'suv', 'van', 'truck', 'bus', 'rider']) { const l = this.sim.veh.filter(v => v.k === k); const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k, col = l.map(v => /taxi|cab/.test(k) ? [.98, .48, .006] : this.carCol(v.r)), mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat())); if (l.length) V[k] = { l, col, im: mk(name), lo: mk(name + '_lo') } }
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1); tramBuild(this);
     this.ext = {}; for (const k of ['chair', 'pram', 'dog']) { const l = this.sim.walk.filter(w => w.k === k); if (l.length) this.ext[k] = { l, im: this.props[k].map(p => this.mkInst(p.g, this.M[p.m], l.length)) } }
     const all = [...o.people.map(p => ({ st: p, r: p.r })), ...this.sim.walk.map(w => ({ w, r: w.r })), ...this.sim.cross.map(c => ({ c, r: c.r })), ...this.sim.veh.filter(v => v.k === 'rider').map(v => ({ v, r: v.r }))], ad = this.as.people.filter(p => !p.m.child); this.crowd = this.as.people.map(p => ({ p, l: [] }));
