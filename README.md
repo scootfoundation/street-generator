@@ -6,6 +6,9 @@ Draw a street in plan, set cross sections along it in metres, see it in 3D, rend
 No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks.
 `dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target.
 
+## Deploy
+Every push to `main` runs the checks and publishes to GitHub Pages at https://scootfoundation.github.io/street-generator/ (`.github/workflows/pages.yml`). Only `index.html`, `CREDITS.txt`, `js/`, `vendor/` and `assets/` are published, so add any new top-level file or folder the app loads to that workflow.
+
 ## Files
 - `js/model.js` strip types, templates, path, blending of cross sections. No DOM, no renderer.
 - `js/generate.js`, `js/buildings.js` street to scene data (meshes by material, instances by name). No renderer.
@@ -20,3 +23,10 @@ Asset origins and licences: `CREDITS.txt`.
 ## Adding a place
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
+
+## Places and light rail
+- `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
+- `js/lightrail.js` track and stop strips, overhead wires, and how trams run and stop. Works in any place. `js/tram.js` holds the vehicle and stop furniture models.
+- A street with `place: 'auckland'` gets the Auckland street details. Open it from File, "Open the Dominion Road sample", or set `data-sample="dominion"` on `<html>` to start with it. In `dev.html`, add `st=dominion`.
+- The Dominion Road sample looks north through the Valley Road and Walters Road corner. `AKL_LOTS` lists the buildings on each side in order; names, dates and materials of the older ones follow published heritage records, while colours, widths, ornament and shop names are invented. It is a likeness, not a survey. The 20.1 m width is the one-chain road reserve.
+- Add `?sample=dominion` to the app's address to open straight into it.
