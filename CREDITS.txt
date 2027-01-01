@@ -75,3 +75,6 @@ Scanned brick, asphalt and paving surfaces: Poly Haven (CC0), https://polyhaven.
 
 Hybrid car model: car_demo by Open Source Robotics Foundation, Apache License 2.0, re-encoded. https://github.com/osrf/car_demo
 https://www.apache.org/licenses/LICENSE-2.0
+
+Dominion Road sample: street lines, building outlines and trees (js/places/valley-road-map.js) are derived from OpenStreetMap.
+© OpenStreetMap contributors, Open Database Licence 1.0. https://www.openstreetmap.org/copyright

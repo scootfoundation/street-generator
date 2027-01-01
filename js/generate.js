@@ -1,9 +1,9 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
-import { EXT, TYPES, rng } from './model.js';
+import { EXT, TYPES, rng, armOf } from './model.js';
 import { building, backdrop } from './buildings.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
-import { AKL, AKL_SURF, AKL_STRIPS, aklTree, aklPick, aklBuild, aklBackdrop, AKL_LOTS, aklNames } from './places/auckland.js';
+import { AKL, AKL_SURF, AKL_STRIPS, aklTree, aklPick, aklBuild, aklBackdrop, AKL_LOTS, aklNames, aklBed } from './places/auckland.js';
 
 const STRIPS = { ...RAIL_STRIPS, ...AKL_STRIPS }; // objects on strip types that live in their own files
 
@@ -24,6 +24,7 @@ const SHED = ['#e8643c', '#2a7f9e', '#f2f0ea', '#e3b23c', '#3d6b4f'];
 
 export function generate(R) {
   const o = new Out(), { path, L, cross, bl, layout, breaks, st } = R, rnd = rng(st.seed * 31 + 5), W = (s, x, y) => { const p = path.pos(s, x); return [p[0], y, p[1]] };
+  const corner = (c, sd, e) => { if (!sd) return true; const a = armOf(c, sd); return !!a && Math.abs(a.o + e * a.hw - e * c.hw) < .05 }; // does this side's street start at this end of the junction?
   const near = (s, m) => cross.some(c => Math.abs(s - c.s) < c.hw + m), UP = [0, 1, 0], RAD = 1.8, ISL = 6.6, akl = st.place === 'auckland', kcol = akl ? AKL.kerb : undefined;
   const dir = (s, d = 1) => { const f = path.at(s); return [f.tx * d, f.tz * d] };
   const place = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell) };
@@ -66,16 +67,16 @@ export function generate(R) {
     // raised blocks
     const blocks = []; T.forEach((q, i) => { if (!q.h) return; const l = blocks.at(-1); l && l.b === i - 1 ? l.b = i : blocks.push({ a: i, b: i }) });
     for (const B of blocks) {
-      const lk = B.a > 0, rk = B.b < T.length - 1, isl = lk && rk ? ISL : 0, ends = s => { const A = at(s); return [A[B.a].x0, A[B.b].x1] };
+      const lk = B.a > 0, rk = B.b < T.length - 1, sd = !lk ? -1 : !rk ? 1 : 0, j0 = c0 && corner(c0, sd, 1), j1 = c1 && corner(c1, sd, -1), isl = lk && rk ? ISL : 0, ends = s => { const A = at(s); return [A[B.a].x0, A[B.b].x1] };
       const drop = (x, s) => { const [a, b] = ends(s), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), d = Math.min(lk ? x - a : 1e9, rk ? b - x : 1e9); return d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - Math.max(0, d)) ** 2)) };
-      const e0 = c0 ? x => sa + isl + drop(x, sa + isl) : null, e1 = c1 ? x => sb - isl - drop(x, sb - isl) : null;
-      B.s0 = c0 ? sa + isl : sa; B.s1 = c1 ? sb - isl : sb; if (B.s1 - B.s0 < 2) continue;
+      const e0 = j0 ? x => sa + isl + drop(x, sa + isl) : null, e1 = j1 ? x => sb - isl - drop(x, sb - isl) : null;
+      B.s0 = j0 ? sa + isl : sa; B.s1 = j1 ? sb - isl : sb; if (B.s1 - B.s0 < 2) continue;
       // lateral sample positions (as offsets from the kerbs, dense on the corner radius)
       const arcs = []; for (let k = 0; k <= 7; k++) arcs.push(RAD * (1 - Math.cos(k / 7 * Math.PI / 2)));
       for (let i = B.a; i <= B.b; i++) {
         const q = T[i]; if (q.w < .03 && at(sa)[i].w < .03 && at(sb)[i].w < .03) continue;
-        const xs = s => { const A = at(s), r = A[i], [a, b] = ends(s), k = [r.x0, r.x1]; if (c0 || c1) for (const d of arcs) { if (lk) k.push(Math.min(r.x1, Math.max(r.x0, a + d))); else k.push(r.x0); if (rk) k.push(Math.min(r.x1, Math.max(r.x0, b - d))); else k.push(r.x1) } return k.sort((a, b) => a - b) };
-        const rr = new Set(rows); if (c0) for (const d of arcs) rr.add(B.s0 + d); if (c1) for (const d of arcs) rr.add(B.s1 - d);
+        const xs = s => { const A = at(s), r = A[i], [a, b] = ends(s), k = [r.x0, r.x1]; if (j0 || j1) for (const d of arcs) { if (lk) k.push(Math.min(r.x1, Math.max(r.x0, a + d))); else k.push(r.x0); if (rk) k.push(Math.min(r.x1, Math.max(r.x0, b - d))); else k.push(r.x1) } return k.sort((a, b) => a - b) };
+        const rr = new Set(rows); if (j0) for (const d of arcs) rr.add(B.s0 + d); if (j1) for (const d of arcs) rr.add(B.s1 - d);
         grid(SURF[q.t], [...rr].sort((a, b) => a - b), xs, q.t === 'green' ? .13 : .15, null, e0, e1);
       }
       const edge = (k, r) => [...new Set([...rows, B.s0 + (e0 ? RAD : 0), B.s1 - (e1 ? RAD : 0)])].filter(s => s >= B.s0 + (e0 ? RAD : 0) - 1e-6 && s <= B.s1 - (e1 ? RAD : 0) + 1e-6).sort((a, b) => a - b).map(s => [s, ends(s)[k]]);
@@ -135,13 +136,13 @@ export function generate(R) {
       if (q.t === 'buf') loop(3, 0, s => place('post', s, X(s), 0, 1), 7);
       if (q.t === 'stop') loop(26, 9, s => { placeSide('shelter', s, X(s, inner ? .3 : .7), .15, -side); for (let j = 0; j < 4; j++) person(s - 3 + rnd() * 8, X(s, .3 + rnd() * .4), .15, rnd() * 6, j ? 'idle' : 'talk'); if (!near(s + 11, 8)) tree(s + 11, X(s), .15, .8); if (!near(s + 7, 8.5)) placeSide('bench', s + 7, X(s), .15, -side) }, 12);
       if (q.t === 'dine') loop(7.2, 2, (s, k) => { if (((k % 5) + 5) % 5 === 4) { placeSide('planter', s - 1.5, X(s), .15, side); placeSide('planter', s, X(s), .15, side); placeSide('planter', s + 1.5, X(s), .15, side); return } place('dineshed', s, X(s), .15, 1, [Math.min(1.25, r(s).w / 2.6), 1, 1]); for (const z of [-2, 0, 2]) { placeSide('cafe', s + z, X(s), .15, 1, .92); for (const a of [-1, 1]) if (rnd() < st.busy) person(s + z, X(s) + a * .78, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 8);
-      STRIPS[q.t]?.({ o, R, st, path, T, q, i, sa, sb, c0, c1, mid, at, W, near, rnd, loop, grid, line, place, placeSide, person, tree, hexCar: v => hex(CARS[v * 10 | 0]) });
+      STRIPS[q.t]?.({ bed: (a, b, x, h, big) => aklBed({ o, W, grid, rnd }, a, b, x, h, big), o, R, st, path, T, q, i, sa, sb, c0, c1, mid, at, W, near, rnd, loop, grid, line, place, placeSide, person, tree, hexCar: v => hex(CARS[v * 10 | 0]) });
       if (q.t === 'med' && r(mid).w > 1.2) loop(12, 5, s => placeSide('planter', s, X(s), .15, 1), 9);
     });
     for (const side of [-1, 1]) { // street lights, always present
       const E = s => { const A = at(s), B = side < 0 ? blocks[0] : blocks.at(-1); if (!B || (side < 0 ? B.a !== 0 : B.b !== A.length - 1)) return null; return side < 0 ? A[B.b].x1 - .55 : A[B.a].x0 + .55 };
-      loop(34, side < 0 ? akl ? 14 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
-      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); if (akl) aklNames(o, R, s, x, side); const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
+      loop(34, side < 0 ? akl ? 31 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
+      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c && !c.minor) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); if (akl) aklNames(o, R, s, x, side); const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
       if (!T.some(q => q.t === 'peak' || q.t === 'plat' || q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) tree(s, x, .14, .8) }, 8);
     }
   }
@@ -150,7 +151,7 @@ export function generate(R) {
   const FAR = 95;
   for (const c of cross) {
     const before = layout(c.s - c.hw - .05), after = layout(c.s + c.hw + .05), kl = l => { let a = -bl, b = bl, i = 0; while (i < l.length && l[i].h) a = l[i++].x1; i = l.length - 1; while (i >= 0 && l[i].h) b = l[i--].x0; return [a, b] };
-    for (const [l, d] of [[before, -1], [after, 1]]) {
+    if (!c.minor) for (const [l, d] of [[before, -1], [after, 1]]) {
       const [a, b] = kl(l), s0 = c.s + d * (c.hw + 1.9), s1 = s0 + d * 3.2;
       if (akl) for (const e of [s0, s1]) grid('white', [e - .1, e + .1], () => [a + .2, b - .2], .007); else for (let x = a + .5; x < b - .3; x += 1.05) { const s = [Math.min(s0, s1), Math.max(s0, s1)]; grid('white', s, () => [x, x + .48], .007) }
       for (const q of l) if (/lane|bus/.test(q.t) && q.d === -d) grid('white', [Math.min(s1 + d * 1.1, s1 + d * 1.5), Math.max(s1 + d * 1.1, s1 + d * 1.5)], () => [q.x0 + .1, q.x1 - .1], .007);
@@ -162,19 +163,29 @@ export function generate(R) {
       const used = []; for (let i = 0; i < 2 + st.busy * 3; i++) { let s, x, t = 0; do [s, x] = G(.95 + rnd() * 8.5, .6 + rnd() * room); while (used.some(q => Math.hypot(q[0] - s, q[1] - x) < 2.1) && t++ < 14); if (t > 14) continue; used.push([s, x]); const n = rnd() < .45 ? 2 : 1, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j * 3.1416; person(s + Math.cos(a) * .45 * (n - 1), x + Math.sin(a) * .45 * (n - 1), .15, n > 1 ? Math.atan2(-Math.sin(a), -Math.cos(a)) : rnd() * 6.3, n > 1 ? 'talk' : 'idle') } }
       if (akl) continue; const it = rnd(), [s, x] = G(6.6, 3.4); if (it < .34) placeSide('kiosk', s, x, .15, sd); else if (it < .67) placeSide('mailbox', s, x, .15, -sd); else placeSide('cabinet', s, x, .15, -sd); const [s2, x2] = G(7.6, 3.9); placeSide('hydrant', s2, x2, .15, -sd);
     }
+    // footway where the junction is longer than the street on this side, or there is no street on this side
     for (const side of [-1, 1]) {
+      const A = armOf(c, side), q0 = Math.abs(kl(before)[side < 0 ? 0 : 1]), q1 = Math.abs(kl(after)[side < 0 ? 0 : 1]), a = c.s - c.hw, b = c.s + c.hw, K = s => q0 + (q1 - q0) * Math.min(1, Math.max(0, (s - a) / (b - a)));
+      for (const [s0, s1, hi, lo] of A ? [[a, c.s + A.o - A.hw, 1, 0], [c.s + A.o + A.hw, b, 0, 1]] : [[a, b, 0, 0]]) { if (s1 - s0 < .05) continue;
+        const R0 = Math.min(RAD, s1 - s0), drop = (x, s) => { const u = Math.abs(x) - K(s); return u >= R0 ? 0 : R0 - Math.sqrt(Math.max(0, R0 * R0 - (R0 - Math.max(0, u)) ** 2)) }, us = [...Array(9).keys()].map(i => R0 * (1 - Math.cos(i / 8 * Math.PI / 2)));
+        const rows = []; for (let i = 0; i <= 12; i++) rows.push(s0 + (s1 - s0) * i / 12); grid('flags', rows, s => { const v = [...us.map(u => K(s) + u), bl]; return side < 0 ? v.map(x => -x).reverse() : v }, .15, null, lo ? x => s0 + drop(x, s0) : null, hi ? x => s1 - drop(x, s1) : null);
+        const e0 = s0 + (lo ? R0 : 0), e1 = s1 - (hi ? R0 : 0), mid = []; for (let i = 0; i <= 6; i++) { const s = e0 + (e1 - e0) * i / 6; mid.push([s, side * K(s)]) } const arc = (s, d) => [...us.map(u => [s + d * (R0 - Math.sqrt(Math.max(0, R0 * R0 - (R0 - u) ** 2))), side * (K(s) + u)]), [s, side * bl]];
+        const line = [...(lo ? arc(s0, 1).reverse() : []), ...mid, ...(hi ? arc(s1, -1) : [])]; kerb(side < 0 ? line.reverse() : line, .15) }
+    }
+    for (const side of [-1, 1]) {
+      const A = armOf(c, side); if (!A) continue; const hw = c.hw, P = (s, x, y) => W(c.s + A.o + s * A.m + A.k * Math.max(0, Math.abs(x) - bl), x, y), C = { hw: A.hw / A.m, fw: 4.2 }, sk = Math.atan(A.k) * side;
       const k = Math[side < 0 ? 'max' : 'min'](kl(before)[side < 0 ? 0 : 1], kl(after)[side < 0 ? 0 : 1]), x0 = side * (bl - .5), x1 = side * (bl + FAR), lo = Math.min(x0, x1), hi = Math.max(x0, x1);
       const lat = []; for (let i = 0; i <= 12; i++) lat.push(lo + (hi - lo) * i / 12);
       const flat = (mat, s0, s1, xs, y, col) => { for (let i = 0; i < xs.length - 1; i++) o.quad(mat, P(s0, xs[i], y), P(s0, xs[i + 1], y), P(s1, xs[i + 1], y), P(s1, xs[i], y), UP, [xs[i], s0, xs[i + 1], s0, xs[i + 1], s1, xs[i], s1], col) };
-      const soft = !akl && [before, after].some(A => A.some(q => q.t === 'plaza' && (q.x0 > 0) === (side > 0))); flat(soft ? 'plaza' : 'asphalt', -c.hw, c.hw, lat, -.012, soft ? GREY : undefined);
-      if (soft) { const a = Math.min(k, side * bl), z = Math.max(k, side * bl), xs = []; for (let i = 0; i <= 4; i++) xs.push(a + (z - a) * i / 4); flat('plaza', -c.hw, c.hw, xs, -.004, GREY) }
-      if (soft) for (let u = 7; u < FAR - 4; u += 6.5) { const e = (u / 6.5 | 0) % 2 ? 1 : -1, q = P(e * (c.hw - 1.3), side * (bl + u), 0), t = P(-e * (c.hw - 1.6), side * (bl + u), 0); for (const d of [-.9, .9]) { const z = P(e * (c.hw - 1.3), side * (bl + u + d), 0); o.at('planter', z[0], 0, z[2], f.tx, f.tz) } o.at('cafe', t[0], 0, t[2], f.tx, f.tz); if (rnd() < .5) o.at('brolly', t[0], 0, t[2], f.tx, f.tz, 1, hex(SHED[rnd() * 5 | 0])) }
-      for (const e of [-1, 1]) { const a = e * c.hw, b = e * (c.hw + c.fw); flat('flags', Math.min(a, b), Math.max(a, b), lat, .15); const ln = e > 0 ? lat.map(x => [c.s + a, x]).reverse() : lat.map(x => [c.s + a, x]); kerb(ln, .15) }
+      const soft = !akl && [before, after].some(A => A.some(q => q.t === 'plaza' && (q.x0 > 0) === (side > 0))); flat(soft ? 'plaza' : 'asphalt', -C.hw - .3, C.hw + .3, lat, -.012, soft ? GREY : undefined);
+      if (soft) { const a = Math.min(k, side * bl), z = Math.max(k, side * bl), xs = []; for (let i = 0; i <= 4; i++) xs.push(a + (z - a) * i / 4); flat('plaza', -C.hw, C.hw, xs, -.004, GREY) }
+      if (soft) for (let u = 7; u < FAR - 4; u += 6.5) { const e = (u / 6.5 | 0) % 2 ? 1 : -1, q = P(e * (C.hw - 1.3), side * (bl + u), 0), t = P(-e * (C.hw - 1.6), side * (bl + u), 0); for (const d of [-.9, .9]) { const z = P(e * (C.hw - 1.3), side * (bl + u + d), 0); o.at('planter', z[0], 0, z[2], f.tx, f.tz) } o.at('cafe', t[0], 0, t[2], f.tx, f.tz); if (rnd() < .5) o.at('brolly', t[0], 0, t[2], f.tx, f.tz, 1, hex(SHED[rnd() * 5 | 0])) }
+      for (const e of [-1, 1]) { const a = e * C.hw, b = e * (C.hw + C.fw); flat('flags', Math.min(a, b), Math.max(a, b), lat, .15); const ln = e > 0 ? lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]).reverse() : lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]); kerb(ln, .15) }
       // crossing over the side street, in line with the footway
-      const cx = k + side * 1.9; if (akl) for (const e of [cx, cx + side * 3.2]) flat('white', -c.hw + .2, c.hw - .2, [e - .1, e + .1], .007); else for (let s = -c.hw + .45; s < c.hw - .4; s += 1.05) flat('white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
-      for (const e of [-1, 1]) flat(akl ? AKL.tactile : 'tactile', e > 0 ? c.hw + .2 : -c.hw - .85, e > 0 ? c.hw + .85 : -c.hw - .2, [Math.min(cx, cx + side * 3.2) + .1, Math.max(cx, cx + side * 3.2) - .1], .158);
-      const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8 && !soft) { const p = P(e * (c.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .5 ? 'hybrid' : rnd() < .4 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz, f.tx, 1, hex(CARS[rnd() * 10 | 0])) }
-      for (let u = 9; u < FAR; u += 9) for (const e of [-1, 1]) { const p = P(e * (c.hw + .9), side * (bl + u), .15), a = rnd() * 6; o.at(rnd() < .5 ? 'locustA' : 'oakA', p[0], .15, p[2], Math.sin(a), Math.cos(a), .5 + rnd() * .2, [.9, 1, .9]) }
+      const cx = k + side * 1.9; if (c.minor) { for (let s = -C.hw + .3; s < -.3; s += .9) flat('white', side < 0 ? s : -s - .5, side < 0 ? s + .5 : -s, [k + side * .5 - .15, k + side * .5 + .15], .007) } else if (akl) for (const e of [cx, cx + side * 3.2]) flat('white', -C.hw + .2, C.hw - .2, [e - .1, e + .1], .007); else for (let s = -C.hw + .45; s < C.hw - .4; s += 1.05) flat('white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
+      for (const e of [-1, 1]) flat(akl ? AKL.tactile : 'tactile', e > 0 ? C.hw + .2 : -C.hw - .85, e > 0 ? C.hw + .85 : -C.hw - .2, [Math.min(cx, cx + side * 3.2) + .1, Math.max(cx, cx + side * 3.2) - .1], .158);
+      const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8 && !soft) { const p = P(e * (C.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .5 ? 'hybrid' : rnd() < .4 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz + f.tx * A.k * side, f.tx + f.tz * A.k * side, 1, hex(CARS[rnd() * 10 | 0])) }
+      for (let u = 9; u < FAR; u += 9) for (const e of [-1, 1]) { const p = P(e * (C.hw + .9), side * (bl + u), .15), a = rnd() * 6; o.at(rnd() < .5 ? 'locustA' : 'oakA', p[0], .15, p[2], Math.sin(a), Math.cos(a), .5 + rnd() * .2, [.9, 1, .9]) }
     }
   }
 
@@ -182,20 +193,21 @@ export function generate(R) {
   const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => a.q.akl ? aklBuild(o, a) : building(o, a);
   const B = st.build, DEP = 22;
   for (const side of [-1, 1]) {
-    const cfg = B[side < 0 ? 'L' : 'R'], edges = [S0, ...cross.flatMap(c => [c.s - c.hw - c.fw, c.s + c.hw + c.fw]), S1];
+    const cfg = B[side < 0 ? 'L' : 'R'], sides = cross.filter(c => armOf(c, side)), edges = [S0, ...sides.flatMap(c => { const A = armOf(c, side); return [c.s + A.o - A.hw - A.fw, c.s + A.o + A.hw + A.fw] }), S1];
     for (let e = 0; e < edges.length; e += 2) {
       const a = edges[e], b = edges[e + 1]; if (b - a < 7) continue; const br = rng(st.seed * 97 + e * 13 + (side > 0 ? 7 : 0));
-      const ca = e > 0, cb = e < edges.length - 2; let s = a, E = b; const lots = [], tail = [];
-      // a known corner: its own buildings first, outwards from the junction, then the usual mix
-      const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost), fix = J && AKL_LOTS[st.lots][side < 0 ? 'L' : 'R']; if (J && Math.abs(b - J.s + J.hw + J.fw) < .01) for (const q of fix.s) { if (E - q.w - a < 7) break; E -= q.w; tail.unshift({ ...q, s: E, e: E + q.w }) } if (J && Math.abs(a - J.s - J.hw - J.fw) < .01) for (const q of fix.n) { if (b - s - q.w < 7) break; lots.push({ ...q, s, e: s + q.w }); s += q.w }
+      const ca = e > 0, cb = e < edges.length - 2, Aa = ca && armOf(sides[e / 2 - 1], side), Ab = cb && armOf(sides[e / 2], side), skew = s => { const fa = Aa ? Aa.k : 0, fb = Ab ? Ab.k : 0; return Aa && Ab ? fa + (fb - fa) * (s - a) / (b - a) : Aa ? fa * Math.max(0, 1 - (s - a) / 70) : Ab ? fb * Math.max(0, 1 - (b - s) / 70) : 0 }; let s = a, E = b; const lots = [], tail = [];
+      // a known stretch: its own buildings where they stand, open ground between them, and the usual mix beyond
+      const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost && !c.minor); if (J) { const A = armOf(J, side), all = AKL_LOTS[st.lots][side < 0 ? 'L' : 'R'], o0 = J.s + J.arms[1].o, fix = all.map(q => ({ ...q, s: q.a + o0, e: q.b + o0 })).filter(q => q.s > a - 4 && q.e < b + 4), gap = (p, q) => { if (q - p > .1) lots.push({ akl: 1, k: 'shops', style: 'yard', w: q - p, s: p, e: q }) };
+        if (fix.length) { const lo = all[0].a + o0, hi = all.at(-1).b + o0, f0 = fix[0], f1 = fix.at(-1); if (f0.s - a < 2.5) f0.s = a; if (b - f1.e < 2.5) f1.e = b; fix.forEach((q, i) => { if (i && q.s - fix[i - 1].e < 1.6) q.s = fix[i - 1].e }); let t = a; if (f0.s - a > 2.5 && a < lo - 30) { E = f0.s; while (E - t > 5) { const q = pickB(cfg, br, false); let w = E - t - q.w < 6 ? Math.min(34, E - t) : q.w; lots.push({ ...q, s: t, e: t + w }); t += w } } fix.forEach((q, i) => { gap(t, q.s); lots.push({ ...q, w: q.e - q.s }); t = q.e }); s = t; E = b; if (b <= hi + 30) { gap(s, b); s = b } } }
       while (E - s > 5) { const q = pickB(cfg, br, s === a && ca); let w = q.w; if (E - s - w < 6) w = E - s; w = Math.min(w, 34); lots.push({ ...q, s, e: s + w }); s += w }
       lots.push(...tail); lots.forEach((q, i) => {
         const left = side < 0, sO = left ? q.s : q.e, sE = left ? q.e : q.s, p = path.pos(sO, side * bl), r = path.pos(sE, side * bl), w = Math.hypot(r[0] - p[0], r[1] - p[1]), U = [(r[0] - p[0]) / w, (r[1] - p[1]) / w], N = [-U[1], U[0]];
         const first = i === 0 && ca, last = i === lots.length - 1 && cb;
-        buildB(o, { O: p, U, N, w, d: DEP, q, rnd: rng(br() * 1e6 | 0), openL: left ? first : last, openR: left ? last : first, far: q.s < -60 || q.s > L + 60 });
+        buildB(o, { O: p, U, N, w, d: DEP, q, k: skew(first ? q.s : last ? q.e : (q.s + q.e) / 2) * (left ? 1 : -1), rnd: rng(br() * 1e6 | 0), openL: left ? first : last, openR: left ? last : first, far: q.s < -60 || q.s > L + 60 });
       });
       // rows of houses along the side streets
-      for (const [on, cs, sg] of [[ca, a, 1], [cb, b, -1]]) if (on) { let u = DEP + 1; while (u < FAR - 8) { const q = pickB({ mix: /^akl/.test(cfg.mix) ? 'aklvilla' : cfg.mix === 'tower' || cfg.mix === 'avenue' ? 'walkup' : cfg.mix, min: 3, max: Math.min(7, cfg.max) }, br), w = q.w, x = side * (bl + u), x2 = side * (bl + u + w), flip = (sg > 0) === (side > 0), p = path.pos(cs, flip ? x2 : x), r = path.pos(cs, flip ? x : x2), U = [(r[0] - p[0]) / w, (r[1] - p[1]) / w], N = [-U[1], U[0]]; buildB(o, { O: p, U, N, w, d: 15, q: { ...q, shop: false }, rnd: rng(br() * 1e6 | 0), far: true }); u += w } }
+      if (!st.lots) for (const [on, c0, sg, A] of [[ca, a, 1, Aa], [cb, b, -1, Ab]]) if (on) { const cs = x => c0 + A.k * (Math.abs(x) - bl); let u = DEP + 1; while (u < FAR - 8) { const q = pickB({ mix: /^akl/.test(cfg.mix) ? 'aklvilla' : cfg.mix === 'tower' || cfg.mix === 'avenue' ? 'walkup' : cfg.mix, min: 3, max: Math.min(7, cfg.max) }, br), w = q.w, x = side * (bl + u), x2 = side * (bl + u + w), flip = (sg > 0) === (side > 0), p = path.pos(cs(flip ? x2 : x), flip ? x2 : x), r = path.pos(cs(flip ? x : x2), flip ? x : x2), U = [(r[0] - p[0]) / w / A.m, (r[1] - p[1]) / w / A.m], N = [-U[1], U[0]]; buildB(o, { O: p, U, N, w, d: 15, q: { ...q, shop: false }, rnd: rng(br() * 1e6 | 0), far: true }); u += w } }
     }
   }
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture

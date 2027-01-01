@@ -2,32 +2,46 @@
 // Patterns only, not surveyed buildings, and no real shop names. The corner at Valley Road lists its buildings in the
 // order, and with the dates and materials, given in published heritage records; colours and details are invented. No renderer in here.
 import { rod } from '../lightrail.js';
+import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
 const H = a => a.map(hex), pick = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
-export const AKL_TYPES = { peak: { name: 'Peak bus lane, parking', w: 3, min: 3, h: 0, c: '#6f8276', dir: 1 } };
+export const AKL_TYPES = { peak: { name: 'Peak bus lane, parking', w: 3, min: 3, h: 0, c: '#6f8276', dir: 1 }, garden: { name: 'Planting and outdoor seating', w: 2, min: 1.4, h: .15, c: '#8fa86a' } };
 export const AKL_PRESETS = {
   'Dominion Road shops today': 'foot3.85 peak3> lane3.2> lane3.2< peak3< foot3.85',
-  'Light rail street': 'foot3.1 bike1.5> furn2.05 track3.4> track3.4< furn2.05 bike1.5< foot3.1',
+  'Light rail street': 'foot3.1 bike1.5> garden2.05 track3.4> track3.4< garden2.05 bike1.5< foot3.1',
   'Light rail stop': 'foot3.05 bike1.5> med.6 track3.4> plat3 track3.4< med.6 bike1.5< foot3.05',
   'Light rail, one traffic lane each way': 'foot3.45 lane3.2> track3.4> track3.4< lane3.2< foot3.45',
 };
 export const AKL_PATTERNS = { aklshops: 'Auckland shops', aklvilla: 'Auckland villas' };
-export const AKL_SURF = { peak: 'asphalt' };
+export const AKL_SURF = { peak: 'asphalt', garden: 'pavers' };
 /** what is different about the street itself here */
 export const AKL = {  signal: 'signalnz', kerb: [.3, .31, .32], centre: 'white', ground: '#66774e', exposure: .72, absent: ['hydrant', 'mailbox'], balcony: { back: 34, out: 5.9, y: 9, to: 14, x: 1.8, ty: 1.9 }, tactile: 'tactileY' };
 
+/** Dominion Road either side of Valley Road (east) and Walters Road (west), looking north. Lines, angles and the spacing of side streets follow OpenStreetMap. */
 export function dominion(preset, id) {
-  const sec = (s, n) => ({ id: id(), u: s / 300, strips: preset(n) });
+  const P = [[-50.5, 197], [-18, 70], [0, 0], [15, -63], [59, -227]], d = [0]; for (let i = 1; i < P.length; i++) d.push(d[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = d.at(-1), J = d[2];
+  const sec = (s, n) => ({ id: id(), u: (J + s) / L, strips: preset(n) }), st = (s, cw, x) => ({ id: id(), u: (J + s) / L, cw, minor: 1, ...x });
   return {
-    v: 1, place: 'auckland', name: 'Dominion Road', drive: 'left', seed: 11, pts: [{ x: -150, z: 0 }, { x: 0, z: 0 }, { x: 150, z: 0 }],
-    lots: 'valley', cross: [{ id: id(), u: 84 / 300, cw: 9 }], active: 'before',
-    ver: { before: [sec(60, 'Dominion Road shops today')], after: [sec(18, 'Light rail street'), sec(66, 'Light rail stop'), sec(140, 'Light rail stop'), sec(190, 'Light rail street')] },
+    v: 1, place: 'auckland', name: 'Dominion Road', drive: 'left', seed: 11, pts: P.map(([x, z]) => ({ x, z })), lots: 'valley',
+    cross: [st(-243, 7.5, { name: 'Ewington Avenue', L: null, R: { k: 0 } }), st(-145, 7.5, { name: 'Bellwood Avenue', L: { k: .02 }, R: null }), st(0, 12.4, { name: 'Valley Road', minor: 0, L: { o: 2.6, k: .46, cw: 12 }, R: { k: -.02 } }),
+      st(162, 7.5, { name: 'Onslow Road', L: { k: .71 }, R: { k: 0 } }), st(251, 7.5, { name: 'Bellevue Road', L: null, R: { k: 0 } }), st(319, 7.5, { name: 'Lisnoe Avenue', L: null, R: { k: 0 } })], active: 'before',
+    ver: { before: [sec(-60, 'Dominion Road shops today')], after: [sec(-75, 'Light rail street'), sec(-20, 'Light rail stop'), sec(56, 'Light rail stop'), sec(106, 'Light rail street')] },
     build: { L: { mix: 'aklshops', min: 2, max: 3 }, R: { mix: 'aklshops', min: 2, max: 3 } }, sun: .3, busy: .5,
   };
 }
 
 /* ---- strips ---- */
+/** a low bed of grasses and flowers inside a dark stone edge, from a to b along the street and h either side of x */
+export function aklBed({ o, W, grid, rnd }, a, b, x, h, big = 1) {
+  grid('soil', [a, b], () => [x - h, x + h], .2); const C = [.16, .17, .17]; for (const [p, q] of [[W(a, x - h, .22), W(b, x - h, .22)], [W(a, x + h, .22), W(b, x + h, .22)], [W(a, x - h, .22), W(a, x + h, .22)], [W(b, x - h, .22), W(b, x + h, .22)]]) rod(o, p, q, .07, C);
+  const n = Math.max(1, Math.round(h * 2 / .45)); for (let s = a + .3; s < b - .2; s += .42) for (let j = 0; j < n; j++) { const p = W(s + (rnd() - .5) * .25, x + ((j + .5) / n * 2 - 1) * (h - .12) + (rnd() - .5) * .12, .2), k = rnd(), t = (.75 + rnd() * .5) * big, d = rnd() * 6.3, m = k < .55 ? 'tussock' : k < .7 ? 'salvia' : 'bushB'; o.at(m, p[0], p[1], p[2], Math.sin(d), Math.cos(d), m === 'bushB' ? [t * .75, t * .55, t * .75] : t, [.8 + rnd() * .35, .85 + rnd() * .25, .7 + rnd() * .3]) }
+}
 export const AKL_STRIPS = {
+  garden(c) { // beds and a tree, then a paved bay with tables under umbrellas
+    const { at, i, sa, sb, W, near, rnd, st, placeSide, person, tree, bed } = c, RED = H(['#c8584f', '#b9473f', '#d9c9a8']); for (let g = Math.ceil(sa / 12) * 12; g < sb - 6; g += 12) {
+      if (near(g - 1, 7) || near(g + 9, 7) || g < sa + 1 || g + 10 > sb) continue; const q = at(g + 4)[i], x = (q.x0 + q.x1) / 2, h = q.w / 2 - .22; if (h < .5) continue; bed(g, g + 6, x, h); tree(g + 3, x, .16, .95);
+      for (const s of [g + 7.6, g + 9.8]) { placeSide('cafe', s, x, .15, 1, .95); for (const a of [-1, 1]) if (rnd() < st.busy + .25) person(s, x + a * .72, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } placeSide('brolly', g + 7.6, x, .15, 1, .9, pick(rnd, RED)) }
+  },
   peak(c) {
     const { o, q, at, i, T, sa, sb, c0, c1, W, loop, place, rnd, grid, path, hexCar, placeSide } = c, e = s => at(s)[i], X = s => (e(s).x0 + e(s).x1) / 2, left = X((sa + sb) / 2) < 0;
     loop(6.1, 2, s => { if (rnd() < .72) place(rnd() < .5 ? 'sedan' : rnd() < .85 ? 'suv' : 'van', s, X(s) + (left ? -.35 : .35), 0, q.d, 1, hexCar(rnd())) }, 17);
@@ -42,14 +56,17 @@ export const AKL_STRIPS = {
 export const aklTree = (o, rnd, p, y, big) => { if (rnd() > .34) return false; const a = rnd() * 6.3, s = (.85 + rnd() * .3) * big; o.at('nikau', p[0], y, p[2], Math.sin(a), Math.cos(a), s, [1, 1, 1]); return true };
 
 /* ---- buildings ---- */
-// Either side of Valley Road (east, right) and Walters Road (west, left), looking north. Each list runs outwards from the corner.
-// plq = name or date on the parapet, sig = shop signs, sp = corner cut off at an angle
-const V = (w, n, fl, style, x) => ({ akl: 1, k: 'shops', w, n, fl, style, ...x });
+// The shops either side of Valley Road and Walters Road, from building outlines in OpenStreetMap: start and end in metres north (+) or south (-)
+// of the junction. Names, dates and materials of the older ones follow heritage records. Heights, colours and ornament are assumed.
+// plq = name or date on the parapet, sig = shop signs, sp = corner cut off at an angle. Spaces between are driveways and car parks.
+const V = (a, b, fl, style, x) => ({ akl: 1, k: 'shops', a, b, n: Math.max(1, Math.round((b - a) / 5.3)), fl, style, ...x });
 export const AKL_LOTS = { valley: {
-  L: { s: [V(17, 3, 2, 'brick', { c: '#8d4533', t: '#e9dfc8', vf: '#7a211c', fr: 1, ped: 'arch', sp: 2.6, rich: 1, plq: 9, yr: 14, sig: [4, 1, 0] }), V(14.4, 3, 2, 'deco', { c: '#e4d3ae', t: '#8a5a3c', vf: '#eeeae0', plq: 11, sig: [7, 13, 2] }), V(11, 2, 2, 'mission', { c: '#f2ebdc', t: '#f7f3ea', vf: '#2f5a50', plq: 7, sig: [10, 11] }), V(5.4, 1, 1, 'plaster', { c: '#b9c6cc', sig: [3] }), V(15.6, 3, 2, 'plaster', { c: '#d7a98c', ped: 'tri', sig: [6, 12, 0] }), V(10.4, 2, 2, 'brick', { c: '#7e4636', sig: [9, 5] })],
-       n: [V(16.5, 3, 2, 'plaster', { c: '#efe9da', t: '#35584b', vf: '#1f3b35', fr: 1, ped: 'tri', sp: 2.4, plq: 13, sig: [8, 1, 15] }), V(33, 6, 2, 'plaster', { cols: ['#e3d6b8', '#a9473a', '#c9d3cb', '#dcb25a', '#e9dfe0', '#5f7f86'], t: '#efe8d8', ped: 'arch', plq: 12, sig: [0, 13, 11, 4, 7, 14] }), V(10.8, 2, 2, 'brick', { c: '#9c4f3b', sig: [5, 2] }), V(5.6, 1, 1, 'deco', { c: '#e5c9a8', sig: [9] })] },
-  R: { s: [V(6.2, 1, 2, 'timber', { c: '#dfe5e3', t: '#f4f2ea', vf: '#33475a', sig: [14] }), V(6.6, 1, 2, 'timber', { c: '#e2c98f', t: '#f4f2ea', vf: '#5b1f1c', sig: [1] }), V(5.2, 1, 1, 'plaster', { c: '#5c6367', sig: [12] }), V(10.6, 2, 2, 'plaster', { c: '#c9d3cb', t: '#f1eee6', ped: 'arch', plq: 6, sig: [0, 9] }), V(10, 2, 2, 'deco', { c: '#e9dfe0', sig: [11, 6] }), V(16.2, 3, 2, 'plaster', { c: '#e8d6a6', t: '#7b2d26', vf: '#7b2d26', ped: 'tri', plq: 10, sig: [4, 13, 3] }), V(22, 0, 1, 'deco', { c: '#d9a93a', t: '#a8231d', vf: '#a8231d', sig: [10, 6, 10, 6] })],
-       n: [V(15, 3, 2, 'plaster', { c: '#ead9b4', t: '#fbf8f0', vf: '#22384a', fr: 1, ped: 'arch', sp: 3, rich: 1, plq: 8, yr: 15, sig: [5, 11, 0] }), V(21.6, 4, 2, 'plaster', { c: '#b8c7c4', t: '#f1eee6', vf: '#eeeae0', ped: 'tri', yr: 5, sig: [7, 1, 2, 13] }), V(5.4, 1, 1, 'plaster', { c: '#a9473a', sig: [3] }), V(15, 0, 0, 'yard', {}), V(10.5, 2, 2, 'brick', { c: '#a65a42', sig: [12, 9] }), V(17, 3, 3, 'flats', { c: '#e6e0d2', sig: [5, 14, 6] })] },
+  L: [V(-261, -252, 2, 'plaster', {}), V(-234, -203, 1, 'deco', { c: '#c9cdca' }), V(-200, -173.5, 2, 'infill', { c: '#d6d2c6' }), V(-173.5, -155.5, 2, 'brick', {}),
+    V(-135.5, -127.8, 1, 'plaster', { c: '#e6d9bd' }), V(-127.8, -118.3, 2, 'deco', { c: '#b9c6cc', sig: [13, 9] }), V(-118.3, -113.8, 1, 'plaster', { c: '#a9473a', sig: [2] }), V(-113.8, -102, 2, 'mission', { c: '#f2ebdc', t: '#f7f3ea', vf: '#2f5a50', plq: 7, sig: [8, 1] }), V(-102, -87.5, 2, 'plaster', { c: '#d7a98c', ped: 'tri', sig: [14, 2, 7] }), V(-87.5, -57.2, 2, 'plaster', { cols: ['#e3d6b8', '#c9d3cb', '#dcb25a', '#e9dfe0', '#5f7f86', '#d7a98c'], t: '#efe8d8', ped: 'tri', sig: [1, 7, 14, 0, 9, 11] }), V(-57.2, -41, 2, 'deco', { c: '#e4d3ae', t: '#8a5a3c', vf: '#eeeae0', plq: 11, sig: [7, 5, 12] }), V(-39.7, -24.6, 2, 'plaster', { c: '#dfe0d8', t: '#7c8a86', ped: 'arch', sig: [15, 6, 9] }), V(-24.6, -8.7, 2, 'brick', { c: '#8d4533', t: '#e9dfc8', vf: '#7a211c', fr: 1, ped: 'arch', sp: 2.6, rich: 1, plq: 9, yr: 14, sig: [4, 1, 0] }),
+    V(13.9, 35.5, 2, 'plaster', { c: '#efe9da', t: '#35584b', vf: '#1f3b35', fr: 1, ped: 'tri', sp: 2.4, plq: 13, sig: [5, 9, 13, 15] }), V(35.5, 50.5, 1, 'infill', { c: '#d8d3c6', sig: [3, 8, 5] }), V(53.6, 66.4, 2, 'plaster', { c: '#d9a98e', t: '#efe8d8', ped: 'arch', plq: 12, sig: [4, 11] }), V(66.4, 85.7, 1, 'infill', { c: '#b6b2a8', sig: [3, 5, 2] }), V(96.5, 108.8, 2, 'infill', { c: '#dedbd2', sig: [5, 9] }), V(108.8, 130.3, 2, 'infill', { c: '#c4c9c9', sig: [14, 6, 10] }), V(136, 147, 1, 'plaster', {}), V(194, 211, 2, 'flats', { c: '#d8d3c6' })],
+  R: [V(-235.7, -202.2, 1, 'deco', { c: '#d8cfbd' }), V(-152.7, -147.7, 1, 'plaster', { c: '#5c6367' }), V(-147.7, -129.1, 2, 'plaster', { c: '#efe6d2', t: '#6f3b2c', ped: 'arch', sig: [7, 0, 5] }), V(-129.1, -111.4, 1, 'deco', { c: '#d9a93a', t: '#a8231d', vf: '#a8231d', sig: [10] }),
+    V(-80.7, -64.7, 1, 'infill', { c: '#c9c5b8', sig: [2, 15, 5] }), V(-64.7, -42.3, 2, 'plaster', { c: '#e8d6a6', t: '#7b2d26', vf: '#7b2d26', ped: 'tri', plq: 10, sig: [0, 4, 13, 7] }), V(-42.3, -33.4, 2, 'plaster', { c: '#c9d3cb', t: '#f1eee6', ped: 'arch', plq: 6, sig: [1, 12] }), V(-33.4, -24, 2, 'brick', { c: '#9c4f3b', ped: 'tri', sig: [15, 9] }), V(-24, -10.1, 1, 'timber', { c: '#dfe5e3', t: '#f4f2ea', vf: '#33475a', sig: [5, 2, 14] }),
+    V(10.3, 34.6, 2, 'plaster', { c: '#ead9b4', t: '#fbf8f0', vf: '#22384a', fr: 1, ped: 'arch', sp: 3, rich: 1, plq: 8, yr: 15, sig: [14, 1, 5, 11, 0] }), V(35.9, 45.4, 1, 'timber', { c: '#e2c98f', t: '#f4f2ea', vf: '#5b1f1c', sig: [6, 2] }), V(51.3, 62.8, 2, 'plaster', { c: '#b8c7c4', t: '#f1eee6', vf: '#eeeae0', ped: 'tri', yr: 5, sig: [15, 9] }), V(65.9, 100.6, 1, 'infill', { c: '#a9a79e', sig: [10, 6, 2, 5] }), V(104.8, 118.1, 1, 'deco', { c: '#c8cfd6', sig: [15, 5] }), V(174, 196, 2, 'flats', { c: '#d8d3c6' })],
 } };
 /** things only this corner has: street names on the signal poles */
 export function aklNames(o, R, s, x, side) { if (R.st.lots !== 'valley') return; const c = R.cross.find(c => Math.abs(c.s - s) < c.hw + 3), p = R.path.pos(s, x), f = R.path.at(s), u = s < c.s ? 1 : -1, put = (ax, az, nx, nz, y, k) => { for (const g of [1, -1]) o.put('blade', [ax * 1.5 * g, 0, az * 1.5 * g, 0, 0, .27, 0, 0, nx * g, 0, nz * g, 0, p[0] + ax * .85 * (g > 0 ? 1 : 1) + nx * .02 * g, y, p[1] + az * .85 + nz * .02 * g, 1], [1, 1, 1], k) }, d = side; put(-f.tz * d, f.tx * d, f.tx, f.tz, 4.1, side < 0 ? 2 : 1); put(f.tx * -u, f.tz * -u, -f.tz, f.tx, 3.78, 0) }
@@ -67,9 +84,10 @@ export function aklPick(cfg, r, corner) {
   return { akl: 1, k: 'shops', w: 15 + r() * 4, n: 3, fl: Math.min(cfg.max, 4), style: 'flats' };
 }
 
-function kit(o, O, U, N, w, d) {
-  const face = (ox, oz, ux, uz, nx, nz) => ({ ox, oz, ux, uz, nx, nz }), at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b], pr = at(w, 0), pl = at(0, d), pb = at(w, d);
-  const F = face(O[0], O[1], U[0], U[1], N[0], N[1]), R = face(pr[0], pr[1], -N[0], -N[1], U[0], U[1]), L = face(pl[0], pl[1], N[0], N[1], -U[0], -U[1]), B = face(pb[0], pb[1], -U[0], -U[1], -N[0], -N[1]);
+function kit(o, O, U, N, w, d, k = 0) { // k = how far the side walls lean along the street per metre of depth, where a side street is not square
+  const D = [-N[0] + U[0] * k, -N[1] + U[1] * k], m = Math.hypot(1, k);
+  const face = (ox, oz, ux, uz, nx, nz) => ({ ox, oz, ux, uz, nx, nz }), at = (a, b) => [O[0] + U[0] * a + D[0] * b, O[1] + U[1] * a + D[1] * b], pr = at(w, 0), pl = at(0, d), pb = at(w, d);
+  const F = face(O[0], O[1], U[0], U[1], N[0], N[1]), R = face(pr[0], pr[1], D[0], D[1], D[1] / -m, D[0] / m), L = face(pl[0], pl[1], -D[0], -D[1], D[1] / m, D[0] / -m), B = face(pb[0], pb[1], -U[0], -U[1], -N[0], -N[1]);
   const P = (f, u, v, n = 0) => [f.ox + f.ux * u + f.nx * n, v, f.oz + f.uz * u + f.nz * n];
   const quad = (m, f, u0, v0, u1, v1, n, c) => { if (u1 - u0 > .005 && v1 - v0 > .005) o.quad(m, P(f, u0, v0, n), P(f, u1, v0, n), P(f, u1, v1, n), P(f, u0, v1, n), [f.nx, 0, f.nz], [u0, v0, u1, v0, u1, v1, u0, v1], c) };
   const inst = (k, f, u, v, n, su = 1, sv = 1, sn = 1, c = [1, 1, 1], cell = 0) => { const p = P(f, u, v, n); o.put(k, [f.ux * su, 0, f.uz * su, 0, 0, sv, 0, 0, f.nx * sn, 0, f.nz * sn, 0, p[0], p[1], p[2], 1], c, cell) };
@@ -81,31 +99,33 @@ function kit(o, O, U, N, w, d) {
   };
   /** sloping surface from corner points in plan (a along, b back) with heights; always faces up */
   const slope = (m, pts, c) => { const V = pts.map(([a, b, y]) => { const p = at(a, b); return [p[0], y, p[1]] }), D = V[3] || V[2], e = (p, q) => [q[0] - p[0], q[1] - p[1], q[2] - p[2]], A = e(V[0], V[1]), E = e(V[0], V[2]); let n = [A[1] * E[2] - A[2] * E[1], A[2] * E[0] - A[0] * E[2], A[0] * E[1] - A[1] * E[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); let Q = [V[0], V[1], V[2], D], uv = pts.map(p => [p[0], p[1]]); uv[3] ||= uv[2]; if (n[1] < 0) { n = n.map(v => -v); Q = [Q[1], Q[0], Q[3], Q[2]]; uv = [uv[1], uv[0], uv[3], uv[2]] } o.quad(m, ...Q, n, uv.flat(), c) };
-  return { F, R, L, B, P, at, quad, inst, box, reveal, slope };
+  return { D, F, R, L, B, P, at, quad, inst, box, reveal, slope };
 }
 
 export function aklBuild(o, a) { a.q.k === 'villa' ? villa(o, a) : a.q.style === 'yard' ? yard(o, a) : shops(o, a) }
 
 /** a gap in the shops: asphalt, a low wall and parked cars */
-function yard(o, { O, U, N, w, d, rnd }) { const { F, P, box, slope } = kit(o, O, U, N, w, d); slope('asphalt', [[0, 0, .03], [w, 0, .03], [w, d, .03], [0, d, .03]], [1, 1, 1]); box(F, w * .32, 0, -.3, w * .6, .75, .2, [.5, .5, .47]); box(F, w / 2, 0, -d + .2, w, 2.2, .15, [.42, .4, .36]); for (let u = 1.6; u < w - 1; u += 2.7) if (rnd() < .75) { const p = P(F, u, 0, -9), c = rnd() * .7 + .06; o.at(rnd() < .5 ? 'suv' : 'sedan', p[0], .03, p[2], N[0], N[1], 1, [c, c, c * 1.03]) } for (const u of [w * .2, w * .75]) { const p = P(F, u, 0, -16); o.at('oakA', p[0], 0, p[2], 1, 0, .6, [.9, 1, .8]) } }
+function yard(o, { O, U, N, w, d, rnd }) { const { F, P, box, slope } = kit(o, O, U, N, w, d); slope('asphalt', [[0, 0, .03], [w, 0, .03], [w, d, .03], [0, d, .03]], [1, 1, 1]); if (w > 6) box(F, w * .32, 0, -.3, w * .6, .75, .2, [.5, .5, .47]); box(F, w / 2, 0, -d + .2, w, 2.2, .15, [.42, .4, .36]); if (w > 6) for (let u = 1.6; u < w - 1; u += 2.7) if (rnd() < .75) { const p = P(F, u, 0, -9), c = rnd() * .7 + .06; o.at(rnd() < .5 ? 'suv' : 'sedan', p[0], .03, p[2], N[0], N[1], 1, [c, c, c * 1.03]) } if (w > 6) for (const u of [w * .2, w * .75]) { const p = P(F, u, 0, -16); o.at('oakA', p[0], 0, p[2], 1, 0, .6, [.9, 1, .8]) } }
 
-function shops(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
-  const { F, R, L, B, P, quad, inst, box, reveal, slope, at } = kit(o, O, U, N, w, d), Y = .15, G = 3.95, fh = 3.35, n = q.n || Math.max(1, Math.round(w / 5.2)), st = q.style, brick = st === 'brick', mission = st === 'mission', timber = st === 'timber', orn = st === 'plaster' || brick, sp = openL || openR ? q.sp || 0 : 0, flat = st === 'infill' || st === 'flats';
+function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far }) {
+  const { D, F, R, L, B, P, quad, inst, box, reveal, slope, at } = kit(o, O, U, N, w, d, lean), Y = .15, G = 3.95, fh = 3.35, n = q.n || Math.max(1, Math.round(w / 5.2)), st = q.style, brick = st === 'brick', mission = st === 'mission', timber = st === 'timber', orn = st === 'plaster' || brick, sp = openL || openR ? q.sp || 0 : 0, flat = st === 'infill' || st === 'flats';
   const mat = brick ? 'brick' : timber ? 'weather' : 'plaster', whole = rnd() < .45, base = q.c ? hex(q.c) : q.cols ? hex(q.cols[0]) : brick ? pick(rnd, BRICK) : pick(rnd, PLASTER), trim = q.t ? hex(q.t) : brick ? pick(rnd, CREAM) : rnd() < .6 ? pick(rnd, CREAM) : base.map(v => Math.min(.9, v * .55 + .02)), cols = [...Array(Math.max(n, 6))].map((_, i) => q.cols ? hex(q.cols[i % q.cols.length]) : q.c || whole || brick || flat ? base : pick(rnd, PLASTER));
   const H0 = Y + G, top = H0 + (q.fl - 1) * fh, par = top + (flat ? .7 : st === 'deco' ? 1.25 : 1.35), frame = q.fr || rnd() < .7 ? WHITE : DARK, vf = q.vf ? hex(q.vf) : pick(rnd, VFAS), winK = rnd() < .5 ? 2 : 3, ped = q.ped ? q.ped === 'arch' ? .2 : .8 : mission ? .2 : rnd(), dep = 2.7, VY = 3.1, iron = pick(rnd, IRON);
 
   o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, d: Math.min(d, 14), h: par, c: base.map(v => v * .72 + .03) }); // for the bounced light
 
-  const F0 = F; let sgn = 0; function ground(f, W, k, cut) {
+  const F0 = F; let sgn = 0; const board = rnd() < .62, longC = pick(rnd, H(['#f4f2ec', '#f4f2ec', '#f4f2ec', '#17181a', '#a31f1a', '#f0e3b4'])); function ground(f, W, k, cut) {
     const uw = W / k, gh = 2.72; for (let i = 0; i < k; i++) {
       const u = i * uw, u0 = u + .22, u1 = u + uw - .22, c = flat ? base : trim, tile = pick(rnd, SIGN).map(v => v * .7 + .03), door = rnd() < .5 ? u0 + .62 : u1 - .62, cell = q.sig ? q.sig[sgn++ % q.sig.length] : rnd() * 16 | 0, sg = pick(rnd, SIGN);
       quad('plaster', f, u, Y, u0, H0, 0, c); quad('plaster', f, u1, Y, u + uw, H0, 0, c); quad('plaster', f, u0, Y + gh + .62, u1, H0, 0, c); reveal('plaster', f, u0, Y, u1, Y + gh + .62, .45, c);
       inst('shop', f, (u0 + u1) / 2, Y + .02, -.42, u1 - u0, gh, 1, [1, 1, 1], rnd() * 4 | 0); box(f, (u0 + u1) / 2, Y, -.4, u1 - u0, .48, .14, tile); box(f, (u0 + u1) / 2, Y + gh - .02, -.42, u1 - u0, .64, .1, sg.map(v => v * .8)); box(f, (u0 + u1) / 2, Y + 2.15, -.4, u1 - u0, .07, .09, DARK);
       for (let j = 0, m = Math.max(2, Math.round((u1 - u0) / 1.4)); j <= m; j++) box(f, u0 + (u1 - u0) * j / m, Y, -.4, .055, gh, .1, DARK); inst('door', f, door, Y, -.3, 1, 1, 1, rnd() < .6 ? DARK : sg);
       // signs: along the verandah fascia, and one hanging below it
-      if (cut) continue; inst('aklsign', f, (u0 + u1) / 2, Y + VY - .06, dep + .02, uw * (.8 + rnd() * .16), .6, 1, sg, cell);
+      if (cut) continue; if (!far && k > 1 && board && (i < 2 || k === 3)) { if (!i) inst('longsign', f, Math.min(k, 3) * uw / 2 * (k === 4 || k > 4 ? 2 / 3 : 1), Y + VY - .1, dep + .02, (k > 3 ? 2 : k) * uw - .12, .72, 1, longC, rnd() * 9 | 0) } else inst('aklsign', f, (u0 + u1) / 2, Y + VY - .06, dep + .02, uw * (.8 + rnd() * .16), .6, 1, sg, cell);
       { const s = P(f, door < (u0 + u1) / 2 ? u1 - .7 : u0 + .7, Y + 2.58, 1.35), e = 1.7; for (const g of [1, -1]) o.put('aklsign', [-f.nx * e * g, 0, -f.nz * e * g, 0, 0, .42, 0, 0, f.ux * g * .5, 0, f.uz * g * .5, 0, s[0], s[1], s[2], 1], sg, cell) }
       if (st !== 'infill' && q.fl > 1 && !far && !q.rich && rnd() < .3) inst('aklsign', f, (u0 + u1) / 2, H0 + .06, .06, uw * .7, .5, 1, pick(rnd, SIGN), rnd() * 16 | 0);
+      // red lanterns under the edge of the verandah
+      if (!far && [0, 1, 4, 7, 11, 12, 13].includes(cell) && rnd() < .5) for (let j = -2; j <= 2; j++) { const s = P(f, (u0 + u1) / 2 + j * .62, Y + VY - .16, 2.3); o.at('lantern', s[0], s[1], s[2], 1, 0, 1, [1, 1, 1]) }
       // tall signs standing out from the upper wall, read along the street
       if (q.fl > 1 && !far && !flat && !q.rich && rnd() < .42) { const s = P(f, u + .02, H0 + .5, .62), c = pick(rnd, SIGN), K = rnd() * 16 | 0; for (const g of [1, -1]) o.put('tallsign', [f.nx * .85 * g, 0, f.nz * .85 * g, 0, 0, 2.3, 0, 0, -f.ux * g * .8, 0, -f.uz * g * .8, 0, s[0], s[1], s[2], 1], c, K) }
       if (!far && rnd() < .36) { const t = P(f, u + uw * .5, Y, .78); inst('cafe', f, u + uw * .5, Y, .78, 1, 1, 1); const h = Math.atan2(f.ux, f.uz); for (const g of [-1, 1]) if (rnd() < .75) o.people.push({ x: t[0] + f.ux * g * .84, y: Y, z: t[2] + f.uz * g * .84, a: h + (g > 0 ? Math.PI : 0), pose: 'sit', seat: 2, r: rnd() }) }
@@ -145,11 +165,11 @@ function shops(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
       for (let i = 0; i < k; i++) if (k < 3 ? i === (k >> 1) : k % 2 ? i === k >> 1 : i % 2 === 0) { const uc = (i + .5) * uw, pw = Math.min(uw * .8, 4); inst(ped < .55 ? 'archped' : 'triped', f, uc, par + .1, -.22, pw * .97, ped < .55 ? 1.1 : 1, .32, cols[i % cols.length]); inst(ped < .55 ? 'archrim' : 'tririm', f, uc, par + .1, -.26, pw, ped < .55 ? 1.15 : 1.05, .44, trim); { const named = q.plq != null && i === (k % 2 ? mid : k > 2 ? 2 : mid), yr = q.yr ?? rnd() * 8 | 0; inst('plaque', f, uc, top + .48, .02, named ? uw * .86 : Math.min(2.6, uw * .6), .68, 1, trim, named ? q.plq : yr) } }
     }
   }
-  const dr = st === 'flats' ? 16 : 11 + rnd() * 5, sR = openR ? sp : 0, sL = openL ? sp : 0, sh = (f, u) => ({ ...f, ox: f.ox + f.ux * u, oz: f.oz + f.uz * u }), nd = Math.max(2, Math.round((dr - sp) / 5)), sides = [[sh(F, sL), w - sR - sL, n]]; if (openR) sides.push([sh(R, sR), dr - sR, nd]); if (openL) sides.push([{ ...L, ox: L.ox + N[0] * (d - dr), oz: L.oz + N[1] * (d - dr) }, dr - sL, nd]);
+  const dr = st === 'flats' ? 16 : 11 + rnd() * 5, sR = openR ? sp : 0, sL = openL ? sp : 0, sh = (f, u) => ({ ...f, ox: f.ox + f.ux * u, oz: f.oz + f.uz * u }), nd = Math.max(2, Math.round((dr - sp) / 5)), sides = [[sh(F, sL), w - sR - sL, n]]; if (openR) sides.push([sh(R, sR), dr - sR, nd]); if (openL) sides.push([{ ...L, ox: L.ox - D[0] * (d - dr), oz: L.oz - D[1] * (d - dr) }, dr - sL, nd]);
   if (sp) { const a = openR ? at(w - sp, 0) : at(0, sp), b = openR ? at(w, sp) : at(sp, 0), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; sides.push([{ ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux }, l, 1, 1]) }
   for (const [f, W, k, cut] of sides) { ground(f, W, k, cut); if (!cut) verandah(f, W, k); upper(f, W, k); crown(f, W, k, cut) } if (sp) { const g = openR ? w - sp / 2 : sp / 2, e = sp + .02; box(F0, g, Y + VY, -sp, e, .1, sp, [.78, .78, .75]); const C = openR ? w + dep / 2 : -dep / 2; for (const [u, W] of [[g, e]]) box(F0, u, Y + VY, 0, W, .1, dep, [.78, .78, .75]), box(F0, u, Y + VY - .12, dep - .06, W, .74, .07, vf); const S = openR ? R : L, v = openR ? sp / 2 : d - sp / 2; box(S, v, Y + VY, 0, e, .1, dep, [.78, .78, .75]); box(S, v, Y + VY - .12, dep - .06, e, .74, .07, vf) } if (openL || openR) for (const [c, g] of [[openR, 1], [openL, -1]]) if (c) box(F, g > 0 ? w + dep / 2 : -dep / 2, Y + VY, 0, dep - .16, .1, dep - .08, [.7, .7, .68]), box(F, g > 0 ? w + dep / 2 : -dep / 2, Y + VY - .12, dep - .06, dep, .74, .07, vf), box(F, g > 0 ? w + dep - .035 : -dep + .035, Y + VY - .12, 0, .07, .74, dep, vf);
   // party walls, then the iron roof behind the parapet, lower at the back
-  const wc = (brick ? base : base.map(v => v * .8 + .05)), Lf = { ...L, ox: L.ox + N[0] * (d - dr), oz: L.oz + N[1] * (d - dr) }, back = { ...B, ox: B.ox + N[0] * (d - dr), oz: B.oz + N[1] * (d - dr) };
+  const wc = (brick ? base : base.map(v => v * .8 + .05)), Lf = { ...L, ox: L.ox - D[0] * (d - dr), oz: L.oz - D[1] * (d - dr) }, back = { ...B, ox: B.ox - D[0] * (d - dr), oz: B.oz - D[1] * (d - dr) };
   if (!openR) quad(mat, R, 0, 0, dr, par - .25, 0, wc); if (!openL) quad(mat, Lf, 0, 0, dr, par - .25, 0, wc); for (const f of [R, Lf]) box(f, dr / 2, par - .27, -.22, dr, .12, .24, trim);
   const rf = top + .75, rb = top - .1; if (flat) slope('roof', [[0, 0, top + .05], [w, 0, top + .05], [w, dr, top + .05], [0, dr, top + .05]], [.55, .55, .55]); else { { const g = b => rf - .5 + .85 * (b - .25) / (dr * .4 - .25), a = sL || .2, b = w - (sR || .2), m = dr * .4; slope('iron', [[a, .25, rf - .5], [b, .25, rf - .5], [b, m, rf + .35], [a, m, rf + .35]], iron); if (sR) slope('iron', [[b, .45, g(.45)], [w - .2, sp + .2, g(sp + .2)], [w - .2, m, rf + .35], [b, m, rf + .35]], iron); if (sL) slope('iron', [[a, .45, g(.45)], [.2, sp + .2, g(sp + .2)], [.2, m, rf + .35], [a, m, rf + .35]], iron) } slope('iron', [[.2, dr * .4, rf + .35], [w - .2, dr * .4, rf + .35], [w - .2, dr + .3, rb], [.2, dr + .3, rb]], iron) }
   { const c = (u, v) => P(F, u, v, -.27), w0 = sL, w1 = w - sR; o.quad(mat, c(w1, top - .2), c(w0, top - .2), c(w0, par), c(w1, par), [-F.nx, 0, -F.nz], [0, 0, w, 0, w, 1.3, 0, 1.3], wc.map(v => v * .85)) }
@@ -159,8 +179,8 @@ function shops(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
   if (!far || rnd() < .6) { const e = Math.min(d - .5, dr + 4.5), wl = w * .6; slope('iron', [[0, dr, 3.1], [wl, dr, 3.1], [wl, e, 2.5], [0, e, 2.5]], pick(rnd, IRON)); box(F, wl / 2, 0, -e, wl - .1, 2.5, e - dr, wc) } slope('asphalt', [[0, dr, .02], [w, dr, .02], [w, d, .02], [0, d, .02]], [.9, .9, .88]);
 }
 
-function villa(o, { O, U, N, w, d, rnd }) {
-  const ins = 1.1, W = w - 2 * ins, dd = 10.5 + rnd() * 2, set = 3.6, p = [O[0] + U[0] * ins - N[0] * set, O[1] + U[1] * ins - N[1] * set], K = kit(o, p, U, N, W, dd), { F, R, L, B, quad, inst, box, slope, P } = K, c = pick(rnd, BOARD), t = WHITE, iron = pick(rnd, IRON), h = 3.9, v0 = .55, flip = rnd() < .5, bw = W * .42, X = u => flip ? W - u : u, bay = 1.5;
+function villa(o, { O, U, N, w, d, rnd, set = 3.6, garden = 1 }) {
+  const ins = 1.1, W = w - 2 * ins, dd = garden ? 10.5 + rnd() * 2 : d, p = [O[0] + U[0] * ins - N[0] * set, O[1] + U[1] * ins - N[1] * set], K = kit(o, p, U, N, W, dd), { F, R, L, B, quad, inst, box, slope, P } = K, c = pick(rnd, BOARD), t = WHITE, iron = pick(rnd, IRON), h = 3.9, v0 = .55, flip = rnd() < .5, bw = W * .42, X = u => flip ? W - u : u, bay = 1.5;
   o.boxes.push({ x: p[0], z: p[1], ux: U[0], uz: U[1], w: W, d: dd, h: 4.8, c: c.map(v => v * .72 + .03) });
   for (const [f, l] of [[F, W], [R, dd], [L, dd], [B, W]]) { quad('weather', f, 0, 0, l, h, 0, c); box(f, l / 2, h - .28, 0, l + .1, .26, .06, t); for (const u of [.06, l - .06]) box(f, u, 0, 0, .12, h, .04, t) }
   const win = (f, u, n, ww = .95) => { inst('win', f, u, 1.25, n + .02, ww, 1.9, 1, t); inst('glass', f, u, 1.25, n + .05, ww - .06, 1.84, 1, [1, 1, 1], rnd() * 16 | 0); box(f, u, 1.13, n, ww + .25, .12, .14, t); box(f, u, 3.15, n, ww + .3, .14, .12, t) };
@@ -173,15 +193,36 @@ function villa(o, { O, U, N, w, d, rnd }) {
   const e = .45, r = Math.min(W, dd) * .42, hp = h + 2.75, a = [-e, -e, h - .05], b = [W + e, -e, h - .05], g = [W + e, dd + e, h - .05], k = [-e, dd + e, h - .05], m = W < dd ? [[W / 2, r, hp], [W / 2, dd - r, hp]] : [[r, dd / 2, hp], [W - r, dd / 2, hp]];
   if (W < dd) { slope('iron', [a, b, m[0]], iron); slope('iron', [b, g, m[1], m[0]], iron); slope('iron', [g, k, m[1]], iron); slope('iron', [k, a, m[0], m[1]], iron) } else { slope('iron', [a, b, m[1], m[0]], iron); slope('iron', [b, g, m[1]], iron); slope('iron', [g, k, m[0], m[1]], iron); slope('iron', [k, a, m[0]], iron) }
   box(F, W * .7, h + .6, -dd * .4, .6, 2.9, .9, BRICK[1]);
+  if (!garden) return;
   // front garden
   const gk = kit(o, O, U, N, w, d); gk.slope('grass', [[0, 0, .06], [w, 0, .06], [w, d, .06], [0, d, .06]], [1, 1, 1]); for (let u = .3; u < w; u += .8) if (Math.abs(u - w * .6) > .7) { const q = gk.P(gk.F, u, .05, -.45); o.at(rnd() < .5 ? 'bushA' : 'bushB', q[0], q[1], q[2], 1, 0, [1, .9, 1], [.8, .95, .7]) }
 }
 
+/** the real houses, larger buildings, streets and trees behind the shops */
+function aklMap(o, R, r) {
+  const { path, bl } = R, c = R.cross.find(c => c.name === 'Valley Road'), at = (x, z) => path.nearest(x, z), lat = (x, z) => { const n = at(x, z), f = path.at(n.s), q = path.pos(n.s, 0), ex = (x - q[0]) * f.tx + (z - q[1]) * f.tz; return [n.s + ex, (x - q[0]) * -f.tz + (z - q[1]) * f.tx] }, lines = [];
+  for (const [name, w, P] of ROADS) { const arm = R.cross.some(q => q.name === name) || /Walters|Carrick/.test(name); for (let i = 0; i < P.length - 1; i++) { const [a, b] = [P[i], P[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 7), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; if (l < .5) continue; lines.push([a, b]);
+    for (let k = 0; k < n; k++) { const f = [k / n * l - (k ? 0 : w * .2), (k + 1) / n * l + (k === n - 1 ? w * .2 : 0)], m = [a[0] + u[0] * (f[0] + f[1]) / 2, a[1] + u[1] * (f[0] + f[1]) / 2], X = Math.abs(lat(...m)[1]); if (X < bl + 5 || arm && X < bl + 93) continue; for (const [h, y, mat] of [[w / 2 + 3, .0, 'flags'], [w / 2, .03, 'asphalt']]) { const v = (t, e) => [a[0] + u[0] * t - u[1] * h * e, y, a[1] + u[1] * t + u[0] * h * e]; o.quad(mat, v(f[0], -1), v(f[0], 1), v(f[1], 1), v(f[1], -1), [0, 1, 0], [-h, f[0], h, f[0], h, f[1], -h, f[1]]) } } } }
+  const near = (x, z) => { let m = 1e9, q; for (const [a, b] of lines) { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))), px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(x - px, z - pz); if (d < m) m = d, q = [(px - x) / d, (pz - z) / d] } return [q, m] };
+  for (const [x, z, w, d, an, big] of BUILDINGS) {
+    const [s, X] = lat(x, z); if (Math.abs(X) < bl + 9) continue; let U = [Math.cos(an), -Math.sin(an)], N = [-U[1], U[0]], W = w, D = d; const dist = Math.hypot(x, z);
+    if (big) { const h = 4.6 + r() * 2.4, K = kit(o, [x - U[0] * W / 2 + N[0] * D / 2, z - U[1] * W / 2 + N[1] * D / 2], U, N, W, D), c = pick(r, PLASTER); for (const [f, l] of [[K.F, W], [K.R, D], [K.L, D], [K.B, W]]) { K.quad('plaster', f, 0, 0, l, h, 0, c); K.box(f, l / 2, h - .15, -.1, l, .3, .25, [.7, .7, .67]) } K.slope('roof', [[0, 0, h], [W, 0, h], [W, D, h], [0, D, h]], [.62, .63, .62]); o.boxes.push({ x: x - U[0] * W / 2 + N[0] * D / 2, z: z - U[1] * W / 2 + N[1] * D / 2, ux: U[0], uz: U[1], w: W, d: D, h, c: [.5, .5, .48] }); continue }
+    const [q] = near(x, z); for (let k = 0; k < 4 && N[0] * q[0] + N[1] * q[1] < .7; k++) { [U, N] = [N, [-N[1], N[0]]]; [W, D] = [D, W] }
+    if (dist < 185 && W > 6.5 && D > 7 && W < 20) villa(o, { O: [x - U[0] * (W / 2 + 1.1) + N[0] * D / 2, z - U[1] * (W / 2 + 1.1) + N[1] * D / 2], U, N, w: W + 2.2, d: D, rnd: r, set: 0, garden: 0 }); else o.at('farhouse', x, 0, z, N[0], N[1], [W, W * D > 90 ? 1 : .8, D], pick(r, IRON));
+    if (r() < .55) { const e = D / 2 + 4 + r() * 3, a = (r() - .5) * W, tx = x - N[0] * e + U[0] * a, tz = z - N[1] * e + U[1] * a; if (near(tx, tz)[1] > 9 && Math.abs(lat(tx, tz)[1]) > bl + 26 && !BUILDINGS.some(b => Math.hypot(b[0] - tx, b[1] - tz) < Math.max(b[2], b[3]) * .6 + 1)) { if (dist < 140) o.at(r() < .5 ? 'oakA' : r() < .6 ? 'locustA' : 'nikau', tx, 0, tz, Math.sin(a), Math.cos(a), .7 + r() * .4, [.8, .95, .75]); else { const k = 2 + r() * 2.2; o.at('blob', tx, 0, tz, Math.sin(a), Math.cos(a), [k, k * (.9 + r() * .4), k], [.9 + r() * .3, 1, .8 + r() * .3]) } } }
+  }
+  // sealed yards and customer parking behind the shops
+  for (const [sd, a, b, x1] of [[1, -112, -14, 74], [1, 14, 128, 66], [-1, -133, -26, 50], [-1, 36, 128, 46]]) { const C = c.s + c.arms[1].o; for (let s = a; s < b - 1; s += 14) { const e = Math.min(b, s + 14), v = (s, x) => { const p = path.pos(C + s, sd * x); return [p[0], .008, p[1]] }; const Q = [v(s, bl + 19), v(s, x1), v(e, x1), v(e, bl + 19)]; o.quad('asphalt', ...(sd > 0 ? Q : [Q[1], Q[0], Q[3], Q[2]]), [0, 1, 0], [0, s, x1, s, x1, e, 0, e]) }
+    for (const x of [bl + 27, bl + 33, bl + 47, bl + 53]) if (x < x1 - 2) for (let s = a + 3; s < b - 3; s += 2.7) { const p = path.pos(C + s, sd * x), f = path.at(C + s); if (r() < .6 && !BUILDINGS.some(q => { const ex = p[0] - q[0], ez = p[1] - q[1], ca = Math.cos(q[4]), sa = -Math.sin(q[4]); return Math.abs(ex * ca + ez * sa) < q[2] / 2 + 3 && Math.abs(-ex * sa + ez * ca) < q[3] / 2 + 3 })) { const g = r() * .7 + .05; o.at(r() < .4 ? 'suv' : r() < .6 ? 'sedan' : 'hybrid', p[0], .01, p[1], -f.tz, f.tx, 1, r() < .2 ? [.3, .03, .03] : r() < .2 ? [.05, .1, .25] : [g, g, g * 1.03]) } } }
+  for (const [x, z] of TREES) if (Math.abs(lat(x, z)[1]) > bl + 2) o.at(r() < .6 ? 'oakA' : 'locustA', x, 0, z, 0, 1, .8 + r() * .3, [.85, .95, .8]);
+}
+
 /** Low roofs and trees around, two of the volcanic cones, and the Sky Tower to the north (start) of the street. Distant landmarks are drawn nearer and smaller, at about the right angle. */
 export function aklBackdrop(o, R, r) {
-  const { path, L, bl } = R, clear = s => !R.cross.some(c => Math.abs(s - c.s) < c.hw + 24);
+  const map = R.st.lots === 'valley', J = R.cross.find(c => c.name === 'Valley Road'); if (map) aklMap(o, R, r);
+  const { path, L, bl } = R, clear = (s, x) => !R.cross.some(c => { const a = c.arms[x < 0 ? 0 : 1]; return a && Math.abs(s - c.s - a.o - a.k * (Math.abs(x) - bl)) < a.hw + 24 });
   for (const side of [-1, 1]) for (let x = bl + 34; x < 420; x += 19) for (let s = -330; s < L + 330; s += 17 + r() * 5) {
-    if (x < bl + 96 && !clear(s)) continue; const p = path.pos(s, side * (x + r() * 5)), f = path.at(s), k = r();
+    if (x < bl + 96 && !clear(s, side * x)) continue; const p = path.pos(s, side * (x + r() * 5)), f = path.at(s), k = r(); if (map && Math.hypot(p[0], p[1]) < 350) continue;
     const mid = s > -70 && s < L + 70;
     if (mid && x < bl + 74) { const t = [f.tx * side, f.tz * side], w = 12 + r() * 2, O = path.pos(s, side * (x - 6)); if (r() < .75) villa(o, { O: [O[0] - t[0] * w / 2, O[1] - t[1] * w / 2], U: t, N: [-t[1], t[0]], w, d: 17, rnd: r }); if (r() < .8) { const q = path.pos(s + 8, side * (x + 9)), z = .8 + r() * .5; o.at(r() < .5 ? 'oakA' : r() < .5 ? 'locustA' : 'nikau', q[0], 0, q[1], Math.sin(k * 9), Math.cos(k * 9), z, [.7 + r() * .3, .9, .7]) } continue }
     if (k < .55) { const w = 9 + r() * 4, l = 10 + r() * 4, yaw = r() < .5; o.at('farhouse', p[0], 0, p[1], yaw ? f.tx : -f.tz, yaw ? f.tz : f.tx, [w, 1 + (r() < .2 ? .7 : 0), l], pick(r, IRON)) } if (k > .4 || r() < .4) { const z = 2.2 + r() * 3, q = path.pos(s + 9, side * x); o.at('blob', q[0], 0, q[1], Math.sin(k * 9), Math.cos(k * 9), [z, z * (.9 + r() * .5), z], [.8 + r() * .5, .9 + r() * .3, .7 + r() * .4]) }
@@ -190,5 +231,5 @@ export function aklBackdrop(o, R, r) {
   const put = (k, s, x, sc, c) => { const p = path.pos(s, x); o.at(k, p[0], -1, p[1], 0, 1, sc, c) };
   put('cone', -640, -60, [300, 34, 260], [.95, 1, .85]); put('cone', 90, 560, [230, 62, 250], [1, 1, .85]); put('cone', -420, 620, [260, 22, 240], [1, 1, .9]);
   for (const [s, x, w, d] of [[150, -345, 78, 16], [212, -345, 78, 16]]) put('fartower', s, x, [w, 15, d], [.72, .74, .75]), put('fartower', s, x, [w + 4, 16.4, d * .6], [.9, .9, .9]); for (const s of [120, 244]) for (const x of [-300, -390]) put('fartower', s, x, [1.1, 31, 1.1], [.5, .52, .53]), put('fartower', s, x, [5, 33, 1.5], [.5, .52, .53]);
-  put('skytower', L + 470, 74, [1.25, 118, 1.25], [.62, .66, .7]); for (let i = 0; i < 34; i++) { const h = 8 + r() ** 2 * 26; put('fartower', L + 560 + r() * 160, 90 + (r() - .5) * 420, [12 + r() * 12, h, 12 + r() * 10], pick(r, H(['#a9b3b8', '#8b98a3', '#d5cbb8', '#c9c9c4', '#6f7f8c']))) }
+  put('skytower', L + 260, L > 400 ? 38 : 56, .215, [.8, .84, .88]); for (const [s, x, z] of [[150, 74, .8], [318, -62, .85], [420, 64, .8], [505, -58, .9]]) put('norfolk', s, x, z, [1, 1, 1]); for (let i = 0; i < 34; i++) { const h = 8 + r() ** 2 * 26; put('fartower', L + 560 + r() * 160, 90 + (r() - .5) * 420, [12 + r() * 12, h, 12 + r() * 10], pick(r, H(['#a9b3b8', '#8b98a3', '#d5cbb8', '#c9c9c4', '#6f7f8c']))) }
 }

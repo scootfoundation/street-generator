@@ -9,6 +9,7 @@ import { makeProps } from './geoms.js';
 import { railProps, railMats, tramBuild, tramPlace } from './tram.js';
 import { aklProps, aklMats } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
+import { CREDIT } from './places/valley-road-map.js';
 import { Bounce, skyRadiance } from './gi.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
@@ -135,7 +136,7 @@ export class View {
       if (tr) { const r = /bush/.test(k) ? 1.4 : 7; this.lod.push({ q, n, r, near: /bush/.test(k) ? 32 : 62, far: /bush/.test(k) ? 170 : 900, hi: tr.hi.map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)), lo: tr.lo.slice(/bush/.test(k) ? 1 : 0).map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)) }); continue }
       if (k === 'cafe') { const mk = l => this.as.cafe.map(c => this.mkInst(c[l], this.M['cafe' + c.k], n)); this.lod.push({ q, n, r: 1.3, near: 13, far: 130, hi: mk('g'), lo: mk('lo') }); continue }
       if (/^(win|win2|escplat|escstair|escladder|balcony|ac)$/.test(k)) { const P = this.props[k], Q = this.props[k + '_lo']; this.lod.push({ q, n, r: 2.5, near: 48, far: k === 'ac' ? 140 : 460, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: Q ? Q.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)) : [] }); continue }
-      const P = this.props[k]; if (!P) { console.warn('no geometry for', k); continue } const cells = /^(glass|shop|sign|aklsign|plaque|tallsign|blade)$/.test(k);
+      const P = this.props[k]; if (!P) { console.warn('no geometry for', k); continue } const cells = /^(glass|shop|sign|aklsign|plaque|tallsign|longsign|blade)$/.test(k);
       if (/sedan|hybrid|suv|van|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)) this.lod.push({ q, n, r: 4, near: 900, far: /rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k) ? 150 : 400, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: [] });
       else for (const p of P) this.mkInst(p.g, this.M[p.m], n, q.m, q.c, cells && p.m !== 'tint' ? q.cell : null);
     }
@@ -221,6 +222,6 @@ export class View {
       R.setRenderTarget(hdr); R.render(this.scene, cam); mix.uniforms.a.value = acc[i % 2].texture; mix.uniforms.k.value = 1 / (i + 1); q.material = mix; R.setRenderTarget(acc[(i + 1) % 2]); R.render(qs, qc); R.setRenderTarget(null); n = i + 1;
       if (i === samples - 1 || performance.now() - last > 350) { q.material = show; show.uniforms.a.value = acc[(i + 1) % 2].texture; R.render(qs, qc); R.getContext().finish(); last = performance.now(); on?.(n / samples, (last - t0) / 1000); await new Promise(r => setTimeout(r)) }
     }
-    q.material = show; show.uniforms.a.value = acc[n % 2].texture; R.render(qs, qc); cam.clearViewOffset(); const blob = await new Promise(r => R.domElement.toBlob(r, 'image/png')); for (const x of [hdr, ...acc, mix, show, q.geometry]) x.dispose(); this.fine = fine0; R.setPixelRatio(old); this.w = 0; this.rendering = false; this.clock.getDelta(); this.resize(); this.cull(); this.moved = true; return { blob, W, H, secs: (performance.now() - t0) / 1000, n };
+    q.material = show; show.uniforms.a.value = acc[n % 2].texture; R.render(qs, qc); cam.clearViewOffset(); let cv = R.domElement; if (this.S.st.lots) { const k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), z = Math.max(11, Math.round(W / 110)); g.drawImage(cv, 0, 0, W, H); g.font = `600 ${z}px Overpass, sans-serif`; g.textAlign = 'right'; const w = g.measureText(CREDIT).width; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(W - w - z * 1.2, H - z * 1.8, w + z * 1.2, z * 1.8); g.fillStyle = '#222'; g.fillText(CREDIT, W - z * .6, H - z * .6); cv = k } const blob = await new Promise(r => cv.toBlob(r, 'image/png')); for (const x of [hdr, ...acc, mix, show, q.geometry]) x.dispose(); this.fine = fine0; R.setPixelRatio(old); this.w = 0; this.rendering = false; this.clock.getDelta(); this.resize(); this.cull(); this.moved = true; return { blob, W, H, secs: (performance.now() - t0) / 1000, n };
   }
 }

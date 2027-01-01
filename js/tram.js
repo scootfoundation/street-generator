@@ -1,10 +1,10 @@
 // The light rail vehicle and stop furniture, modelled in code. 33 m long, 2.65 m wide, low floor, in five articulated parts.
-// The livery is invented. z runs along the vehicle, x across it.
+// Yellow and navy livery, after the official visualisations. z runs along the vehicle, x across it.
 import * as T from 'three';
 import { Bld } from './geoms.js';
 import { wrap } from './textures.js';
 import { TRAM } from './lightrail.js';
-const b = () => new Bld(), HW = TRAM.w / 2, BODY = '#eef0ee', DARK = '#14181b', TEAL = '#0c6b63', FL = .32;
+const b = () => new Bld(), HW = TRAM.w / 2, DARK = '#14181b', NAVY = '#12304a', YEL = '#f2dc12', PANEL = '#d3d8da', FL = .32;
 // half outline of the body, bottom to roof: [x as a share of the half width, y]
 const RING = [[0, .2], [.9, .2], [.975, .3], [1, .62], [1, 1.02], [.985, 2.5], [.95, 2.86], [.84, 3.12], [.6, 3.24], [0, 3.28]];
 const N = RING.length, GLASS = 4; // segment 4 (from y 1.02 to 2.5) is the window band
@@ -14,19 +14,22 @@ function shell(st, colour) { // st: [{z(y), k: width share}] ordered from the ba
   const quad = (A, B, C, D, g) => parts[g].push([A, B, C], [A, C, D]);
   for (let i = 0; i < st.length - 1; i++) for (let j = 0; j < n; j++) quad(at(st[i], j), at(st[i], j + 1), at(st[i + 1], j + 1), at(st[i + 1], j), seg(j) === GLASS ? 'glass' : 'body');
   for (const [s, f] of [[st[0], -1], [st.at(-1), 1]]) for (let j = 0; j < N - 1; j++) { const a = at(s, j), c = at(s, j + 1), m = ([x, y, z]) => [-x, y, z]; f > 0 ? quad(a, c, m(c), m(a), j === GLASS ? 'glass' : 'body') : quad(m(a), m(c), c, a, j === GLASS && s.cab ? 'glass' : 'body') }
-  const geo = l => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(l.flat(2), 3)); smooth(g); return g };
-  return [geo(parts.body), geo(parts.glass)];
+  const geo = l => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(l.flat(2), 3)); smooth(g); return g }, G = geo(parts.body), B = b(), P = G.attributes.position, Q = G.attributes.normal;
+  for (let i = 0; i < P.count; i += 3) { // painted face by face: yellow frame round the windscreen and along the roof edge, navy above the windows
+    const m = A => [0, 1, 2].map(k => (A.array[i * 3 + k] + A.array[i * 3 + 3 + k] + A.array[i * 3 + 6 + k]) / 3), [x, y, z] = m(P), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P.array.slice(i * 3, i * 3 + 9), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(Q.array.slice(i * 3, i * 3 + 9), 3));
+    const nose = st.at(-1).cab && z > 2.55, c = nose ? y > 2.5 && z > 3 ? NAVY : YEL : y < 1.1 ? PANEL : y < 2.84 ? NAVY : y < 3.25 && Math.abs(x) > .7 ? YEL : '#c9cecf'; B.add(g, c) }
+  return [B, geo(parts.glass)];
 }
 // rounded shading where neighbouring faces meet at less than about 45 degrees, sharp edges elsewhere
 function smooth(g) {
   g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, by = new Map(), key = i => [0, 1, 2].map(k => Math.round(p.array[i * 3 + k] * 500)).join(), at = i => new T.Vector3().fromBufferAttribute(n, i), face = []; for (let i = 0; i < p.count; i++) { face.push(at(i)); const k = key(i); by.has(k) ? by.get(k).push(i) : by.set(k, [i]) }
   for (const l of by.values()) for (const i of l) { const s = new T.Vector3(); for (const j of l) if (face[j].dot(face[i]) > .7) s.add(face[j]); s.normalize(); n.setXYZ(i, s.x, s.y, s.z) }
 }
-const flat = z => () => z;
+const flat = z => () => z, join = (X, B) => { const o = X.p.length / 3; for (const k of 'pncu') for (const v of B[k]) X[k].push(v); for (const v of B.i) X.i.push(v + o) };
 function fit(X, G, z0, z1, doors, side = [-1, 1]) { // things fixed to both sides between z0 and z1
   for (const s of side) {
-    X.box(s * (HW + .004), .47, (z0 + z1) / 2, .012, .3, z1 - z0, TEAL); X.box(s * (HW + .004), 2.62, (z0 + z1) / 2, .02, .1, z1 - z0, DARK);
-    for (const d of doors) { G.box(s * (HW + .006), FL + 1.14, d, .02, 2.16, 1.42, '#fff'); for (const z of [-.73, 0, .73]) X.box(s * (HW + .018), FL + 1.12, d + z, .02, 2.2, z ? .07 : .035, z ? '#dfe3e1' : '#2a2f32'); X.box(s * (HW + .018), FL + 2.24, d, .02, .09, 1.5, '#dfe3e1'); X.box(s * (HW + .02), FL + .04, d, .03, .08, 1.4, '#e0b43a') }
+    X.box(s * (HW + .004), .36, (z0 + z1) / 2, .012, .16, z1 - z0, '#8d9599'); X.box(s * (HW + .004), 2.62, (z0 + z1) / 2, .02, .2, z1 - z0, NAVY);
+    for (const d of doors) { G.box(s * (HW + .006), FL + 1.14, d, .02, 2.16, 1.42, '#fff'); for (const z of [-.73, 0, .73]) X.box(s * (HW + .018), FL + 1.12, d + z, .02, 2.2, z ? .07 : .035, z ? NAVY : '#2a2f32'); X.box(s * (HW + .018), FL + 2.24, d, .02, .09, 1.5, NAVY); X.box(s * (HW + .02), FL + .04, d, .03, .08, 1.4, '#e0b43a') }
     for (let z = z0 + 1.1; z < z1 - .5; z += 1.55) if (!doors.some(d => Math.abs(d - z) < 1)) X.box(s * (HW + .002), 1.76, z, .012, 1.46, .05, '#0c0f11');
   }
 }
@@ -35,13 +38,14 @@ function bogie(X, z) { for (const s of [-1, 1]) for (const e of [-.9, .9]) X.add
 
 function cab() { // centred on z 0, 8.4 long, nose towards +z
   const L = 4.2, S = [{ z: flat(-L + .1), k: 1 }, { z: flat(1.9), k: 1 }], nose = [[.0, 1], [.3, .985], [.55, .945], [.76, .87], [.9, .77], [1, .66]];
-  for (const [t, k] of nose) S.push({ k, cab: 1, z: y => { const f = L - Math.max(0, y - 1) * .5 - Math.max(0, .62 - y) * .22 - (y > 2.7 ? (y - 2.7) * 1.1 : 0); return 2 + (f - 2) * t } }); const X = b(), G = b(), [p, g] = shell(S); X.add(p, BODY); G.add(g, '#fff');
+  for (const [t, k] of nose) S.push({ k, cab: 1, z: y => { const f = L - Math.max(0, y - 1) * .5 - Math.max(0, .62 - y) * .22 - (y > 2.7 ? (y - 2.7) * 1.1 : 0); return 2 + (f - 2) * t } }); const X = b(), G = b(), [p, g] = shell(S); join(X, p); G.add(g, '#fff');
+  for (const s of [-1, 1]) X.box(s * (HW + .006), 1.76, 2.2, .03, 1.5, .5, YEL);
   fit(X, G, -L + .1, 1.9, [-.2]); roof(X, -1.6, 3.6); bogie(X, -2.6);
   for (const s of [-1, 1]) { X.box(s * .62, .84, 3.98, .42, .13, .22, '#f6f8f6', 0, s * .32); X.box(s * .62, .66, 4.03, .4, .05, .2, '#b21d18', 0, s * .32); X.box(s * (HW + .14), 2.35, 2.2, .2, .32, .1, DARK) }
-  X.box(0, .5, 4.02, 1.55, .36, .2, TEAL); X.box(0, .3, 3.9, 1.5, .18, .3, '#1a1d1f'); X.box(0, 1.5, 3.84, .03, .75, .04, '#08090a', .48);
+  X.box(0, .52, 4.02, 1.55, .34, .2, YEL); X.box(0, .76, 3.97, 1.7, .2, .2, DARK); X.box(0, .3, 3.9, 1.5, .18, .3, '#1a1d1f'); X.box(0, 1.5, 3.84, .03, .75, .04, '#08090a', .48);
   const D = b(); D.add(new T.PlaneGeometry(1.2, .28), '#fff', new T.Matrix4().makeRotationX(-.46).setPosition(0, 2.4, 3.56)); return [{ g: G.geo(), m: 'vglass' }, { g: X.geo(), m: 'gloss' }, { g: D.geo(), m: 'tramdest' }];
 }
-function mid(len, doors, extra) { const h = len / 2, X = b(), G = b(), [p, g] = shell([{ z: flat(-h + .2), k: 1 }, { z: flat(h - .2), k: 1 }]); X.add(p, BODY); G.add(g, '#fff'); fit(X, G, -h + .2, h - .2, doors); for (const s of [-1, 1]) { X.box(0, 1.72, s * (h - .1), TRAM.w - .3, 2.75, .34, '#1b1e20'); for (const k of [-.07, .07]) X.box(0, 1.72, s * (h - .1) + k, TRAM.w - .2, 2.85, .05, '#2a2e30') } extra?.(X); return [{ g: G.geo(), m: 'vglass' }, { g: X.geo(), m: 'gloss' }] }
+function mid(len, doors, extra) { const h = len / 2, X = b(), G = b(), [p, g] = shell([{ z: flat(-h + .2), k: 1 }, { z: flat(h - .2), k: 1 }]); join(X, p); G.add(g, '#fff'); fit(X, G, -h + .2, h - .2, doors); for (const s of [-1, 1]) { X.box(0, 1.72, s * (h - .1), TRAM.w - .3, 2.75, .34, '#1b1e20'); for (const k of [-.07, .07]) X.box(0, 1.72, s * (h - .1) + k, TRAM.w - .2, 2.85, .05, '#2a2e30') } extra?.(X); return [{ g: G.geo(), m: 'vglass' }, { g: X.geo(), m: 'gloss' }] }
 const panto = X => { bogie(X, 0); roof(X, -1.5, 2, .3); const y = 3.3; X.box(0, y + .05, .6, 1.2, .1, 1.5, '#3a3f42'); for (const s of [-1, 1]) { X.tube([s * .4, y + .1, .1], [s * .2, y + 1.1, 1.3], .03, '#55595c', 5); X.tube([s * .2, y + 1.1, 1.3], [s * .5, 5.52, .35], .024, '#55595c', 5) } X.box(0, 5.55, .35, 1.6, .05, .3, '#33373a') };
 
 const glassy = { color: '#fff' };
