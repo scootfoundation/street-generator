@@ -2,6 +2,7 @@
 // Patterns only, not surveyed buildings, and no real shop names. The corner at Valley Road lists its buildings in the
 // order, and with the dates and materials, given in published heritage records; colours and details are invented. No renderer in here.
 import { SETS, addSign, boardColour } from '../signs.js';
+import { parked } from '../strewn.js';
 import { rod } from '../lightrail.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
@@ -47,7 +48,7 @@ export const AKL_STRIPS = {
   },
   peak(c) {
     const { o, q, at, i, T, sa, sb, c0, c1, W, loop, place, rnd, grid, path, hexCar, placeSide } = c, e = s => at(s)[i], X = s => (e(s).x0 + e(s).x1) / 2, left = X((sa + sb) / 2) < 0;
-    loop(6.1, 2, s => { if (rnd() < .72) place(rnd() < .5 ? 'sedan' : rnd() < .85 ? 'suv' : 'van', s, X(s) + (left ? -.35 : .35), 0, q.d, 1, hexCar(rnd())) }, 17);
+    loop(6.1, 2, s => { if (rnd() < .72) place(parked(rnd() < .5 ? 'sedan' : rnd() < .85 ? 'suv' : 'van', s, X(s), true), s, X(s) + (left ? -.35 : .35), 0, q.d, 1, hexCar(rnd())) }, 17);
     // green patch and words where the lane starts again after a junction
     const s0 = q.d > 0 ? (c0 ? sa + 7 : null) : (c1 ? sb - 7 : null); if (s0 != null && sb - sa > 30) { const a = Math.min(s0, s0 + q.d * 9), b = a + 9; grid('bike', [a, (a + b) / 2, b], s => [e(s).x0 + .12, e(s).x1 - .12], .004); const s = (a + b) / 2, f = path.at(s), p = W(s, X(s), .014), fx = f.tx * q.d, fz = f.tz * q.d, rx = -fz, rz = fx, v = (u, w) => [p[0] + rx * u * 1.1 + fx * w * 2.4, p[1], p[2] + rz * u * 1.1 + fz * w * 2.4]; o.quad('buslane', v(-1, -1), v(1, -1), v(1, 1), v(-1, 1), [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1]) }
     // power poles and lines along one side
