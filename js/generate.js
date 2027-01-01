@@ -19,6 +19,7 @@ export class Out {
 }
 export { hex };
 const CARS = ['#d8d9d8', '#1c1d20', '#7c8186', '#b9bdc0', '#33415c', '#7d1f22', '#e9e8e4', '#40464a', '#5c7d99', '#22302a'];
+const GREY = [.5, .5, .5]; // darker setts where a side street is shared
 const SHED = ['#e8643c', '#2a7f9e', '#f2f0ea', '#e3b23c', '#3d6b4f'];
 
 export function generate(R) {
@@ -28,7 +29,7 @@ export function generate(R) {
   const dir = (s, d = 1) => { const f = path.at(s); return [f.tx * d, f.tz * d] };
   const place = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell) };
   const placeSide = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], -f[1], f[0], sc, col, cell) }; // +z faces right when d=1
-  const person = (s, x, y, a, pose, seat = 0) => { const p = W(s, x, y), f = dir(s), h = Math.atan2(f[0], f[1]) + a; o.people.push({ x: p[0], y: p[1], z: p[2], a: h, pose, seat, r: rnd() }) };
+  const person = (s, x, y, a, pose, seat = 0) => { const p = W(s, x, y); if (near(path.nearest(p[0], p[2]).s, .15)) return; const f = dir(s), h = Math.atan2(f[0], f[1]) + a; o.people.push({ x: p[0], y: p[1], z: p[2], a: h, pose, seat, r: rnd() }) };
 
   // a flat strip between two lateral edges, each row at a given s
   function grid(mat, rows, xs, y, col, sEnd0, sEnd1) { // xs(s) -> lateral positions; sEnd clamp per lateral position
@@ -159,7 +160,7 @@ export function generate(R) {
     const P = (s, x, y) => W(c.s + s, x, y), f = path.at(c.s);
     if (!c.ghost) for (const sd of [-1, 1]) for (const e of [-1, 1]) { // life on the corners
       const ends = layout(c.s + e * (c.hw + 3)), room = Math.min(3.6, (sd < 0 ? ends[0] : ends.at(-1)).w - 1.9), G = (u, x) => [c.s + e * (c.hw + u), sd * (bl - x)];
-      for (let i = 0; i < 2 + st.busy * 3; i++) { const [s, x] = G(.95 + rnd() * 4.75, .6 + rnd() * room), n = rnd() < .45 ? 2 : 1, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j * 3.1416; person(s + Math.cos(a) * .45 * (n - 1), x + Math.sin(a) * .45 * (n - 1), .15, n > 1 ? Math.atan2(-Math.sin(a), -Math.cos(a)) : rnd() * 6.3, n > 1 ? 'talk' : 'idle') } }
+      const used = []; for (let i = 0; i < 2 + st.busy * 3; i++) { let s, x, t = 0; do [s, x] = G(.95 + rnd() * 8.5, .6 + rnd() * room); while (used.some(q => Math.hypot(q[0] - s, q[1] - x) < 2.1) && t++ < 14); if (t > 14) continue; used.push([s, x]); const n = rnd() < .45 ? 2 : 1, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j * 3.1416; person(s + Math.cos(a) * .45 * (n - 1), x + Math.sin(a) * .45 * (n - 1), .15, n > 1 ? Math.atan2(-Math.sin(a), -Math.cos(a)) : rnd() * 6.3, n > 1 ? 'talk' : 'idle') } }
       if (akl) continue; const it = rnd(), [s, x] = G(6.6, 3.4); if (it < .34) placeSide('kiosk', s, x, .15, sd); else if (it < .67) placeSide('mailbox', s, x, .15, -sd); else placeSide('cabinet', s, x, .15, -sd); const [s2, x2] = G(7.6, 3.9); placeSide('hydrant', s2, x2, .15, -sd);
     }
     // footway where the junction is longer than the street on this side, or there is no street on this side
@@ -175,13 +176,15 @@ export function generate(R) {
       const A = armOf(c, side); if (!A) continue; const hw = c.hw, P = (s, x, y) => W(c.s + A.o + s * A.m + A.k * Math.max(0, Math.abs(x) - bl), x, y), C = { hw: A.hw / A.m, fw: 4.2 }, sk = Math.atan(A.k) * side;
       const k = Math[side < 0 ? 'max' : 'min'](kl(before)[side < 0 ? 0 : 1], kl(after)[side < 0 ? 0 : 1]), x0 = side * (bl - .5), x1 = side * (bl + FAR), lo = Math.min(x0, x1), hi = Math.max(x0, x1);
       const lat = []; for (let i = 0; i <= 12; i++) lat.push(lo + (hi - lo) * i / 12);
-      const flat = (mat, s0, s1, xs, y) => { for (let i = 0; i < xs.length - 1; i++) o.quad(mat, P(s0, xs[i], y), P(s0, xs[i + 1], y), P(s1, xs[i + 1], y), P(s1, xs[i], y), UP, [xs[i], s0, xs[i + 1], s0, xs[i + 1], s1, xs[i], s1]) };
-      flat('asphalt', -C.hw - .3, C.hw + .3, lat, -.012);
+      const flat = (mat, s0, s1, xs, y, col) => { for (let i = 0; i < xs.length - 1; i++) o.quad(mat, P(s0, xs[i], y), P(s0, xs[i + 1], y), P(s1, xs[i + 1], y), P(s1, xs[i], y), UP, [xs[i], s0, xs[i + 1], s0, xs[i + 1], s1, xs[i], s1], col) };
+      const soft = !akl && [before, after].some(A => A.some(q => q.t === 'plaza' && (q.x0 > 0) === (side > 0))); flat(soft ? 'plaza' : 'asphalt', -C.hw - .3, C.hw + .3, lat, -.012, soft ? GREY : undefined);
+      if (soft) { const a = Math.min(k, side * bl), z = Math.max(k, side * bl), xs = []; for (let i = 0; i <= 4; i++) xs.push(a + (z - a) * i / 4); flat('plaza', -C.hw, C.hw, xs, -.004, GREY) }
+      if (soft) for (let u = 7; u < FAR - 4; u += 6.5) { const e = (u / 6.5 | 0) % 2 ? 1 : -1, q = P(e * (C.hw - 1.3), side * (bl + u), 0), t = P(-e * (C.hw - 1.6), side * (bl + u), 0); for (const d of [-.9, .9]) { const z = P(e * (C.hw - 1.3), side * (bl + u + d), 0); o.at('planter', z[0], 0, z[2], f.tx, f.tz) } o.at('cafe', t[0], 0, t[2], f.tx, f.tz); if (rnd() < .5) o.at('brolly', t[0], 0, t[2], f.tx, f.tz, 1, hex(SHED[rnd() * 5 | 0])) }
       for (const e of [-1, 1]) { const a = e * C.hw, b = e * (C.hw + C.fw); flat('flags', Math.min(a, b), Math.max(a, b), lat, .15); const ln = e > 0 ? lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]).reverse() : lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]); kerb(ln, .15) }
       // crossing over the side street, in line with the footway
       const cx = k + side * 1.9; if (c.minor) { for (let s = -C.hw + .3; s < -.3; s += .9) flat('white', side < 0 ? s : -s - .5, side < 0 ? s + .5 : -s, [k + side * .5 - .15, k + side * .5 + .15], .007) } else if (akl) for (const e of [cx, cx + side * 3.2]) flat('white', -C.hw + .2, C.hw - .2, [e - .1, e + .1], .007); else for (let s = -C.hw + .45; s < C.hw - .4; s += 1.05) flat('white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
       for (const e of [-1, 1]) flat(akl ? AKL.tactile : 'tactile', e > 0 ? C.hw + .2 : -C.hw - .85, e > 0 ? C.hw + .85 : -C.hw - .2, [Math.min(cx, cx + side * 3.2) + .1, Math.max(cx, cx + side * 3.2) - .1], .158);
-      const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8) { const p = P(e * (C.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .5 ? 'hybrid' : rnd() < .4 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz + f.tx * A.k * side, f.tx + f.tz * A.k * side, 1, hex(CARS[rnd() * 10 | 0])) }
+      const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8 && !soft) { const p = P(e * (C.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .5 ? 'hybrid' : rnd() < .4 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz + f.tx * A.k * side, f.tx + f.tz * A.k * side, 1, hex(CARS[rnd() * 10 | 0])) }
       for (let u = 9; u < FAR; u += 9) for (const e of [-1, 1]) { const p = P(e * (C.hw + .9), side * (bl + u), .15), a = rnd() * 6; o.at(rnd() < .5 ? 'locustA' : 'oakA', p[0], .15, p[2], Math.sin(a), Math.cos(a), .5 + rnd() * .2, [.9, 1, .9]) }
     }
   }
