@@ -20,6 +20,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/signs.js` shop signs: every design, how it is drawn and how a board is mounted. After changing the words, run `tools/sign-fonts.py`.
 - `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
+- `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
 - `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.
