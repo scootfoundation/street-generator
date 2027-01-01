@@ -1,9 +1,10 @@
 // What years of traffic and digging leave on a road: repair patches, sealed cracks and manholes. Everything is placed by its
 // position along the street, never by what is built there, so Today and Proposed show the same road wherever it is unchanged.
 import { hash } from './noise.js';
+import { WEAR } from './matter.js';
 const TAR = [.022, .022, .024];
-/** open(s, x): is bare asphalt there? W(s, x, y): point in the scene. amount 0 to 2; 1 is an ordinary city street */
-export function roadWear(o, { s0, s1, bl, open, W, decal, amount = 1 }) {
+/** open(s, x): is bare asphalt there? W(s, x, y): point in the scene. amount: see WEAR in matter.js */
+export function roadWear(o, { s0, s1, bl, open, W, decal, amount = WEAR }) {
   const UP = [0, 1, 0], clear = (a, b, c, d) => { for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) if (!open(a + (b - a) * i / 4, c + (d - c) * j / 2)) return false; return true };
   const ribbon = (pts, y = .002) => { const m = o.m('tar'); let b = m.p.length / 3; pts.forEach(([s, x, w], i) => { const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ns = -(q[1] - p[1]) / l * w / 2, nx = (q[0] - p[0]) / l * w / 2; for (const e of [-1, 1]) { m.p.push(...W(s + ns * e, x + nx * e, y)); m.n.push(0, 1, 0); m.uv.push(x + nx * e, s + ns * e); m.c.push(...TAR) } if (i) { m.i.push(b + i * 2 - 2, b + i * 2 - 1, b + i * 2 + 1, b + i * 2 - 2, b + i * 2 + 1, b + i * 2) } }) };
   for (let k = Math.floor(s0 / 6.5); k * 6.5 < s1; k++) { const h = n => hash(k * 1.37 + n * 7.1, n * 3.3 + .5), s = (k + h(1)) * 6.5, x = (h(2) * 2 - 1) * (bl - 1);

@@ -2,6 +2,8 @@
 // (`brick({...})` gives a material name and a colour), and both the live view (materials.js) and path-traced pictures
 // (surfaces.js) are built from the same entry, so an improvement here shows up everywhere. No renderer in here.
 
+/** how much wear the whole street shows: 0 is new, 1 is a lived-in city. Walls, worn paint, road patches and cracks all follow it */
+export const WEAR = 1;
 /** how worn a surface is: 1 is an ordinary city wall */
 export const AGES = { fresh: .45, worn: 1, old: 1.5 };
 // scan: picture of the surface. size: metres across the picture. gain: brightness that makes the picture average to the building's own colour.
@@ -31,7 +33,7 @@ const KINDS = {
 };
 /** every material by name: `brick_r` is the worn one, `brick_r_old` and `brick_r_fresh` its neighbours */
 export const MATTER = {};
-for (const k in KINDS) for (const a in AGES) MATTER[k + (a === 'worn' ? '' : '_' + a)] = { ...KINDS[k], age: AGES[a] * (KINDS[k].wear || 1) };
+for (const k in KINDS) for (const a in AGES) MATTER[k + (a === 'worn' ? '' : '_' + a)] = { ...KINDS[k], age: AGES[a] * (KINDS[k].wear || 1) * WEAR };
 
 /**
  * A building's brick. r: random numbers. tone: its colour before weathering (linear). scan: which brick, or any. paint: a colour
@@ -47,7 +49,7 @@ export function paint(c, age = 'worn') { const top = Math.max(...c), k = top > .
  * Rain marks: a wall under ledges (from a to b along it) is darkest just below each one and worst at the two ends. put(u0, v0, u1, v1, colours)
  * lays one piece with a colour at each corner, anticlockwise from bottom left.
  */
-export function under(put, u0, v0, u1, v1, ledges, c, k = .24) {
+export function under(put, u0, v0, u1, v1, ledges, c, k = .32) {
   const cut = [[u0, 1], [u1, 1]], d = Math.min(v1 - v0, 1.3), v = v1 - d, s = m => c.map((q, i) => q * (1 - (1 - m) * (1 + i * .08))); for (const [a, b] of ledges) cut.push([a - .1, 1], [a + .03, 1 - k], [a + .2, 1 - k * .45], [b - .2, 1 - k * .45], [b - .03, 1 - k], [b + .1, 1]);
   const q = cut.filter(p => p[0] >= u0 && p[0] <= u1).sort((a, b) => a[0] - b[0]); if (v > v0 + .01) put(u0, v0, u1, v, [c, c, c, c]); for (let i = 1; i < q.length; i++) if (q[i][0] - q[i - 1][0] > .004) put(q[i - 1][0], v, q[i][0], v1, [c, c, s(q[i][1]), s(q[i - 1][1])]);
 }
@@ -61,9 +63,10 @@ const PARTS = {
   blotch: (u, y, h, noise) => noise(u * .5, y * .17),                       // broad unevenness
   streak: (u, y, h, noise) => smoothstep(.48, .74, noise(u * 2.6, y * .11 + 7.)), // rain marks running down
   splash: (u, y, h, noise) => 1. - smoothstep(.1, 2.6, h + noise(u * .5, y * .17) * 2.), // dirt thrown up from the footway
+  foot: (u, y, h, noise) => 1. - smoothstep(.02, .55, h - noise(u * 3.1, 3.) * .35), // the dark band where wall meets pavement
 };
-const TONE = (blotch, streak, splash, age) => mix(1., (.78 + .4 * blotch) * (1. - .32 * streak) * (1. - .3 * splash), age);
-const WARM = (blotch, streak, splash, age) => (splash * .075 + streak * .05) * age;
+const TONE = (blotch, streak, splash, foot, age) => mix(1., (.8 + .36 * blotch) * (1. - .34 * streak) * (1. - .3 * splash) * (1. - .3 * foot), age);
+const WARM = (blotch, streak, splash, foot, age) => (splash * .075 + streak * .05) * age;
 /** brightness and warmth of a weathered wall */
 export function weather(u, y, h, age, noise) { const p = Object.values(PARTS).map(f => f(u, y, h, noise)); return [Math.max(.2, TONE(...p, age)), WARM(...p, age)] }
 const body = f => String(f).replace(/^[^=]*=>\s*/, '').replace(/(?<![\w.])(\d+)(?![\w.])/g, '$1.');
