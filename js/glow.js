@@ -3,7 +3,7 @@
 import * as T from 'three';
 // strengths are relative: a footpath under a street lamp receives about 1. [day, dusk, night]
 const K = {
-  lamp: [[1, .7, .4], [0, 800, 1150]], head: [[1, .93, .8], [0, 110, 110]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [2.2, 20, 12]], green: [[.02, 1, .3], [1.4, 16, 9]], amber: [[1, .5, .08], [4, 10, 7]],
+  lamp: [[1, .7, .4], [0, 800, 1150]], head: [[1, .93, .8], [0, 110, 110]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [2.2, 20, 12]], green: [[.03, 1, .17], [1.4, 16, 9]], amber: [[1, .5, .08], [4, 10, 7]],
   lantern: [[1, .09, .03], [0, 5, 4]], screen: [[.5, .8, 1], [1, 3, 2.4]], cab: [[1, .8, .45], [0, 9, 7]]
 };
 const BY = { '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#8e1512': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
