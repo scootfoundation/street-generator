@@ -59,7 +59,7 @@ export function generate(R) {
       o.quad(mat, [a[0], y0, a[1]], A, B, [b[0], y0, b[1]], [-n[0], 0, -n[1]], [0, u, .17, u, .17, u + l, 0, u + l], mat === 'kerb' ? kcol : undefined); u += l;
     }
   }
-  const line = (mat, s0, s1, x, w, y = .006, col) => { const n = Math.max(1, Math.ceil((s1 - s0) / 4)), rows = []; for (let i = 0; i <= n; i++) rows.push(s0 + (s1 - s0) * i / n); const fx = typeof x === 'function' ? x : () => x; grid(mat, rows, s => [fx(s) - w / 2, fx(s) + w / 2], y, col) };
+  const shifts = (a, b) => R.zones.some(z => z.m - z.h < b - .01 && z.m + z.h > a + .01) ? 1 : 0, line = (mat, s0, s1, x, w, y = .006, col) => { const n = Math.max(1, Math.ceil((s1 - s0) / (shifts(s0, s1) ? .8 : 4))), rows = []; for (let i = 0; i <= n; i++) rows.push(s0 + (s1 - s0) * i / n); const fx = typeof x === 'function' ? x : () => x; grid(mat, rows, s => [fx(s) - w / 2, fx(s) + w / 2], y, col) };
   const decal = (cell, s, x, w, l, d) => { const p = path.pos(s, x), [fx, fz] = dir(s, d), rx = -fz, rz = fx, c = (a, b) => [p[0] + rx * a * w / 2 + fx * b * l / 2, .012, p[1] + rz * a * w / 2 + fz * b * l / 2], u = (cell % 4) / 4, v = 1 - (cell >> 2) / 2; o.quad('decal', c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), UP, [u, v - .5, u + .25, v - .5, u + .25, v, u, v]) };
 
   /* ---- base ground ---- */
@@ -71,7 +71,7 @@ export function generate(R) {
   for (let bi = 0; bi < breaks.length - 1; bi++) {
     const sa = breaks[bi], sb = breaks[bi + 1], mid = (sa + sb) / 2, cr = cross.find(c => Math.abs(mid - c.s) < c.hw), T = layout(mid), eps = 1e-3;
     const at = s => layout(Math.min(sb - eps, Math.max(sa + eps, s)));
-    const rows = []; { const n = Math.max(1, Math.ceil((sb - sa) / 3)); for (let i = 0; i <= n; i++) rows.push(sa + (sb - sa) * i / n) }
+    const rows = []; { const n = Math.max(1, Math.ceil((sb - sa) / (shifts(sa, sb) ? 1 : 3))); for (let i = 0; i <= n; i++) rows.push(sa + (sb - sa) * i / n) }
     const wear = (q0, q1, i, at) => { const n = Math.max(1, Math.ceil((q1 - q0) / 4)), m = o.m('wear'), b = m.p.length / 3; for (let k = 0; k <= n; k++) { const s = q0 + (q1 - q0) * k / n, r = at(s)[i]; for (const u of [0, 1]) { const p = path.pos(s, u ? r.x1 : r.x0); m.p.push(p[0], .003, p[1]); m.n.push(0, 1, 0); m.uv.push(u, s + i * 5); m.c.push(1, 1, 1) } } for (let k = 0; k < n; k++) { const a = b + k * 2; m.i.push(a, a + 1, a + 3, a, a + 3, a + 2) } };
     T.forEach((q, i) => { if (/lane|bus/.test(q.t) && q.w > 2) { wear(sa, sb, i, at); for (let s = sa + 4 + rnd() * 20; s < sb - 2; s += 18 + rnd() * 30) { const r = at(s)[i]; rnd() < .6 ? decal(4, s, r.x0 + (r.x1 - r.x0) * (.2 + rnd() * .6), .76, .76, 1) : decal(5, s, (r.x0 + r.x1) / 2 + (rnd() - .5), 1 + rnd(), 1.5 + rnd() * 3, 1) } } });
     if (cr) { T.forEach((q, i) => { if (q.t === 'plat') grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.t === 'track') { grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const c = { at, i, line, sa, sb, T, W, o, near: () => true }; STRIPS.trackbed(c); STRIPS.track(c) } if (q.t === 'bike') { grid('bike', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
@@ -82,7 +82,7 @@ export function generate(R) {
       const lk = B.a > 0, rk = B.b < T.length - 1, sd = !lk ? -1 : !rk ? 1 : 0, j0 = c0 && corner(c0, sd, 1), j1 = c1 && corner(c1, sd, -1), isl = lk && rk ? ISL : 0, ends = s => { const A = at(s); return [A[B.a].x0, A[B.b].x1] };
       const drop = (x, s) => { const [a, b] = ends(s), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), d = Math.min(lk ? x - a : 1e9, rk ? b - x : 1e9); return d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - Math.max(0, d)) ** 2)) };
       const e0 = j0 ? x => sa + isl + drop(x, sa + isl) : null, e1 = j1 ? x => sb - isl - drop(x, sb - isl) : null;
-      B.s0 = j0 ? sa + isl : sa; B.s1 = j1 ? sb - isl : sb; if (B.s1 - B.s0 < 2) continue;
+      B.s0 = j0 ? sa + isl : sa; B.s1 = j1 ? sb - isl : sb; if (B.s1 - B.s0 < (isl ? 6 : 2)) continue;
       // lateral sample positions (as offsets from the kerbs, dense on the corner radius)
       const arcs = []; for (let k = 0; k <= 7; k++) arcs.push(RAD * (1 - Math.cos(k / 7 * Math.PI / 2)));
       for (let i = B.a; i <= B.b; i++) {
@@ -101,7 +101,7 @@ export function generate(R) {
     }
     // flush strips and lane markings
     T.forEach((q, i) => {
-      if (q.h) return; const e = s => { const r = at(s)[i]; return [r.x0, r.x1] };
+      if (q.level) return grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.h) return; const e = s => { const r = at(s)[i]; return [r.x0, r.x1] };
       if (q.t === 'bike' || q.t === 'bus' || q.t === 'track') grid(SURF[q.t], rows, e, 0); if (q.t === 'track') { STRIPS.trackbed({ at, i, line, sa, sb }); return }
       const M0 = c0 ? sa + 6.2 : sa, M1 = c1 ? sb - 6.2 : sb, p = T[i + 1];
       if (q.t === 'buf') { const n = Math.floor((M1 - M0) / 1.6); for (let k = 0; k < n; k++) { const s = M0 + .5 + k * 1.6, [a, b] = e(s), A = W(s, a + .1, .006), D = W(s + .22, a + .1, .006), dx = Math.min(1, b - a); o.quad('white', A, W(s + dx, b - .1, .006), W(s + dx + .22, b - .1, .006), D, UP, [0, 0, 1, 0, 1, 1, 0, 1]) } }
@@ -123,7 +123,7 @@ export function generate(R) {
     const tree = (s, x, y, big = 1) => { if (akl && (!R.geo || R.geo.cc === 'nz') && aklTree(o, rnd, W(s, x, y), y, big)) return; const k = rnd(), h = (.68 + rnd() * .18) * big * (k >= .9 ? 1.5 : 1), sc = [h * .84, h, h * .84], a = rnd() * 6.3, p = W(s, x, y); o.at(k < .4 ? 'locustA' : k < .7 ? 'locustB' : k < .9 ? 'oakA' : 'young', p[0], p[1], p[2], Math.sin(a), Math.cos(a), sc, [.86 + rnd() * .28, .92 + rnd() * .16, .8 + rnd() * .3]) };
     const lampAt = (s, x, side) => placeSide('lamp', s, x, .15, side > 0 ? -1 : 1);
     T.forEach((q, i) => {
-      const r = s => at(s)[i], X = (s, f = .5) => { const a = r(s); return a.x0 + (a.x1 - a.x0) * f }, side = (q.x0 + q.x1) > 0 ? 1 : -1; if (q.w < .7) return;
+      const r = s => at(s)[i], X = (s, f = .5) => { const a = r(s); return a.x0 + (a.x1 - a.x0) * f }, side = (q.x0 + q.x1) > 0 ? 1 : -1; if (q.w < .7 || q.level) return;
       const inner = side > 0 ? 0 : 1; // the edge nearest the carriageway
       if (q.t === 'furn') {
         loop(8, 2, (s, k) => { const x = X(s), h = Math.min(.75, r(s).w / 2 - .25); if (h < .3) return; grid('soil', [s - .75, s + .75], () => [x - h, x + h], .158); tree(s, x, .14) }, 7);
