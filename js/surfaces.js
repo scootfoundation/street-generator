@@ -10,7 +10,7 @@ export function surface(m, k, map, tex, dark) {
     if (dark && k === 'vglass') { q.emissive.set(1, .85, .6); q.emissiveIntensity = .02 } if (k === 'tramdest' || k === 'tramtime') { q.emissive.set(1, 1, 1); q.emissiveMap = q.map; q.emissiveIntensity = dark ? 5 : 2 }
     if (k === 'flags' || k === 'plaza') q.map = paved(tex, m.map, k === 'flags' ? 4 : 6);
     if (EARTH.test(k)) q.color.multiplyScalar(.62); else if (ROAD.test(k)) q.color.multiplyScalar(.8); if (k === 'paint') { q.metalness = 0; q.roughness = .5; q.clearcoat = 1; q.clearcoatRoughness = .025 } if (k === 'vglass') { q.metalness = 0; q.roughness = .02; q.ior = 2 } // strong colour under a clear coat; glass that mirrors the sky
-    if (/^leaf/.test(k)) { q.alphaTest = .4; q.roughness = .6; q.specularIntensity = .4; q.color.set(.95, .88, .72) } else if (m.alphaTest) q.alphaTest = .5; if (m.transparent) { q.transparent = true; q.opacity = m.opacity } return q;
+    if (/^leaf/.test(k)) { q.alphaTest = .4; q.roughness = .6; q.specularIntensity = .4; q.color.set(.95, .88, .72) } else if (m.alphaTest) q.alphaTest = .5; if (k === 'foliage') { q.roughness = .55; q.specularIntensity = .5; q.transmission = .3; q.ior = 1.4; q.thinWall = true } if (m.transparent) { q.transparent = true; q.opacity = m.opacity } return q;
 }
 
 /* ---- wear: large surfaces get their unevenness, stains and dirt from a fine mesh of colours ---- */
