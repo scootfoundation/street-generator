@@ -104,9 +104,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   const W = r2(half * 2);
 
   /* ---- today's cross section, made to fit ---- */
-  const fit = () => {
+  const fit = (mid, cars, ped, t) => {
     let s = mid.map(q => ({ ...q })); if (ped) { const c = W > 11 ? 2 : 0, f = r2((W - c) / 2); return c ? [{ t: 'foot', w: f, d: 1 }, { t: 'furn', w: c, d: 1 }, { t: 'foot', w: r2(W - c - f), d: 1 }] : [{ t: 'foot', w: f, d: 1 }, { t: 'foot', w: r2(W - f), d: 1 }] }
-    const MINF = Math.min(1.8, W * .14), room = () => W - sum(s) - 2 * MINF; if (cars.some(c => c.st.unsaid) && cars.length === 1 && rank(main.t) < 6) { for (const k of [0, 1]) if (room() > 4.4 - k * 2.2 + 2) { const d = left === !k ? 1 : -1, x = s.find(q => q.d && /lane/.test(q.t)), e = { t: 'park', w: 2.1, d: oneway(main.t) ? x?.d || 1 : d }; k ? s.push(e) : s.unshift(e) } }
+    const MINF = Math.min(1.8, W * .14), room = () => W - sum(s) - 2 * MINF; if (cars.some(c => c.st.unsaid) && cars.length === 1 && rank(t) < 6) { for (const k of [0, 1]) if (room() > 4.4 - k * 2.2 + 2) { const d = left === !k ? 1 : -1, x = s.find(q => q.d && /lane/.test(q.t)), e = { t: 'park', w: 2.1, d: oneway(t) ? x?.d || 1 : d }; k ? s.push(e) : s.unshift(e) } }
     if (room() < 0) for (const q of s) if (/lane|bus|track/.test(q.t)) q.w = Math.max(q.t === 'lane' ? 2.9 : 3.2, q.w + room() / 3);
     while (room() < 0 && s.some(q => /med|furn|green/.test(q.t) && q.w > .8)) { const q = s.filter(q => /med|furn|green/.test(q.t)).sort((a, b) => b.w - a.w)[0], w = Math.max(.6, q.w + room()); if (w >= q.w) break; q.w = w; q.t = w < 1.2 ? 'med' : q.t }
     while (room() < 0 && s.filter(q => q.t === 'park').length) s.splice(s.findLastIndex(q => q.t === 'park'), 1);
@@ -114,7 +114,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     for (const q of s) q.w = r2(q.w); const rest = W - sum(s), near = trees.filter(p => { const q = P0.nearest(...p); return inS(q.s) && Math.abs(q.x - shift) < half }).length, f = rest / 2, tree = f > 3.4 && near > (hi - lo) / 45 || f > 6.5, fw = r2(tree ? Math.min(2, f * .36) : 0), a = r2(f - fw);
     return [{ t: 'foot', w: a, d: 1 }, ...(tree ? [{ t: 'furn', w: fw, d: 1 }] : []), ...s, ...(tree ? [{ t: 'furn', w: fw, d: 1 }] : []), { t: 'foot', w: r2(W - a - fw * (tree ? 2 : 0) - sum(s)), d: 1 }];
   };
-  const today = fit();
+  const today = fit(mid, cars, ped, main.t);
+  // a street can change along its length: two-way, then one-way, then a mall. Each stretch long enough to matter (24 m of mall, 40 m otherwise) keeps its own cross section
+  const runs = []; if (cars.length === 1 && !trams.length && row.length === 1) {
+    for (const k of [...bins.keys()].sort((a, b) => a - b)) { const m = bins.get(k).find(m => m.kind === 'car'); if (!m) continue; const p = m.tags.highway === 'pedestrian', [f, b] = lanes(m.tags), key = p ? 'mall' : m.dir > 0 ? f + ',' + b : b + ',' + f, l = runs.at(-1); if (l?.key === key) { l.b = k * 8 + 4; l.m.push(m) } else runs.push({ key, ped: p, a: k * 8 - 4, b: k * 8 + 4, m: [m] }) }
+    for (let i; runs.length > 1 && (i = runs.findIndex(r => r.b - r.a < (r.ped ? 24 : 40))) >= 0;) { const r = runs.splice(i, 1)[0], p = runs[i - 1], n = runs[i]; if (p) p.b = r.b; else n.a = r.a; if (p && n && p.key === n.key) { p.b = n.b; runs.splice(i, 1) } }
+    for (const r of runs) { const m = { ...r.m[r.m.length >> 1] }; m.st = carriageway(m, left); r.strips = fit(m.st, [m], r.ped, m.tags) } }
 
   /* ---- the line of the street, its ends, and how far it really goes on ---- */
   const close = (p, r) => roads.filter(w => !ids.has(w.id) && dist(w.p, ...p) < r).reduce((m, w) => Math.max(m, roadWidth(w.t) / 2 + .1), 0), cut0 = close(line[0], 3), cut1 = close(line.at(-1), 3), E0 = cut0, E1 = P0.len - cut1, s0 = Math.max(E0, lo), s1 = Math.min(E1, hi), t0 = Math.max(E0, s0 - TAIL), t1 = Math.min(E1, s1 + TAIL);
@@ -129,12 +134,14 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     for (const k of [0, 1]) { const X = q => k ? q.x : -q.x; for (let i = 0; i < d.length; i++) for (const e of [1, -1]) { const a = d[i], b = d[i + e]; if (!b || !a.ok || !b.ok || !(X(a) <= half && X(b) > half)) { if (!(b && end(i, 1) && a.ok && b.ok && X(a) > half && X(a) < half + 2 && X(b) > X(a) && i === (e > 0 ? 0 : d.length - 1))) continue }
       let j = i + e; while (d[j + e]?.ok && X(d[j]) < half + 14 && X(d[j + e]) > X(d[j])) j += e; const q = d[j], dx = X(q) - X(a); if (dx < 1) continue; const g = (q.s - a.s) / dx, s = a.s + (half - X(a)) * g; if (Math.abs(g) > 1.8 || s < -ext[0] + 8 || s > L + ext[1] - 8) continue; if (!arms[k].some(r => Math.abs(r.s - s) < 6)) arms[k].push({ s, k: r2(g), cw: r1(Math.min(roadWidth(w.t), 22)), name: w.t.name || '', rank: rank(w.t) }) } } }
   const all = [], taken = new Set(); for (const a of arms[0].sort((p, q) => p.s - q.s)) { const b = arms[1].filter(q => !taken.has(q) && Math.abs(q.s - a.s) < (q.name && q.name === a.name ? 30 : 13)).sort((p, q) => Math.abs(p.s - a.s) - Math.abs(q.s - a.s) - (p.name === a.name ? 20 : 0) + (q.name === a.name ? 20 : 0))[0]; if (b) taken.add(b); all.push([a, b || null]) } for (const b of arms[1]) if (!taken.has(b)) all.push([null, b]);
-  const cross = []; for (const [a, b] of ped ? [] : all.sort((p, q) => Math.max(q[0]?.rank || 0, q[1]?.rank || 0) - Math.max(p[0]?.rank || 0, p[1]?.rank || 0) || !!(q[0] && q[1]) - !!(p[0] && p[1]))) {
+  const cross = [], lo0 = P0.nearest(pts[0].x, pts[0].z).s; for (const [a, b] of all.sort((p, q) => Math.max(q[0]?.rank || 0, q[1]?.rank || 0) - Math.max(p[0]?.rank || 0, p[1]?.rank || 0) || !!(q[0] && q[1]) - !!(p[0] && p[1]))) {
     const on = [a, b].filter(Boolean), s = on.reduce((m, q) => m + q.s, 0) / on.length, p = path.pos(s, 0), lit = signals.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < half + 14), ex = q => q.cw / 2 * Math.hypot(1, q.k), c0 = Math.min(...on.map(q => q.s - ex(q))), c1 = Math.max(...on.map(q => q.s + ex(q)));
-    if (cross.some(c => c0 < c.c1 + (c.minor || !lit ? 8 : 20) && c1 > c.c0 - (c.minor || !lit ? 8 : 20))) continue; const arm = q => q && { o: r1(q.s - s), k: q.k, cw: q.cw };
-    cross.push({ id: id(), u: s / L, cw: Math.max(...on.map(q => q.cw)), name: on.map(q => q.name).find(Boolean) || 'Side street', ...(lit ? {} : { minor: 1 }), L: arm(a), R: arm(b), c0, c1 });
+    if (ped && !runs.some(r => !r.ped) || runs.some(r => r.ped && s + lo0 > r.a + 14 && s + lo0 < r.b - 14)) continue; // no traffic through the middle of a mall
+    const arm = (q, s) => q && { o: r1(q.s - s), k: q.k, cw: q.cw }, clash = cross.filter(c => c0 < c.c1 + (c.minor || !lit ? 8 : 20) && c1 > c.c0 - (c.minor || !lit ? 8 : 20));
+    if (clash.length) { const c = clash[0], k = a ? 'L' : 'R', n0 = Math.min(c0, c.c0), n1 = Math.max(c1, c.c1); if (on.length > 1 || clash.length > 1 || c[k] || n1 - n0 > 34) continue; c[k] = arm(on[0], c.s); c.cw = Math.max(c.cw, on[0].cw); c.c0 = n0; c.c1 = n1; if (lit) delete c.minor; continue } // streets a little out of line share one junction
+    cross.push({ id: id(), s, u: s / L, cw: Math.max(...on.map(q => q.cw)), name: on.map(q => q.name).find(Boolean) || 'Side street', ...(lit ? {} : { minor: 1 }), L: arm(a, s), R: arm(b, s), c0, c1 });
   }
-  cross.sort((a, b) => a.u - b.u); for (const c of cross) { delete c.c0; delete c.c1 }
+  cross.sort((a, b) => a.u - b.u); const ends = cross.map(c => [c.c0, c.c1]); for (const c of cross) { delete c.c0; delete c.c1; delete c.s }
 
   /* ---- the surroundings ---- */
   const rd = p => p.map(q => [r1(q[0]), r1(q[1])]), geo = { v: 1, lat, lon, cc, name: plain(name0) || name || 'Unnamed street', place, half: r2(half), roads: [], bld: [], trees: [], green: green.map(g => ({ p: rd(thin(g.p, .3)), ...(g.wood ? { wood: 1 } : {}) })), water: water.map(g => ({ p: rd(thin(g.p, .5)) })), heights: null };
@@ -149,8 +156,10 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   geo.bld = geo.bld.filter(b => b.p.length > 2);
   for (const t of trees) { const q = path.nearest(...t); if (Math.abs(q.x) > half + .6 || q.d > half + .6) geo.trees.push([r1(t[0]), r1(t[1])]) }
 
-  const sec = { id: id(), u: .5, strips: today.map(q => ({ t: q.t, w: q.w, d: q.d })) }, us = cc === 'us' || cc === 'ca', nz = cc === 'nz' || cc === 'au';
-  const st = { v: 1, name: (plain(name0) || name || 'Street').slice(0, 40), ...(us ? {} : { place: 'auckland' }), drive: left ? 'left' : 'right', seed: 7, pts, tails, cross, active: 'before', ver: { before: [sec], after: [{ ...sec, id: id(), strips: sec.strips.map(q => ({ ...q })) }] }, build: { L: { mix: 'real', min: 2, max: 24 }, R: { mix: 'real', min: 2, max: 24 } }, sun: .3, busy: .5 };
+  const plainS = l => l.map(q => ({ t: q.t, w: q.w, d: q.d })), secs = []; // one cross section, or one at each end of every stretch, just clear of the junction where it changes
+  if (runs.length > 1) runs.forEach((r, i) => { const edge = (v, e) => { const c = ends.find(c => v > c[0] - 14 && v < c[1] + 14); return c ? c[e > 0 ? 1 : 0] + e * 3 : v + e * 6 }, put = s => secs.push({ id: id(), u: Math.min(.995, Math.max(.005, s / L)), strips: plainS(r.strips) }); if (i) put(edge(r.a - lo0, 1)); if (i < runs.length - 1) put(edge(r.b - lo0, -1)) }); else secs.push({ id: id(), u: .5, strips: plainS(today) });
+  secs.sort((a, b) => a.u - b.u); const us = cc === 'us' || cc === 'ca', nz = cc === 'nz' || cc === 'au';
+  const st = { v: 1, name: (plain(name0) || name || 'Street').slice(0, 40), ...(us ? {} : { place: 'auckland' }), drive: left ? 'left' : 'right', seed: 7, pts, tails, cross, active: 'before', ver: { before: secs, after: secs.map(q => ({ ...q, id: id(), strips: q.strips.map(t => ({ ...t })) })) }, build: { L: { mix: 'real', min: 2, max: 24 }, R: { mix: 'real', min: 2, max: 24 } }, sun: .3, busy: .5 };
   const near = geo.bld.filter(b => b.p.some(p => { const q = path.nearest(...p); return q.s > 0 && q.s < L && Math.abs(q.x) < half + 12 }));
   return { st, geo, info: { name: geo.name, width: W, length: Math.round(L), measured: !!(face[0].real && face[1].real), lanes: today.filter(q => /lane|bus/.test(q.t)).length, oneway: !!oneway(main.t) && cars.length === 1, ped, buildings: geo.bld.length, front: near.length, frontKnown: near.filter(b => b.k).length, known: known.length, nz, line: [...tails.a, ...pts, ...tails.b], core: pts, cross: cross.length, trees: trees.length } };
 }

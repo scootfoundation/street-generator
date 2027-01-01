@@ -137,15 +137,16 @@ export function resolve(st, ver = st.active) {
   const zones = [];
   for (let i = 0; i < secs.length - 1; i++) {
     const a = secs[i], b = secs[i + 1], cr = cross.find(c => c.s > a.s && c.s < b.s), m = cr ? cr.s : (a.s + b.s) / 2, h = cr ? cr.hw : Math.min(12, (b.s - a.s) * .35);
-    zones.push({ m, h: Math.max(.5, h), pairs: align(a.strips, b.strips) });
+    const z = { m, h: Math.max(.5, h), pairs: align(a.strips, b.strips) }, st = [a, b].map(q => q.strips.some(t => t.t === 'plat')); zones.push(z);
+    if (cr && st[0] !== st[1] && [a, b].every(q => q.strips.some(t => t.t === 'track'))) { const d = st[0] ? 1 : -1, room = (d > 0 ? L + ext[1] : -ext[0]), more = Math.min(2 * h - 1, Math.max(0, 22 - 2 * h), Math.abs(room - m) - h - 1, Math.min(...cross.filter(c => (c.s - m) * d > 1).map(c => Math.abs(c.s - m) - c.hw - h - 8), 99)); if (more > 1) { z.m += d * more / 2; z.h += more / 2; z.open = 1 } } // tracks part for a stop: a gentle curve that runs on past the junction
   }
   const one = (strips) => strips.map((s, i) => ({ ...s, key: i }));
   const flat = secs.map(s => one(s.strips));
   function layout(s) {
     let list, zi = -1, k = 0; for (let i = 0; i < zones.length; i++) { const z = zones[i]; if (s < z.m - z.h) break; k = i + 1; if (s <= z.m + z.h) { zi = i; break } }
-    if (zi >= 0) { const z = zones[zi], f = smooth((s - z.m + z.h) / (2 * z.h)), late = s >= z.m; list = z.pairs.map(([a, b], i) => { const q = late ? b || a : a || b; return { t: q.t, d: q.d, w: (a ? a.w : 0) * (1 - f) + (b ? b.w : 0) * f, key: i } }) }
+    if (zi >= 0) { const z = zones[zi], f = smooth((s - z.m + z.h) / (2 * z.h)), late = s >= z.m; list = z.pairs.map(([a, b], i) => { const q = late ? b || a : a || b; return { t: q.t, d: q.d, w: (a ? a.w : 0) * (1 - f) + (b ? b.w : 0) * f, key: i, ...(z.open && q.t === 'plat' && !(a && b) ? { level: 1 } : {}) } }) }
     else list = (flat[k] || []).map(q => ({ ...q }));
-    let x = -list.reduce((a, q) => a + q.w, 0) / 2; for (const q of list) { q.x0 = x; x += q.w; q.x1 = x; q.h = TYPES[q.t].h } const A = list.filter(q => q.w > .3), e0 = A[0], e1 = A.at(-1); if (e0?.h && e0.x0 > -bl) { for (const q of list) if (q === e0) break; else q.x0 = q.x1 = -bl; e0.x0 = -bl; e0.w0 = e0.w; e0.w = e0.x1 + bl } if (e1?.h && e1.x1 < bl) { for (let i = list.length - 1; list[i] !== e1; i--) list[i].x0 = list[i].x1 = bl; e1.x1 = bl; e1.w0 ??= e1.w; e1.w = bl - e1.x0 } return list;
+    let x = -list.reduce((a, q) => a + q.w, 0) / 2; for (const q of list) { q.x0 = x; x += q.w; q.x1 = x; q.h = q.level ? 0 : TYPES[q.t].h } const A = list.filter(q => q.w > .3), e0 = A[0], e1 = A.at(-1); if (e0?.h && e0.x0 > -bl) { for (const q of list) if (q === e0) break; else q.x0 = q.x1 = -bl; e0.x0 = -bl; e0.w0 = e0.w; e0.w = e0.x1 + bl } if (e1?.h && e1.x1 < bl) { for (let i = list.length - 1; list[i] !== e1; i--) list[i].x0 = list[i].x1 = bl; e1.x1 = bl; e1.w0 ??= e1.w; e1.w = bl - e1.x0 } return list;
   }
   // places where the list of strips changes
   const br = new Set([-ext[0], L + ext[1]]); for (const z of zones) { br.add(z.m - z.h); br.add(z.m); br.add(z.m + z.h) } for (const c of cross) { br.add(c.s - c.hw); br.add(c.s + c.hw) }
