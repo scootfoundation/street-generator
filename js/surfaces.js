@@ -9,7 +9,7 @@ export function surface(m, k, map, tex, dark) {
   const q = new T.MeshPhysicalMaterial({ color: m.color, map: map(m.map), roughness: Math.max(.05, m.roughness), metalness: m.metalness, vertexColors: m.vertexColors, side: k === 'blade' ? T.FrontSide : T.DoubleSide }); if (m.normalMap) { q.normalMap = map(m.normalMap); q.normalScale.copy(m.normalScale) }
     if (dark && k === 'vglass') { q.emissive.set(1, .85, .6); q.emissiveIntensity = .02 } if (k === 'tramdest' || k === 'tramtime') { q.emissive.set(1, 1, 1); q.emissiveMap = q.map; q.emissiveIntensity = dark ? 5 : 2 }
     if (k === 'flags' || k === 'plaza') q.map = paved(tex, m.map, k === 'flags' ? 4 : 6);
-    if (EARTH.test(k)) q.color.multiplyScalar(.62); else if (ROAD.test(k)) q.color.multiplyScalar(.8); if (/^(paint)$/.test(k)) { q.clearcoat = 1; q.clearcoatRoughness = .06 }
+    if (EARTH.test(k)) q.color.multiplyScalar(.62); else if (ROAD.test(k)) q.color.multiplyScalar(.8); if (k === 'paint') { q.metalness = 0; q.roughness = .5; q.clearcoat = 1; q.clearcoatRoughness = .025 } if (k === 'vglass') { q.metalness = 0; q.roughness = .02; q.ior = 2 } // strong colour under a clear coat; glass that mirrors the sky
     if (/^leaf/.test(k)) { q.alphaTest = .4; q.roughness = .6; q.specularIntensity = .4; q.color.set(.95, .88, .72) } else if (m.alphaTest) q.alphaTest = .5; if (m.transparent) { q.transparent = true; q.opacity = m.opacity } return q;
 }
 

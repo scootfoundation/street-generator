@@ -1,8 +1,9 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
-import { EXT, TYPES, rng, armOf } from './model.js';
+import { TYPES, rng, armOf } from './model.js';
 import { building, backdrop } from './buildings.js';
 import { liftAll, makeGround } from './ground.js';
+import { city } from './real/city.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
 import { AKL, AKL_SURF, AKL_STRIPS, aklTree, aklPick, aklBuild, aklBackdrop, AKL_LOTS, aklNames, aklBed } from './places/auckland.js';
 
@@ -62,7 +63,7 @@ export function generate(R) {
   const decal = (cell, s, x, w, l, d) => { const p = path.pos(s, x), [fx, fz] = dir(s, d), rx = -fz, rz = fx, c = (a, b) => [p[0] + rx * a * w / 2 + fx * b * l / 2, .012, p[1] + rz * a * w / 2 + fz * b * l / 2], u = (cell % 4) / 4, v = 1 - (cell >> 2) / 2; o.quad('decal', c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), UP, [u, v - .5, u + .25, v - .5, u + .25, v, u, v]) };
 
   /* ---- base ground ---- */
-  const S0 = -EXT, S1 = L + EXT, allRows = []; for (let s = S0; s < S1; s += 6) allRows.push(s); allRows.push(S1);
+  const S0 = -R.ext[0], S1 = L + R.ext[1], allRows = []; for (let s = S0; s < S1; s += 6) allRows.push(s); allRows.push(S1);
   grid('asphalt', allRows, () => [-bl, -bl / 3, bl / 3, bl], -.015);
 
   /* ---- strips between junctions ---- */
@@ -119,7 +120,7 @@ export function generate(R) {
 
     /* ---- what stands on each strip ---- */
     const loop = (g, ph, f, m = 5) => { for (let s = Math.ceil((sa - ph) / g) * g + ph; s < sb; s += g) if (!near(s, m)) f(s, Math.round((s - ph) / g)) };
-    const tree = (s, x, y, big = 1) => { if (akl && aklTree(o, rnd, W(s, x, y), y, big)) return; const k = rnd(), h = (.68 + rnd() * .18) * big * (k >= .9 ? 1.5 : 1), sc = [h * .84, h, h * .84], a = rnd() * 6.3, p = W(s, x, y); o.at(k < .4 ? 'locustA' : k < .7 ? 'locustB' : k < .9 ? 'oakA' : 'young', p[0], p[1], p[2], Math.sin(a), Math.cos(a), sc, [.86 + rnd() * .28, .92 + rnd() * .16, .8 + rnd() * .3]) };
+    const tree = (s, x, y, big = 1) => { if (akl && (!R.geo || R.geo.cc === 'nz') && aklTree(o, rnd, W(s, x, y), y, big)) return; const k = rnd(), h = (.68 + rnd() * .18) * big * (k >= .9 ? 1.5 : 1), sc = [h * .84, h, h * .84], a = rnd() * 6.3, p = W(s, x, y); o.at(k < .4 ? 'locustA' : k < .7 ? 'locustB' : k < .9 ? 'oakA' : 'young', p[0], p[1], p[2], Math.sin(a), Math.cos(a), sc, [.86 + rnd() * .28, .92 + rnd() * .16, .8 + rnd() * .3]) };
     const lampAt = (s, x, side) => placeSide('lamp', s, x, .15, side > 0 ? -1 : 1);
     T.forEach((q, i) => {
       const r = s => at(s)[i], X = (s, f = .5) => { const a = r(s); return a.x0 + (a.x1 - a.x0) * f }, side = (q.x0 + q.x1) > 0 ? 1 : -1; if (q.w < .7) return;
@@ -154,12 +155,12 @@ export function generate(R) {
       const E = s => { const A = at(s), B = side < 0 ? blocks[0] : blocks.at(-1); if (!B || (side < 0 ? B.a !== 0 : B.b !== A.length - 1)) return null; return side < 0 ? A[B.b].x1 - .55 : A[B.a].x0 + .55 };
       loop(34, side < 0 ? akl ? 31 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
       if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c && !c.minor) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); if (akl) aklNames(o, R, s, x, side); const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
-      if (!T.some(q => q.t === 'peak' || q.t === 'plat' || q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) tree(s, x, .14, .8) }, 8);
+      if (!R.geo && !T.some(q => q.t === 'peak' || q.t === 'plat' || q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) tree(s, x, .14, .8) }, 8);
     }
   }
 
   /* ---- junctions, crossings and side streets ---- */
-  const FAR = 95;
+  const FAR = R.geo ? .03 : 95; // in a real place the side streets beyond the building line come from the map
   for (const c of cross) {
     const before = layout(c.s - c.hw - .05), after = layout(c.s + c.hw + .05), kl = l => { let a = -bl, b = bl, i = 0; while (i < l.length && l[i].h) a = l[i++].x1; i = l.length - 1; while (i >= 0 && l[i].h) b = l[i--].x0; return [a, b] };
     if (!c.minor) for (const [l, d] of [[before, -1], [after, 1]]) {
@@ -203,7 +204,7 @@ export function generate(R) {
   /* ---- buildings ---- */
   const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => { const f = () => a.q.akl ? aklBuild(o, a) : building(o, a); a.q.style === 'yard' ? f() : o.seat(a, f, a.q.k === 'villa') };
   const B = st.build, DEP = 22;
-  for (const side of [-1, 1]) {
+  if (R.geo) city(o, R); else for (const side of [-1, 1]) {
     const cfg = B[side < 0 ? 'L' : 'R'], sides = cross.filter(c => armOf(c, side)), edges = [S0, ...sides.flatMap(c => { const A = armOf(c, side); return [c.s + A.o - A.hw - A.fw, c.s + A.o + A.hw + A.fw] }), S1];
     for (let e = 0; e < edges.length; e += 2) {
       const a = edges[e], b = edges[e + 1]; if (b - a < 7) continue; const br = rng(st.seed * 97 + e * 13 + (side > 0 ? 7 : 0));
@@ -221,7 +222,8 @@ export function generate(R) {
       if (!st.lots) for (const [on, c0, sg, A] of [[ca, a, 1, Aa], [cb, b, -1, Ab]]) if (on) { const cs = x => c0 + A.k * (Math.abs(x) - bl); let u = DEP + 1; while (u < FAR - 8) { const q = pickB({ mix: /^akl/.test(cfg.mix) ? 'aklvilla' : cfg.mix === 'tower' || cfg.mix === 'avenue' ? 'walkup' : cfg.mix, min: 3, max: Math.min(7, cfg.max) }, br), w = q.w, x = side * (bl + u), x2 = side * (bl + u + w), flip = (sg > 0) === (side > 0), p = path.pos(cs(flip ? x2 : x), flip ? x2 : x), r = path.pos(cs(flip ? x : x2), flip ? x : x2), U = [(r[0] - p[0]) / w / A.m, (r[1] - p[1]) / w / A.m], N = [-U[1], U[0]]; buildB(o, { O: p, U, N, w, d: 15, q: { ...q, shop: false }, rnd: rng(br() * 1e6 | 0), far: true }); u += w } }
     }
   }
+  if (R.geo) for (const k of ['lantern', 'tallsign']) delete o.inst[k]; // these belong to Dominion Road
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
-  (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); if (o.G) liftAll(o.G, o);
+  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); if (o.G) liftAll(o.G, o);
   return o;
 }

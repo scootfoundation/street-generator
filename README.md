@@ -12,6 +12,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 ## Files
 - `js/model.js` strip types, templates, path, blending of cross sections. No DOM, no renderer.
 - `js/generate.js`, `js/buildings.js` street to scene data (meshes by material, instances by name). No renderer.
+- `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/cars.html?k=taxi`.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
 - `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
@@ -23,6 +24,16 @@ Asset origins and licences: `CREDITS.txt`.
 ## Adding a place
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
+
+## Real places (`js/real/`)
+"Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
+- `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
+- `packages.js` fits a package to the width there is, and reports what had to be left out.
+- `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
+- `fetch.js` the only file that goes online. Map data: ovp.dresel.systems, then overpass.private.coffee. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
+- `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
+- `st.tails` holds the real street past each end of the part being designed; `R.ext` is how far the scene runs there.
+- Known limits: bridges lie on the ground, tunnels are left out, roundabouts end the street, and courtyards are roofed over.
 
 ## Places and light rail
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
