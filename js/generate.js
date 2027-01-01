@@ -54,6 +54,8 @@ export function generate(R) {
     const sa = breaks[bi], sb = breaks[bi + 1], mid = (sa + sb) / 2, cr = cross.find(c => Math.abs(mid - c.s) < c.hw), T = layout(mid), eps = 1e-3;
     const at = s => layout(Math.min(sb - eps, Math.max(sa + eps, s)));
     const rows = []; { const n = Math.max(1, Math.ceil((sb - sa) / 3)); for (let i = 0; i <= n; i++) rows.push(sa + (sb - sa) * i / n) }
+    const wear = (q0, q1, i, at) => { const n = Math.max(1, Math.ceil((q1 - q0) / 4)), m = o.m('wear'), b = m.p.length / 3; for (let k = 0; k <= n; k++) { const s = q0 + (q1 - q0) * k / n, r = at(s)[i]; for (const u of [0, 1]) { const p = path.pos(s, u ? r.x1 : r.x0); m.p.push(p[0], .003, p[1]); m.n.push(0, 1, 0); m.uv.push(u, s + i * 5); m.c.push(1, 1, 1) } } for (let k = 0; k < n; k++) { const a = b + k * 2; m.i.push(a, a + 1, a + 3, a, a + 3, a + 2) } };
+    T.forEach((q, i) => { if (/lane|bus/.test(q.t) && q.w > 2) { wear(sa, sb, i, at); for (let s = sa + 4 + rnd() * 20; s < sb - 2; s += 18 + rnd() * 30) { const r = at(s)[i]; rnd() < .6 ? decal(4, s, r.x0 + (r.x1 - r.x0) * (.2 + rnd() * .6), .76, .76, 1) : decal(5, s, (r.x0 + r.x1) / 2 + (rnd() - .5), 1 + rnd(), 1.5 + rnd() * 3, 1) } } });
     if (cr) { T.forEach((q, i) => { if (q.t === 'bike') { grid('bike', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
     const c0 = cross.find(c => Math.abs(sa - c.s - c.hw) < .05), c1 = cross.find(c => Math.abs(sb - c.s + c.hw) < .05);
     // raised blocks
@@ -115,24 +117,24 @@ export function generate(R) {
         loop(3, 1.5, (s, k) => { if (k % 3) placeSide('planter', s, X(s, inner ? .92 : .08), .15, side) }, 7);
       }
       if (q.t === 'green') {
-        const n = Math.max(1, Math.round(r(mid).w / .95)); loop(.85, .2, s => { for (let j = 0; j < n; j++) { const p = W(s + rnd() * .5, X(s, (j + .5) / n) + (rnd() - .5) * .25, .1), a = rnd() * 6.3, t = .75 + rnd() * .5; o.at(rnd() < .3 ? 'bushA' : 'bushB', p[0], p[1], p[2], Math.sin(a), Math.cos(a), [t, t * (.6 + rnd() * .35), t], [.8 + rnd() * .35, .88 + rnd() * .22, .6 + rnd() * .4]) } }, 8);
+        const n = Math.max(1, Math.round(r(mid).w / .8)); loop(.66, .2, s => { for (let j = 0; j < n; j++) { const p = W(s + rnd() * .5, X(s, (j + .5) / n) + (rnd() - .5) * .25, .1), a = rnd() * 6.3, t = .85 + rnd() * .65; o.at(rnd() < .3 ? 'bushA' : 'bushB', p[0], p[1], p[2], Math.sin(a), Math.cos(a), [t, t * (.55 + rnd() * .45), t], [.75 + rnd() * .5, .85 + rnd() * .25, .55 + rnd() * .45]) } }, 7);
         loop(7.6, 3, s => tree(s, X(s), .1, .95), 5.5);
       }
       if (q.t === 'foot') {
         const B = f => X(s0, side > 0 ? 1 - f : f); let s0 = 0; const edge = (i === 0 || i === T.length - 1);
-        if (edge) { loop(7.5, 2.5, s => { s0 = s; const z = rnd(); if (z < .34) { placeSide('pot', s, B(.1), .15, 1); const p = W(s, B(.1), .68), t = .62 + rnd() * .25; o.at(rnd() < .5 ? 'bushA' : 'bushB', p[0], p[1], p[2], 1, 0, [t, t * 1.1, t], [.9 + rnd() * .3, 1, .6 + rnd() * .3]) } else if (z < .46) placeSide('board', s, B(.2), .15, 1); else if (z < .6) { placeSide('cafe', s, B(.16), .15, 1, .95); for (const a of [-1, 1]) if (rnd() < st.busy) person(s, B(.16) + a * .8, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 6);
-          loop(5.2, 1, s => { s0 = s; if (rnd() > st.busy) return; const f = .2 + rnd() * .62, n = rnd() < .3 ? 1 : rnd() < .7 ? 2 : 3, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j / n * 6.283; person(s + Math.cos(a) * .48, B(f) + Math.sin(a) * .48, .15, Math.atan2(-Math.sin(a), -Math.cos(a)), n > 1 ? 'talk' : 'idle') } }, 7) }
+        if (edge) { loop(7.5, 2.5, s => { s0 = s; const z = rnd(); if (z < .34) { placeSide('pot', s, B(.1), .15, 1); const p = W(s, B(.1), .68), t = .62 + rnd() * .25; o.at(rnd() < .5 ? 'bushA' : 'bushB', p[0], p[1], p[2], 1, 0, [t, t * 1.1, t], [.9 + rnd() * .3, 1, .6 + rnd() * .3]) } else if (z < .46) placeSide('board', s, B(.2), .15, 1); else if (z < .6) { const cx = side * (bl - 1.15); placeSide('cafe', s, cx, .15, 1, .95); for (const a of [-1, 1]) if (rnd() < st.busy) person(s, cx + a * .8, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 6);
+          loop(5.2, 1, s => { s0 = s; if (rnd() > st.busy) return; const f = .2 + rnd() * .62, n = rnd() < .3 ? 1 : rnd() < .7 ? 2 : 3, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j / n * 6.283; person(s + Math.cos(a) * .6, B(f) + Math.sin(a) * .6, .15, Math.atan2(-Math.sin(a), -Math.cos(a)), n > 1 ? 'talk' : 'idle') } }, 7) }
       }
-      if (q.t === 'park') loop(5.9, 1, (s, k) => { if (rnd() < .88) place(rnd() < .55 ? 'sedan' : rnd() < .8 ? 'suv' : 'van', s, X(s) + (rnd() - .5) * .15, 0, q.d, 1, hex(CARS[rnd() * 10 | 0])) }, 8.5);
+      if (q.t === 'park') loop(5.9, 1, (s, k) => { if (rnd() < .88) place(rnd() < .42 ? 'hybrid' : rnd() < .35 ? 'sedan' : rnd() < .75 ? 'suv' : 'van', s, X(s) + (rnd() - .5) * .15, 0, q.d, 1, hex(CARS[rnd() * 10 | 0])) }, 8.5);
       if (q.t === 'buf') loop(3, 0, s => place('post', s, X(s), 0, 1), 7);
-      if (q.t === 'stop') loop(26, 9, s => { placeSide('shelter', s, X(s, inner ? .3 : .7), .15, -side); for (let j = 0; j < 4; j++) person(s - 3 + rnd() * 8, X(s, .3 + rnd() * .4), .15, rnd() * 6, j ? 'idle' : 'talk'); tree(s + 11, X(s), .15, .8); placeSide('bench', s + 7, X(s), .15, -side) }, 12);
+      if (q.t === 'stop') loop(26, 9, s => { placeSide('shelter', s, X(s, inner ? .3 : .7), .15, -side); for (let j = 0; j < 4; j++) person(s - 3 + rnd() * 8, X(s, .3 + rnd() * .4), .15, rnd() * 6, j ? 'idle' : 'talk'); if (!near(s + 11, 8)) tree(s + 11, X(s), .15, .8); if (!near(s + 7, 8.5)) placeSide('bench', s + 7, X(s), .15, -side) }, 12);
       if (q.t === 'dine') loop(7.2, 2, (s, k) => { if (((k % 5) + 5) % 5 === 4) { placeSide('planter', s - 1.5, X(s), .15, side); placeSide('planter', s, X(s), .15, side); placeSide('planter', s + 1.5, X(s), .15, side); return } place('dineshed', s, X(s), .15, 1, [Math.min(1.25, r(s).w / 2.6), 1, 1]); for (const z of [-2, 0, 2]) { placeSide('cafe', s + z, X(s), .15, 1, .92); for (const a of [-1, 1]) if (rnd() < st.busy) person(s + z, X(s) + a * .78, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 8);
       if (q.t === 'med' && r(mid).w > 1.2) loop(12, 5, s => placeSide('planter', s, X(s), .15, 1), 9);
     });
     for (const side of [-1, 1]) { // street lights, always present
       const E = s => { const A = at(s), B = side < 0 ? blocks[0] : blocks.at(-1); if (!B || (side < 0 ? B.a !== 0 : B.b !== A.length - 1)) return null; return side < 0 ? A[B.b].x1 - .55 : A[B.a].x0 + .55 };
       loop(34, side < 0 ? 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5);
-      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c) { const x = E(s); if (x != null) { const xx = x - side * 1.2; placeSide('signal', s, xx, .15, side < 0 ? 1 : -1); placeSide('bin', s - d * -2.4, xx - side * .3, .15, side); } }
+      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c) { const x = E(s); if (x != null) { placeSide('signal', s, x, .15, side < 0 ? 1 : -1); const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null) placeSide('bin', s8, x8 + side * .25, .15, side); } }
       if (!T.some(q => q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) tree(s, x, .14, .8) }, 8);
     }
   }
@@ -162,7 +164,7 @@ export function generate(R) {
       // crossing over the side street, in line with the footway
       const cx = k + side * 1.9; for (let s = -c.hw + .45; s < c.hw - .4; s += 1.05) flat('white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
       for (const e of [-1, 1]) flat('tactile', e > 0 ? c.hw + .2 : -c.hw - .85, e > 0 ? c.hw + .85 : -c.hw - .2, [Math.min(cx, cx + side * 3.2) + .1, Math.max(cx, cx + side * 3.2) - .1], .158);
-      const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8) { const p = P(e * (c.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .6 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz, f.tx, 1, hex(CARS[rnd() * 10 | 0])) }
+      const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8) { const p = P(e * (c.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .5 ? 'hybrid' : rnd() < .4 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz, f.tx, 1, hex(CARS[rnd() * 10 | 0])) }
       for (let u = 9; u < FAR; u += 9) for (const e of [-1, 1]) { const p = P(e * (c.hw + .9), side * (bl + u), .15), a = rnd() * 6; o.at(rnd() < .5 ? 'locustA' : 'oakA', p[0], .15, p[2], Math.sin(a), Math.cos(a), .5 + rnd() * .2, [.9, 1, .9]) }
     }
   }

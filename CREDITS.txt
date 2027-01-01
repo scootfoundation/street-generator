@@ -72,3 +72,6 @@ THE SOFTWARE.
 Brick, concrete, plaster textures and cafe furniture: Poly Haven (CC0), via fitout-assets. Authors: Charlotte Baglioni, Dimitrios Savva, Amal Kumar, James Ray Cock.
 
 Scanned brick, asphalt and paving surfaces: Poly Haven (CC0), https://polyhaven.com
+
+Hybrid car model: car_demo by Open Source Robotics Foundation, Apache License 2.0, re-encoded. https://github.com/osrf/car_demo
+https://www.apache.org/licenses/LICENSE-2.0

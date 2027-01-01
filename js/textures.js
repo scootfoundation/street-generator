@@ -8,11 +8,13 @@ const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.widt
 export function textures() {
   const o = {}, N = 512, n4 = noise(N, 4, 1), n16 = noise(N, 16, 2), n64 = noise(N, 64, 3), n256 = noise(N, 256, 4), g = v => [v, v, v];
   const sz = (t, s) => { t.repeat.set(1 / s, 1 / s); return t };
-  o.paintbase = sz(make(N, (x, y, i) => { const v = 226 + (n16[i] - .5) * 18 + (n256[i] - .5) * 40 - (n64[i] * n4[i] > .62 ? 46 : 0); return g(v) }), 4);
+  o.paintbase = sz(make(N, (x, y, i) => { const w = n64[i] * .5 + n16[i] * .5 + (n256[i] - .5) * .5, v = 224 + (n16[i] - .5) * 18 + (n256[i] - .5) * 30 - 95 * Math.min(1, Math.max(0, (w - .66) / .1)); return g(v) }), 4);
   o.soil = sz(make(N, (x, y, i) => { const v = 62 + (n64[i] - .5) * 40 + (n256[i] - .5) * 50; return [v * 1.1, v * .86, v * .6] }), 2);
   o.kerb = sz(make(N, (x, y, i) => { const v = 176 + (n256[i] - .5) * 46 + (n16[i] - .5) * 14 - (y % 256 < 3 ? 60 : 0); return [v, v, v - 3] }), 3);
   o.wood = sz(make(N, (x, y, i) => { const b = x >> 6, v = 150 + (H(b, y >> 8, 3) - .5) * 30 + (n64[(y * 8 % N) * N + x] - .5) * 10 + (noiseLine(x, y) - .5) * 24 - ((x & 63) < 2 ? 70 : 0); return [v, v * .76, v * .53] }), 1.2);
   function noiseLine(x, y) { return n256[(y >> 3) % N * N + x] }
+  // dark band left by tyres and drips, u across the lane
+  o.wear = sz(wrap(canvas(128, 1024, c => { const d = c.createImageData(128, 1024), p = d.data; for (let y = 0; y < 1024; y++) for (let x = 0; x < 128; x++) { const u = x / 127, g = (m, w) => Math.exp(-(((u - m) / w) ** 2)), i = (y & 511) * N + x * 2, k = (y * 128 + x) * 4, e = Math.min(1, u * 8, (1 - u) * 8); p[k] = p[k + 1] = 30; p[k + 2] = 32; p[k + 3] = 255 * e * Math.max(0, .34 * g(.5, .1) + .2 * (g(.24, .09) + g(.76, .09))) * (.45 + n16[i] * .6 + n256[i] * .4) } c.putImageData(d, 0, 0) })), 1); o.wear.repeat.set(1, 1 / 14);
   o.roof = sz(make(N, (x, y, i) => { const v = 205 + (n4[i] - .5) * 60 + (n256[i] - .5) * 24 - (x % 256 < 2 ? 40 : 0); return g(v) }), 8);
   o.conc = sz(make(N, (x, y, i) => { const v = 190 + (n4[i] - .5) * 22 + (n16[i] - .5) * 16 + (n256[i] - .5) * 26; return [v, v - 2, v - 8] }), 4);
   // rooms behind windows: 16 variants
@@ -25,6 +27,8 @@ export function textures() {
     c.beginPath(); c.arc(68, 160, 44, 0, 7); c.moveTo(232, 160); c.arc(188, 160, 44, 0, 7); c.moveTo(68, 160); c.lineTo(112, 88); c.lineTo(174, 88); c.lineTo(122, 160); c.lineTo(68, 160); c.moveTo(122, 160); c.lineTo(100, 70); c.moveTo(84, 70); c.lineTo(118, 70); c.moveTo(188, 160); c.lineTo(168, 62); c.lineTo(196, 58); c.stroke();
     for (const [t, y] of [['ONLY', 108], ['BUS', 236]]) { c.save(); c.translate(384, y); c.scale(1, 1); c.font = '700 116px Overpass, Arial, sans-serif'; c.fillText(t, 0, 0, 236); c.restore() }
     c.beginPath(); c.moveTo(640, 8); c.lineTo(716, 104); c.lineTo(662, 104); c.lineTo(662, 250); c.lineTo(618, 250); c.lineTo(618, 104); c.lineTo(564, 104); c.fill();
+    // manhole cover and an asphalt patch
+    { const X = 128, Y = 384; c.save(); c.fillStyle = '#55524e'; c.beginPath(); c.arc(X, Y, 120, 0, 7); c.fill(); c.fillStyle = '#3a3836'; c.beginPath(); c.arc(X, Y, 100, 0, 7); c.fill(); c.fillStyle = '#5d5853'; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) if (Math.hypot(a - 3, b - 3) < 3.3) c.fillRect(X - 91 + a * 26.5, Y - 91 + b * 26.5, 19, 19); c.restore(); c.fillStyle = 'rgba(38,38,40,.5)'; c.fillRect(268, 268, 232, 232); c.strokeStyle = 'rgba(20,20,20,.7)'; c.lineWidth = 5; c.strokeRect(268, 268, 232, 232); c.strokeStyle = '#fff' }
     c.lineWidth = 34; c.lineCap = 'butt'; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(790, 190); c.lineTo(896, 84); c.lineTo(1002, 190); c.stroke();
   }));
   // distant towers: 4 x 4 windows per tile, each tile drawn at 128 px to a 3 m bay

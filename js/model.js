@@ -126,7 +126,7 @@ export function resolve(st, ver = st.active) {
     let list, zi = -1, k = 0; for (let i = 0; i < zones.length; i++) { const z = zones[i]; if (s < z.m - z.h) break; k = i + 1; if (s <= z.m + z.h) { zi = i; break } }
     if (zi >= 0) { const z = zones[zi], f = smooth((s - z.m + z.h) / (2 * z.h)), late = s >= z.m; list = z.pairs.map(([a, b], i) => { const q = late ? b || a : a || b; return { t: q.t, d: q.d, w: (a ? a.w : 0) * (1 - f) + (b ? b.w : 0) * f, key: i } }) }
     else list = (flat[k] || []).map(q => ({ ...q }));
-    let x = -list.reduce((a, q) => a + q.w, 0) / 2; for (const q of list) { q.x0 = x; x += q.w; q.x1 = x; q.h = TYPES[q.t].h } return list;
+    let x = -list.reduce((a, q) => a + q.w, 0) / 2; for (const q of list) { q.x0 = x; x += q.w; q.x1 = x; q.h = TYPES[q.t].h } const A = list.filter(q => q.w > .3), e0 = A[0], e1 = A.at(-1); if (e0?.h && e0.x0 > -bl) { for (const q of list) if (q === e0) break; else q.x0 = q.x1 = -bl; e0.x0 = -bl; e0.w0 = e0.w; e0.w = e0.x1 + bl } if (e1?.h && e1.x1 < bl) { for (let i = list.length - 1; list[i] !== e1; i--) list[i].x0 = list[i].x1 = bl; e1.x1 = bl; e1.w0 ??= e1.w; e1.w = bl - e1.x0 } return list;
   }
   // places where the list of strips changes
   const br = new Set([-EXT, L + EXT]); for (const z of zones) { br.add(z.m - z.h); br.add(z.m); br.add(z.m + z.h) } for (const c of cross) { br.add(c.s - c.hw); br.add(c.s + c.hw) }
