@@ -12,6 +12,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 ## Files
 - `js/model.js` strip types, templates, path, blending of cross sections. No DOM, no renderer.
 - `js/generate.js`, `js/buildings.js` street to scene data (meshes by material, instances by name). No renderer.
+- `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/cars.html?k=taxi`.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
 - `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
