@@ -3,7 +3,7 @@
 import * as T from 'three';
 // strengths are relative: a footpath under a street lamp receives about 1. [day, dusk, night]
 const K = {
-  lamp: [[1, .74, .46], [0, 700, 700]], head: [[1, .93, .8], [0, 90, 90]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [2.2, 20, 12]], green: [[.02, 1, .3], [1.4, 16, 9]], amber: [[1, .5, .08], [4, 10, 7]],
+  lamp: [[1, .7, .4], [0, 800, 1150]], head: [[1, .93, .8], [0, 110, 110]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [2.2, 20, 12]], green: [[.03, 1, .17], [1.4, 16, 9]], amber: [[1, .5, .08], [4, 10, 7]],
   lantern: [[1, .09, .03], [0, 5, 4]], screen: [[.5, .8, 1], [1, 3, 2.4]], cab: [[1, .8, .45], [0, 9, 7]]
 };
 const BY = { '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#8e1512': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
@@ -18,7 +18,7 @@ export function glowing(g) {
   for (const k in out) { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(out[k].p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(out[k].n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(out[k].p.length / 3 * 2), 2)); out[k] = q } return out;
 }
 /** whether the room behind a window is lit, 0 if dark: the same answer for the same window every time */
-export const litRoom = (x, y, z, tod) => { const t = at(tod); if (!t) return 0; const r = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1; return r < [0, .38, .46][t] ? .5 + r * 2.4 % 1 : 0 };
+export const litRoom = (x, y, z, tod) => { const t = at(tod); if (!t) return 0; const r = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1; return r < [0, .26, .3][t] ? .5 + r * 2.4 % 1 : 0 };
 /** a shop interior: floor, ceiling lights, shelves and the picture at the back. 1 wide, 1 high, 3.2 m deep behind the glass. */
 export function shopRoom() {
   const D = 3.2, mk = () => ({ p: [], n: [], u: [], c: [] }), A = mk(), L = mk(), W = mk(), quad = (o, P, N, c, uv = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { for (const i of [0, 1, 2, 0, 2, 3]) { o.p.push(...P[i]); o.n.push(...N); o.u.push(...uv[i]); o.c.push(...c, 1) } };
