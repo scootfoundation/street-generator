@@ -16,6 +16,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
 - `js/furniture.js` bins, market tents, kiosks, planters, umbrellas and mail boxes.
+- `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
 - `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
