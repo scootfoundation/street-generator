@@ -18,7 +18,14 @@ export class Sim {
     // nothing may start on top of something else
     for (const q of this.veh) if (this.veh.some(o => o !== q && !o.gone && o.t === q.t && Math.abs(o.x - q.x) < (q.t === 'bike' ? .6 : 1.6) && Math.abs(o.s - q.s) < (q.t === 'bike' ? 1.4 : (o.len + q.len) / 2 + .2))) q.gone = true;
     // nor stand on a crossing while people are using it
-    for (const q of this.veh) for (const c of this.R.cross) if (!c.minor) { const e = Math.abs(q.s - c.s); if (e > c.hw - q.len / 2 + 1 && e < c.hw + 5.6 + q.len / 2) q.gone = true } this.veh = this.veh.filter(q => !q.gone); seedTrams(this);
+    for (const q of this.veh) for (const c of this.R.cross) if (!c.minor) { const e = Math.abs(q.s - c.s); if (e > c.hw - q.len / 2 + 1 && e < c.hw + 5.6 + q.len / 2) q.gone = true } this.veh = this.veh.filter(q => !q.gone); if (R.geo) this.spread(); seedTrams(this);
+  }
+  /** the opening picture of a real street: a red light upstream can leave the whole view empty, above all on one-way streets, so vehicles from the longest queues are moved into the gaps */
+  spread() {
+    const { R, lo, hi } = this, rows = {}; for (const q of this.veh) if (/^(lane|bus)$/.test(q.t) && !q.hid) (rows[q.t + q.d + Math.round(q.x / 2.6)] ||= []).push(q);
+    for (const k in rows) { const a = rows[k], min = a[0].t === 'bus' ? 90 : 34; for (let n = 0; n < 16 && a.length > 2; n++) { a.sort((p, q) => p.s - q.s); let give = -1, tight = 11, at = -1, gap = min; for (let i = 0; i < a.length; i++) { const p = i ? a[i - 1].s : lo, e = a[i], g = e.s - p; if (g > gap) { gap = g; at = i } if (i && i < a.length - 1) { const t = (a[i + 1].s - p) / 2; if (t < tight) { tight = t; give = i } } } if (at < 0 || give < 0) break;
+      const from = at ? a[at - 1].s : lo, q = a[give], spot = [.5, .42, .58, .35, .65, .28, .72, .2, .8].map(f => from + gap * (gap > 2.4 * min ? f * .5 : f) + (q.r - .5) * 5).find(s => R.cross.every(c => Math.abs(s - c.s) > c.hw + (c.minor ? 0 : 7) + q.len / 2) && this.veh.every(o => o === q || o.t === 'bike' || Math.abs(o.s - s) > (o.len + q.len) / 2 + 5 || Math.abs(o.x - q.x) > 2) && this.lane(q, s)); if (spot === undefined) break;
+      const l = this.lane(q, spot); q.s = spot; q.x = q.px = q.tx = (l.x0 + l.x1) / 2 + q.j; q.v = q.vm; q.wait = 0 } }
   }
   settle() { for (let i = 0; i < 50; i++) { const t = this.t; this.step(.1); this.t = t } }
   main() { const p = this.t % CYC; return p < GREEN }

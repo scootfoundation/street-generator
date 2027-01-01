@@ -37,6 +37,12 @@ export function roadWidth(t) {
   const [f, b] = lanes(t), L = parking(t, 'left'), R = parking(t, 'right'), quiet = rank(t) <= 3; return (f + b) * 3.1 + (L ?? (quiet ? 1.6 : 0)) + (R ?? (quiet ? 1.6 : 0)) + (cyc(t, 'left') ? 1.5 : 0) + (cyc(t, 'right') ? 1.5 : 0);
 }
 
+/** round off kinks tighter than radius r, which a street with real width cannot follow; the rest of the line stays as mapped */
+function ease(L, r, even) {
+  let P = L; if (!even) { const c = [0]; for (let i = 1; i < L.length; i++) c.push(c[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); const n = Math.max(2, Math.round(c.at(-1) / 6)); P = []; for (let i = 0, k = 0; i <= n; i++) { const s = c.at(-1) * i / n; while (k < c.length - 2 && c[k + 1] < s) k++; const f = (s - c[k]) / (c[k + 1] - c[k] || 1); P.push([L[k][0] + (L[k + 1][0] - L[k][0]) * f, L[k][1] + (L[k + 1][1] - L[k][1]) * f]) } }
+  P = P.map(p => p.slice()); let any = false; for (let t = 0; t < 400; t++) { const hot = new Set(); for (let i = 2; i < P.length - 2; i++) { const a = P[i - 2], b = P[i], d = P[i + 2], u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - b[0], d[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), turn = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])); if (turn > Math.max(6, (lu + lv) / 2) / r) for (let k = -3; k <= 3; k++) hot.add(i + k) } if (!hot.size) break; any = true; const Q = P.map(p => p.slice()); for (const i of hot) if (i > 0 && i < P.length - 1) for (const k of [0, 1]) P[i][k] = Q[i][k] * .5 + (Q[i - 1][k] + Q[i + 1][k]) * .25 } return any || even ? P : L;
+}
+
 /** the strips of one carriageway, left to right as seen along the way, then turned to face along the street */
 function carriageway(m, left) {
   const t = m.tags, [nf, nb] = m.lanes || lanes(t), one = !nf || !nb, pL = parking(t, 'left'), pR = parking(t, 'right'), o = [], bus = { 1: busLanes(t, 1), '-1': busLanes(t, -1) };
@@ -77,7 +83,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     } return out };
   let line = [...follow(main, -1).reverse(), ...main.p, ...follow(main, 1)];
   const flow = oneway(main.t) < 0 ? -1 : 1; if (!oneway(main.t) ? line[0][1] < line.at(-1)[1] : flow < 0) line.reverse(); // one-way streets run with the traffic, others head north
-  line = line.filter((p, i) => !i || Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) > .05); const P0 = makePath(thin(line, .4).map(([x, z]) => ({ x, z }))), pin = P0.nearest(0, 0).s, lo = Math.max(0, pin - length / 2), hi = Math.min(P0.len, pin + length / 2);
+  line = line.filter((p, i) => !i || Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) > .05); line = ease(line, 16); const P0 = makePath(thin(line, .4).map(([x, z]) => ({ x, z }))), pin = P0.nearest(0, 0).s, lo = Math.max(0, pin - length / 2), hi = Math.min(P0.len, pin + length / 2);
 
   /* ---- what runs side by side along it: carriageways, cycle tracks, trams ---- */
   const name0 = main.t.name, plain = s => (s || '').replace(/\s*\(.*\)/, ''), bins = new Map(), ids = new Set(chain.map(w => w.id)), part = [];
@@ -124,7 +130,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   /* ---- the line of the street, its ends, and how far it really goes on ---- */
   const close = (p, r) => roads.filter(w => !ids.has(w.id) && dist(w.p, ...p) < r).reduce((m, w) => Math.max(m, roadWidth(w.t) / 2 + .1), 0), cut0 = close(line[0], 3), cut1 = close(line.at(-1), 3), E0 = cut0, E1 = P0.len - cut1, s0 = Math.max(E0, lo), s1 = Math.min(E1, hi), t0 = Math.max(E0, s0 - TAIL), t1 = Math.min(E1, s1 + TAIL);
   if (s1 - s0 < 45) return { error: `${name0 || 'That street'} is only ${Math.round(Math.max(0, s1 - s0))} m long here, too short to lay out. Try a longer street.` };
-  const cutL = (a, b) => { const o = []; const n = Math.max(1, Math.round((b - a) / 6)); for (let i = 0; i <= n; i++) o.push(P0.pos(a + (b - a) * i / n, shift)); return thin(o, .35).map(([x, z]) => ({ x: r1(x), z: r1(z) })) };
+  const cutAt = (a, b) => { const o = []; const n = Math.max(1, Math.round((b - a) / 6)); for (let i = 0; i <= n; i++) o.push(P0.pos(a + (b - a) * i / n, shift)); return o }, part3 = [t0 < s0 - .1 ? cutAt(t0, s0).slice(0, -1) : [], cutAt(s0, s1), t1 > s1 + .1 ? cutAt(s1, t1).slice(1) : []], eased = ease(part3.flat(), half + 4, true), n3 = part3[0].length, cutL = (a, b) => { const o = a === t0 && b === s0 ? eased.slice(0, n3 + 1) : a === s0 ? eased.slice(n3, n3 + part3[1].length) : eased.slice(n3 + part3[1].length - 1); return thin(o, .35).map(([x, z]) => ({ x: r1(x), z: r1(z) })) };
   const pts = cutL(s0, s1), tails = { a: s0 - t0 > 3 ? cutL(t0, s0).slice(0, -1) : [], b: t1 - s1 > 3 ? cutL(s1, t1).slice(1) : [] }, path = makePath(pts, tails), L = path.len, ext = [r1(path.e0), r1(path.e1)];
 
   /* ---- side streets ---- */
