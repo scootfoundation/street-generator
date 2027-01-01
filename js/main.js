@@ -2,6 +2,7 @@ import { TYPES, PRESETS, PATTERNS, preset, sample, resolve, width, checks, id } 
 import { Plan } from './plan.js';
 import { Section } from './section.js';
 import { hasRealGround } from './ground.js';
+import { panel } from './share.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
 const $ = i => document.getElementById(i), KEY = 'street-generator-1' + (document.documentElement.dataset.sample ? '-' + document.documentElement.dataset.sample + '-2' : ''), clone = o => JSON.parse(JSON.stringify(o)), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const valid = s => s && s.v === 1 && Array.isArray(s.pts) && s.pts.length > 1 && s.pts.every(p => isFinite(p.x) && isFinite(p.z)) && ['before', 'after'].every(v => s.ver?.[v]?.length && s.ver[v].every(q => isFinite(q.u) && q.strips?.length && q.strips.every(t => TYPES[t.t] && t.w > 0))) && Array.isArray(s.cross) && PATTERNS[s.build?.L?.mix] && PATTERNS[s.build?.R?.mix] && (!s.tails || ['a', 'b'].every(k => Array.isArray(s.tails[k]) && s.tails[k].every(p => isFinite(p.x) && isFinite(p.z)))) && (!s.real || !!placeOf(s));
@@ -92,8 +93,10 @@ function show(list) {
   const p = $('pic'), a = shots[list.at(-1)]; p.textContent = ''; const f = document.createElement('div'); f.className = 'f'; p.append(f); $('ot').textContent = `${app.st.name}, ${a.W} × ${a.H} px`; const img = k => { const i = new Image(); i.src = shots[k].url; i.alt = k === 'before' ? 'Render of the street today' : 'Render of the proposed street'; f.append(i); return i }; $('out').hidden = false; const fit = () => { const k = Math.min(p.clientWidth / a.W, p.clientHeight / a.H); f.style.width = a.W * k + 'px'; f.style.height = a.H * k + 'px' }; fit(); window.onresize = fit;
   if (list.length > 1) { img('after'); const b = img('before'), c = document.createElement('div'); c.id = 'cut'; f.append(c); for (const [t, s] of [['Today', 'left'], ['Proposed', 'right']]) { const g = document.createElement('div'); g.className = 'tag'; g.textContent = t; g.style[s] = '12px'; f.append(g) } const set = x => { x = Math.min(1, Math.max(0, x)); b.style.clipPath = `inset(0 ${100 - x * 100}% 0 0)`; c.style.left = x * 100 + '%' }; set(.5); const mv = e => { const r = f.getBoundingClientRect(); set((e.clientX - r.left) / r.width) }; p.onpointerdown = e => { p.setPointerCapture(e.pointerId); mv(e); p.onpointermove = mv }; p.onpointerup = () => { p.onpointermove = null } } else { img(list[0]); p.onpointerdown = null }
   const nm = slug(), sv = (k, b) => { b.onclick = async () => { await keep(`${nm}-${k === 'before' ? 'today' : 'proposed'}.png`, shots[k].blob) } }; $('os').hidden = !canSave(); sv(list.at(-1), $('os')); $('os2').hidden = !canSave() || list.length < 2; if (list.length > 1) sv('before', $('os2')); $('os').textContent = list.length > 1 ? 'Save proposed image' : 'Save image';
+  view.paused = true; sharing(false); $('osh').hidden = list.length < 2; $('os').className = list.length > 1 ? '' : 'go'; $('osh').onclick = () => { const on = $('share').hidden; sharing(on); if (on) panel($('share'), { ...shots, name: app.st.name, slug: nm, credit: $('osm').hidden ? '' : $('osm').textContent, keep: canSave() ? keep : null }) };
 }
-$('oc').onclick = () => { $('out').hidden = true };
+const sharing = on => { $('share').hidden = !on; $('pic').hidden = on; $('osh').textContent = on ? 'Back to the slider' : 'Share'; if (!on) onresize?.() };
+$('oc').onclick = () => { $('out').hidden = true; view.paused = false };
 
 /* ---- header and files ---- */
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => app.tool(plan.tool === b.dataset.tool ? 'move' : b.dataset.tool)); $('fit').onclick = () => plan.fit();
