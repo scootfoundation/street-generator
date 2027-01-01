@@ -4,7 +4,8 @@ import * as T from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { generate } from './generate.js';
 import { Sim } from './sim.js';
-import { textures } from './textures.js';
+import { textures, wrap } from './textures.js';
+import { loadSignFonts, sheet } from './signs.js';
 import { makeProps } from './geoms.js';
 import { materials, SKYF } from './materials.js';
 import { railProps, tramBuild, tramPlace } from './tram.js';
@@ -50,7 +51,7 @@ const packs = {}, get = async (f, kind) => {
 };
 
 export async function loadAssets(progress) {
-  const people = await get('people.json', 'json'), trees = await get('trees.json', 'json'), cafe = await get('cafe.json', 'json'), cafeLo = await get('cafe_lo.json', 'json'); let done = 0; const total = people.length + trees.length + 3, tick = () => progress(++done / total), TL = new T.TextureLoader();
+  const people = await get('people.json', 'json'), trees = await get('trees.json', 'json'), cafe = await get('cafe.json', 'json'), cafeLo = await get('cafe_lo.json', 'json'), signFonts = loadSignFonts(); let done = 0; const total = people.length + trees.length + 3, tick = () => progress(++done / total), TL = new T.TextureLoader();
   const tex = async (f, flip = true, srgb = true) => { const t = await TL.loadAsync(A + f); t.flipY = flip; if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t };
   const part = (buf, o, q) => { const pad = n => n + (4 - n % 4) % 4, g = new T.BufferGeometry(), big = q.v > 65535, ix = new (big ? Uint32Array : Uint16Array)(buf, o, q.i); o = pad(o + ix.byteLength); const p = Float32Array.from(new Int16Array(buf, o, q.v * 3), v => v / 1000); o = pad(o + q.v * 6); const n = new Int8Array(buf, o, q.v * 3); o = pad(o + q.v * 3); const u = Float32Array.from(new Int16Array(buf, o, q.v * 2), v => v / 2048); o += q.v * 4; g.setIndex(new T.BufferAttribute(ix, 1)); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(n, 3, true)); g.setAttribute('uv', new T.BufferAttribute(u, 2)); return [g, o] };
   const out = { people: [], trees: {}, cafe: [] };
@@ -62,7 +63,7 @@ export async function loadAssets(progress) {
     (async () => { for (const k of ['ash', 'oak', 'aspen']) out['leaf_' + k] = await tex('leaf_' + k + '.webp'); out.bark = await tex('bark.jpg'); tick() })(),
     (async () => { for (const [k, s] of [['brick', 1], ['brick_n', 0], ['brick_r', 1], ['brick_r_n', 0], ['brick_w', 1], ['brick_w_n', 0], ['road', 1], ['flags', 1], ['plaza', 1], ['pavers', 1], ['plaster_n', 0], ['conc', 1], ['cafe_chair', 1], ['cafe_table', 1]]) { const t = out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8 } for (const [k, m] of [['brick', 2.25], ['brick_r', 1.5], ['brick_w', 2.15]]) { out[k].repeat.set(1 / m, 1 / m); out[k + '_n'].repeat.set(1 / m, 1 / m) } for (const [k, m] of [['road', 8], ['flags', 6], ['plaza', 2.4], ['pavers', 2.4]]) out[k].repeat.set(1 / m, 1 / m); out.plaster_n.repeat.set(.6, .6); tick() })(),
   ]);
-  out.people.sort((a, b) => a.m.n < b.m.n ? -1 : 1); return out;
+  out.people.sort((a, b) => a.m.n < b.m.n ? -1 : 1); await signFonts; return out;
 }
 
 /** light strengths: direct sun, and brightness of the sky dome */
@@ -98,6 +99,7 @@ export class View {
     { const t = new T.DataTexture(G ? Uint16Array.from(G.data, T.DataUtils.toHalfFloat) : new Uint16Array(1), G ? G.nx : 1, G ? G.nz : 1, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; this.gi.giH.value?.dispose(); this.gi.giH.value = t; if (G) this.gi.giHr.value.set(G.x0 - G.cell / 2, G.z0 - G.cell / 2, 1 / (G.nx * G.cell), 1 / (G.nz * G.cell)) }
     this.scene.fog.density = G?.real ? .0007 : .0015;
     const gnd = new T.Mesh(gg, this.gndM ||= this.lit(new T.MeshStandardMaterial({ color: '#8b8c8a', roughness: 1, vertexColors: true }))); gnd.receiveShadow = true; this.gndM.color.set((S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a'); this.world.add(gnd);
+    for (const k of ['akl', 'ny']) { const m = this.M['signs_' + k]; if (o.mesh['signs_' + k] && !m.map) { m.map = sheet(k, wrap); m.needsUpdate = true } }
     for (const k in o.mesh) { const q = o.mesh[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); g.setIndex(q.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.i, 1) : new T.Uint16BufferAttribute(q.i, 1)); const m = new T.Mesh(g, this.M[k === 'paint' ? 'paint_w' : k]); m.receiveShadow = true; m.castShadow = !/white|yellow|decal|tactile|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(k); this.world.add(m) }
     // split objects with variants
     const I = o.inst, add = (k, m, c) => { const q = I[k] ||= { m: [], c: [], cell: [] }; q.m.push(...m); q.c.push(...c); q.cell.push(0) };
@@ -109,7 +111,7 @@ export class View {
       if (/^plant_/.test(k)) { const P = this.props[k][0], Q = this.props[k + '_lo'][0]; this.lod.push({ q, n, r: .7, near: 20, far: 260, hi: [this.mkInst(P.g, this.M[P.m], n, null, q.c)], lo: [this.mkInst(Q.g, this.M[Q.m], n, null, q.c)] }); continue }
       if (k === 'cafe') { const mk = l => this.as.cafe.map(c => this.mkInst(c[l], this.M['cafe' + c.k], n)); this.lod.push({ q, n, r: 1.3, near: 13, far: 130, hi: mk('g'), lo: mk('lo') }); continue }
       if (/^(win|win2|lintel|hood|escplat|escstair|escladder|balcony|ac)$/.test(k)) { const P = this.props[k], Q = this.props[k + '_lo']; this.lod.push({ q, n, r: 2.5, near: 48, far: k === 'ac' ? 140 : 460, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: Q ? Q.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)) : [] }); continue }
-      const P = this.props[k]; if (!P) { console.warn('no geometry for', k); continue } const cells = /^(glass|shop|sign|aklsign|plaque|tallsign|longsign|blade)$/.test(k);
+      const P = this.props[k]; if (!P) { console.warn('no geometry for', k); continue } const cells = /^(glass|shop|plaque|blade)$/.test(k);
       if (/sedan|hybrid|suv|van|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)) this.lod.push({ q, n, r: 4, near: this.props[k + '_lo'] ? 75 : 900, far: /rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k) ? 150 : 400, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: (this.props[k + '_lo'] || []).map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)) });
       else for (const p of P) this.mkInst(p.g, this.M[p.m], n, q.m, q.c, cells && p.m !== 'tint' ? q.cell : null);
     }
