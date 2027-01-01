@@ -34,7 +34,7 @@ export function dominion(preset, id) {
 /** a low bed of grasses and flowers inside a dark stone edge, from a to b along the street and h either side of x */
 export function aklBed({ o, W, grid, rnd }, a, b, x, h, big = 1) {
   grid('soil', [a, b], () => [x - h, x + h], .2); const C = [.16, .17, .17]; for (const [p, q] of [[W(a, x - h, .22), W(b, x - h, .22)], [W(a, x + h, .22), W(b, x + h, .22)], [W(a, x - h, .22), W(a, x + h, .22)], [W(b, x - h, .22), W(b, x + h, .22)]]) rod(o, p, q, .07, C);
-  const n = Math.max(1, Math.round(h * 2 / .45)); for (let s = a + .3; s < b - .2; s += .42) for (let j = 0; j < n; j++) { const p = W(s + (rnd() - .5) * .25, x + ((j + .5) / n * 2 - 1) * (h - .12) + (rnd() - .5) * .12, .2), k = rnd(), t = (.75 + rnd() * .5) * big, d = rnd() * 6.3, m = k < .55 ? 'tussock' : k < .7 ? 'salvia' : 'bushB'; o.at(m, p[0], p[1], p[2], Math.sin(d), Math.cos(d), m === 'bushB' ? [t * .75, t * .55, t * .75] : t, [.8 + rnd() * .35, .85 + rnd() * .25, .7 + rnd() * .3]) }
+  const n = Math.max(1, Math.round(h * 2 / .45)); for (let s = a + .3; s < b - .2; s += .42) for (let j = 0; j < n; j++) { const p = W(s + (rnd() - .5) * .25, x + ((j + .5) / n * 2 - 1) * (h - .12) + (rnd() - .5) * .12, .2), k = rnd(), t = (.75 + rnd() * .5) * big, d = rnd() * 6.3, w = Math.sin(s * .8 + x) + Math.sin(s * .31 + 1), m = k < .3 ? 'plant_sedge' : k < .42 ? 'plant_grass' : w > .9 ? 'plant_spike' : w < -.7 ? 'plant_daisy' : k < .6 ? 'plant_sedge' : 'plant_mound'; o.at(m, p[0], p[1], p[2], Math.sin(d), Math.cos(d), t * 1.05, [.8 + rnd() * .35, .85 + rnd() * .25, .7 + rnd() * .3]) }
 }
 export const AKL_STRIPS = {
   garden(c) { // beds and a tree, then a paved bay with tables under umbrellas
