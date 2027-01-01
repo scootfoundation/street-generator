@@ -20,3 +20,9 @@ Asset origins and licences: `CREDITS.txt`.
 ## Adding a place
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
+
+## Places and light rail
+- `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
+- `js/lightrail.js` track and stop strips, overhead wires, and how trams run and stop. Works in any place. `js/tram.js` holds the vehicle and stop furniture models.
+- A street with `place: 'auckland'` gets the Auckland street details. Open it from File, "Open the Dominion Road sample", or set `data-sample="dominion"` on `<html>` to start with it. In `dev.html`, add `st=dominion`.
+- The Dominion Road sample is typical of the Eden Valley shops, not a survey: the 20.1 m width is the one-chain road reserve, buildings are patterns, and shop names are invented.

@@ -1,0 +1,71 @@
+// Light rail: strip types, what stands on them, and how trams behave. No DOM and no renderer in here
+// (the vehicle and stop furniture are modelled in tram.js). Usable in any place, not only Auckland.
+export const RAIL_TYPES = {
+  track: { name: 'Light rail track', w: 3.4, min: 3.2, h: 0, c: '#8b857c', dir: 1 },
+  plat: { name: 'Light rail stop', w: 3, min: 3, h: .15, c: '#d9d4c8' },
+};
+export const RAIL_SURF = { track: 'track', plat: 'flags' };
+export const TRAM = { len: 33, w: 2.65, mods: [['tramCab', 12.3, 1], ['tramMid', 5.5, 1], ['tramBog', 0, 1], ['tramMid', -5.5, -1], ['tramCab', -12.3, -1]] };
+const PLAT = 35, GAUGE = 1.435, WIRE = 5.6, POLE = 30;
+
+/** Where boarding platforms fit: one per long enough run of the stop strip, close to a junction if there is one. */
+export function platforms(R) {
+  if (R.plats) return R.plats; const o = [];
+  for (let i = 0; i < R.breaks.length - 1; i++) {
+    const a = R.breaks[i], b = R.breaks[i + 1], q = R.layout((a + b) / 2).find(q => q.t === 'plat' && q.w >= 2.4); if (!q || b - a < PLAT + 11) continue;
+    const c0 = R.cross.some(c => Math.abs(a - c.s - c.hw) < .05), c1 = R.cross.some(c => Math.abs(b - c.s + c.hw) < .05);
+    o.push({ a, b, s: c0 ? a + 9 + PLAT / 2 : c1 ? b - 9 - PLAT / 2 : (a + b) / 2, len: PLAT });
+  }
+  return R.plats = o;
+}
+
+// a thin straight member between two points, as an instance of the unit 'rod' (z from 0 to 1)
+export function rod(o, a, b, r, col, k = 'rod') {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, h = Math.hypot(d[0], d[2]), x = h > 1e-4 ? [d[2] / h, 0, -d[0] / h] : [1, 0, 0], f = d.map(v => v / l), y = [f[1] * x[2] - f[2] * x[1], f[2] * x[0] - f[0] * x[2], f[0] * x[1] - f[1] * x[0]];
+  o.put(k, [x[0] * r, x[1] * r, x[2] * r, 0, y[0] * r, y[1] * r, y[2] * r, 0, ...d, 0, ...a, 1], col);
+}
+const STEEL = [.2, .22, .23];
+
+export const RAIL_STRIPS = {
+  /** rails, in each piece of street between two breaks, including across junctions */
+  trackbed(c) { const { at, i, line, sa, sb } = c, X = s => { const r = at(s)[i]; return (r.x0 + r.x1) / 2 }; for (const e of [-1, 1]) { const x = s => X(s) + e * GAUGE / 2; line('groove', sa, sb, x, .15, .004); line('rail', sa, sb, x, .065, .008) } },
+  track(c) {
+    const { o, at, i, T, sa, sb, W, near } = c, first = T.findIndex(q => q.t === 'track'), last = T.length - 1 - [...T].reverse().findIndex(q => q.t === 'track');
+    const X = (s, k = i) => { const r = at(s)[k]; return (r.x0 + r.x1) / 2 }, n = Math.max(1, Math.ceil((sb - sa) / 8));
+    for (let k = 0; k < n; k++) { const a = sa + (sb - sa) * k / n, b = sa + (sb - sa) * (k + 1) / n; rod(o, W(a, X(a), WIRE), W(b, X(b), WIRE), .018, STEEL) }
+    if (i !== first) return; // poles and span wires, once per pair of tracks
+    for (let s = Math.ceil(sa / POLE) * POLE; s < sb; s += POLE) if (!near(s, 7)) {
+      const A = at(s), e = (k, side) => { const q = A[k]; return !q ? 0 : q.h && q.w < 4 && q.t !== 'foot' ? (q.x0 + q.x1) / 2 : side < 0 ? q.x1 - .3 : q.x0 + .3 }, xl = e(first - 1, -1), xr = e(last + 1, 1);
+      for (const x of [xl, xr]) { rod(o, W(s, x, 0), W(s, x, 7), .2, STEEL); rod(o, W(s, x, 7), W(s, x, 7.12), .26, STEEL) }
+      rod(o, W(s, xl, 6.7), W(s, xr, 6.7), .022, STEEL); rod(o, W(s, xl, 5.95), W(s, xr, 5.95), .018, STEEL); T.forEach((q, k) => { if (q.t === 'track') rod(o, W(s, X(s, k), WIRE), W(s, X(s, k), 6.7), .016, STEEL) });
+    }
+  },
+  plat(c) {
+    const { o, at, i, T, sa, sb, W, c0, c1, grid, person, rnd, st, R, placeSide, tree } = c, e = s => at(s)[i], P = platforms(R).find(p => p.a === sa), X = (s, f = .5) => { const q = e(s); return q.x0 + (q.x1 - q.x0) * f };
+    const a0 = P ? P.s - P.len / 2 : 0, a1 = P ? P.s + P.len / 2 : 0, tr = [T[i - 1]?.t === 'track', T[i + 1]?.t === 'track'];
+    { const rows = []; for (let k = 0; k <= 16; k++) rows.push(sa + (sb - sa) * k / 16); grid('track', rows, s => { const q = e(s); return [q.x0, q.x1] }, 0) } // paving around the nose of the island
+    for (let s = sa + (c0 ? 9 : 3); s < sb - (c1 ? 8 : 3); s += 7) if ((!P || s < a0 - 4 || s > a1 + 4) && e(s).w > 1.8) { tree(s, X(s), .14, .8); for (const d of [-2, 2]) placeSide('planter', s + d, X(s), .15, 1) }
+    if (!P) return;
+    // slab raised to the vehicle floor, reaching past the kerb to close the gap, with a ramp at each end
+    const over = .33, y = .3, edge = s => { const q = e(s); return [q.x0 - (tr[0] ? over : 0), q.x1 + (tr[1] ? over : 0)] }, rows = []; for (let k = 0; k <= 12; k++) rows.push(a0 + (a1 - a0) * k / 12);
+    grid('flags', rows, edge, y); for (const k of [0, 1]) if (tr[k]) { const sg = k ? -1 : 1; grid('tactileY', rows, s => { const v = edge(s)[k] + sg * .32, w = v + sg * .5; return [Math.min(v, w), Math.max(v, w)] }, y + .006); grid('white', rows, s => { const v = edge(s)[k], w = v + sg * .09; return [Math.min(v, w), Math.max(v, w)] }, y + .006) }
+    for (const k of [0, 1]) for (let j = 0; j < 12; j++) { const A = rows[j], B = rows[j + 1], n = W(A, 1, 0), m = W(A, 0, 0), d = k ? 1 : -1, pa = W(A, edge(A)[k], 0), pb = W(B, edge(B)[k], 0), q = [[pa[0], 0, pa[2]], [pb[0], 0, pb[2]], [pb[0], y, pb[2]], [pa[0], y, pa[2]]]; o.quad('conc', ...(k ? [q[1], q[0], q[3], q[2]] : q), [(n[0] - m[0]) * d, 0, (n[2] - m[2]) * d], [0, 0, 3, 0, 3, .3, 0, .3], [.8, .8, .78]) }
+    for (const [s0, s1] of [[a0, a0 - 2.2], [a1, a1 + 2.2]]) { const [l, r] = edge(s0), [l1, r1] = [e(s1).x0, e(s1).x1], lo = Math.min(s0, s1) === s0, v = [W(s0, l, y), W(s0, r, y), W(s1, r1, .155), W(s1, l1, .155)]; o.quad('flags', ...(lo ? v : [v[1], v[0], v[3], v[2]]), [0, 1, 0], lo ? [l, s0, r, s0, r1, s1, l1, s1] : [r, s0, l, s0, l1, s1, r1, s1]) }
+    for (const d of [-9, 9]) placeSide('tramshelter', P.s + d, X(P.s + d), y, 1);
+    for (const d of [-16, 15.4]) placeSide('tramsign', P.s + d, X(P.s + d), y, 1); placeSide('tramtkt', P.s - 2.4, X(P.s), y, 1); placeSide('tramtkt', P.s + 2.6, X(P.s), y, 1); placeSide('bench', P.s, X(P.s), y, 1);
+    const n = Math.round(8 + st.busy * 18); for (let k = 0; k < n; k++) { const s = a0 + 1.5 + (a1 - a0 - 3) * (k + rnd() * .8) / n, f = rnd() < .5 ? .1 + rnd() * .14 : .76 + rnd() * .14; person(s, X(s, f), y, (f < .5 ? 1 : -1) * Math.PI / 2 + (rnd() - .5) * 1.4, rnd() < .25 ? 'talk' : 'idle') }
+  },
+};
+
+/* ---- movement ---- */
+/** limit on how far a tram may run on: it stops at each platform, waits, then goes */
+export function tramFree(q, free, R, dt) {
+  for (const p of platforms(R)) { const d = (p.s - q.s) * q.d; if (q.done === p || d < -1 || d > free) continue; if (d < .25) { q.v = 0; q.dwell = (q.dwell ?? 14) - dt; if (q.dwell < 0) { q.done = p; q.dwell = undefined } return 0 } free = d + .02 }
+  const p = q.done; if (p && (q.s - p.s) * q.d < -5) q.done = null; return free;
+}
+/** opening position: one tram at the stop facing the viewer, the other running away along the street */
+export function seedTrams(sim) {
+  const t = sim.veh.filter(q => q.k === 'tram'), P = platforms(sim.R)[0]; if (!P) return; sim.veh = sim.veh.filter(q => q.k !== 'tram');
+  const X = q => { const l = sim.lane(q, q.s); if (l) q.x = q.tx = (l.x0 + l.x1) / 2; return q }, by = d => t.filter(q => q.d === d).sort((a, b) => a.s - b.s);
+  for (const [d, s] of [[-1, P.s], [1, P.s + 52]]) { const a = by(d); if (a.length) sim.veh.push(X(Object.assign(a[0], { s, v: d < 0 ? 0 : 8, dwell: d < 0 ? 9 : undefined, done: d < 0 ? null : P, gone: 0, hid: 0, wait: 0 }))); if (a[1]) { const e = s + 190; if (e < sim.hi) sim.veh.push(X(Object.assign(a[1], { s: e, v: 8, done: null, gone: 0, hid: 0, wait: 0 }))) } }
+}

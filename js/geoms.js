@@ -2,7 +2,7 @@
 // Materials: 'plain' uses the vertex colours, 'tint' multiplies them by the object's own colour, 'paint' is glossy tinted paint, 'glass' is dark glazing.
 import * as T from 'three';
 const C = (h) => new T.Color(h);
-class Bld {
+export class Bld {
   p = []; n = []; c = []; u = []; i = [];
   add(g, col, mx) { g = g.clone(); if (mx) g.applyMatrix4(mx); const o = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, k = C(col); for (let j = 0; j < P.count; j++) { this.p.push(P.getX(j), P.getY(j), P.getZ(j)); this.n.push(N.getX(j), N.getY(j), N.getZ(j)); this.c.push(k.r, k.g, k.b); this.u.push(U ? U.getX(j) : 0, U ? U.getY(j) : 0) } if (g.index) for (const x of g.index.array) this.i.push(x + o); else for (let j = 0; j < P.count; j++) this.i.push(j + o); return this }
   box(x, y, z, a, b, c, col, rx = 0, ry = 0, rz = 0) { return this.add(BOX, col, new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(a, b, c))) } // centred

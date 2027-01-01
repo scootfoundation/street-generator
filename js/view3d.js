@@ -6,6 +6,9 @@ import { generate } from './generate.js';
 import { Sim } from './sim.js';
 import { textures } from './textures.js';
 import { makeProps } from './geoms.js';
+import { railProps, railMats, tramBuild, tramPlace } from './tram.js';
+import { aklProps, aklMats } from './places/auckland-props.js';
+import { AKL } from './places/auckland.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
 T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars_fragment.replace(/return PI \* envMapColor\.rgb \* envMapIntensity;/, 'return vec3(0.0);');
@@ -46,7 +49,7 @@ export class View {
       #include <colorspace_fragment>
       }` })); this.dome.frustumCulled = false; this.dome.renderOrder = -1; this.scene.add(this.dome);
     this.pm = new T.PMREMGenerator(R); this.cubeRT = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: false }); this.cube = new T.CubeCamera(.5, 1400, this.cubeRT); this.scene.add(this.cube);
-    this.tx = textures(); this.props = makeProps(); this.mats(); this.motion = true; this.clock = { t: performance.now(), getDelta() { const n = performance.now(), d = (n - this.t) / 1000; this.t = n; return d } }; this.q = 0; this.fine = 1; this.slow = 0; this.fc = 0; this.dummy = new T.Matrix4(); this.hidden = false;
+    this.tx = textures(); this.props = makeProps(); railProps(this.props); aklProps(this.props); this.mats(); this.motion = true; this.clock = { t: performance.now(), getDelta() { const n = performance.now(), d = (n - this.t) / 1000; this.t = n; return d } }; this.q = 0; this.fine = 1; this.slow = 0; this.fc = 0; this.dummy = new T.Matrix4(); this.hidden = false;
     const loop = () => { requestAnimationFrame(loop); this.frame() }; loop();
   }
   mats() {
@@ -62,6 +65,7 @@ export class View {
     M.plain = std({ vertexColors: true, roughness: .7 }); M.tint = std({ vertexColors: true, roughness: .62 }); M.tint2 = std({ vertexColors: true, roughness: .8, side: T.FrontSide }); M.metal2 = std({ vertexColors: true, roughness: .45, metalness: .35 }); M.gloss = std({ vertexColors: true, roughness: .28 }); M.paint = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, metalness: .15, clearcoat: 1, clearcoatRoughness: .06 }); M.vglass = std({ color: '#10161a', roughness: .05, metalness: .2 }); M.clear = std({ color: '#dbe8ec', roughness: .05, transparent: true, opacity: .2, side: T.DoubleSide, depthWrite: false });
     const cell = (n, mask) => { const f = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv=(vec2(mod(aCell,${n}.),${n - 1}.-floor(aCell/${n}.))+clamp(uv,.01,.99))/${n}.;`); if (mask) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'float msk=texture2D(map,vMapUv).r;').replace('#include <color_fragment>', 'float lu=dot(vColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(vColor.rgb,lu>.3?vec3(.03):vec3(.93,.91,.84),msk);') }; f.key = 'cell' + n + !!mask; return f };
     M.winglass = std({ map: t.rooms, roughness: .04, metalness: .28, color: '#cfd8e0', envMapIntensity: 1.25 }, cell(4)); M.shopglass = std({ map: t.shops, roughness: .05, metalness: .05, emissive: '#ffffff', emissiveMap: t.shops, emissiveIntensity: .22 }, (() => { const f = s => { cell(2)(s); s.vertexShader = s.vertexShader.replace('vMapUv=', 'vEmissiveMapUv=vMapUv=') }; f.key = 'shopcell'; return f })()); M.sign = std({ map: t.signs, roughness: .5 }, cell(4, 1));
+    for (const f of [railMats, aklMats]) f({ M, std, G, wall, cell, t, a });
     const leaf = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=vec3(.8,.88,.5);') }; leaf.key = 'leaf';
     for (const k of ['ash', 'oak', 'aspen']) M['leaf_' + k] = std({ map: a['leaf_' + k], alphaTest: .42, side: T.DoubleSide, roughness: 1, envMapIntensity: .15, alphaToCoverage: true }, leaf); M.bark = std({ map: a.bark, color: '#b9b2a8' });
     M.cafechair = std({ map: a.cafe_chair, roughness: .6, color: '#cfe6ea' }); M.cafetable = std({ map: a.cafe_table, roughness: .6 });
@@ -75,8 +79,8 @@ export class View {
   build(S) {
     for (const k in this.M) this.M[k].name_ = k;
     for (const c of [...this.world.children]) { this.world.remove(c); if (c.isInstancedMesh) c.dispose(); else c.geometry?.dispose() } this.S = S; const o = this.out = generate(S); this.sim = new Sim(S); this.lod = [];
-    const gnd = new T.Mesh(new T.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2).translate(0, -.06, 0), new T.MeshStandardMaterial({ color: '#8b8c8a', roughness: 1 })); gnd.receiveShadow = true; this.world.add(gnd);
-    for (const k in o.mesh) { const q = o.mesh[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); g.setIndex(q.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.i, 1) : new T.Uint16BufferAttribute(q.i, 1)); const m = new T.Mesh(g, this.M[k === 'paint' ? 'paint_w' : k]); m.receiveShadow = true; m.castShadow = !/white|yellow|decal|tactile|asphalt|bike|bus/.test(k); this.world.add(m) }
+    const gnd = new T.Mesh(new T.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2).translate(0, -.06, 0), new T.MeshStandardMaterial({ color: S.st.place === 'auckland' ? AKL.ground : '#8b8c8a', roughness: 1 })); gnd.receiveShadow = true; this.world.add(gnd);
+    for (const k in o.mesh) { const q = o.mesh[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); g.setIndex(q.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.i, 1) : new T.Uint16BufferAttribute(q.i, 1)); const m = new T.Mesh(g, this.M[k === 'paint' ? 'paint_w' : k]); m.receiveShadow = true; m.castShadow = !/white|yellow|decal|tactile|asphalt|bike|bus|track|rail|groove|grass/.test(k); this.world.add(m) }
     // split objects with variants
     const I = o.inst, add = (k, m, c) => { const q = I[k] ||= { m: [], c: [], cell: [] }; q.m.push(...m); q.c.push(...c); q.cell.push(0) };
     if (I.canopy) { I.canopy.cell.forEach((c, i) => add('canopy' + c, I.canopy.m.slice(i * 16, i * 16 + 16), [1, 1, 1])); delete I.canopy }
@@ -86,12 +90,13 @@ export class View {
       if (tr) { const r = /bush/.test(k) ? 1.4 : 7; this.lod.push({ q, n, r, near: /bush/.test(k) ? 32 : 62, far: /bush/.test(k) ? 170 : 900, hi: tr.hi.map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)), lo: tr.lo.slice(/bush/.test(k) ? 1 : 0).map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)) }); continue }
       if (k === 'cafe') { const mk = l => this.as.cafe.map(c => this.mkInst(c[l], this.M['cafe' + c.k], n)); this.lod.push({ q, n, r: 1.3, near: 13, far: 130, hi: mk('g'), lo: mk('lo') }); continue }
       if (/^(win|win2|escplat|escstair|escladder|balcony|ac)$/.test(k)) { const P = this.props[k], Q = this.props[k + '_lo']; this.lod.push({ q, n, r: 2.5, near: 48, far: k === 'ac' ? 140 : 460, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: Q ? Q.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)) : [] }); continue }
-      const P = this.props[k]; if (!P) { console.warn('no geometry for', k); continue } const cells = /^(glass|shop|sign)$/.test(k);
+      const P = this.props[k]; if (!P) { console.warn('no geometry for', k); continue } const cells = /^(glass|shop|sign|aklsign|plaque)$/.test(k);
       if (/sedan|suv|van|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal/.test(k)) this.lod.push({ q, n, r: 4, near: 900, far: /rack|bin|post|bench/.test(k) ? 150 : 400, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: [] });
       else for (const p of P) this.mkInst(p.g, this.M[p.m], n, q.m, q.c, cells && p.m !== 'tint' ? q.cell : null);
     }
     // moving things
     const V = this.dyn = {}; for (const k of ['taxi', 'sedan', 'suv', 'van', 'truck', 'bus', 'rider']) { const l = this.sim.veh.filter(v => v.k === k); if (l.length) V[k] = { l, im: this.props[k === 'rider' ? 'bike' : k].map(p => this.mkInst(p.g, this.M[p.m], l.length, null, l.flatMap(v => k === 'taxi' ? [.93, .52, .02] : this.carCol(v.r)))) } }
+    tramBuild(this);
     const all = [...o.people.map(p => ({ st: p, r: p.r })), ...this.sim.walk.map(w => ({ w, r: w.r })), ...this.sim.cross.map(c => ({ c, r: c.r })), ...this.sim.veh.filter(v => v.k === 'rider').map(v => ({ v, r: v.r }))], ad = this.as.people.filter(p => !p.m.child); this.crowd = this.as.people.map(p => ({ p, l: [] }));
     for (const q of all) { const set = q.v || q.st ? ad : this.as.people, p = set[Math.min(set.length - 1, q.r * set.length | 0)]; this.crowd.find(c => c.p === p).l.push(q) }
     for (const c of this.crowd) { const n = c.l.length; if (!n) continue; c.im = this.mkInst(c.p.g.clone(), c.p.mat, n); c.im.customDepthMaterial = c.p.depth; c.f = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); c.im.geometry.setAttribute('aF', c.f) }
@@ -105,6 +110,7 @@ export class View {
   placeMoving() {
     const m = this.dummy, S = this.S, path = S.path, set = (im, i, x, y, z, fx, fz, s = 1) => { m.set(fz * s, 0, fx * s, x, 0, s, 0, y, -fx * s, 0, fz * s, z, 0, 0, 0, 1); for (const q of im) q.setMatrixAt(i, m) };
     for (const k in this.dyn) { const { l, im } = this.dyn[k]; l.forEach((v, i) => { const f = path.at(v.s), p = path.pos(v.s, v.x); set(im, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1) }); for (const q of im) q.instanceMatrix.needsUpdate = true }
+    tramPlace(this, set);
     const c = this.cam.position, fr = this.fr ||= new T.Frustum(), sp = this.sp ||= new T.Sphere(); this.cam.updateMatrixWorld(); fr.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)); sp.radius = 2.5;
     for (const q of this.crowd) { if (!q.im) continue; let n = 0; for (const a of q.l) {
       let x, y, z, fx, fz, f0, f1, mx = 0;
@@ -126,7 +132,7 @@ export class View {
   live() { const [c, r] = this.focus(); this.aimLight(this.sun, this.sunDir, c, r); this.sun.intensity = 4.6; this.sky.visible = false; this.hemi.intensity = 1.7; this.hemi.color.setRGB(.62, .76, 1); this.hemi.groundColor.setRGB(.5, .45, .39) }
   /** camera positions: 'balcony' | 'eye' | 'bird'; s = metres along the street */
   look(kind, s) { const S = this.S, d = s > S.L * .62 ? -1 : 1, W = (a, x, y) => { const p = S.path.pos(a, x); return new T.Vector3(p[0], y, p[1]) }, A = S.layout(s), fw = A.find(q => q.t === 'foot') || A[0]; let p, t; const c = S.cross.filter(c => !c.ghost).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0], n = c ? c.s : s;
-    if (kind === 'balcony') { p = W(n - d * 27, -d * (S.bl - 1.2), 14.5); t = W(n + d * 21, d * 2.2, 0) } else if (kind === 'eye') { p = W(s - d * 6, d > 0 ? fw.x0 * .35 + fw.x1 * .65 : -fw.x0 * .3 - fw.x1 * .7, 1.75); t = W(s + d * 24, 0, 2.6) } else { p = W(s - d * 62, d * 6, 66); t = W(s + d * 6, 0, 0) } this.cam.position.copy(p); this.ctl.target.copy(t); this.ctl.update(); this.moved = true }
+    if (kind === 'balcony') { const k = S.st.place === 'auckland' ? AKL.balcony : { back: 27, out: 1.2, y: 14.5, to: 21, x: 2.2, ty: 0 }; p = W(n - d * k.back, -d * (S.bl - k.out), k.y); t = W(n + d * k.to, d * k.x, k.ty) } else if (kind === 'eye') { p = W(s - d * 6, d > 0 ? fw.x0 * .35 + fw.x1 * .65 : -fw.x0 * .3 - fw.x1 * .7, 1.75); t = W(s + d * 24, 0, 2.6) } else { p = W(s - d * 62, d * 6, 66); t = W(s + d * 6, 0, 0) } this.cam.position.copy(p); this.ctl.target.copy(t); this.ctl.update(); this.moved = true }
 
   /* ---- the render step ---- */
   async render({ width = 2400, samples = 320, on }) {

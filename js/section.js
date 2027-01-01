@@ -7,6 +7,7 @@ const P = {
   bus: x => `<g transform="translate(${x} 0)"><rect x="-1.1" y="-.4" width=".28" height=".4" fill="#1b1d1f"/><rect x=".82" y="-.4" width=".28" height=".4" fill="#1b1d1f"/><rect x="-1.27" y="-3.1" width="2.54" height="2.85" rx=".18" fill="#27418c"/><rect x="-1.12" y="-2.55" width="2.24" height="1.4" rx=".06" fill="#1d2833"/><rect x="-.85" y="-2.95" width="1.7" height=".25" fill="#ffb63a"/></g>`,
   tree: (x, h = 6.4) => `<rect x="${x - .11}" y="${-h * .55}" width=".22" height="${h * .55}" fill="#6d5743"/><g fill="#5f8d47"><circle cx="${x}" cy="${-h * .7}" r="1.55"/><circle cx="${x - .95}" cy="${-h * .6}" r="1.05"/><circle cx="${x + .95}" cy="${-h * .62}" r="1.1"/><circle cx="${x + .1}" cy="${-h * .86}" r="1.15" fill="#6c9b52"/></g>`,
   shrub: (x, w) => { let s = ''; for (let i = x + .25; i < x + w - .1; i += .42) s += `<circle cx="${i}" cy="-.3" r=".33" fill="${(i * 10 | 0) % 2 ? '#6f9d4f' : '#588342'}"/>`; return s },
+  tram: x => `<g transform="translate(${x} 0)"><path d="M-1.2-.2H1.2L1.32-.6V-1Q1.3-2.9.95-3.15L.6-3.28H-.6L-.95-3.15Q-1.3-2.9-1.32-1V-.6Z" fill="#e4e7e5"/><path d="M-1.12-1.05H1.12L1-2.6H-1Z" fill="#1d2833"/><rect x="-1.2" y="-.62" width="2.4" height=".3" fill="#0c6b63"/><rect x="-.6" y="-2.95" width="1.2" height=".24" fill="#ffb63a"/><path d="M-.4-3.3L.3-4.2-.1-5.5M-.8-5.5H.8" stroke="#4c5256" stroke-width=".06" fill="none"/></g>`,
   table: x => `<path d="M${x - .35}-.74H${x + .35}M${x}-.74V0M${x - .75}-.45H${x - .45}M${x - .75}-.9V0M${x + .75}-.45H${x + .45}M${x + .75}-.9V0" stroke="#3c4347" stroke-width=".06" fill="none"/>`,
 };
 function fig(q, x0) {
@@ -15,6 +16,7 @@ function fig(q, x0) {
     case 'furn': return P.tree(x); case 'plaza': { let s = w > 3.2 ? P.tree(x0 + w - .7, 5.4) : ''; for (let i = x0 + 1; i < x0 + w - .7; i += 2) s += P.table(i); return s }
     case 'green': return P.tree(x, 5.8) + P.shrub(x0, w); case 'bike': return w > 2.3 ? P.bike(x0 + w * .3) + P.bike(x0 + w * .7) : P.bike(x); case 'lane': return P.car(x, ['#5d7489', '#e0a81c', '#8d2f2c', '#737b80'][Math.round(x * 3) & 3]); case 'park': return P.car(x, '#8f979b'); case 'bus': return P.bus(x);
     case 'buf': return `<path d="M${x}-.95V0" stroke="#eee" stroke-width=".1"/>`; case 'stop': return `<path d="M${x - w * .42}-2.5H${x + w * .42}M${x - w * .32}-2.5V0" stroke="#4c5256" stroke-width=".09"/>` + P.person(x + .2);
+    case 'track': return P.tram(x); case 'peak': return P.car(x, '#8f979b'); case 'plat': return `<path d="M${x - 1.25}-2.9H${x + 1.25}M${x}-2.9V0" stroke="#3b4144" stroke-width=".1"/>` + P.person(x - w * .3) + P.person(x + w * .3, 1.66);
     case 'dine': return `<path d="M${x - w * .46} 0V-2.1L${x}-2.85 ${x + w * .46}-2.1V0" stroke="#8d9a97" stroke-width=".08" fill="rgba(200,225,230,.35)"/>` + P.table(x); default: return '';
   }
 }
