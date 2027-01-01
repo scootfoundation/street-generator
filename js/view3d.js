@@ -184,9 +184,9 @@ export class View {
   /** map data credit, on pictures of streets laid out from OpenStreetMap */
   credit(cv, W, H) { if (!this.S.st.lots && !this.S.geo) return cv; const credit = CREDIT + (!this.G?.real ? '' : this.S.geo ? '. Heights: Terrain Tiles' : '. Heights © LINZ, CC BY 3.0 NZ'), k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), z = Math.max(11, Math.round(W / 110)); g.drawImage(cv, 0, 0, W, H); g.font = `600 ${z}px Overpass, sans-serif`; g.textAlign = 'right'; const w = g.measureText(credit).width; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(W - w - z * 1.2, H - z * 1.8, w + z * 1.2, z * 1.8); g.fillStyle = '#222'; g.fillText(credit, W - z * .6, H - z * .6); return k; }
   /** picture by path tracing: real light bounces, on graphics cards with WebGPU */
-  async traced({ width = 2400, samples = 128, shutter = 0, on }) {
+  async traced({ width = 2400, samples = 128, shutter = 0, tod = 'day', on }) {
     const { trace } = await import('./trace.js'), W = Math.round(width), H = Math.round(width * this.h / this.w), t0 = performance.now(), fine0 = this.fine; this.rendering = false; this.stop = false; this.fine = 2.2; this.placeMoving(); this.rendering = true; this.cull();
-    try { const r = await trace(this, { width: W, height: H, samples, shutter, stop: () => this.stop, on }), c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(r.image, 0, 0); r.free(); const blob = await new Promise(f => this.credit(c, W, H).toBlob(f, 'image/png')); return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times } }
+    try { const r = await trace(this, { width: W, height: H, samples, shutter, tod, stop: () => this.stop, on }), c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(r.image, 0, 0); r.free(); const blob = await new Promise(f => this.credit(c, W, H).toBlob(f, 'image/png')); return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times } }
     finally { this.fine = fine0; this.rendering = false; this.clock.getDelta(); this.cull(); this.moved = true }
   }
   async render({ width = 2400, samples = 320, on }) {
