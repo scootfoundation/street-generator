@@ -24,6 +24,16 @@ Asset origins and licences: `CREDITS.txt`.
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
 
+## Real places (`js/real/`)
+"Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
+- `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
+- `packages.js` fits a package to the width there is, and reports what had to be left out.
+- `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
+- `fetch.js` the only file that goes online. Map data: ovp.dresel.systems, then overpass.private.coffee. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
+- `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
+- `st.tails` holds the real street past each end of the part being designed; `R.ext` is how far the scene runs there.
+- Known limits: bridges lie on the ground, tunnels are left out, roundabouts end the street, and courtyards are roofed over.
+
 ## Places and light rail
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).

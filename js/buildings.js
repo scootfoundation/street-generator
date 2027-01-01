@@ -3,7 +3,7 @@ import { EXT } from './model.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
 const H = a => a.map(hex), pickOf = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 const BRICK = H(['#9c5f4a', '#85503f', '#744438', '#a98468', '#a8957e', '#c9bda8', '#64453c', '#917463', '#8a8176', '#77706a']), LIGHT = H(['#e2dccd', '#d5cbb8', '#cdbfa6', '#dcd9d0']), PAINT = H(['#4d5158', '#d9d2c2', '#a3aeb0', '#c7b59b', '#a8503f', '#e2ddd0', '#474c4a', '#c4a566']), STONE = H(['#d9d1c0', '#cbbfa9', '#b9b0a0']), BROWN = H(['#7c5240', '#6c4638', '#8a5f4a', '#a0705a']);
-const TRIM = H(['#e9e4d8', '#3b3f3d', '#5a2f28', '#2f4a3f', '#cfc6b2']), DARK = hex('#23262a'), WHITE = [.86, .86, .84], BLACK = [.025, .027, .03], STEEL = [.42, .44, .46], TAR = [.34, .34, .35];
+const EURO = H(['#e2cfa8', '#d9bd92', '#e8dcc2', '#cfc2aa', '#dcae8a', '#d3cdc0', '#ece4d2', '#c8a98a', '#b9bfb6', '#d8c0b0']), TRIM = H(['#e9e4d8', '#3b3f3d', '#5a2f28', '#2f4a3f', '#cfc6b2']), DARK = hex('#23262a'), WHITE = [.86, .86, .84], BLACK = [.025, .027, .03], STEEL = [.42, .44, .46], TAR = [.34, .34, .35];
 const COAT = H(['#4b4f57', '#565a60', '#3f4349', '#e4ddcd', '#d8cfba', '#ece8de', '#8d9a9c', '#b9a88c']);
 const AWN = H(['#7d2a24', '#234a3a', '#22344f', '#2b2b2b', '#33302c', '#d8d2c4', '#8c4a30', '#3f4a4c']);
 
@@ -15,10 +15,14 @@ const K = {
   loft: { w: [8.5, 15], fl: [5, 7], fh: 4, g: 4.8, bay: 2.1, win: [1.5, 2.7], shop: 1, cols: PAINT, cor: 1.3, mat: 'paint', esc: .35, pil: 1 },
   apart: { w: [20, 30], fl: [9, 15], fh: 3.1, g: 4.3, bay: 2.75, win: [1.25, 1.75], shop: .6, cols: [...BRICK, ...LIGHT], cor: 1.2, mat: 'brick', base: 2, tower: .8 },
   post: { w: [22, 30], fl: [12, 19], fh: 2.9, g: 4, bay: 3.6, win: [2.3, 1.5], shop: .7, cols: [...LIGHT, BRICK[1], BRICK[7]], mat: 'brick', balc: .5, tower: .3 },
+  euro: { w: [12, 20], fl: [4, 6], fh: 3.35, g: 4.3, bay: 2.35, win: [1.15, 2.1], shop: .85, cols: EURO, cor: .9, mat: 'paint', ac: .03 },
+  terrace: { w: [5.5, 8], fl: [3, 4], fh: 3.05, g: 3.7, bay: 2.2, win: [1.05, 1.75], shop: .7, cols: BRICK, cor: .45, mat: 'brick', ac: 0 },
+  asia: { w: [7, 13], fl: [3, 8], fh: 3.1, g: 3.5, bay: 2.9, win: [1.7, 1.5], shop: .9, cols: LIGHT, mat: 'paint', balc: .4, ac: .16 },
   modern: { w: [18, 27], fl: [9, 20], fh: 3.4, g: 5, glass: 1, shop: 1, cols: H(['#2c3338', '#585d60', '#c9c9c4', '#8a6f55']), mat: 'metal' },
 };
 const MIX = {
   avenue: [['tenement', .46], ['corner', .12], ['apart', .2], ['post', .1], ['modern', .12]], walkup: [['tenement', .7], ['corner', .2], ['loft', .1]], brown: [['brown', 1]],
+  euro: [['euro', 1]], terrace: [['terrace', .85], ['loft', .15]], asia: [['asia', .9], ['modern', .1]],
   loft: [['loft', .85], ['tenement', .15]], apart: [['apart', .75], ['post', .25]], tower: [['modern', .6], ['post', .25], ['apart', .15]],
 };
 building.pick = (cfg, r, corner) => {
@@ -26,7 +30,7 @@ building.pick = (cfg, r, corner) => {
   const q = K[k], f = q.fl[0] + Math.round(r() * (q.fl[1] - q.fl[0])); return { k, w: q.w[0] + r() * (q.w[1] - q.w[0]), fl: Math.max(cfg.min, Math.min(cfg.max, f)), shop: r() < q.shop };
 };
 
-export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
+export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, roof: lid }) {
   const k = K[q.k], Y = .15, face = (ox, oz, ux, uz, nx, nz) => ({ ox, oz, ux, uz, nx, nz });
   const at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b];
   const F = face(O[0], O[1], U[0], U[1], N[0], N[1]), pr = at(w, 0), R = face(pr[0], pr[1], -N[0], -N[1], U[0], U[1]), pl = at(0, d), Lf = face(pl[0], pl[1], N[0], N[1], -U[0], -U[1]), pb = at(w, d), Bk = face(pb[0], pb[1], -U[0], -U[1], -N[0], -N[1]);
@@ -52,7 +56,7 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
         const uc = (j + .5) * bw, u0 = uc - ww / 2, u1 = uc + ww / 2; quad(m, f, u, a, u0, b, 0, c); u = u1; reveal(m, f, u0, a, u1, b, dp, c);
         inst(ww > 2 ? 'win2' : 'win', f, uc, a, -dp + .01, ww, wh, 1, frame); inst('glass', f, uc, a, -dp + .035, ww - .08, wh - .08, 1, [1, 1, 1], rnd() * 16 | 0);
         if (!opt.plain) { box(f, uc, a - .11, 0, ww + .24, .11, .1, trim); if (k.win[0] < 1.4) { box(f, uc, b, 0, ww + .3, .24, .06, trim); if (k.pil || q.k === 'brown') box(f, uc, b + .24, 0, ww + .46, .1, .2, trim) } }
-        if (!k.glass && i && rnd() < (opt.ac ?? .13)) inst('ac', f, uc, a + .01, -.05, 1, 1, 1, WHITE);
+        if (!k.glass && i && rnd() < (opt.ac ?? k.ac ?? .13)) inst('ac', f, uc, a + .01, -.05, 1, 1, 1, WHITE);
       }
       quad(m, f, u, a, W, b, 0, c); v += k.fh;
     } return n;
@@ -89,7 +93,7 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
     const bw = W / n, j = Math.max(0, Math.floor((n - 2) / 2)), uc = (j + 1) * bw, pw = Math.min(W - .6, bw + k.win[0] + 1.5); for (let i = 0; i < q.fl - 1; i++) { const v = H0 + i * k.fh + .28; inst('escplat', f, uc, v, .02, pw / 3.4, 1, 1, BLACK); if (rnd() < .22) for (const e of [-.34, -.16]) { const p = P(f, uc + e * pw, v + .05, .78), t = .42 + rnd() * .2; o.at('bushB', p[0], p[1], p[2], f.nx, f.nz, [t * 1.3, t * 1.5, t], [.95, 1, .7]) } if (i < q.fl - 2) inst('escstair', f, uc, v, .5, (i % 2 ? -1 : 1) * pw / 3.4, k.fh / 3, 1, BLACK); else inst('escladder', f, uc + pw * .36, v, .12, 1, (roof - v + 1.3) / 4, 1, BLACK) } inst('escladder', f, uc - pw * .3, Y + 2.4, .75, 1, (k.g - 2.1) / 4, 1, BLACK);
   }
   const fl = q.fl - 1, base = k.base ? Math.min(k.base, fl) : 0, opt = { base, sc: trim };
-  const street = [[F, w, 1]]; if (openR) street.push([R, d, 0]); if (openL) street.push([Lf, d, 0]);
+  const street = faces ? faces.filter(f => f.street && f.W > 3.2).map(f => [f, f.W, f.main]) : [[F, w, 1]]; if (openR) street.push([R, d, 0]); if (openL) street.push([Lf, d, 0]);
   for (const [f, W, main] of street) {
     if (k.glass) { shop(f, W); curtain(f, W, H0, fl) } else {
       if (q.shop) shop(f, W); else if (q.k === 'brown') { const sv = k.g; windows(f, W, Y + .0, 1, { ...opt, ac: 0 }); quad(km, f, 0, Y + k.fh, W, H0, 0, col) } else lobby(f, W);
@@ -101,6 +105,7 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far }) {
     }
     if (!k.cor) quad(k.glass ? 'metal' : km, f, 0, roof, W, par, 0, col); else quad(km, f, 0, roof, W, par, -.01, col);
   }
+  if (faces) { for (const f of faces) if (!f.hide && !(f.street && f.W > 3.2)) { if (f.party || f.W < (k.win?.[0] || 1.5) + .7 || k.glass && f.W < 3) quad(k.glass ? 'metal' : km, f, 0, 0, f.W, par, 0, f.party ? col.map(v => v * .9 + .02) : col); else { quad(k.glass ? 'metal' : km, f, 0, 0, f.W, H0, 0, col); k.glass ? curtain(f, f.W, H0, fl) : windows(f, f.W, H0, fl, { plain: 1 }); quad(k.glass ? 'metal' : km, f, 0, roof, f.W, par, 0, col) } } lid(roof, 'roof', pickOf(rnd, [TAR, TAR, [.62, .62, .6]])); for (const f of faces) { const a = (u, v) => P(f, u, v, -.28), cc = col.map(v => v * .8); if (f.W > .6) { o.quad(km, a(f.W, roof), a(0, roof), a(0, par), a(f.W, par), [-f.nx, 0, -f.nz], [0, 0, f.W, 0, f.W, .9, 0, .9], cc); box(f, f.W / 2, par - .02, -.3, f.W, .07, .34, trim) } } return }
   if (!openR) blank(R, d, 0, par); if (!openL) blank(Lf, d, 0, par);
   if (far) blank(Bk, w, 0, par); else { quad(km === 'metal' ? 'metal' : km, Bk, 0, 0, w, H0, 0, col); k.glass ? curtain(Bk, w, H0, fl) : windows(Bk, w, H0, fl, { plain: 1, ac: .1 }); quad(km, Bk, 0, roof, w, par, 0, col) }
   // roof
