@@ -15,6 +15,7 @@ import { AKL } from './places/auckland.js';
 import { riders } from './figures.js';
 import { drape } from './ground.js';
 import { CREDIT } from './places/valley-road-map.js';
+import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
@@ -74,7 +75,7 @@ const SUN = 4.5, SKY = 1.3;
 export class View {
   constructor(canvas, assets) {
     this.as = assets; const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }); R.toneMapping = T.CustomToneMapping; R.toneMappingExposure = 1.4; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(42, 1, .15, 2600); this.world = new T.Group(); this.scene.add(this.world); this.scene.fog = new T.FogExp2(0xa3bddb, .0015);
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(42, 1, .15, 24000); this.world = new T.Group(); this.scene.add(this.world); this.scene.fog = new T.FogExp2(0xa3bddb, .0015);
     this.ctl = new OrbitControls(this.cam, canvas); Object.assign(this.ctl, { enableDamping: true, dampingFactor: .12, maxPolarAngle: 1.56, minDistance: 2, maxDistance: 420, zoomToCursor: true }); this.ctl.addEventListener('change', () => { this.moved = true });
     this.sun = new T.DirectionalLight(0xfff0d8, 4.6); this.sky = new T.DirectionalLight(0xffffff, 0); for (const [l, n] of [[this.sun, R.capabilities.maxTextureSize >= 8192 ? 4096 : 2048], [this.sky, 2048]]) { l.castShadow = true; l.shadow.mapSize.set(n, n); l.shadow.bias = -.00012; l.shadow.normalBias = .07; this.scene.add(l, l.target) } this.sky.visible = false;
     this.hemi = new T.HemisphereLight(0xbfd6f5, 0x9a8f80, 1.7); this.scene.add(this.hemi);
@@ -97,6 +98,11 @@ export class View {
     if (g.userData.shade && tris(g) > 150) { const l = shadowed(g, g.userData.shade); if (l !== g) this.dual.push([q, g, l]) } q.onBeforeShadow = before; q.onAfterShadow = after; return q }
   /** pictures use every shape in full; the live view draws lighter shadows and lighter shapes far away */
   dress() { const full = this.fine > 1; if (full === this.full) return; this.full = full; for (const [q, g, l] of this.dual) q.geometry = full ? g : l }
+  /** the skyline round a street; fetched once for each place, then added to the picture */
+  marks() {
+    const S = this.S, at = siteOf(S.st); if (!at) return; if (!known(at)) return void (this.sky3 = fetchLandmarks(at).then(l => { if (this.S !== S || !l.length || this.rendering) return; S.sky = skyline(S); if (S.sky.some(q => q.d < 900)) this.onland?.(); else { this.marks(); this.moved = true } })); // one close by takes the place of a plain building, so the street is built again
+    this.air.value = .00012 / this.scene.fog.density; for (const g of landmarks(S)) for (const k in g.mesh) { const q = g.mesh[k], b = new T.BufferGeometry(); for (const [n, a, s] of [['position', q.p, 3], ['normal', q.n, 3], ['uv', q.uv, 2], ['color', q.c, 3], ['low', q.f, 1]]) b.setAttribute(n, new T.Float32BufferAttribute(a, s)); b.setIndex(new T.Uint32BufferAttribute(q.i, 1)); const m = new T.Mesh(b, this.M['mark_' + k]); m.castShadow = m.receiveShadow = g.near; m.userData.far = g.near ? 0 : g.d; this.world.add(m) }
+  }
   /** far copies of a set of shapes */
   mkFar(P, n, col, cell) { return P.map(p => this.mkInst(thin(p.g, cell), this.M[p.m], n, null, col)) }
   /** rebuild everything from a resolved street */
@@ -109,6 +115,7 @@ export class View {
     const gnd = new T.Mesh(gg, this.gndM ||= this.lit(new T.MeshStandardMaterial({ color: '#8b8c8a', roughness: 1, vertexColors: true }))); gnd.receiveShadow = true; this.gndM.color.set((S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a'); this.world.add(gnd);
     for (const k of ['akl', 'ny']) { const m = this.M['signs_' + k]; if (o.mesh['signs_' + k] && !m.map) { m.map = sheet(k, wrap); m.needsUpdate = true } }
     for (const k in o.mesh) { const q = o.mesh[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); g.setIndex(q.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.i, 1) : new T.Uint16BufferAttribute(q.i, 1)); const m = new T.Mesh(g, this.M[k]); m.receiveShadow = true; m.castShadow = !/white|yellow|decal|tactile|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(k); this.world.add(m) }
+    this.marks();
     // split objects with variants
     const I = o.inst, add = (k, m, c) => { const q = I[k] ||= { m: [], c: [], cell: [] }; q.m.push(...m); q.c.push(...c); q.cell.push(0) };
     if (I.canopy) { I.canopy.cell.forEach((c, i) => add('canopy' + c, I.canopy.m.slice(i * 16, i * 16 + 16), [1, 1, 1])); delete I.canopy }
