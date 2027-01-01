@@ -1,4 +1,15 @@
-// People plain enough to be seen only through the windows of a tram, bus or car.
-import * as T from 'three';
-/** a seated or standing person, plain enough to be seen only through glass */
-export function figure(X, x, y, z, face, sit, top, skinc, hair) { const c = Math.cos(face), s = Math.sin(face), put = (g, col, px, py, pz, rx = 0) => X.add(g, col, new T.Matrix4().makeRotationY(face).setPosition(x, y, z).multiply(new T.Matrix4().makeRotationX(rx).setPosition(px, py, pz))), h = sit ? .44 : .86; put(new T.CapsuleGeometry(.155, .3, 4, 10).scale(1.25, 1, .78), top, 0, h + .3, 0); put(new T.CylinderGeometry(.05, .06, .1, 8), skinc, 0, h + .62, .01); put(new T.SphereGeometry(.105, 12, 9).scale(.9, 1.2, 1), skinc, 0, h + .76, .02); put(new T.SphereGeometry(.112, 12, 7, 0, 6.3, 0, 1.75).scale(.95, 1.15, 1.02), hair, 0, h + .785, -.005); for (const e of [-1, 1]) { put(new T.CapsuleGeometry(.047, .26, 3, 7), top, e * .22, h + .36, .03, -.25); put(new T.CapsuleGeometry(.042, .24, 3, 7), skinc, e * .2, h + .16, .16, -1.25); sit ? put(new T.CapsuleGeometry(.075, .32, 3, 7), '#2b3240', e * .1, h + .04, .22, Math.PI / 2) : 0; put(new T.CapsuleGeometry(.065, sit ? .3 : .66, 3, 7), '#2b3240', e * .1, sit ? h - .2 : h - .42, sit ? .42 : 0) } }
+// Who sits and stands inside vehicles. A vehicle model only records where its places are; the view then puts the same
+// people there as on the pavement. Distances are metres in the vehicle's own space: z ahead, y up, x across.
+/** note a place on model part X: floor height y under it, facing `face`, and how often it is taken (1 = always, the driver) */
+export const place = (X, x, y, z, sit = 1, often = 1, face = 0, size = 1) => { (X.places ||= []).push({ x, y, z, sit, often, face, size }); return X };
+/** the places in a finished model */
+export const placesIn = P => (P || []).flatMap(p => p.g.userData.places || []);
+
+const roll = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x) };
+/** everyone riding in this street. at(): [x, z, forward x, forward z] of the vehicle part, or nothing while it is out of sight */
+export function riders(view) {
+  const out = [], fill = (P, v, k, at) => placesIn(P).forEach((q, i) => { const r = roll(i * 7.3 + k * 31.7); if (r < q.often) out.push({ in: q, at, v, r: roll(r * 91 + i) }) }); let k = 0;
+  for (const n in view.dyn) if (n !== 'rider') for (const v of view.dyn[n].l) fill(view.props[n === 'bus' && view.S.st.drive === 'left' ? 'busL' : n], v, ++k, () => v.hid || v.far ? null : v.at); // from far off the windows are dark
+  for (const T of view.trams || []) for (const m of T.im) T.l.forEach((v, i) => fill(m.P, v, ++k, () => v.hid ? null : m.at[i]));
+  return out;
+}

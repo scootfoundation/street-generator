@@ -12,6 +12,7 @@ import { materials, SKYF } from './materials.js';
 import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
+import { riders } from './figures.js';
 import { drape } from './ground.js';
 import { CREDIT } from './places/valley-road-map.js';
 import { Bounce, skyRadiance } from './gi.js';
@@ -127,8 +128,8 @@ export class View {
     const V = this.dyn = {}; for (const k of ['taxi', 'cab', 'hybrid', 'sedan', 'suv', 'van', 'truck', 'bus', 'rider']) { const l = this.sim.veh.filter(v => v.k === k); const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k, col = l.map(v => /taxi|cab/.test(k) ? [.98, .48, .006] : this.carCol(v.r)), mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat())); if (l.length) V[k] = { l, col, im: mk(name), lo: mk(name + '_lo'), out: this.mkFar(this.props[name + '_lo'] || [], l.length, col.flat(), .12) } }
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1); tramBuild(this);
     this.ext = {}; for (const k of ['chair', 'pram', 'dog']) { const l = this.sim.walk.filter(w => w.k === k); if (l.length) this.ext[k] = { l, im: this.props[k].map(p => this.mkInst(p.g, this.M[p.m], l.length)) } }
-    const all = [...o.people.map(p => ({ st: p, r: p.r })), ...this.sim.walk.map(w => ({ w, r: w.r })), ...this.sim.cross.map(c => ({ c, r: c.r })), ...this.sim.veh.filter(v => v.k === 'rider').map(v => ({ v, r: v.r }))], ad = this.as.people.filter(p => !p.m.child); this.crowd = this.as.people.map(p => ({ p, l: [] }));
-    let qi = 0; for (const q of all) { const set = q.v || q.st || q.w?.k ? ad : this.as.people, p = set[(qi++ * .618034 + .13) % 1 * set.length | 0]; // neighbours never share a look
+    const all = [...o.people.map(p => ({ st: p, r: p.r })), ...this.sim.walk.map(w => ({ w, r: w.r })), ...this.sim.cross.map(c => ({ c, r: c.r })), ...this.sim.veh.filter(v => v.k === 'rider').map(v => ({ v, r: v.r })), ...riders(this)], ad = this.as.people.filter(p => !p.m.child); this.crowd = this.as.people.map(p => ({ p, l: [] }));
+    let qi = 0; for (const q of all) { const set = q.in || q.v || q.st || q.w?.k ? ad : this.as.people, p = set[(qi++ * .618034 + .13) % 1 * set.length | 0]; // neighbours never share a look
       this.crowd.find(c => c.p === p).l.push(q) }
     for (const c of this.crowd) { const n = c.l.length; if (!n) continue; c.p.g.userData.shade = .055; const mk = g => { const f = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); g = g.clone(); g.setAttribute('aF', f); const im = this.mkInst(g, c.p.mat, n); im.customDepthMaterial = c.p.depth; return [im, f] }; [c.im, c.f] = mk(c.p.g); [c.far, c.ff] = mk(thin(c.p.g, .05)) }
     this.bounceStart(); this.setSun(S.st.sun); this.placeMoving(); this.cull(true); this.capture(); this.moved = true;
@@ -150,7 +151,7 @@ export class View {
   placeMoving() {
     const m = this.dummy, S = this.S, path = S.path, G = this.G, set = (im, i, x, y, z, fx, fz, s = 1, up) => { m.set(fz * s, 0, fx * s, x, 0, s, 0, y, -fx * s, 0, fz * s, z, 0, 0, 0, 1); if (G && !up) drape(G, m.elements, 0); for (const q of im) q.setMatrixAt(i, m) };
     const fr = this.fr ||= new T.Frustum(), sp = this.sp ||= new T.Sphere(), m3 = this.m3 ||= new T.Vector3(); this.dress(); this.cam.updateMatrixWorld(); fr.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
-    for (const k in this.dyn) { const { l, im, lo, out, col } = this.dyn[k], c = this.cam.position, live = this.fine === 1 && lo.length, n = [0, 0, 0]; l.forEach(v => { const f = path.at(v.s), p = path.pos(v.s, v.x); if (!this.rendering || v.far === undefined) v.far = lo.length && Math.hypot(p[0] - c.x, c.y, p[1] - c.z) > (live ? 60 : 75 * this.fine) ? live ? 2 : 1 : 0; // no swapping part-way through a picture
+    for (const k in this.dyn) { const { l, im, lo, out, col } = this.dyn[k], c = this.cam.position, live = this.fine === 1 && lo.length, n = [0, 0, 0]; l.forEach(v => { const f = path.at(v.s), p = path.pos(v.s, v.x); v.at = [p[0], p[1], f.tx * v.d, f.tz * v.d]; if (!this.rendering || v.far === undefined) v.far = lo.length && Math.hypot(p[0] - c.x, c.y, p[1] - c.z) > (live ? 60 : 75 * this.fine) ? live ? 2 : 1 : 0; // no swapping part-way through a picture
         if (live && Math.hypot(p[0] - c.x, p[1] - c.z) > 30 && !fr.intersectsSphere(sp.set(m3.set(p[0], 1.5, p[1]), 8))) return;
         const to = [im, lo, out][v.far], i = n[v.far]++; set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1); if (lo.length) for (const q of to) if (q.instanceColor) { q.instanceColor.array.set(col[l.indexOf(v)], i * 3); q.instanceColor.needsUpdate = true } });
       [im, lo, out].forEach((a, i) => { for (const q of a) { q.count = n[i]; q.visible = n[i] > 0; q.instanceMatrix.needsUpdate = true } }) }
@@ -160,10 +161,11 @@ export class View {
     for (const q of this.crowd) { if (!q.im) continue; let n = 0, nf = 0, late = []; for (const a of q.l) {
       let x, y, z, fx, fz, f0, f1, mx = 0;
       if (a.st) { const s = a.st; x = s.x; y = s.y; z = s.z; fx = Math.sin(s.a); fz = Math.cos(s.a); f0 = f1 = s.pose === 'sit' ? 16 + (s.r > .5) : s.pose === 'talk' ? 12 + (s.r > .5) : 14 + (s.r > .5) }
+      else if (a.in) { const t = a.at(), o = a.in; if (!t) continue; const [X, Z, tx, tz] = t, co = Math.cos(o.face), si = Math.sin(o.face); x = X + tz * o.x + tx * o.z; z = Z - tx * o.x + tz * o.z; y = o.y; fx = tx * co + tz * si; fz = tz * co - tx * si; f0 = f1 = (o.sit ? 16 : 14) + (a.r > .5) }
       else if (a.v) { const v = a.v; if (v.hid) continue; const f = path.at(v.s), p = path.pos(v.s, v.x); x = p[0]; z = p[1]; y = 0; fx = f.tx * v.d; fz = f.tz * v.d; const u = ((v.s * v.d * .28 + v.r * 9) % 1 + 1) % 1 * 8; f0 = 18 + (u | 0); f1 = 18 + ((u | 0) + 1) % 8; mx = u % 1 }
       else { let ph, mv; if (a.w) { const w = a.w, [X, Y] = this.sim.foot(w), p = path.pos(w.s, X), f = path.at(w.s); x = p[0]; z = p[1]; y = Y; fx = f.tx * w.d; fz = f.tz * w.d; ph = w.ph; mv = w.go; if (w.k === 'chair') mv = 2 } else { const c = this.sim.crosser(a.c), p = path.pos(c.s, c.x), f = path.at(c.s); x = p[0]; z = p[1]; y = c.y; const th = (1 - c.turn) * Math.PI, ca = Math.cos(th) * c.D, sa = Math.sin(th) * c.D; fx = -f.tz * ca + f.tx * sa; fz = f.tx * ca + f.tz * sa; ph = c.ph; mv = c.mv } if (mv === 2) f0 = f1 = 16; else if (mv) { const u = (ph * 1.45 / q.p.m.step % 1 + 1) % 1 * 12; f0 = u | 0; f1 = (f0 + 1) % 12; mx = u % 1 } else f0 = f1 = 14 + (a.r > .5) }
       if (G && !a.st) y += G.H(x, z); const d = Math.hypot(x - c.x, z - c.z); if (d > 170) continue; sp.center.set(x, y + .9, z); if (d > 25 && !fr.intersectsSphere(sp)) continue; if (q.p.m.child && f0 > 17) continue;
-      const far = this.fine === 1 && Math.hypot(d, y - c.y) > 38, go = () => { const i = far ? nf++ : n++; set([far ? q.far : q.im], i, x, y, z, fx, fz, .96 + a.r * .07, 1); (far ? q.ff : q.f).setXYZ(i, f0, f1, mx) }; far && !casts(x, y, z, 1) ? late.push(go) : go()
+      const far = this.fine === 1 && Math.hypot(d, y - c.y) > (a.in ? 12 : 38), go = () => { const i = far ? nf++ : n++; set([far ? q.far : q.im], i, x, y, z, fx, fz, (.96 + a.r * .07) * (a.in?.size || 1), 1); (far ? q.ff : q.f).setXYZ(i, f0, f1, mx) }; far && (a.in || !casts(x, y, z, 1)) ? late.push(go) : go()
     } const cast = nf; for (const g of late) g(); q.far.casting = cast; for (const [im, f, k] of [[q.im, q.f, n], [q.far, q.ff, nf]]) { im.count = k; im.visible = k > 0; im.instanceMatrix.needsUpdate = true; f.needsUpdate = true } }
   }
   cull(force) { const c = this.cam.position; this.cam.updateMatrixWorld(); const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)), sp = new T.Sphere(); this.dress(); const live = this.fine === 1; const casts = this.casts(); for (const L of this.lod) { const src = L.q.m, col = L.q.c, sets = [[[], []], [[], []], [[], []]]; // [casting a shadow, not casting] for near, distant and far copies
