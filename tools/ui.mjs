@@ -1,0 +1,3 @@
+import {createRequire} from 'module';const {chromium}=createRequire('/opt/node-tools/')('playwright');
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1280,height:760}});p.on('console',m=>!/GPU stall|ERR_|404/.test(m.text())&&console.log(m.text()));p.on('pageerror',e=>console.log('ERR',e.stack));
+await p.goto('http://127.0.0.1:8123/app/site/index.html');await p.waitForFunction('window.appReady',null,{timeout:45000});await p.evaluate(()=>{appReady.view.motion=false});await p.waitForTimeout(1500);await p.screenshot({path:'u1.png'});await b.close()

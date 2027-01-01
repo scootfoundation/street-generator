@@ -1,0 +1,72 @@
+<script type="importmap">{"imports":{"three":"/app/node_modules/three/build/three.module.js","three/addons/":"/app/node_modules/three/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three';import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
+import {MeshoptSimplifier as MS} from '/app/node_modules/meshoptimizer/meshopt_simplifier.js';await MS.ready;
+const R='/microsoft/microsoft-rocketbox/Assets/',L=new FBXLoader(new T.LoadingManager());
+const q=new URLSearchParams(location.search),K=+(q.get('k')||0),M=+(q.get('m')||1);const cast=(await(await fetch('/cast.txt')).text()).trim().split(/\s+/).filter((_,i)=>i%M==K);
+const clip={};for(const g of 'mf')for(const [k,f] of Object.entries({walk:'xy/'+g+'_walk_neutral',idle:'static/'+g+'_idle_neutral_01',sit:'static/'+g+'_sit_chair_idle_neutral_01',talk:'static/'+g+'_gestic_talk_neutral_01'}))clip[g+k]=(await L.loadAsync(R+'Animations/all_animations_max_motextr_'+f+'.max.fbx')).animations[0];
+const meta=[],v=()=>new T.Vector3();
+for(const c of cast){const n=c.split('/')[1],g=/Female/.test(n)?'f':'m';
+ const o=await L.loadAsync(R+'Avatars/'+c+'/Export/'+n+'.fbx');let m;o.traverse(x=>{if(x.isSkinnedMesh&&(!m||x.geometry.attributes.position.count>m.geometry.attributes.position.count))m=x});
+ const geo=m.geometry,P=geo.attributes.position,uv=geo.attributes.uv,mats=[].concat(m.material).map(x=>x.name);
+ // remap uvs to atlas
+ const nuv=new Float32Array(P.count*2);const gr=geo.groups.length?geo.groups:[{start:0,count:P.count,materialIndex:0}];
+ for(const q of gr){const nm=mats[q.materialIndex]||'';const k=/head/.test(nm)?1:/opac/.test(nm)?2:0;
+  for(let i=q.start;i<q.start+q.count;i++){let u=uv.getX(i),w=uv.getY(i);u-=Math.floor(u===1?0:u);w-=Math.floor(w===1?0:w);w=1-w;
+   const e=.002;u=Math.min(1-e,Math.max(e,u));w=Math.min(1-e,Math.max(e,w));
+   if(k==0)nuv.set([u*512/768,w],i*2);else nuv.set([(512+u*256)/768,(w*256+(k==2?256:0))/512],i*2)}}
+ let G=new T.BufferGeometry();for(const a of['position','skinIndex','skinWeight'])G.setAttribute(a,geo.attributes[a]);G.setAttribute('uv',new T.BufferAttribute(nuv,2));
+ G=BGU.mergeVertices(G,1e-3);
+ const idx=new Uint32Array(G.index.array),pos=new Float32Array(G.attributes.position.array);
+ const [si,err]=MS.simplifyWithAttributes(idx,pos,3,new Float32Array(G.attributes.uv.array),2,[40,40],null,2600*3,.05,[]);
+ const used=new Map(),ni=new Uint16Array(si.length);si.forEach((x,i)=>{if(!used.has(x))used.set(x,used.size);ni[i]=used.get(x)});
+ const ids=[...used.keys()],N=ids.length;
+ // welded ids for smooth normals across seams
+ const wk=new Map(),weld=ids.map(x=>{const k=[0,1,2].map(j=>pos[x*3+j].toFixed(2)).join();if(!wk.has(k))wk.set(k,wk.size);return wk.get(k)});
+ const bones={};o.traverse(b=>{if(b.isBone)bones[b.name.replace(/^Bip\d+/,'Bip01')]=b});
+ const root=bones.Bip01,rest={};for(const k in bones)rest[k]=[bones[k].position.clone(),bones[k].quaternion.clone()];
+ const restH=root.position.y||bones.Bip01_Pelvis.getWorldPosition(v()).y;
+ const H0=90.6; // animation pelvis height
+ const pose=(cl,t)=>{for(const k in bones){bones[k].position.copy(rest[k][0]);bones[k].quaternion.copy(rest[k][1])}
+  for(const tr of cl.tracks){const[b,pr]=tr.name.split('.');if(!bones[b])continue;if(pr=='quaternion')bones[b].quaternion.fromArray(tr.createInterpolant().evaluate(t)).normalize();
+   else if(pr=='position'&&b=='Bip01'){bones[b].position.fromArray(tr.createInterpolant().evaluate(t))}}
+  // keep plan position at origin, scale height by leg length
+  const s=restH/(g=='m'?clip.H_m:clip.H_f);bones.Bip01.position.multiplyScalar(s);o.updateMatrixWorld(true)};
+ if(!clip['H_'+g]){const tr=clip[g+'walk'].tracks.find(t=>t.name=='Bip01.position');let a=0;for(let i=1;i<tr.values.length;i+=3)a+=tr.values[i];clip['H_'+g]=a/(tr.values.length/3)+1.2;console.log(g,'animH',clip['H_'+g],restH)}
+ const wp=b=>bones[b].getWorldPosition(v());
+ const rotW=(b,q)=>{const pq=bones[b].parent.getWorldQuaternion(new T.Quaternion());bones[b].quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));o.updateMatrixWorld(true)};
+ const aim=(b,child,to)=>{const p=wp(b);rotW(b,new T.Quaternion().setFromUnitVectors(wp(child).sub(p).normalize(),to.clone().sub(p).normalize()))};
+ const ik=(a,b,c2,tgt,pole)=>{const A=wp(a),l1=A.distanceTo(wp(b)),l2=wp(b).distanceTo(wp(c2));const d=tgt.clone().sub(A);const D=Math.min(d.length(),(l1+l2)*.999);d.normalize();
+  const ca=(l1*l1+D*D-l2*l2)/(2*l1*D),sa=Math.sqrt(Math.max(0,1-ca*ca));const pd=pole.clone().addScaledVector(d,-pole.dot(d)).normalize();
+  const K=A.clone().addScaledVector(d,ca*l1).addScaledVector(pd,sa*l1);aim(a,b,K);aim(b,c2,A.clone().addScaledVector(d,D))};
+ const frames=[];const skin=()=>{m.skeleton.update();const out=new Float32Array(N*3),t=v();ids.forEach((x,i)=>{t.fromBufferAttribute(G.attributes.position,x);
+   // manual skinning
+   const r=v(),b4=new T.Matrix4();t.applyMatrix4(m.bindMatrix);for(let j=0;j<4;j++){const w=G.attributes.skinWeight.getComponent(x,j);if(!w)continue;b4.fromArray(m.skeleton.boneMatrices,G.attributes.skinIndex.getComponent(x,j)*16);r.addScaledVector(t.clone().applyMatrix4(b4),w)}
+   r.applyMatrix4(m.bindMatrixInverse).applyMatrix4(m.matrixWorld);out.set([r.x/100,r.y/100,r.z/100],i*3)});return out};
+ const W=clip[g+'walk'];let fz=[];
+ for(let i=0;i<12;i++){pose(W,W.duration*i/12);fz.push(wp('Bip01_L_Foot').z);frames.push(skin())}
+ const stride=(Math.max(...fz)-Math.min(...fz))/100*2*1.02;
+ for(const k of['talk','idle'])for(const f of[.3,.7]){pose(clip[g+k],clip[g+k].duration*f);frames.push(skin())}
+ let sitH;for(const f of[.2,.6]){pose(clip[g+'sit'],clip[g+'sit'].duration*f);frames.push(skin());sitH=wp('Bip01_Pelvis').y/100}
+ if(!/Child/.test(n))for(let i=0;i<8;i++){pose(clip[g+'sit'],.5);
+   const p=wp('Bip01_Pelvis');const off=v().set(0,100,-26).sub(p);bones.Bip01.position.add(off);o.updateMatrixWorld(true);
+   const X=v().set(1,0,0);rotW('Bip01_Spine',new T.Quaternion().setFromAxisAngle(X,.32));rotW('Bip01_Spine1',new T.Quaternion().setFromAxisAngle(X,.15));rotW('Bip01_Neck',new T.Quaternion().setFromAxisAngle(X,-.3));
+   const a=i/8*Math.PI*2;for(const[s,ph,sx]of[['L',0,1],['R',Math.PI,-1]]){
+    const sgn=Math.sign(wp('Bip01_'+s+'_Thigh').x);ik('Bip01_'+s+'_Thigh','Bip01_'+s+'_Calf','Bip01_'+s+'_Foot',v().set(sgn*11,29+Math.cos(a+ph)*17+11,-5+Math.sin(a+ph)*17-9),v().set(sgn*.12,.5,1));
+    ik('Bip01_'+s+'_UpperArm','Bip01_'+s+'_Forearm','Bip01_'+s+'_Hand',v().set(sgn*25,110,30),v().set(sgn*.7,-1,-.3))
+    // level foot
+    const ft=wp('Bip01_'+s+'_Foot');aim('Bip01_'+s+'_Foot','Bip01_'+s+'_Toe0',ft.clone().add(v().set(0,-6,13)))}
+   frames.push(skin())}
+ // ground walking frames, normals
+ const F=frames.length,buf=new Int16Array(N*F*3),nb=new Int8Array(N*F*3);
+ frames.forEach((f,k)=>{let lo=9;for(let i=1;i<f.length;i+=3)lo=Math.min(lo,f[i]);if(k<18)for(let i=1;i<f.length;i+=3)f[i]-=lo;
+  for(let i=0;i<f.length;i++)buf[k*N*3+i]=Math.round(f[i]*10000);
+  const nn=new Float32Array(wk.size*3),a=v(),b=v(),c3=v();for(let i=0;i<ni.length;i+=3){const[q,r,s]=[ni[i],ni[i+1],ni[i+2]];a.fromArray(f,q*3);b.fromArray(f,r*3).sub(a);c3.fromArray(f,s*3).sub(a);b.cross(c3);for(const t of[q,r,s]){const w=weld[t]*3;nn[w]+=b.x;nn[w+1]+=b.y;nn[w+2]+=b.z}}
+  for(let i=0;i<N;i++){a.fromArray(nn,weld[i]*3).normalize();nb.set([a.x*127,a.y*127,a.z*127].map(Math.round),(k*N+i)*3)}});
+ const u16=new Uint16Array(N*2);ids.forEach((x,i)=>{u16[i*2]=G.attributes.uv.getX(x)*65535;u16[i*2+1]=G.attributes.uv.getY(x)*65535});
+ const pad=ni.length%2?1:0;const parts=[new Uint8Array(ni.buffer),new Uint8Array(pad*2),new Uint8Array(u16.buffer),new Uint8Array(buf.buffer),new Uint8Array(nb.buffer)];
+ await fetch('/'+n+'.bin',{method:'POST',body:new Blob(parts)});
+ const H=Math.max(...frames[14].filter((_,i)=>i%3==1));
+ meta.push({n,v:N,i:ni.length,f:F,stride:+stride.toFixed(2),cyc:+W.duration.toFixed(3),sit:+sitH.toFixed(2),h:+H.toFixed(2),child:/Child/.test(n)?1:0});console.log(JSON.stringify(meta.at(-1)),err.toFixed(3));
+}
+await fetch('/people_'+K+'.json',{method:'POST',body:JSON.stringify(meta)});window.done=1</script>

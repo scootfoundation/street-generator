@@ -1,0 +1,4 @@
+<script type=module>import {MeshoptSimplifier as MS} from '/app/node_modules/meshoptimizer/meshopt_simplifier.js';await MS.ready;
+const info=await(await fetch('/app/site/assets/cafe.json')).json(),b=await(await fetch('/app/site/assets/cafe.bin')).arrayBuffer();let o=0;const pad=n=>n+(4-n%4)%4,out=[];
+for(const q of info){const ix=new Uint16Array(b,o,q.i);o=pad(o+q.i*2);const p=Float32Array.from(new Int16Array(b,o,q.v*3),v=>v/1000);o=pad(o+q.v*6);o=pad(o+q.v*3);o+=q.v*4;const[s,e]=MS.simplifySloppy(new Uint32Array(ix),p,3,null,(/chair/.test(q.m)?900:500)*3,.2);const[s2,e2]=MS.simplify(new Uint32Array(ix),p,3,(/chair/.test(q.m)?900:500)*3,.05,['Prune']);console.log(q.m,s.length/3,e,s2.length/3,e2);const r=s2.length/3<1400?s2:s;out.push([...r])}
+await fetch('/cafe_lo.json',{method:'POST',body:JSON.stringify(out)});window.done=1</script>

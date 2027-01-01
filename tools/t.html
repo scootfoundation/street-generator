@@ -1,0 +1,18 @@
+<script type="importmap">{"imports":{"three":"/app/node_modules/three/build/three.module.js"}}</script><script type=module>
+import * as T from 'three';import {Tree} from '/pk/x-_dgreenheck_ez-tree/package/build/ez-tree.es.js';
+const out=[];
+const J=[['locustA','Ash Medium',t=>{t.seed=36330;t.leaves.count=11;t.leaves.size=3.3}],['locustB','Ash Medium',t=>{t.seed=911;t.leaves.count=11;t.leaves.size=3.3;t.branch.angle[1]=56}],['oakA','Oak Medium',t=>{t.leaves.size*=1.25}],['young','Ash Small',t=>{t.seed=77}],['bushA','Bush 1',t=>{t.leaves.count=8;t.leaves.size*=1.3}],['bushB','Bush 2',t=>{}]];
+for(const[n,p,f]of J){const t=new Tree();t.loadPreset(p);f(t.options);t.options.branch.segments[0]=8;t.options.branch.segments[1]=5;t.options.branch.segments[2]=3;t.options.branch.segments[3]=3;t.options.branch.sections[1]=6;t.options.branch.sections[2]=4;t.options.branch.sections[3]=2;t.generate();
+ const parts=[],info={n};t.updateMatrixWorld(true);
+ const bb=new T.Box3().setFromObject(t);const S={locustA:10.5,locustB:11.5,oakA:11,young:5.5,bushA:1.3,bushB:1.1}[n]/bb.max.y;
+ for(const[k,m]of[['b',t.branchesMesh],['l',t.leavesMesh]]){const g=m.geometry,P=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv,c=P.count;
+  const pos=new Int16Array(c*3),nor=new Int8Array(c*3),uv=new Int16Array(c*2);const ce=new T.Vector3((bb.min.x+bb.max.x)/2,bb.max.y*.45,(bb.min.z+bb.max.z)/2);
+  for(let i=0;i<c;i++){const v=new T.Vector3().fromBufferAttribute(P,i);const q=new T.Vector3().fromBufferAttribute(N,i);
+   if(k=='l'){const r=v.clone().sub(ce).normalize();q.multiplyScalar(Math.sign(q.dot(r))||1).multiplyScalar(.45).add(r).normalize()}
+   v.multiplyScalar(S*1000);pos.set([v.x,v.y,v.z].map(Math.round),i*3);nor.set([q.x*127,q.y*127,q.z*127].map(Math.round),i*3);uv.set([Math.round(U.getX(i)*2048),Math.round(U.getY(i)*2048)],i*2)}
+  const ix=c>65535?new Uint32Array(g.index.array):new Uint16Array(g.index.array);
+  info[k]={v:c,i:ix.length};const pad=o=>{const r=(4-o%4)%4;if(r)parts.push(new Uint8Array(r))};
+  for(const a of[ix,pos,nor,uv]){parts.push(new Uint8Array(a.buffer));pad(a.byteLength)}}
+ info.leaf=t.options.leaves.type;info.w=+((bb.max.x-bb.min.x)*S).toFixed(1);out.push(info);console.log(JSON.stringify(info),JSON.stringify(t.options.leaves));
+ await fetch('/'+n+'.bin',{method:'POST',body:new Blob(parts)})}
+await fetch('/trees.json',{method:'POST',body:JSON.stringify(out)});window.done=1</script>

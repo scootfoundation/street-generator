@@ -1,0 +1,2 @@
+import * as M from '../js/model.js';import {Sim} from '../js/sim.js';
+for(const f of[s=>s,s=>{s.active='before'},s=>{s.ver.after[1].strips=M.preset('Two-way main street')}]){const st=M.sample();f(st);const S=new Sim(M.resolve(st));const ov=()=>{let n=0;const V=S.veh.filter(v=>v.t!='bike'&&!v.hid);for(let i=0;i<V.length;i++)for(let j=0;j<i;j++)if(Math.abs(V[i].x-V[j].x)<1.5&&Math.abs(V[i].s-V[j].s)<(V[i].len+V[j].len)/2-.5)n++;return n};const a=ov();let m=0;for(let i=0;i<1200;i++){S.step(.05);m=Math.max(m,ov())}console.log(S.veh.length,'overlap start',a,'max over 60s',m)}
