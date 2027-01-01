@@ -1,0 +1,33 @@
+// Things that give off light, and how strongly at each time of day. Lit parts are found by the colour they
+// are modelled in, so any prop can carry a lamp. Shared by the live view and the path tracer.
+import * as T from 'three';
+// strengths are relative: a footpath under a street lamp receives about 1. [day, dusk, night]
+const K = {
+  lamp: [[1, .74, .46], [0, 700, 700]], head: [[1, .93, .8], [0, 90, 90]], tail: [[1, .03, .015], [0, 14, 9]], red: [[1, .05, .02], [2.2, 20, 12]], green: [[.02, 1, .3], [1.4, 16, 9]], amber: [[1, .5, .08], [4, 10, 7]],
+  lantern: [[1, .09, .03], [0, 5, 4]], screen: [[.5, .8, 1], [1, 3, 2.4]], cab: [[1, .8, .45], [0, 9, 7]]
+};
+const BY = { '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#8e1512': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
+const REF = Object.entries(BY).map(([h, k]) => [new T.Color(h).toArray(), k]);
+export const TIMES = ['day', 'dusk', 'night'], at = tod => Math.max(0, TIMES.indexOf(tod));
+/** colour and strength of one kind of light at a time of day */
+export const glow = (k, tod) => ({ color: K[k][0], power: K[k][1][at(tod)] });
+/** the glowing faces of a prop, as { kind: geometry }, lifted slightly off the surface they belong to */
+export function glowing(g) {
+  const c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal, out = {}; if (!c || !n) return out; const ix = g.index ? g.index.array : [...Array(p.count).keys()];
+  for (let i = 0; i < ix.length; i += 3) { const a = ix[i], hit = REF.find(([v]) => Math.abs(v[0] - c.getX(a)) + Math.abs(v[1] - c.getY(a)) + Math.abs(v[2] - c.getZ(a)) < .004); if (!hit) continue; const o = out[hit[1]] ||= { p: [], n: [] }; for (let k = 0; k < 3; k++) { const v = ix[i + k]; o.p.push(p.getX(v) + n.getX(v) * .004, p.getY(v) + n.getY(v) * .004, p.getZ(v) + n.getZ(v) * .004); o.n.push(n.getX(v), n.getY(v), n.getZ(v)) } }
+  for (const k in out) { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(out[k].p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(out[k].n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(out[k].p.length / 3 * 2), 2)); out[k] = q } return out;
+}
+/** whether the room behind a window is lit, 0 if dark: the same answer for the same window every time */
+export const litRoom = (x, y, z, tod) => { const t = at(tod); if (!t) return 0; const r = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1; return r < [0, .38, .46][t] ? .5 + r * 2.4 % 1 : 0 };
+/** a shop interior: floor, ceiling lights, shelves and the picture at the back. 1 wide, 1 high, 3.2 m deep behind the glass. */
+export function shopRoom() {
+  const D = 3.2, mk = () => ({ p: [], n: [], u: [], c: [] }), A = mk(), L = mk(), W = mk(), quad = (o, P, N, c, uv = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { for (const i of [0, 1, 2, 0, 2, 3]) { o.p.push(...P[i]); o.n.push(...N); o.u.push(...uv[i]); o.c.push(...c, 1) } };
+  const wall = [.5, .44, .36]; quad(A, [[-.5, .002, 0], [.5, .002, 0], [.5, .002, -D], [-.5, .002, -D]], [0, 1, 0], [.2, .16, .12]); quad(A, [[-.5, .99, 0], [.5, .99, 0], [.5, .99, -D], [-.5, .99, -D]], [0, -1, 0], [.62, .6, .56]); quad(W, [[-.5, 0, -D], [.5, 0, -D], [.5, 1, -D], [-.5, 1, -D]], [0, 0, 1], [1, 1, 1]);
+  for (const s of [-1, 1]) { const x = s * .497; quad(A, [[x, 0, 0], [x, 0, -D], [x, 1, -D], [x, 1, 0]], [-s, 0, 0], wall); for (let r = 0; r < 4; r++) { const y = .2 + r * .15, b = s * .43; quad(A, [[x, y, -.5], [b, y, -.5], [b, y, -D + .2], [x, y, -D + .2]], [0, 1, 0], [.3, .22, .15]); quad(A, [[b, y - .012, -.5], [b, y, -.5], [b, y, -D + .2], [b, y - .012, -D + .2]], [-s, 0, 0], [.3, .22, .15]); for (let k = 0; k < 15; k++) { const h = Math.abs(Math.sin(k * 91.7 + r * 37.1 + s * 5) * 9973) % 1, z = -.6 - k * .158, e = y + .05 + h * .05, x2 = s * (.44 + h * .01), c = [.14 + h * .5, .14 + h * 7 % 1 * .42, .1 + h * 13 % 1 * .4]; quad(A, [[x2, y, z], [x2, e, z], [x2, e, z - .11], [x2, y, z - .11]], [-s, 0, 0], c); quad(A, [[x2, y, z], [x2, e, z], [x, e, z], [x, y, z]], [0, 0, 1], c.map(v => v * .8)); quad(A, [[x2, e, z], [x2, e, z - .11], [x, e, z - .11], [x, e, z]], [0, 1, 0], c) } } }
+  { const y = .33, c = [.26, .18, .11], z0 = -1.5, z1 = -2.1; quad(A, [[-.26, 0, z0], [.2, 0, z0], [.2, y, z0], [-.26, y, z0]], [0, 0, 1], c); quad(A, [[-.26, y, z0], [.2, y, z0], [.2, y, z1], [-.26, y, z1]], [0, 1, 0], [.5, .42, .32]); for (const x of [-.26, .2]) quad(A, [[x, 0, z0], [x, 0, z1], [x, y, z1], [x, y, z0]], [Math.sign(x), 0, 0], c) } // counter
+  for (const z of [-.6, -1.6, -2.6]) for (const x of [-.24, .24]) quad(L, [[x - .1, .982, z - .09], [x + .1, .982, z - .09], [x + .1, .982, z + .09], [x - .1, .982, z + .09]], [0, -1, 0], [1, 1, 1]);
+  return [A, L, W].map(o => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(o.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(o.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(o.c, 4)); return g });
+}
+/** what stands just behind an upstairs window: the picture of the room set back from the glass, and the sides of the opening */
+export function windowRoom() { const D = .32, q = (P, N, U) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(i => P[i]), 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 2, 3, 4, 5].flatMap(() => N), 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(i => U[i]), 2)); return g }, a = .5, join = l => { const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, new T.Float32BufferAttribute(l.flatMap(x => [...x.attributes[k].array]), l[0].attributes[k].itemSize)); return g };
+  return join([q([[-a, 0, -D], [a, 0, -D], [a, 1, -D], [-a, 1, -D]], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]), q([[-a, 0, 0], [-a, 0, -D], [-a, 1, -D], [-a, 1, 0]], [1, 0, 0], [[0, 0], [.02, 0], [.02, 1], [0, 1]]), q([[a, 0, -D], [a, 0, 0], [a, 1, 0], [a, 1, -D]], [-1, 0, 0], [[.98, 0], [1, 0], [1, 1], [.98, 1]]), q([[-a, 0, 0], [a, 0, 0], [a, 0, -D], [-a, 0, -D]], [0, 1, 0], [[0, 0], [1, 0], [1, .02], [0, .02]]), q([[-a, 1, -D], [a, 1, -D], [a, 1, 0], [-a, 1, 0]], [0, -1, 0], [[0, .98], [1, .98], [1, 1], [0, 1]])]) }
