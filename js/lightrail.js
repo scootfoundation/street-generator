@@ -46,7 +46,7 @@ export const RAIL_STRIPS = {
     const { o, at, i, T, sa, sb, W, c0, c1, grid, person, rnd, st, R, place, placeSide, tree } = c, e = s => at(s)[i], P = platforms(R).find(p => p.a === sa), X = (s, f = .5) => { const q = e(s); return q.x0 + (q.x1 - q.x0) * f };
     const a0 = P ? P.s - P.len / 2 : 0, a1 = P ? P.s + P.len / 2 : 0, tr = [T[i - 1]?.t === 'track', T[i + 1]?.t === 'track'];
     { const rows = []; for (let k = 0; k <= 16; k++) rows.push(sa + (sb - sa) * k / 16); grid('track', rows, s => { const q = e(s); return [q.x0, q.x1] }, 0) } // paving around the nose of the island
-    for (let s = sa + (c0 ? 9 : 3); s < sb - (c1 ? 9 : 3); s += 7) if ((!P || s < a0 - 4 || s > a1 + 4) && Math.min(e(s - 3).w, e(s).w, e(s + 3).w) > 2) { if (!c1) tree(s, X(s), .14, .8); c.bed(s - 2.7, s + 2.7, X(s), .8, 1) }
+    for (let s = sa + (c0 ? 11.5 : 3); s < sb - (c1 ? 11.5 : 3); s += 7) if ((!P || s < a0 - 4 || s > a1 + 4) && Math.min(e(s - 3).w, e(s).w, e(s + 3).w) > 2) { if (!c1) tree(s, X(s), .14, .8); c.bed(s - 2.7, s + 2.7, X(s), .8, 1) }
     if (!P) return;
     // slab raised to the vehicle floor, reaching past the kerb to close the gap, with a ramp at each end
     const over = .33, y = .3, edge = s => { const q = e(s); return [q.x0 - (tr[0] ? over : 0), q.x1 + (tr[1] ? over : 0)] }, rows = [], N = Math.ceil(P.len / 1.5); for (let k = 0; k <= N; k++) rows.push(a0 + (a1 - a0) * k / N);
