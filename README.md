@@ -25,4 +25,5 @@ Each new strip type also needs a surface in `SURF` and any objects in `generate.
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
 - `js/lightrail.js` track and stop strips, overhead wires, and how trams run and stop. Works in any place. `js/tram.js` holds the vehicle and stop furniture models.
 - A street with `place: 'auckland'` gets the Auckland street details. Open it from File, "Open the Dominion Road sample", or set `data-sample="dominion"` on `<html>` to start with it. In `dev.html`, add `st=dominion`.
-- The Dominion Road sample is typical of the Eden Valley shops, not a survey: the 20.1 m width is the one-chain road reserve, buildings are patterns, and shop names are invented.
+- The Dominion Road sample looks north through the Valley Road and Walters Road corner. `AKL_LOTS` lists the buildings on each side in order; names, dates and materials of the older ones follow published heritage records, while colours, widths, ornament and shop names are invented. It is a likeness, not a survey. The 20.1 m width is the one-chain road reserve.
+- Add `?sample=dominion` to the app's address to open straight into it.

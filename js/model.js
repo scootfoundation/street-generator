@@ -37,7 +37,8 @@ let uid = 1; export const id = () => 'i' + (uid++) + Math.random().toString(36).
 export const PATTERNS = {
   avenue: 'Avenue mix', walkup: 'Walk-ups with shops', brown: 'Brownstones', loft: 'Cast-iron lofts', apart: 'Pre-war apartments', tower: 'Modern and towers', ...AKL_PATTERNS,
 };
-/** the street a page opens with: <html data-sample="dominion"> */
+/** the street a page opens with: <html data-sample="dominion">, or ?sample=dominion in the address */
+if (globalThis.document && /[?&]sample=dominion\b/.test(location.search)) document.documentElement.dataset.sample = 'dominion';
 export function sample(name = globalThis.document?.documentElement?.dataset.sample) {
   if (name === 'dominion') return dominion(preset, id);
   const sec = (u, n) => ({ id: id(), u, strips: preset(n) });

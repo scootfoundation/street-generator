@@ -3,7 +3,7 @@
 import { EXT, TYPES, rng } from './model.js';
 import { building, backdrop } from './buildings.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
-import { AKL, AKL_SURF, AKL_STRIPS, aklTree, aklPick, aklBuild, aklBackdrop } from './places/auckland.js';
+import { AKL, AKL_SURF, AKL_STRIPS, aklTree, aklPick, aklBuild, aklBackdrop, AKL_LOTS, aklNames } from './places/auckland.js';
 
 const STRIPS = { ...RAIL_STRIPS, ...AKL_STRIPS }; // objects on strip types that live in their own files
 
@@ -139,8 +139,8 @@ export function generate(R) {
     });
     for (const side of [-1, 1]) { // street lights, always present
       const E = s => { const A = at(s), B = side < 0 ? blocks[0] : blocks.at(-1); if (!B || (side < 0 ? B.a !== 0 : B.b !== A.length - 1)) return null; return side < 0 ? A[B.b].x1 - .55 : A[B.a].x0 + .55 };
-      loop(34, side < 0 ? akl ? 20 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
-      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
+      loop(34, side < 0 ? akl ? 14 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
+      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); if (akl) aklNames(o, R, s, x, side); const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
       if (!T.some(q => q.t === 'peak' || q.t === 'plat' || q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) tree(s, x, .14, .8) }, 8);
     }
   }
@@ -182,9 +182,11 @@ export function generate(R) {
     const cfg = B[side < 0 ? 'L' : 'R'], edges = [S0, ...cross.flatMap(c => [c.s - c.hw - c.fw, c.s + c.hw + c.fw]), S1];
     for (let e = 0; e < edges.length; e += 2) {
       const a = edges[e], b = edges[e + 1]; if (b - a < 7) continue; const br = rng(st.seed * 97 + e * 13 + (side > 0 ? 7 : 0));
-      const ca = e > 0, cb = e < edges.length - 2; let s = a; const lots = [];
-      while (b - s > 5) { const q = pickB(cfg, br, s === a && ca); let w = q.w; if (b - s - w < 6) w = b - s; w = Math.min(w, 34); lots.push({ ...q, s, e: s + w }); s += w }
-      lots.forEach((q, i) => {
+      const ca = e > 0, cb = e < edges.length - 2; let s = a, E = b; const lots = [], tail = [];
+      // a known corner: its own buildings first, outwards from the junction, then the usual mix
+      const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost), fix = J && AKL_LOTS[st.lots][side < 0 ? 'L' : 'R']; if (J && Math.abs(b - J.s + J.hw + J.fw) < .01) for (const q of fix.s) { if (E - q.w - a < 7) break; E -= q.w; tail.unshift({ ...q, s: E, e: E + q.w }) } if (J && Math.abs(a - J.s - J.hw - J.fw) < .01) for (const q of fix.n) { if (b - s - q.w < 7) break; lots.push({ ...q, s, e: s + q.w }); s += q.w }
+      while (E - s > 5) { const q = pickB(cfg, br, s === a && ca); let w = q.w; if (E - s - w < 6) w = E - s; w = Math.min(w, 34); lots.push({ ...q, s, e: s + w }); s += w }
+      lots.push(...tail); lots.forEach((q, i) => {
         const left = side < 0, sO = left ? q.s : q.e, sE = left ? q.e : q.s, p = path.pos(sO, side * bl), r = path.pos(sE, side * bl), w = Math.hypot(r[0] - p[0], r[1] - p[1]), U = [(r[0] - p[0]) / w, (r[1] - p[1]) / w], N = [-U[1], U[0]];
         const first = i === 0 && ca, last = i === lots.length - 1 && cb;
         buildB(o, { O: p, U, N, w, d: DEP, q, rnd: rng(br() * 1e6 | 0), openL: left ? first : last, openR: left ? last : first, far: q.s < -60 || q.s > L + 60 });
