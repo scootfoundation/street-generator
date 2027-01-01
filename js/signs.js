@@ -1,7 +1,7 @@
 // Shop signs. Each place has one sheet of designed signs: long boards for the front of a shop, short ones that hang or
 // stick out, round ones and tall ones. Every sign has its own colours, lettering and layout, and some are older than others.
 // The shops are invented. Fonts are in assets/fonts, cut down to the letters used here (tools/sign-fonts.py).
-export const SHEET = 2048, KINDS = { long: [1024, 144, 2, 12, 0], hang: [400, 144, 5, 20, 864], tall: [126, 340, 16, 16, 1440], round: [204, 204, 10, 10, 1784] }; // cell width, height, how many in a row, how many in all, where the rows start
+export const SHEET = 2048, KINDS = { long: [1024, 144, 2, 12, 0], hang: [400, 144, 5, 20, 864], tall: [126, 340, 16, 16, 1440], round: [204, 204, 10, 10, 1784], street: [256, 60, 8, 8, 1988] }; // cell width, height, how many in a row, how many in all, where the rows start
 export const FONTS = { script: 'Pacifico', script2: 'Yellowtail', fat: 'Lobster', slab: 'Abril Fatface', serif: 'Playfair Display', tight: 'Anton', caps: 'Bebas Neue', thin: 'Josefin Sans', deco: 'Righteous', soft: 'Fredoka', west: 'Rye', type: 'Special Elite', neon: 'Monoton', pen: 'Permanent Marker', brush: 'Ma Shan Zheng', grass: 'Liu Jian Mao Cao', fun: 'ZCOOL KuaiLe', song: 'Noto Serif TC', hei: 'Noto Sans TC', han: 'Black Han Sans' };
 export async function loadSignFonts() { const q = Object.entries(FONTS).map(async ([k, n]) => { const f = new FontFace('sg-' + k, `url(${new URL(`../assets/fonts/${n.replace(/ /g, '')}.woff2`, import.meta.url)})`); document.fonts.add(await f.load()) }); await Promise.allSettled(q) } // a missing font falls back to the browser's own
 
@@ -55,6 +55,8 @@ const LOOK = {
   /** tall: characters from the top down, or a name turned on its side */
   down: (c, w, h, { t, p, k, edge, line }) => { rect(c, 0, 0, w, h, p[0]); if (edge) frame(c, w, h, w * .06, w * .035, p[2] || p[1]); const cap = t[1] ? .2 : .06; put(c, k[0], t[0], w / 2, h * (1 - cap + .06) / 2, w * .72, h * (1 - cap - .06), p[1], { up: 1, line }); if (t[1]) { rect(c, 0, h * .84, w, h * .16, p[2] || p[1]); put(c, k[1], t[1], w / 2, h * .92, w * .84, h * .08, p[0]) } },
   side: (c, w, h, { t, p, k, edge, i }) => { rect(c, 0, 0, w, h, p[0]); if (edge) frame(c, w, h, w * .06, w * .035, p[2] || p[1]); if (i) icon(c, i, w / 2, w * .5, w * .7, p[2] || p[1]); c.save(); c.translate(w / 2, i ? h * .6 : h / 2); c.rotate(Math.PI / 2); put(c, k[0], t[0], 0, 0, h * (i ? .64 : .84), w * .56, p[1], { sp: .03 }); c.restore() },
+  /** street name: white on green inside a thin white line */
+  street: (c, w, h, { t, p, k }) => { rect(c, 0, 0, w, h, p[1]); rect(c, 3, 3, w - 6, h - 6, p[0]); put(c, k[0], t[0], w / 2, h * .52, w * .8, h * .62, p[1]) },
   /** round: a picture or a letter inside a ring */
   badge: (c, w, h, { t, p, k, i, ring }) => { rect(c, 0, 0, w, h, p[0]); const m = w / 2; if (ring) { disc(c, m, m, w * .44, p[2], w * .03); disc(c, m, m, w * .31, p[2], w * .012) } if (i) icon(c, i, m, m - (t[0] && !ring ? h * .1 : 0), w * (ring ? .46 : .5), p[1]); if (t[0]) ring ? arc(c, k[0], t[0], m, m, w * .345, w * .082, p[2]) : put(c, k[0], t[0], m, i ? h * .78 : m, w * .72, h * (i ? .16 : .5), p[1]) }
 };
@@ -140,7 +142,8 @@ const NY = {
   round: [
     ['badge', ['CORNER COFFEE COMPANY'], ['caps'], ['#1b1b1b', '#f2ecdc', '#f2ecdc'], .05, { i: 'cup', ring: 1 }], ['badge', ['ales'], ['west'], ['#274a38', '#efd693'], .3], ['badge', ['PIE'], ['tight'], ['#e9dcc0', '#8c231c', '#8c231c'], .1, { i: 'slice' }], ['badge', ['BLOOM'], ['thin'], ['#f5f2ee', '#c65a7c', '#2f4435'], 0, { i: 'flower' }], ['badge', ['OYSTERS & CHOWDER'], ['caps'], ['#163d5e', '#f0f2ec', '#f0f2ec'], .2, { i: 'fish', ring: 1 }],
     ['badge', ['&'], ['slab'], ['#d9482a', '#fff4e0'], .05], ['badge', [''], ['caps'], ['#f6f6f2', '#1a7f55'], .15, { i: 'cross' }], ['badge', ['BIKES'], ['caps'], ['#f0c02a', '#1a1a1a'], .1, { i: 'wheel' }], ['badge', ['vino'], ['script2'], ['#4a1a28', '#f0dcb6'], .1], ['badge', ['CUTS'], ['tight'], ['#f2efe6', '#25252a', '#25252a'], .1, { i: 'cut' }]
-  ]
+  ],
+  street: ['1 AV', 'E 6 ST', 'E 7 ST', 'E 9 ST', 'E 10 ST', 'E 12 ST', 'E 13 ST', 'E 4 ST'].map(n => ['street', [n], ['caps'], ['#14603c', '#f1f4f0'], .12])
 };
 export const SETS = { akl: AKL, ny: NY };
 /** every character drawn with font k, for cutting the fonts down */
@@ -152,11 +155,13 @@ function age(c, w, h, a, r) { if (a > 0) { rect(c, 0, 0, w, h, `rgba(206,200,186
 /** the finished sheet as a texture; wrap turns a canvas into one */
 export function sheet(place, wrap) {
   const e = document.createElement('canvas'), S = SETS[place]; e.width = e.height = SHEET; const c = e.getContext('2d'); rect(c, 0, 0, SHEET, SHEET, '#777'); let seed = 11;
-  for (const kind in KINDS) { const [w, h, row, , y0] = KINDS[kind]; S[kind].forEach(([look, t, k, p, a, x = {}], i) => { const r = rng(seed += 7919); c.save(); c.translate(i % row * w, y0 + Math.floor(i / row) * h); c.beginPath(); c.rect(0, 0, w, h); c.clip(); LOOK[look](c, w, h, { t, k, p, r, ...x }); age(c, w, h, a, r); c.restore() }) }
+  for (const kind in KINDS) { const [w, h, row, , y0] = KINDS[kind]; (S[kind] || []).forEach(([look, t, k, p, a, x = {}], i) => { const r = rng(seed += 7919); c.save(); c.translate(i % row * w, y0 + Math.floor(i / row) * h); c.beginPath(); c.rect(0, 0, w, h); c.clip(); LOOK[look](c, w, h, { t, k, p, r, ...x }); age(c, w, h, a, r); c.restore() }) }
   const m = wrap(e); m.anisotropy = 8; return m;
 }
 
 /* ---- boards ---- */
+/** the two name plates on a corner pole: the avenue along it, the cross street across it. p = foot of the pole, x and z = its own axes */
+export function namePlates(o, p, x, z, n) { const at = (a, d, y) => [p[0] + a[0] * d, p[1] + y, p[2] + a[1] * d]; addSign(o, 'ny', 'street', 0, at(x, .6, 4.95), [x[0], 0, x[1]], [z[0], 0, z[1]], .98, .23, .02, true); addSign(o, 'ny', 'street', 1 + n % 7, at(z, .6, 5.24), [-z[0], 0, -z[1]], [x[0], 0, x[1]], .98, .23, .02, true) }
 /** board colour of a design, as linear r, g, b */
 export const boardColour = (place, kind, i) => { const l = SETS[place][kind], h = l[(i % l.length + l.length) % l.length][3][0], v = h.length < 5 ? [...h.slice(1)].map(x => x + x) : h.slice(1).match(/../g); return v.map(x => (parseInt(x, 16) / 255) ** 2.2) };
 /** Add one board to the scene's fixed shapes. at = middle of its face, r = unit vector to the reader's right, n = unit vector out of the face,

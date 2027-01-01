@@ -85,7 +85,7 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
         const u = door < mid ? u1 + .1 : u0 - .1, v = Y + gh + .45, edge = (w, h, kind, n) => { const c = P(f, u, v, .16 + w / 2); addSign(o, 'ny', kind, n, [c[0] + f.ux * .035, c[1], c[2] + f.uz * .035], back, R3, w, h, .07, true); box(f, u, v + h / 2, .02, .03, .03, w + .2, DARK) }; if (z < .22) edge(1.15, .415, 'hang', rnd() * 20 | 0); else if (z < .36) edge(.68, .68, 'round', rnd() * 10 | 0);
         if (q.fl > 2 && rnd() < .14 && !k.glass) { const h = 1.9 + rnd() * .8, w = h * .37, c = P(f, u, H0 + .4 + h / 2, .14 + w / 2); addSign(o, 'ny', 'tall', rnd() * 16 | 0, [c[0] + f.ux * .07, c[1], c[2] + f.uz * .07], back, R3, w, h, .14, true); for (const e of [.15, .85]) box(f, u, H0 + .4 + h * e, 0, .05, .05, .16, DARK) } }
       if (rnd() < .5) inst('awning', f, (u0 + u1) / 2, Y + gh - .62, .02, u1 - u0 - .1, 1, 1, sg);
-      else if (rnd() < .4) box(f, (u0 + u1) / 2 + uw * .3, Y + gh + .1, .1, .1, .8, .8, sg);
+      else if (rnd() < .4) { const c = P(f, (u0 + u1) / 2 + uw * .3, Y + gh + .5, .5); addSign(o, 'ny', 'round', cell * 3 + 1, c, [-f.nx, 0, -f.nz], [f.ux, 0, f.uz], .7, .7, .07, true); box(f, (u0 + u1) / 2 + uw * .3, Y + gh + .88, .02, .03, .03, .86, DARK) }
     }
   }
   function lobby(f, W) { // apartment entrance with flanking windows

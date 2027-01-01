@@ -35,6 +35,7 @@ function heaven(v, tod, light) {
 /* ---- scene ---- */
 const f32 = a => { const r = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) r[i * a.itemSize + k] = a.getComponent(i, k); return r };
 export function traceScene(v, tod = 'day') {
+  if (!v.full) v.detail();
   const S = new T.Scene(), M = new Map(), G = new Map(), tex = new Map();
   const map = t => { if (!t) return null; if (!tex.has(t)) { const c = t.clone(); c.needsUpdate = true; tex.set(t, c) } return tex.get(t) };
   const mat = (m, k) => { if (!M.has(k)) M.set(k, surface(m, k, map, tex, dark)); return M.get(k) };
