@@ -1,5 +1,7 @@
 // Where leaves and rubbish lie. Decided by position alone, so Today and Proposed agree and nothing else in the street moves.
 export const chance = (a, b = 0, k = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453; return x - Math.floor(x) };
+/** which parked car stands here: some vans and tall cars are pickups, more so in New Zealand */
+export const parked = (kind, s, x, nz) => /suv|van/.test(kind) && chance(Math.round(s), Math.round(x), 31) < (nz ? .34 : .14) ? 'pickup' : kind;
 /** how many leaves have gathered at this spot, 0 to 1: they drift into some stretches and leave others clean */
 export const drifted = (s, side) => .5 + .5 * Math.sin(s * .23 + side * 2.1 + Math.sin(s * .071 + side) * 2);
 /** leaves against one kerb from s0 to s1. x(s) = the kerb line, road = +1 if the road is on the +x side; trees = whether trees stand near */
