@@ -18,10 +18,13 @@ const ins = ([a, b]) => [a + IN, b - IN], W1 = [1, 1, 1];
 /**
  * A kerb between road and footway. P: points along its face, N: normals towards the footway, y1: its height. channel: a concrete channel
  * 0.3 m wide runs beside it, as in New Zealand; without one the asphalt runs up to the kerb. narrow: what it edges is a thin separator.
+ * built: new in a proposal, so only the joints show, with no damage or dirt yet.
  */
-export function gutter(o, P, N, y1, { channel, narrow } = {}) {
+export function gutter(o, P, N, y1, { channel, narrow, built } = {}) {
   const L = fine(P, N, 1.2), { Q, M, D } = L; if (Q.length < 2 || !WEAR) return; const h = (q, k) => hash(Math.round(q[0] * .8) + k * 17, Math.round(q[1] * .8)), w = channel ? .3 : 0;
-  if (channel) { strip(o, 'kerb', L, -w, 0, .003, [0, w], NZ, 1); strip(o, 'edge', L, -w + .03, q => -w - .18 - .22 * h(q, 1) * WEAR, .006, ins(EDGE.broken), W1) }
+  if (channel) strip(o, 'kerb', L, -w, 0, .003, [0, w], NZ, 1);
+  if (built) { strip(o, 'edge', L, .02 - w, q => -.06 - w - .05 * h(q, 1), .006, ins(EDGE.seam), W1); if (y1 > .1) strip(o, 'edge', L, .165, .23, y1 + .006, ins(EDGE.seam), W1); return }
+  if (channel) { strip(o, 'edge', L, -w + .03, q => -w - .18 - .22 * h(q, 1) * WEAR, .006, ins(EDGE.broken), W1) }
   else strip(o, 'edge', L, 0, q => -.14 - .34 * h(q, 2) * WEAR, .0055, ins(EDGE.broken), W1);
   if (channel) strip(o, 'edge', L, 0, q => -.24 - .16 * h(q, 3), .0065, ins(EDGE.grime), W1);
   strip(o, 'edge', L, channel ? -.29 : 0, q => -(channel ? .5 : .55) - .5 * h(q, 3) * WEAR, .007, ins(EDGE.dust), W1);
@@ -32,13 +35,11 @@ export function gutter(o, P, N, y1, { channel, narrow } = {}) {
     o.quad('edge', p(a, n, e, 0), p(a, n, e, t), p(b, r, e, t), p(b, r, e, 0), [-n[0], 0, -n[1]], [u0, v, um, v, um, z, u0, z]); o.quad('edge', p(a, n, 0, t + .0015), p(a, n, .06, t + .0015), p(b, r, .06, t + .0015), p(b, r, 0, t + .0015), [0, 1, 0], [um, v, u1, v, u1, z, um, z]) }
 }
 /**
- * Where asphalt meets paving at the same level, such as the setts of a tramway: a flush concrete edging, the asphalt broken away beside it, and road dust
- * trodden out over the paving. P: points along the join, N: normals towards the paving.
+ * Where asphalt meets paving at the same level, such as the setts of a tramway: a flush concrete edging with a joint on each side and a little dust on the asphalt. P: points along the join, N: normals towards the paving.
  */
 export function join(o, P, N, y = .002) {
   const L = fine(P, N, 1.2); if (L.Q.length < 2) return; const h = (q, k) => hash(Math.round(q[0] * .8) + k * 17, Math.round(q[1] * .8)), w = .16; strip(o, 'kerb', L, -w, 0, y, [.04, .04 + w], [.52, .515, .5], 1); if (!WEAR) return;
-  strip(o, 'edge', L, .03 - w, q => -w - .16 - .26 * h(q, 1) * WEAR, y + .0015, ins(EDGE.broken), W1); strip(o, 'edge', L, .01 - w, q => -w - .3 - .4 * h(q, 3) * WEAR, y + .002, ins(EDGE.dust), W1);
-  strip(o, 'edge', L, -.012, q => .2 + .5 * h(q, 5) * WEAR, y + .0015, ins(EDGE.grime), W1); strip(o, 'edge', L, .01, q => -.07 - .09 * h(q, 7), y + .0015, ins(EDGE.grime), W1);
+  strip(o, 'edge', L, .02 - w, q => -w - .05 - .05 * h(q, 1), y + .0015, ins(EDGE.seam), W1); strip(o, 'edge', L, -.012, q => .04 + .03 * h(q, 5), y + .0015, ins(EDGE.seam), W1); strip(o, 'edge', L, .01 - w, q => -w - .2 - .2 * h(q, 3) * WEAR, y + .002, ins(EDGE.dust), W1);
 }
 /** a join between two flat surfaces, or the foot of a wall. N points to the side it spreads to */
 export function seam(o, P, N, y, kind = 'seam', width = .1) { if (WEAR) strip(o, 'edge', fine(P, N, 1.5), 0, q => width * (.75 + .5 * hash(Math.round(q[0]), Math.round(q[1]))), y, ins(EDGE[kind]), W1) }
