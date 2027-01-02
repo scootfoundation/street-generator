@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 
 export const FILES = [
   'js/view3d.js',
+  'js/view/*.js',
   'js/generate.js',
   'js/street/*.js',
   'js/materials.js',

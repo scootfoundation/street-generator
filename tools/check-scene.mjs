@@ -16,6 +16,7 @@ const HALF = { tram: 1.3, bus: 1.25 }; // half their width, less the skin
 const times = {}, lap = name => { const t = performance.now(); times[name] = Math.round(t - lap.t); lap.t = t }; lap.t = 0;
 const v = await openStreet(c, new URLSearchParams(location.search)); lap('open');
 v.placeMoving(); v.cull(); v.live(); v.draw();
+const held = v.R.info.memory.geometries;
 // how much of the live view is black, in hundredths. One undefined pixel spreads through the reflections to everything.
 const small = Object.assign(document.createElement('canvas'), { width: 160, height: 100 }), pen = small.getContext('2d');
 pen.drawImage(v.R.domElement, 0, 0, 160, 100);
@@ -85,17 +86,16 @@ for (const { p, l } of v.crowd)
     for (let i = pose * n; i < (pose + 2) * n; i++) poke = Math.max(poke, Math.abs(q.x + ((P[i * 4] * c + P[i * 4 + 2] * s) / 1e4) * k) - HALF[q.v.k]);
   }
 const left = v.dual.filter(([q, g]) => q.geometry !== g).length;
-// build the street again, twice: a shape left on the graphics card each time would fill it up while somebody edits
+// build the street again: shapes left on the graphics card each time would fill it up while somebody edits
 v.fine = 1;
-const held = [0, 1].map(() => {
-  v.S.st.seed++;
-  v.build(resolve(v.S.st));
-  v.draw();
-  return v.R.info.memory.geometries;
-});
+v.S.st.seed++;
+v.capture = () => {}; // its surroundings in six directions: slow, and tested when the page opened
+v.build(resolve(v.S.st));
+v.draw();
+const piled = v.R.info.memory.geometries - held;
 lap('again');
 window.result = {
-  piled: held[1] - held[0],
+  piled,
   glowing,
   close,
   riding,
@@ -126,7 +126,7 @@ async function check(name, query, skyline) {
     if (got.meshes < 100) faults.push(`only ${got.meshes} meshes in the picture`);
     if (skyline && !got.skyline) faults.push('the skyline is missing from the picture');
     if (!got.light) faults.push('the live view has no lighter shapes, so this check no longer tests anything');
-    if (got.piled > 40) faults.push(`${got.piled} shapes are left on the graphics card each time the street is built again (own in js/view3d.js)`);
+    if (got.piled > 15) faults.push(`${got.piled} shapes are left on the graphics card each time the street is built again (own in js/view/build.js)`);
     if (got.glowing) faults.push(`${got.glowing} things away from the street give off light in the picture`);
     if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
     if (got.black > 10) faults.push(`${got.black}% of the live view is black: something in it has no direction or an undefined colour (js/sound-pixels.js)`);
