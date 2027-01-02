@@ -6,7 +6,9 @@ import { drift } from './plant.js';
 import { REACH } from './record.js';
 import { close } from './close.js';
 import { grove } from './grove.js';
-import { hills } from './hills.js';
+import { hills, pieces } from './hills.js';
+import { offWater } from './harbour.js';
+import { seaAt } from '../real/coast.js';
 import { home } from '../places/homes/plan.js';
 import { busy } from '../carpark/plan.js';
 
@@ -133,7 +135,7 @@ export function around(R, rec, G, skip, o) {
 
 /** put the surroundings of a street into its scene: shapes in o.around for flock.js, the record in o.rec for the ground */
 export function neighbourhood(o, R, rec, skip) {
-  o.rec = rec = hills(rec, ground(o.G), o.G?.sea);
+  o.rec = rec = hills(offWater(rec, R.geo, pieces), ground(o.G), seaAt(R.geo) || o.G?.sea);
   o.around = around(R, rec, o.G, skip, o);
 }
 

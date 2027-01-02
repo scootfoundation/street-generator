@@ -93,7 +93,7 @@ function houses(b, L) {
 }
 
 /** the lengths of a road that lie outside bush */
-function pieces(r, bush) {
+export function pieces(r, bush) {
   const out = [];
   let run = null;
   for (let i = 1; i < r.p.length; i++) {

@@ -7,6 +7,7 @@ import { isShared, sharedLanes } from '../street/shared.js';
 import { markRounds, throughRounds } from './roundabouts.js';
 import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, throughRuns, turningSections, verges } from './turning.js';
+import { keepSea } from './coast.js';
 import { thin, inside, area, box } from './geom.js';
 import { turningHeads } from './turning-heads.js';
 import { housesAlong, toFence, verge, worksAlong } from './reserve.js';
@@ -21,7 +22,7 @@ const LEFT = new Set(
 export const drivesLeft = cc => LEFT.has(cc);
 export const query = (lat, lon, r = RADIUS) => {
   const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
-  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity~"^(parking|fuel)$"];way${a}[natural~"^(water|wood)$"];way${a}[shop=car][!building];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food|fuel)$"];node${a}[highway=traffic_signals];);out body geom;`;
+  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity~"^(parking|fuel)$"];way${a}[natural~"^(water|wood)$"];way${a}[shop=car][!building];node${a}[traffic_calming];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food|fuel)$"];node${a}[highway=traffic_signals];node${a}[highway=bus_stop];way${a}[man_made=pier];way(around:2400,${lat.toFixed(6)},${lon.toFixed(6)})[natural=coastline];);out body geom;`;
 };
 
 const CAR = {
@@ -49,6 +50,8 @@ const useOf = t =>
         : t.building === 'apartments'
           ? 'flats'
           : '';
+/** those of the keys that the map says yes to */
+const has = (t, ...keys) => Object.fromEntries(keys.filter(k => t[k] === 'yes').map(k => [k, 1]));
 const middle = p => p.reduce((m, q) => [m[0] + q[0] / p.length, m[1] + q[1] / p.length], [0, 0]);
 const num = v => {
   const m = /^\s*(\d+(\.\d+)?)\s*(m|')?/.exec(v || '');
@@ -237,10 +240,13 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     green = [],
     lots = [],
     water = [],
+    coast = [],
+    piers = [],
     rail = [],
     trees = [],
     shops = [],
     signals = [],
+    stops = [],
     fuel = [],
     roofs = [],
     decks = [],
@@ -252,6 +258,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       const p = xz(e);
       if (t.natural === 'tree') trees.push(p);
       else if (t.highway === 'traffic_signals') signals.push(p);
+      else if (t.highway === 'bus_stop') stops.push({ at: p, t });
       else if (t.amenity === 'fuel') fuel.push({ at: p });
       else if (t.shop === 'car') yards.push(p);
       else if (t.shop || t.amenity) shops.push(Object.assign(p, { sells: t.shop || t.amenity }));
@@ -270,6 +277,14 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     const g = e.geometry?.filter(Boolean);
     if (!g || g.length < 2) continue;
     const p = g.map(xz);
+    if (t.natural === 'coastline') {
+      coast.push(p);
+      continue;
+    }
+    if (t.man_made === 'pier' && !t.building && !t.highway) {
+      if (p.length > 3) piers.push(p.slice(0, -1));
+      continue;
+    }
     if (t.shop === 'car' && p.length > 3) yards.push(middle(p.slice(0, -1)));
     if (t.amenity === 'fuel' && p.length > 3)
       fuel.push({ at: middle(p.slice(0, -1)), ...(t.building ? {} : { p: p.slice(0, -1) }) });
@@ -905,6 +920,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       bld: [],
       trees: [],
       green: green.map(g => ({ p: rd(thin(g.p, 0.3)), ...(g.wood ? { wood: 1 } : {}) })),
+      ...keepSea(coast, piers),
       water: water.map(g => ({ p: rd(thin(g.p, 0.5)) })),
       lots: lots.map(g => ({
         k: g.k,
@@ -916,6 +932,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         ? { fuel: fuel.map(g => ({ at: rd([g.at])[0], ...(g.p ? { p: rd(thin(g.p, 0.3)) } : {}) })) }
         : {}), // petrol stations
       ...(yards.length ? { yards: rd(yards) } : {}), // where cars are sold
+      ...(stops.length
+        ? { stops: stops.map(({ at, t }) => ({ at: rd([at])[0], ...has(t, 'shelter', 'bench', 'bin') })) }
+        : {}), // where buses stop
       ...(decks.length ? { decks: decks.map(p => rd(thin(p, 0.5))) } : {}), // where cars park on a roof
       ...(roofs.length ? { roofs: roofs.map(p => rd(p)) } : {}), // on posts, with nothing under them
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js

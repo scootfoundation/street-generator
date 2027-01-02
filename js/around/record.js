@@ -3,6 +3,7 @@
 // nothing for an invented street. No renderer.
 //   bld:   { x, z, c, s, eave, rise, roof, big, parts, near? }   near: drawn in detail elsewhere, kept here for trees and ground
 //   trees: { x, z, h, r, tone, warm }   roads: { k: car | svc | ped | path, w, p }   land: { k: park | wood | water | parking | paved, p }
+import { centralRing } from '../area.js';
 import { wings } from './wings.js';
 import { look } from './regions.js';
 import { plant } from './plant.js';
@@ -24,6 +25,7 @@ function raise(w, lv, h, big, L, r) {
 export function fromMap(geo, reg, rnd, drawn = () => false, isShed = () => false) {
   const L = look(reg),
     plans = plansFor(geo),
+    town = centralRing(geo),
     bld = [];
   for (const b of geo.bld) {
     const w = wings(b.p);
@@ -35,6 +37,8 @@ export function fromMap(geo, reg, rnd, drawn = () => false, isShed = () => false
     half: 520,
     roads: geo.roads,
     land: [
+      ...(town ? [{ k: 'paved', p: town }] : []), // hardly anything is left open between the buildings there
+      ...(geo.sea || []).map(g => ({ k: 'water', p: g.p })),
       ...geo.green.map(g => ({ k: g.wood ? 'wood' : 'park', p: g.p })),
       ...geo.water.map(g => ({ k: 'water', p: g.p })),
       ...sitesFor(geo).stations.map(q => ({ k: 'paved', p: q.land })),

@@ -53,7 +53,7 @@ export function sealFootpaths(o) {
 /** where each picture is in the paint sheet, as a share of its width */
 const CELL = { stop: 0, thirty: 1, hydrant: 2, point: 3 };
 /** lays one picture flat. f: the way up is on the ground, w across and l along, in metres */
-function lay(o, cell, p, f, w, l) {
+export function lay(o, cell, p, f, w, l) {
   const r = [-f[1], f[0]];
   const v = (a, b) => [
     p[0] + (r[0] * a * w + f[0] * b * l) / 2,
