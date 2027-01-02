@@ -6,6 +6,7 @@ import { seeded } from '../matter.js';
 import { boardColour } from '../signs.js';
 import { TRADES } from '../shops.js';
 import { hex } from '../street/out.js';
+import { roofParking } from '../carpark/tower.js';
 import { brandOf, hatch, tower } from './fast.js';
 import { fronts } from './fronts.js';
 import { P, bar, level, sheet, sign, solid } from './pieces.js';
@@ -13,6 +14,8 @@ import { FUEL, LONG, SELLS, centreAt, designs } from './signs.js';
 import { sitesFor } from './sites.js';
 
 const H = a => a.map(hex);
+/** the parking on the roof of a building, as an outline, where the map has some */
+const onRoof = (geo, ring) => geo?.decks?.find(p => inside(ring, ...p.reduce((m, q) => [m[0] + q[0] / p.length, m[1] + q[1] / p.length], [0, 0])));
 const WALL = H(['#eceae3', '#e3e2dc', '#d6d8d5', '#e6dfd0', '#c9cdcb', '#dbd3c4']),
   BAND = H(['#3a4144', '#4a4f50', '#2f3a40', '#565450', '#4b5a5e', '#6a6f70']),
   ROOF = H(['#b9bdbc', '#a7adad', '#c6c8c4', '#8f9797']),
@@ -28,15 +31,17 @@ const GLASS = 2.72, // height of the glazed fronts
   WALLTOP = 0.26; // thickness of the walls where they stand up past the roof
 
 /**
- * Is this building one of these, and which? 'mall', 'food' (a supermarket), 'big', 'row', 'fast' (a drive-through) or 'fuel' (the
- * shop of a petrol station), or nothing.
+ * Is this building one of these, and which? 'mall', 'food' (a supermarket), 'big', 'row', 'fast' (a drive-through) 'fuel' (the
+ * shop of a petrol station) or 'park' (a parking building, drawn by js/carpark/tower.js), or nothing.
  * b: a building from the map, with its middle c and the size of its box. R: the street
  */
 export function storeKind(b, R) {
+  if (b.sells === 'park' && R.where.nzKit) return 'park';
   if (R.where.nzKit && R.geo && !b.home) {
     if (b.sells === 'fast') return 'fast';
     if (sitesFor(R.geo).stations.some(q => q.shop === (b.src || b))) return 'fuel';
   }
+  if (R.where.nzKit && b.lv < 4 && !b.home && onRoof(R.geo, b.p)) return Math.abs(area(b.p)) > 1000 ? 'big' : 'row';
   if (b.home || b.lv > 3 || (b.k && b.lv > 2) || !R.where.nzKit || !R.area) return;
   const kind = R.area.at(b.c.x, b.c.z),
     A = Math.abs(area(b.p));
@@ -56,18 +61,20 @@ export function storeKind(b, R) {
  */
 export function store(o, { b, kind, ring, faces, geo, near = true }) {
   const main = fronts(faces, { geo, me: b.src || b, all: kind === 'mall', open: kind === 'fast' });
+  const deck = onRoof(geo, ring);
   const ground = f => [0.05, 0.5, 0.95].map(k => o.G?.H(f.ox + f.ux * f.W * k + f.nx * 2, f.oz + f.uz * f.W * k + f.nz * 2) ?? 0);
   const at = ground(main).sort((p, q) => p - q)[1],
     low = Math.min(...faces.flatMap(ground)) - at - 0.3;
   let made;
   o.fixed(at, () => {
-    made = build(o, { b, kind, ring, faces, main, near, geo });
+    made = build(o, { b, kind, ring, faces, main, near, geo, deck });
     if (low > -0.35) return;
     for (const f of faces) sheet({ o }, 'tiltslab', f, 0, low, f.W, 0.02, 0, made.c.map(v => v * 0.8));
   });
+  if (deck) roofParking(o, deck, at + made.low + 0.06, near);
   return made;
 }
-function build(o, { b, kind, ring, faces, main, near, geo }) {
+function build(o, { b, kind, ring, faces, main, near, geo, deck }) {
   const r = seeded(b.c.x, b.c.z),
     pick = l => l[Math.min(l.length - 1, Math.floor(r() * l.length))];
   const low = /row|fast|fuel/.test(kind);
@@ -97,8 +104,8 @@ function build(o, { b, kind, ring, faces, main, near, geo }) {
     parapet(s, f);
   }
   if (kind === 'fast') tower(s, faces, main, brandOf(b));
-  roof(s, ring, main);
-  return { h: s.h, c: s.wall };
+  roof(s, ring, main, deck);
+  return { h: s.h, low: s.low, c: s.wall };
 }
 
 /* ---- pieces ---- */
@@ -314,7 +321,7 @@ function parapet(s, f) {
   s.o.quad('tiltslab', P(f, f.W, low - 0.1, -WALLTOP), P(f, 0, low - 0.1, -WALLTOP), P(f, 0, h, -WALLTOP), P(f, f.W, h, -WALLTOP), [-f.nx, 0, -f.nz], [0, 0, f.W, 0, f.W, 1, 0, 1], s.wall.map(v => v * 0.85));
   solid(s, f, f.W / 2, h, -WALLTOP - 0.03, f.W + 0.1, 0.07, WALLTOP + 0.12, s.band);
 }
-function roof(s, ring, f) {
+function roof(s, ring, f, deck) {
   const { o } = s,
     c = s.pick(ROOF),
     t = tris(poly([ring]), 60),
@@ -334,7 +341,7 @@ function roof(s, ring, f) {
   if (s.kind === 'row' && f.W < 12) return;
   // clear sheets that let daylight in, and the plant
   const on = (u, v) => inside(ring, f.ox + f.ux * u - f.nx * v, f.oz + f.uz * u - f.nz * v),
-    clear = (u0, u1, v0, v1) => [u0, u1].every(u => [v0, (v0 + v1) / 2, v1].every(v => on(u, v)));
+    clear = (u0, u1, v0, v1) => [u0, u1].every(u => [v0, (v0 + v1) / 2, v1].every(v => on(u, v) && !(deck && inside(deck, f.ox + f.ux * u - f.nx * v, f.oz + f.uz * u - f.nz * v))));
   let reach = 0;
   for (const [x, z] of ring) reach = Math.max(reach, -((x - f.ox) * f.nx + (z - f.oz) * f.nz));
   const A = Math.abs(area(ring));

@@ -27,7 +27,7 @@ import { Undercar } from '../undercar.js';
 export const building = {
   /** rebuild everything from a resolved street */
   build(S) {
-    const key = JSON.stringify([{ ...S.st, sun: 0 }, S.L, !!S.geo]);
+    const key = JSON.stringify([{ ...S.st, sun: 0, cams: 0 }, S.L, !!S.geo]); // cams: cameras, see native/app
     if (this.S && key === this.built && S.st.sun !== this.builtSun) {
       this.builtSun = S.st.sun;
       this.S.st = S.st;

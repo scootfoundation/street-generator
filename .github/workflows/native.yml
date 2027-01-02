@@ -1,0 +1,58 @@
+name: Native app for Windows
+
+# Builds the app on a Windows machine, so that it can be tried without building it, and opens its window there to see that it starts.
+# To get it: the run's page, Artifacts, street-app. That machine has no graphics card, so there it only ever shows the quick view.
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/native.yml']
+  pull_request:
+    paths: ['native/**', '.github/workflows/native.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: native-windows-${{ hashFiles('native/Cargo.lock') }}
+      - run: cargo build --release --locked -p street-app
+        working-directory: native
+      - name: Put it together
+        run: |
+          mkdir -p street-app/web
+          cp native/target/release/street-app.exe street-app/
+          cp -r index.html CREDITS.txt js vendor assets street-app/web/
+          curl -fsSL -o oidn.zip https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x64.windows.zip
+          echo "f11f91bc072a5e3a564515724cb72ab8fcfbc445c84a84c197ff9b16cc01396f  oidn.zip" | sha256sum -c
+          7z x oidn.zip > /dev/null # this machine has no unzip
+          cp oidn-*/bin/{OpenImageDenoise,OpenImageDenoise_core,OpenImageDenoise_device_cpu,OpenImageDenoise_device_cuda,OpenImageDenoise_device_hip,tbb12}.dll street-app/
+      - uses: actions/upload-artifact@v5
+        with:
+          name: street-app
+          path: street-app
+          retention-days: 30
+      - name: Open its window
+        shell: pwsh
+        run: ./native/app/window.ps1 street-app window
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: window
+          path: window
+          retention-days: 14
