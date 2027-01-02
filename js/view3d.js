@@ -705,7 +705,7 @@ export class View {
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
           lo: (this.props[k + '_lo'] || []).map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
         });
-      else if (k === 'blob')
+      else if (/^blob/.test(k))
         this.lod.push({
           q,
           n,
@@ -715,7 +715,10 @@ export class View {
           far: 2600,
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
           lo: [],
-          out: this.mkFar(P, n, q.c, 0.3),
+          out:
+            k === 'blob'
+              ? this.mkFar(P, n, q.c, 0.3)
+              : this.props['far' + k].map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
         });
       else
         for (const p of P) {

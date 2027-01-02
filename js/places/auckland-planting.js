@@ -1,4 +1,5 @@
 // Which tree stands where in Auckland. The trees themselves are in auckland-trees.js. No renderer in here.
+import { hash } from '../noise.js';
 
 /** private gardens and car parks: kind of tree, and where its share of 0 to 1 ends */
 const GARDEN = [
@@ -8,6 +9,12 @@ const GARDEN = [
   ['nikau', 1],
 ];
 export const gardenTree = u => GARDEN.find(g => u < g[1])[0];
+
+/** far trees are drawn without palms, which would not show */
+export const distant = (size, x, z) => {
+  const u = hash(x, z);
+  return size + (u < 0.4 ? '_pohutukawa' : u < 0.78 ? '_titoki' : '_planetree');
+};
 
 /** along a street, one kind of tree runs from side street to side street, with nīkau among them */
 const ROW = ['titoki', 'pohutukawa', 'titoki', 'planetree'];

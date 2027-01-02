@@ -9,7 +9,7 @@ import { kin } from '../shops.js';
 import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
-import { gardenTree } from './auckland-planting.js';
+import { gardenTree, distant } from './auckland-planting.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => {
@@ -1954,7 +1954,7 @@ function aklMap(o, R, r) {
         else {
           const k = 2 + r() * 2.2;
           o.at(
-            'blob',
+            distant('blob', tx, tz),
             tx,
             0,
             tz,
@@ -2087,7 +2087,7 @@ export function aklBackdrop(o, R, r) {
           const z = 2.2 + r() * 3,
             q = path.pos(s + 9, side * x);
           o.at(
-            'blob',
+            distant('blob', q[0], q[1]),
             q[0],
             0,
             q[1],
@@ -2105,7 +2105,16 @@ export function aklBackdrop(o, R, r) {
     for (let j = 0; j < 5; j++)
       for (let i = -2; i <= 2; i++) {
         const q = path.pos(s0 + d * j * 24, i * 9 + r() * 4);
-        o.at('blob', q[0], 0, q[1], 1, 0, [4, 4.6 + r() * 2, 4], [0.8 + r() * 0.4, 1, 0.8]);
+        o.at(
+          distant('blob', q[0], q[1]),
+          q[0],
+          0,
+          q[1],
+          1,
+          0,
+          [4, 4.6 + r() * 2, 4],
+          [0.8 + r() * 0.4, 1, 0.8],
+        );
       }
   const G = o.G,
     put = (k, s, x, sc, c) => {
@@ -2137,7 +2146,7 @@ export function aklBackdrop(o, R, r) {
       else if (k < (g > 0.2 ? 0.3 : 1)) {
         const q = 2.4 + r() * 3.2;
         o.at(
-          'farblob',
+          distant('farblob', x, z),
           x,
           0,
           z,
