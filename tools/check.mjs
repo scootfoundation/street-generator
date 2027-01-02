@@ -30,6 +30,7 @@ const ALL = [
   ['same'],
   ['cars'],
   ['fleet'],
+  ['trucks'],
   ['models'],
   ['people'],
   ['mapdata'],
@@ -39,10 +40,12 @@ const ALL = [
   ['spare'],
   ['tangents'],
   ['glare'],
+  ['arterial'],
   ['credits'],
   ['where'],
   ['area'],
   ['names'],
+  ['carparks'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));

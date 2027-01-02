@@ -36,6 +36,16 @@ export const OBJECTS = {
   pickup: { far: 400, speck: 0.12, shade: 0.15 },
   van: { far: 400, speck: 0.12, shade: 0.15 },
   truck: { shade: 0.15 },
+  truckbox: { far: 500, r: 5, speck: 0.16, shade: 0.15 },
+  truckcurtain: { far: 500, r: 6, speck: 0.16, shade: 0.15 },
+  truckdeck: { far: 500, r: 5, speck: 0.16, shade: 0.15 },
+  trucksemi: { far: 600, r: 9, speck: 0.16, shade: 0.15 },
+  truckcontainer: { far: 600, r: 8, speck: 0.16, shade: 0.15 },
+  trucktractor: { far: 500, r: 4, speck: 0.16, shade: 0.15 },
+  trailercurtain: { far: 600, r: 8, speck: 0.16, shade: 0.15 },
+  trailerskeleton: { far: 500, r: 7, speck: 0.16, shade: 0.15 },
+  container20: { far: 600, r: 4, speck: 0.16, shade: 0.15 },
+  container40: { far: 600, r: 7, speck: 0.16, shade: 0.15 },
   compact: { far: 400, speck: 0.12, shade: 0.15 },
   wagon: { far: 400, speck: 0.12, shade: 0.15 },
   mover: { far: 400, speck: 0.12, shade: 0.15 },
@@ -58,6 +68,13 @@ export const OBJECTS = {
   stopbutton: {},
   bike: { far: 400, room: 1.05, solid: [0.31, 0.88] },
   dock: { far: 150 },
+
+  // car parks
+  lotlamp: { far: 400, room: 0.5, solid: [0.27, 0.27] },
+  trolleybay: { far: 250, room: 2 },
+  trolleys: { far: 170, near: 30, r: 1.3, shade: 0.06, room: 1.35 },
+  wheelstop: { far: 90, r: 1, shadow: false },
+  bollard: { far: 150, r: 1, room: 0.5, solid: [0.06, 0.06] },
 
   // trees, plants and the footpath
   pohutukawa: { far: 900, near: 62, r: 7, room: 0.5 },

@@ -1,12 +1,13 @@
 // Keeps the space right around a low camera free, so that no view opens with somebody's back, a stranger's face or the inside of a bus.
 // Nobody is added or removed. Pure numbers, no renderer. Works for any street, pinned places too.
 import { clearFor } from './vista.js';
+import { BULK } from './truck-sizes.js';
 
 const AHEAD = 4.5, BEHIND = 1.5;
 export const ASIDE = 1.5; // people walking by keep at least this far to one side of the camera, metres
 const REACH = 3.2; // and start to step aside this far from it
 const SKIN = 0.35; // a vehicle this close around the camera is not drawn
-const SIZE = { tram: [2.65, 3.5], bus: [2.6, 3.3], truck: [2.4, 3.2], rider: [0.6, 1.9] }; // width and height, metres; others: a van
+const SIZE = { ...BULK, tram: [2.65, 3.5], bus: [2.6, 3.3], truck: [2.4, 3.2], rider: [0.6, 1.9] }; // width and height, metres; others: a van
 
 /** is the camera inside this vehicle? p: camera position; ground: the height of the street there */
 export function insideOf(R, q, p, ground = 0) {

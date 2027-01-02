@@ -74,7 +74,7 @@ export function junctions(tools) {
             grid(wheels(l, x + 0.24) ? 'white_old' : 'white', s, () => [x, x + 0.48], 0.007);
           }
         for (const q of l)
-          if (/lane|bus|peak/.test(q.t) && q.d === -d)
+          if (/lane|bus|peak|turn/.test(q.t) && q.d === -d)
             across(
               [Math.min(s1 + d * 1.1, s1 + d * 1.5), Math.max(s1 + d * 1.1, s1 + d * 1.5)],
               q.x0 + 0.1,
