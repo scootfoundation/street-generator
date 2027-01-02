@@ -1,5 +1,6 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
+import { kerbLine, through } from './places/auckland-road.js';
 import { TYPES, rng, armOf } from './model.js';
 import { builtNew } from './built.js';
 import { roadWear } from './roadwear.js';
@@ -14,6 +15,7 @@ import { city } from './real/city.js';
 import { skyline } from './real/landmarks.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
+import { inUse } from './inuse.js';
 import { company } from './people.js';
 import { chance, gutterLeaves, parked } from './strewn.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
@@ -204,7 +206,8 @@ export function generate(R) {
       f = dir(s, d);
     o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell);
   };
-  const ny = !akl && !R.geo,
+  const neat = R.ver === 'after',
+    ny = !akl && !R.geo,
     strew = (k, s, x, road, len, h = 1, y = 0.004, col = [1, 1, 1]) => {
       const p = W(s, x, y),
         f = dir(s, -road);
@@ -522,6 +525,7 @@ export function generate(R) {
         });
       }
     }
+    if (cr && akl) through({ T, at, sa, sb, line });
     if (cr) {
       T.forEach((q, i) => {
         if (q.t === 'plat')
@@ -714,7 +718,15 @@ export function generate(R) {
         [1, 1, rk && T[B.b + 1]],
       ])
         if (t && /lane|park|bus|bike|buf/.test(t.t))
-          gutterLeaves(strew, g0, g1, s => ends(s)[k], road, akl ? 0.5 : 0.85, akl ? 0.3 : 0);
+          gutterLeaves(
+            strew,
+            g0,
+            g1,
+            s => ends(s)[k],
+            road,
+            (akl ? 0.3 : 0.45) * (neat ? 0.6 : 1),
+            akl ? 0.3 : 0,
+          );
       chan = B.a === 0 || B.b === T.length - 1;
       if (lk) kerb(edge(0), 0.15);
       if (rk) kerb(edge(1).reverse(), 0.15);
@@ -808,7 +820,11 @@ export function generate(R) {
         const x = s => e(s)[1],
           k = [q.t, p.t].sort().join(),
           opp = TYPES[q.t].dir && TYPES[p.t].dir && q.d !== p.d;
-        if ((k === 'lane,lane' && !opp) || k === 'bike,bike') {
+        if (k.includes('flush'));
+        else if (k === 'lane,peak')
+          // the painted median draws its own edges
+          kerbLine(line, R, x, sa, sb, q.d);
+        else if ((k === 'lane,lane' && !opp) || k === 'bike,bike') {
           for (let s = Math.ceil(M0 / 12) * 12; s < M1; s += 12) {
             const a = Math.max(M0, s),
               b = Math.min(M1, s + (k === 'bike,bike' ? 1.5 : 3));
@@ -909,7 +925,7 @@ export function generate(R) {
             grid('soil', [s - 0.75, s + 0.75], () => [x - h, x + h], 0.158);
             tree(s, x, 0.14);
             if (ny && chance(k, side, 21) < 0.7) strew('treeguard', s, x, -side, 1, 1, 0.155);
-            if (chance(k, side, 22) < 0.6) strew('leafspot', s + 0.3, x, -side, 0.8, 1, 0.16);
+            if (chance(k, side, 22) < (neat ? 0.15 : 0.3)) strew('leafspot', s + 0.3, x, -side, 0.8, 1, 0.16);
           },
           7,
         );
@@ -941,7 +957,8 @@ export function generate(R) {
               }
             } else if (m === 2) placeSide('planter', s, x, 0.15, side);
             else if (rnd() < 0.5) placeSide('bin', s, x, 0.15, side);
-            else if (ny) strew(chance(k, side, 23) < 0.5 ? 'rubbish' : 'rubbish2', s, x, -side, 1, 1, 0.15);
+            else if (ny && !neat && chance(k, side, 27) < 0.3)
+              strew(chance(k, side, 23) < 0.5 ? 'rubbish' : 'rubbish2', s, x, -side, 1, 1, 0.15);
           },
           6.8,
         );
@@ -1192,9 +1209,16 @@ export function generate(R) {
           [c1, sb - 1.2, -1],
         ])
           if (c && !c.minor) {
-            const x = E(s);
+            const edge = E(s),
+              x = edge == null ? null : edge + side * 0.35; // far enough back for its base plate to clear the kerb
             if (x != null) {
-              placeSide(akl ? AKL.signal : 'signal', s, x, 0.15, side < 0 ? 1 : -1);
+              placeSide(
+                akl ? (side * d > 0 ? AKL.signal : 'signalnz0') : 'signal',
+                s,
+                x,
+                0.15,
+                side < 0 ? 1 : -1,
+              );
               placeSide('siglamp', s, x, 0.15, side < 0 ? 1 : -1);
               place(akl ? 'signalpednz' : 'signalped', s, x, 0.15, -d); // faces the people crossing the side street
               if (akl) aklNames(o, R, s, x, side);
@@ -1221,7 +1245,7 @@ export function generate(R) {
               if (ny) {
                 grid('soil', [s - 0.7, s + 0.7], () => [x - 0.5, x + 0.5], 0.158);
                 if (chance(s, side, 24) < 0.6) strew('treeguard', s, x, -side, 0.93, 1, 0.155);
-                if (chance(s, side, 25) < 0.45)
+                if (chance(s, side, 25) < (neat ? 0 : 0.12))
                   strew(chance(s, side, 26) < 0.5 ? 'rubbish' : 'rubbish2', s + 3.4, x, -side, 1, 1, 0.15);
               }
               tree(s, x, 0.14, 0.8);
@@ -1277,7 +1301,7 @@ export function generate(R) {
             grid(wheels(l, x + 0.24) ? 'white_old' : 'white', s, () => [x, x + 0.48], 0.007);
           }
         for (const q of l)
-          if (/lane|bus/.test(q.t) && q.d === -d)
+          if (/lane|bus|peak/.test(q.t) && q.d === -d)
             across(
               [Math.min(s1 + d * 1.1, s1 + d * 1.5), Math.max(s1 + d * 1.1, s1 + d * 1.5)],
               q.x0 + 0.1,
@@ -1723,6 +1747,7 @@ export function generate(R) {
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
+  inUse(o, R);
   company(o, R);
   if (o.plots)
     o.people = o.people.filter(

@@ -3,6 +3,7 @@ import * as T from 'three';
 import { railMats } from './tram.js';
 import { TRADES, DEPTH, SHOP } from './shops.js';
 import { gritMats } from './grit.js';
+import { billMats } from './wares.js';
 import { MATTER, weatherGLSL } from './matter.js';
 import { skin } from './skins.js';
 import { aklMats } from './places/auckland-props.js';
@@ -279,7 +280,7 @@ export function materials(view) {
         #define LOD(Q) clamp(log2(max(px*(1.-(Q)*i.b),.001))-.3,0.,5.)
         if(k==tz)c=lay(t,0.,fl,h,LOD(b.z)).rgb;
         else if(k==ty){if(d.y>0.){vec2 g=abs(fract(vec2(h.x/1.5,h.z/1.4))-.5);c=vec3(.45)+vec3(1.9,1.7,1.35)*step(g.x,.3)*step(g.y,.07);}else{vec2 g=fract(h.xz/.6);c=rF[ti]*(.85+.15*step(.03,min(g.x,g.y)));}}
-        else{c=rW[ti].rgb;if(rW[ti].w>.5&&h.y<2.1&&h.z<-.7){float r=fract(sin(dot(floor(vec2(h.z/.16,h.y/.42)),vec2(12.9,78.2)))*43758.5),y=fract(h.y/.42);c=y<.08?c*.5:y<.55+.3*r?mix(c,vec3(r,fract(r*7.3),fract(r*3.1)),.6)*.7:c*.22;}}
+        else{c=rW[ti].rgb;if(rW[ti].w>.5&&h.y<2.1&&h.z<-.7){float r=fract(sin(dot(floor(vec2(h.z/.16,h.y/.42)),vec2(12.9,78.2)))*43758.5),y=fract(h.y/.42);c=y<.08?c*.5:y<.55+.3*r?mix(c,vec3(.12+.45*r,.1+.26*fract(r*7.3),.08+.24*fract(r*3.1)),.7)*.8:c*.22;}}
         if(k!=ty){if(pv>1.5)c=c*vec3(.4,.5,.5)+vec3(.3,.27,.22);else if(pv>.5)c=vec3(c.b*.8+c.g*.2,c.r*.45+c.g*.4,c.g*.6+c.b*.4);}
         float e1=${D[1]},k1=-e1*i.z,e2=${D[2]},k2=-e2*i.z,dp=exp(max(h.z,-9.)*.13);
         if(k1<k){vec4 q=lay(t,1.,fl,rP+d*k1,LOD(e1));c=q.rgb+c*(1.-q.a);dp=mix(dp,.8,q.a);}
@@ -298,7 +299,7 @@ export function materials(view) {
     })(),
   );
   for (const k of ['akl', 'ny']) M['signs_' + k] = std({ vertexColors: true, roughness: 0.42 });
-  for (const f of [railMats, aklMats, gritMats]) f({ M, std, G, wall, cell, t, a });
+  for (const f of [railMats, aklMats, gritMats, billMats]) f({ M, std, G, wall, cell, t, a });
   const thin = T.ShaderChunk.lights_physical_pars_fragment
       .replace(
         'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',

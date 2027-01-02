@@ -1,6 +1,6 @@
 // Things that pass through each other: poles and standing people against the solid parts of buildings, verandahs and stops.
 // clashes(R, o) returns { 'what': how many }. Solid parts are unit cubes ('box') or triangles in the wall and trim meshes.
-const UPRIGHT = { lamp: [[0, 0], 7.5], signal: [[0, 0], 7.3], signalnz: [[0, 0], 5.8], powerpole: [[0, 0], 9.2], post: [[0, 0], 2.2] }, SOLID = /^(plaster|brick\w*|weather|precast|conc|iron|trim)$/;
+const UPRIGHT = { lamp: [[0, 0], 7.5], signal: [[0, 0], 7.3], signalnz: [[0, 0], 5.8], signalnz0: [[0, 0], 5.8], powerpole: [[0, 0], 9.2], post: [[0, 0], 2.2] }, SOLID = /^(plaster|brick\w*|weather|precast|conc|iron|trim)$/;
 /** does the line a to b pass through the unit cube (x and z from -.5 to .5, y from 0 to 1) placed by matrix m? */
 function through(m, i, a, b) {
   const [ax, ay, az] = [m[i], m[i + 1], m[i + 2]], [bx, by, bz] = [m[i + 4], m[i + 5], m[i + 6]], [cx, cy, cz] = [m[i + 8], m[i + 9], m[i + 10]], k = [by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx], det = ax * k[0] + ay * k[1] + az * k[2]; if (Math.abs(det) < 1e-9) return false;

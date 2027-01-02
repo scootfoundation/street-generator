@@ -570,7 +570,7 @@ export class View {
       const m = new T.Mesh(g, this.M[k]);
       m.receiveShadow = true;
       m.castShadow =
-        !/white|yellow|repair|tar$|edge|slab|service|decal|tactile|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
+        !/white|yellow|repair|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
           k,
         );
       this.world.add(m);
@@ -609,7 +609,7 @@ export class View {
             [1, 1, 1],
           );
         }
-    settle(I, this.props, add);
+    settle(I, this.props, add, S.ver === 'after');
     for (const k in I) {
       const q = I[k],
         n = q.cell.length,
@@ -685,7 +685,7 @@ export class View {
       }
       const cells = /^(glass|shop|plaque|blade)$/.test(k);
       if (
-        /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(
+        /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
         )
       )
@@ -699,7 +699,9 @@ export class View {
           out: /^(sedan|hybrid|suv|van|pickup)/.test(k)
             ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12)
             : [],
-          far: /rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k) ? 150 : 400,
+          far: /goods|basket|rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
+            ? 150
+            : 400,
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
           lo: (this.props[k + '_lo'] || []).map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
         });

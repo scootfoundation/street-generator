@@ -297,11 +297,16 @@ export function wear(g, k, eye, H) {
     N = out.normal;
   for (let i = 0; i < O.length; i += 3) {
     if (N[i + 1] < 0.9) continue; // sides
-    if (k === 'service' && out.up[i / 3] > 0.155) continue;
-    /* sprayed over uneven slabs */ const up = out.up[i / 3],
-      on = up > 0.14 && up < 0.17 && (plain || /^tactile/.test(k)) ? 0.15 : 0,
+    const up = out.up[i / 3],
+      path = up > 0.14 && up < 0.17,
+      on = path && (plain || /^tactile/.test(k)) ? 0.15 : 0,
       g = H(O[i], O[i + 2]) + on,
       h = up - on;
+    if (path && !on) {
+      O[i + 1] = g + up; // the paving itself follows the ground as closely as what lies on it, or that sinks in
+      continue;
+    }
+    if (k === 'service' && up > 0.155) continue; // sprayed over uneven slabs
     if (h > -0.022 && h < 0.018)
       O[i + 1] =
         g +
