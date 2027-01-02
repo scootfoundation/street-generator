@@ -3,7 +3,7 @@
 Draw a street in plan, set cross sections along it in metres, see it in 3D, render a still.
 
 ## Run
-No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks.
+No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
 `dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target.
 
 ## Deploy
