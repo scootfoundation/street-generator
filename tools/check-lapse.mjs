@@ -6,7 +6,7 @@ let bad = 0;
 for (const n of ['', 'dominion'])
   for (const look in LAPSES) {
     const R = M.resolve(M.sample(n)), o = LAPSES[look];
-    let far = 0, moving = 0, wrong = 0;
+    let far = 0, moving = 0, wrong = 0, smeared = 0;
     for (const wait of [0, 9, 14.3]) { // also close to where the lights change and everyone crossing turns back
       const sim = new Sim(R);
       for (let t = 0; t < wait; t += .1) sim.step(.1);
@@ -23,13 +23,14 @@ for (const n of ['', 'dominion'])
         if (q.k && q.v !== undefined && !q.side && !q.c && q.k !== 'rider' && most[i]) wrong++; // vehicles stay sharp
         if (most[i] > o.secs / 2 * 6 + .3) far++;
         if (most[i] > .05) moving++;
+        if (o.wide) { const [X, Z] = R.path.pos(...was[i]); if (most[i] > o.wide * Math.hypot(X, 2, Z) * .6 + .02) smeared++ }
       });
       L.end();
       if (JSON.stringify([sim.t, sim.walk, sim.veh]) !== state || all.some((q, i) => where(q).some((v, j) => v !== was[i][j]))) wrong++;
     }
-    const ok = moving > 50 && !far && !wrong;
+    const ok = moving > 50 && !far && !wrong && !smeared;
     if (!ok) bad++;
-    console.log((n || 'new york').padEnd(10), look.padEnd(7), `${moving} people blurred, ${far} jumped, ${wrong} faults`, ok ? 'ok' : 'WRONG');
+    console.log((n || 'new york').padEnd(10), look.padEnd(7), `${moving} people blurred, ${far} jumped, ${wrong} faults, ${smeared} smeared too wide`, ok ? 'ok' : 'WRONG');
   }
 
 // Somebody standing still only softens, however near the camera, and a rider never moves apart from the bike: both once came out as headless ghosts.
