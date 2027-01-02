@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 24
       - run: npm run check
+      # In the runner's own Chrome: every Save button hands over a picture
+      - run: npm i --no-save --no-package-lock playwright-core@1.56.1 && npm run check:save
       # No build step: publish only what the app loads, not the dev pages or asset tools.
       - name: Collect the site
         run: |
