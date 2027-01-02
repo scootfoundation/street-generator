@@ -2,7 +2,7 @@
 // parks, water and trees, from data read by osm.js. Draws into the same scene lists as generate.js. No renderer.
 import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
-import { aklBuild } from '../places/auckland.js';
+import { aklBuild } from '../places/auckland-buildings.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';

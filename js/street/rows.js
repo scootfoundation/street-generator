@@ -1,5 +1,6 @@
 // The rows of buildings along a street that is made up, and round the corners of its side streets.
-import { AKL_LOTS, aklBuild, aklPick } from '../places/auckland.js';
+import { AKL_LOTS } from '../places/auckland-lots.js';
+import { aklBuild, aklPick } from '../places/auckland-buildings.js';
 import { armOf, resolve, rng } from '../model.js';
 import { building } from '../buildings.js';
 import { siteOf } from '../real/landmarks.js';

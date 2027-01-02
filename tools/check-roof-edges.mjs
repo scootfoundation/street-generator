@@ -2,7 +2,7 @@
 // left out because the building next door was thought to hide it, leaves its coping hanging in the air.
 // A level line drawn across the building just under its top must come out of the first wall again before it has gone far.
 import { Out } from '../js/street/out.js';
-import { aklBuild } from '../js/places/auckland.js';
+import { aklBuild } from '../js/places/auckland-buildings.js';
 import { building } from '../js/buildings.js';
 import { rng } from '../js/model.js';
 

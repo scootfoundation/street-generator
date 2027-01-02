@@ -16,6 +16,13 @@ export const FILES = [
   'js/trace.js',
   'js/main.js',
   'js/places/auckland.js',
+  'js/places/auckland-around.js',
+  'js/places/auckland-buildings.js',
+  'js/places/auckland-kit.js',
+  'js/places/auckland-lots.js',
+  'js/places/auckland-shopfront.js',
+  'js/places/auckland-shops.js',
+  'js/places/auckland-villas.js',
 ];
 const SUBJECT = 'Lay out the busiest files one step per line';
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(); // not where this file is: an older branch runs a copy from elsewhere
