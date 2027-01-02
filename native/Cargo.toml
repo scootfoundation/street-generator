@@ -1,0 +1,8 @@
+# One workspace, so that the renderer is built once for both programs
+[workspace]
+members = ["tracer", "app"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+debug = false

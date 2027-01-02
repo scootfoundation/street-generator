@@ -60,6 +60,7 @@ export async function traced(view, { width: wide = 2400, height, samples = 128, 
       lite = true;
       r = await trace(view, { ...o, ...within(W, H, 1600), lite });
     }
+    if (r.native) return r; // the app draws it
     const c = document.createElement('canvas');
     const { width, height } = r.image;
     c.width = width;

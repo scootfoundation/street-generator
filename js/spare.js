@@ -154,7 +154,7 @@ const BATCH = 48 * 2 ** 20;
  * The tracer draws every picture onto one large sheet, all in one go, so the card holds each of them twice until the last is
  * done. This puts that off, and returns a function that does it a few pictures at a time. used(image) is called once the card has one.
  */
-export function inBatches(R, P, used) {
+export function inBatches(R, P, used, size1 = BATCH) {
   const sheet = P.getShadingModel().textureAtlas,
     draw = sheet._renderTextures;
   let job;
@@ -167,10 +167,10 @@ export function inBatches(R, P, used) {
       for (let i = 0; i < pictures.length; ) {
         let n = i,
           size = 0;
-        while (n < pictures.length && (n === i || size < BATCH)) size += pictures[n].width * pictures[n++].height * 4;
-        draw.call(sheet, R, pictures.slice(i, n), places.slice(i, n));
+        while (n < pictures.length && (n === i || size < size1)) size += pictures[n].width * pictures[n++].height * 4;
+        await draw.call(sheet, R, pictures.slice(i, n), places.slice(i, n)); // only the native app's takes a while, see native.js
         R.clear = () => {}; // it wipes the whole sheet each time, which only the first batch should do
-        await R.backend.device.queue.onSubmittedWorkDone();
+        if (size1 === BATCH) await R.backend.device.queue.onSubmittedWorkDone();
         if (used) {
           const later = new Set(pictures.slice(n).map(p => p.image));
           for (const { image } of pictures.slice(i, n)) if (!later.has(image)) used(image);
