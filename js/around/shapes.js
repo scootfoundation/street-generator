@@ -127,8 +127,8 @@ function car() {
   return s.geo;
 }
 
-/** conifers: whorls of boughs, each a line of small tufts, lighter towards the tips. tufts: along one bough */
-function conifer(tiers, boughs, tufts, size) {
+/** conifers: whorls of boughs, each a line of small tufts, lighter towards the tips. tufts: along one bough. slim: width of each against its length */
+function conifer(tiers, boughs, tufts, size, slim = 0.42) {
   const s = new Shape(),
     at = [],
     r = k => {
@@ -136,6 +136,15 @@ function conifer(tiers, boughs, tufts, size) {
       return v - Math.floor(v);
     };
   s.box(-0.035, 0.035, 0, 1.7, -0.035, 0.035, [0.1, 0.08, 0.06]);
+  // boughs close to the trunk are too dense to see through, and dark
+  const ring = (y, R) => Array.from({ length: 7 }, (_, i) => [Math.cos(i * 0.8976) * R, y, Math.sin(i * 0.8976) * R]),
+    low = ring(0.3, 0.5),
+    high = ring(1.1, 0.3);
+  for (let i = 0; i < 7; i++) {
+    const j = (i + 1) % 7;
+    s.face([low[j], low[i], high[i], high[j]], [0.008, 0.013, 0.007]);
+    s.face([high[j], high[i], [0, 1.85, 0]], [0.01, 0.016, 0.009]);
+  }
   for (let i = 0; i < s.p.length / 3; i++) at.push(null);
   for (let t = 0, q = 0; t < tiers; t++) {
     const f = (t + 0.5) / tiers,
@@ -153,14 +162,19 @@ function conifer(tiers, boughs, tufts, size) {
           m = [Math.cos(b) * d, y, Math.sin(b) * d],
           u = [Math.cos(b), 0.1, Math.sin(b)],
           v = [-Math.sin(b), 0, Math.cos(b)],
-          g = (0.22 + 0.78 * e ** 1.3) * (0.7 + 0.5 * r(q + 5)) * (0.65 + 0.45 * f);
+          g = 0.8 * (0.22 + 0.78 * e ** 1.3) * (0.7 + 0.5 * r(q + 5)) * (0.65 + 0.45 * f);
+        // two narrow sprays, one either side of the bough, like the teeth of a feather
         for (const h of [-1, 1]) {
-          const P = [
-            [m[0] - u[0] * w, m[1] + w * 0.1, m[2] - u[2] * w],
-            [m[0] + v[0] * w * 0.8 * h, m[1] - w * 0.35, m[2] + v[2] * w * 0.8 * h],
-            [m[0] + u[0] * w * 1.3, m[1] + w * 0.15, m[2] + u[2] * w * 1.3],
-          ];
-          s.face(h > 0 ? [P[0], P[1], P[2]] : [P[0], P[2], P[1]], [0.045 * g, 0.072 * g, 0.038 * g]);
+          const out = [u[0] * 0.75 + v[0] * 0.66 * h, 0.12, u[2] * 0.75 + v[2] * 0.66 * h],
+            side = [u[0] * -0.66 * h + v[0] * 0.75, 0, u[2] * -0.66 * h + v[2] * 0.75],
+            P = [
+              [m[0] - side[0] * w * slim, m[1] - w * 0.1, m[2] - side[2] * w * slim],
+              [m[0] + side[0] * w * slim, m[1] + w * 0.1, m[2] + side[2] * w * slim],
+              [m[0] + out[0] * w * 1.7, m[1] + out[1] * w * 1.7, m[2] + out[2] * w * 1.7],
+            ];
+          // facing up, whichever side it is on
+          const up = (P[1][2] - P[0][2]) * (P[2][0] - P[0][0]) - (P[1][0] - P[0][0]) * (P[2][2] - P[0][2]) > 0;
+          s.face(up ? P : [P[0], P[2], P[1]], [0.045 * g, 0.072 * g, 0.038 * g]);
           for (let n = 0; n < 3; n++) at.push([u[0], 0.55, u[2]]);
         }
       }
@@ -231,7 +245,7 @@ export function shapes() {
     flat: [flat()],
     block: [new Shape().box(-0.5, 0.5, 0, 1, -0.5, 0.5).geo],
     car: [car()],
-    tree_conifer: [conifer(38, 13, 11, 0.075), conifer(28, 10, 7, 0.115), conifer(13, 7, 3, 0.26), conifer(8, 4, 2, 0.46), conifer(6, 3, 1, 0.8)],
+    tree_conifer: [conifer(44, 15, 24, 0.07), conifer(34, 11, 12, 0.11), conifer(16, 8, 4, 0.24, 0.45), conifer(8, 4, 2, 0.46, 0.7), conifer(6, 3, 1, 0.8, 0.7)],
     tree_palm: [palm(26), palm(17), palm(11), palm(8), palm(5)],
   };
   for (const k in LEAFY) S['tree_' + k] = [crown(LEAFY[k], 6400, 0.048, true), crown(LEAFY[k], 1900, 0.08, true), crown(LEAFY[k], 300, 0.17), crown(LEAFY[k], 64, 0.34), crown({ ...LEAFY[k], parts: LEAFY[k].parts.slice(0, 2).map(([x, y, z, r], i) => [x * 0.6, y, z * 0.6, i ? r : r * 1.25]) }, 22, 0.5)];
