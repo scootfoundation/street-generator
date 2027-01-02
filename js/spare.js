@@ -19,8 +19,18 @@ export function park(view) {
   });
 }
 
+/**
+ * Gives a buffer's memory back now. Left alone it would go in the end, but browsers tidy up late, and a street's worth
+ * of finished buffers was most of what a render held.
+ */
+export const release = b => {
+  if (b instanceof ArrayBuffer && b.byteLength) b.transfer?.(0);
+};
 const empty = a => {
+  const { buffer, byteLength } = a.array,
+    own = byteLength === buffer.byteLength;
   a.array = new a.array.constructor(0);
+  if (own) release(buffer);
 };
 
 /**
@@ -44,16 +54,77 @@ export function fell(S, P) {
   S.traverse(m => {
     const b = m.geometry?.boundsTree;
     if (!b) return;
+    b._roots.forEach(release);
     b._roots = b._roots.map(() => new ArrayBuffer(0));
     if (b._indirectBuffer) b._indirectBuffer = new Uint32Array(0);
   });
 }
 
-/** once the card has drawn with them it has its own copy of the packed shapes and of where things are. Only for a picture in which nothing moves */
-export function handOver(P) {
-  const { geometry, nodes } = P._bvhData.storage;
-  empty(geometry.proxyNode.value);
-  empty(nodes.proxyNode.value);
+const PIECE = 16 * 2 ** 20;
+/** copies numbers to the card a piece at a time. In one go, the browser would hold them twice more on the way */
+async function send(R, a) {
+  const { device } = R.backend,
+    { buffer, byteOffset, byteLength } = a.array,
+    S = GPUBufferUsage,
+    there = device.createBuffer({
+      label: a.name,
+      size: Math.ceil(byteLength / 4) * 4,
+      usage: S.STORAGE | S.VERTEX | S.COPY_SRC | S.COPY_DST,
+    });
+  for (let at = 0; at < byteLength; at += PIECE) {
+    device.queue.writeBuffer(there, at, buffer, byteOffset + at, Math.min(PIECE, byteLength - at));
+    if (at % (PIECE * 4) === 0) await device.queue.onSubmittedWorkDone();
+  }
+  R.backend.get(a).buffer = there; // three.js makes its own only when it finds none
+  empty(a);
+}
+
+/**
+ * Gives the card the packed shapes and where everything is, and lets the page's copies go. Returns what to call each time
+ * something has moved. That needs only the top of the search tree, which says where each thing is.
+ */
+export async function handOver(R, P) {
+  const { bvh, storage } = P._bvhData,
+    nodes = storage.nodes.proxyNode.value,
+    top = bvh._roots.reduce((n, r) => n + (r.byteLength / 32) * 64, 0); // 64 bytes a node on the card, 32 here
+  await send(R, storage.geometry.proxyNode.value);
+  const kept = nodes.array.slice(0, top / 4);
+  await send(R, nodes);
+  nodes.array = kept;
+  const there = R.backend.get(nodes).buffer;
+  return () => R.backend.device.queue.writeBuffer(there, 0, nodes.array);
+}
+
+const BATCH = 48 * 2 ** 20;
+/**
+ * The tracer draws every picture onto one large sheet, all in one go, so the card holds each of them twice until the last is
+ * done. This puts that off, and returns a function that does it a few pictures at a time.
+ */
+export function inBatches(R, P) {
+  const sheet = P.getShadingModel().textureAtlas,
+    draw = sheet._renderTextures;
+  let job;
+  sheet._renderTextures = (_, pictures, places) => (job = [pictures, places]);
+  return async () => {
+    delete sheet._renderTextures;
+    if (!job) return;
+    const [pictures, places] = job;
+    try {
+      for (let i = 0; i < pictures.length; ) {
+        let n = i,
+          size = 0;
+        while (n < pictures.length && (n === i || size < BATCH)) size += pictures[n].width * pictures[n++].height * 4;
+        draw.call(sheet, R, pictures.slice(i, n), places.slice(i, n));
+        R.clear = () => {}; // it wipes the whole sheet each time, which only the first batch should do
+        await R.backend.device.queue.onSubmittedWorkDone();
+        i = n;
+      }
+      // drawing a picture counts as changing it, so note them as they are now, or the sheet is drawn again in one go
+      sheet.hashes = pictures.map((p) => `${p.source.uuid}:${p.source.version}:${p.colorSpace}`);
+    } finally {
+      delete R.clear;
+    }
+  };
 }
 
 /** pictures at half their size, a quarter of the memory, for computers that are short of it */

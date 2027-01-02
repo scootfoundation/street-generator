@@ -5,7 +5,9 @@ import { AWAY } from './lapse.js';
 import { isCar } from './fleet.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
-import { park, shed, fell, handOver, half } from './spare.js';
+import { keep } from './keep.js';
+import { stage, watch } from './ledger.js';
+import { park, shed, fell, handOver, half, release, inBatches } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
@@ -834,7 +836,16 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
 /** builds the tracer's search structures off the page's main thread, several at once */
 class BvhWorker extends GenerateMeshBVHWorker {
   getWorker() {
-    return new Worker(new URL('../vendor/bvh-worker.js', import.meta.url));
+    const w = new Worker(new URL('../vendor/bvh-worker.js', import.meta.url));
+    // it sends back copies of what it was given, which have been read by the time this runs
+    w.addEventListener('message', ({ data }) => {
+      if (data.serialized)
+        setTimeout(() => {
+          release(data.position?.buffer);
+          release(data.serialized.index?.buffer);
+        });
+    });
+    return w;
   }
   async getFallbackWorker() {
     return this.getWorker();
@@ -926,6 +937,8 @@ async function draw(
     requiredLimits,
   });
   await R.init();
+  watch(R.backend.device);
+  stage('start');
   card.device = R.backend.device;
   card.things.push(R);
   let lost = '';
@@ -948,6 +961,7 @@ async function draw(
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
   const t1 = performance.now();
+  stage('street made into plain shapes');
   const few = v.lapse ? v.lapse.n : shutter ? Math.min(steps, samples) : 1,
     per = Math.ceil(samples / few),
     N = v.lapse ? Math.ceil(samples / per) : few,
@@ -985,20 +999,26 @@ async function draw(
   }); // keeps surface colour and direction for our own denoise at the end
   P.transmissiveBackground = 0;
   P.setBVHWorker(BvhWorker);
-  // moving anything makes the tracer read the shapes and search trees again, so they can only go if nothing will
   const still = N === 1 && !v.lapse;
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
+  const pictures = inBatches(R, P);
   await P.setScene(S, cam);
-  if (still) fell(S, P);
+  stage('search trees built and packed');
+  if (!still) keep(P);
+  fell(S, P);
+  await pictures();
+  stage('surface pictures on the card');
+  const carry = await handOver(R, P);
+  stage('shapes on the card, compiling next');
   const t2 = performance.now(),
     read = async (i, k) => {
       const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
         s = sum[i];
       for (let j = 0; j < F; j++) s[j] += p[j] * k;
+      release(p.buffer);
     };
   let done = 0,
-    handed = false,
     moved = 0,
     late = false;
   let step0 = 0;
@@ -1010,6 +1030,7 @@ async function draw(
       v.placeMoving();
       moved = follow(S);
       P.updateTransforms();
+      carry();
       P.reset();
     }
     if (v.lapse) {
@@ -1018,6 +1039,7 @@ async function draw(
       v.placeMoving();
       follow(S, 1e9);
       P.updateTransforms();
+      carry();
       P.reset();
     }
     let n = 0,
@@ -1033,11 +1055,8 @@ async function draw(
       if (!(k++ % 6)) {
         await R.backend.device.queue.onSubmittedWorkDone();
         const s = await P.getSampleCountsAsync();
+        if (!n && s.min) stage('first sample of moment ' + (f + 1));
         n = s.min || 0;
-        if (n && still && !handed) {
-          handed = true;
-          handOver(P);
-        }
         on?.((f + Math.min(1, s.avg / per)) / N, {
           compiling: P.compiling,
           n: s.avg,
@@ -1065,10 +1084,12 @@ async function draw(
   }
   for (const s of sum) for (let j = 0; j < F; j++) s[j] /= done;
   const t3 = performance.now();
+  stage('traced');
   if (lost) throw Error('graphics card stopped: ' + lost);
   const sky = air.seen(cam, W, H);
   // cleaning up needs a good deal of the card itself, so the street goes first
   card.free();
+  stage('card cleared');
   let px = sum[0];
   if (denoise) {
     const d = await loadDenoiser(new URL('../vendor/denoise.tza', import.meta.url), { hdr: true }),
