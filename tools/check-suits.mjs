@@ -2,6 +2,7 @@
 import { assets } from './assets.mjs';
 import { generate } from '../js/generate.js';
 import { resolve, sample } from '../js/model.js';
+import { OBJECTS } from '../js/objects.js';
 import { AREAS, FILES, LABELS, NEEDS, around, labelOf, standing } from '../js/suits.js';
 
 const bad = [];
@@ -15,6 +16,10 @@ for (const { name, areas, need } of LABELS.values()) {
   if (need && !NEEDS[need]) bad.push(`"${name}" meets a need that is not in js/suits/needs.js: ${need}`);
   if (!used.has(name) && !name.startsWith('mark:')) bad.push(`the label "${name}" belongs to nothing. Was it renamed or removed?`);
 }
+// every model also says how it is drawn
+const models = [...LABELS.keys()].filter(k => !k.includes(':'));
+for (const k of models) if (!OBJECTS[k]) bad.push(`"${k}" has no line in js/objects.js, which says how it is drawn`);
+for (const k in OBJECTS) if (!models.includes(k)) bad.push(`js/objects.js has a line for "${k}", which is no model`);
 if (Object.values(FILES).reduce((n, f) => n + Object.keys(f).length, 0) !== LABELS.size) bad.push('something is labelled in two files');
 for (const [need, [, ...where]] of Object.entries(NEEDS))
   for (const a of where) if (!AREAS[a]) bad.push(`the need "${need}" names an unknown area: ${a}`);

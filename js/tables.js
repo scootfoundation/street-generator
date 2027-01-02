@@ -1,5 +1,6 @@
 // Café tables and the people at them. The model is a table with a chair at either end of its own z axis, each a little askew: this is
 // the one place that knows where its seats are. It sits people on them, and keeps every set clear of whatever else is on the footway.
+import { objectOf } from './objects.js';
 
 /** the seats, in the model's own metres: [x, z, which way they face] */
 export const SEATS = [
@@ -16,48 +17,6 @@ export function raiseSet(p, n) {
     n.setXYZ(i, x / l, y / l, z / l);
   }
 }
-const HALF = [0.4, 0.86];
-/** half the size of what a set can run into: [across, along its own z] */
-const SOLID = {
-  planter: [0.77, 0.35],
-  pot: [0.47, 0.47],
-  pottub: [0.42, 0.42],
-  potbox: [0.48, 0.48],
-  potclay: [0.42, 0.42],
-  benchnz: [0.95, 0.42],
-  bin: [0.75, 0.39],
-  bench: [0.9, 0.37],
-  board: [0.3, 0.29],
-  lamp: [0.23, 0.23],
-  lampnz: [0.2, 0.2],
-  signpost: [0.1, 0.1],
-  signalnz0: [0.25, 0.25],
-  powerpole: [0.2, 0.2],
-  signalnz: [0.25, 0.25],
-  signal: [0.25, 0.25],
-  treeguard: [0.77, 0.77],
-  hydrant: [0.23, 0.24],
-  mailbox: [0.28, 0.29],
-  kiosk: [0.43, 0.15],
-  cabinet: [0.6, 0.3],
-  cabinetnz: [0.64, 0.27],
-  cabinetnz1: [0.64, 0.27],
-  cabinetnz2: [0.64, 0.27],
-  cabinetnz3: [0.64, 0.27],
-  binnz: [0.29, 0.29],
-  bike: [0.31, 0.88],
-  rack: [0.34, 0.06],
-  stoop: [0.91, 2.5],
-  goods_fruit: [0.85, 0.35],
-  goods_cone: [0.3, 0.3],
-  goods_flowers: [0.78, 0.31],
-  goods_books: [0.58, 0.25],
-  goods_rail: [0.63, 0.3],
-  goods_tools: [0.7, 0.29],
-  goods_crates: [0.49, 0.18],
-  cafe: HALF,
-};
-
 /** the i-th copy of something as a box on the ground: centre, its own two directions, half sizes */
 export function footprint(q, i, [hx, hz]) {
   const m = q.m;
@@ -89,10 +48,11 @@ export function overlap(A, B) {
 /** everything solid on the footway, as boxes */
 function solids(o) {
   const L = [];
-  for (const k in SOLID) {
+  for (const k in o.inst) {
     const q = o.inst[k];
-    if (!q) continue;
-    for (let i = 0; i < q.cell.length; i++) L.push({ k, i, ...footprint(q, i, SOLID[k]) });
+    const { solid } = objectOf(k);
+    if (!solid) continue;
+    for (let i = 0; i < q.cell.length; i++) L.push({ k, i, ...footprint(q, i, solid) });
   }
   return L;
 }
