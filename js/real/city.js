@@ -215,7 +215,8 @@ export function city(o, R) {
   const wide = plus(C, own);
   const K = carparkLand(geo, R);
   const S = whole(minus(ribbons(svc), own, wide, K));
-  const F = minus(grow(all, 2.8), wide, own);
+  const slow = car.some(r => r.fast) ? grow(grow(ribbons(car.filter(r => !r.fast)), 4), -4) : all;
+  const F = minus(grow(slow, 2.8), wide, own);
   const P = minus(ribbons(ped), wide, own);
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
   sheet(o, 'asphalt', C, -0.012);

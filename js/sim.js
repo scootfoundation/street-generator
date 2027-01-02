@@ -4,6 +4,7 @@ import { mixed } from './fleet.js';
 import { TRUCKS } from './truck-sizes.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
+import { isMotorway } from './places/auckland-motorway-types.js';
 import { roundX } from './street/roundabouts.js';
 import { slips } from './street/slip-lanes.js';
 import { waitingToTurn } from './places/auckland-arterial.js';
@@ -14,6 +15,18 @@ import { TRAM, tramFree, seedTrams } from './lightrail.js';
 const CYC = 38,
   GREEN = 19,
   AMB = 3;
+/** what drives on a motorway, each up to its share of 1. The shares are a guess */
+const FAST = [
+  ['bus', 0.02],
+  ['hybrid', 0.27],
+  ['sedan', 0.45],
+  ['suv', 0.68],
+  ['pickup', 0.8],
+  ['van', 0.9],
+  ['truckbox', 0.94],
+  ['truckcurtain', 0.97],
+  ['trucksemi', 1],
+];
 export class Sim {
   constructor(R, nPeople) {
     this.R = R;
@@ -38,11 +51,13 @@ export class Sim {
       ],
       akl = R.where.nzKit,
       homes = R.area.kind === 'suburb', // people drive there, and few walk
-      quiet = R.area.quiet;
+      quiet = R.area.quiet,
+      fast = isMotorway(R);
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
     if (akl && R.geo && (carriageway < 6 || quiet)) kinds[0][0] = 'van';
+    if (fast) kinds.splice(0, kinds.length, ...FAST);
     const mix = traffic(R, kinds);
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
@@ -53,11 +68,13 @@ export class Sim {
         seen.add(k);
         const gap =
           q.t === 'lane'
-            ? quiet
-              ? 190
-              : homes
-                ? 48
-                : 26 - busy * 13
+            ? fast
+              ? 27
+              : quiet
+                ? 190
+                : homes
+                  ? 48
+                  : 26 - busy * 13
             : q.t === 'bus' || q.t === 'track'
               ? 150
               : 17 - busy * 9;
@@ -113,7 +130,10 @@ export class Sim {
             });
           }
     mixed(R, this.veh);
-    const n = Math.round((hi - lo) * (quiet ? 0.02 : homes ? 0.05 : (0.2 + busy * 0.62) * crowd(R)));
+    if (fast) for (const q of this.veh) [q.v, q.vm] = [q.v * 2.7, q.vm * 2.7]; // about 80 km/h
+    const n = fast
+      ? 0
+      : Math.round((hi - lo) * (quiet ? 0.02 : homes ? 0.05 : (0.2 + busy * 0.62) * crowd(R)));
     for (let i = 0; i < n; i++)
       this.walk.push({
         side: r() < 0.5 ? -1 : 1,

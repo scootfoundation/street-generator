@@ -71,5 +71,8 @@ export default {
   'strip:flush': 'nz',
   'strip:gmed': ['nz', null, 'grass medians of divided roads, as on Te Irirangi Drive'],
   'strip:cmed': 'nz',
+  'strip:shoul': 'anywhere',
+  'strip:mbar': ['nz', null, 'concrete barrier between the two sides of a motorway'],
+  'strip:mverge': ['nz', null, 'grass beside a motorway, with a guardrail, and a noise wall where there are houses'],
   'strip:turn': 'nz',
 };
