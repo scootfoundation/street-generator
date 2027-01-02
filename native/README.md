@@ -31,7 +31,7 @@ Grain is cleaned by Intel's Open Image Denoise, whose files go beside the progra
 
 To see it at work without a graphics card, in a browser, with a picture of each step:
 
-    node native/edit.mjs out --only camera      (or change, or night: each takes 2 to 6 minutes)
+    node native/edit.mjs out --only camera      (or change, night or pair: each takes 2 to 6 minutes)
 
 Files in `app/page/` are read afresh each time, so a change to them needs no build.
 

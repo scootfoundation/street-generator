@@ -1,6 +1,6 @@
 // Drives the app's editing screens on a computer without a graphics card: opens a street, waits for the traced picture, changes a
 // strip, waits for the change to be traced, adds a camera and renders it, or changes the light to night. Saves what shows at each step, and says how long each took.
-//   node native/edit.mjs [folder for the pictures] [--size 900x600] [--only change|camera|night] [--say]
+//   node native/edit.mjs [folder for the pictures] [--size 900x600] [--only change|camera|night|pair] [--say]
 // Build first: see native/README.md. The window itself needs Windows or a Mac; this shows the same page in a browser.
 import fs from 'node:fs';
 import net from 'node:net';
@@ -97,6 +97,20 @@ try {
     await until(() => !native.traced.covers);
     await tracedTo(1);
     await shot('night');
+  }
+  if (does('pair')) {
+    // today and proposed, at dusk, from each of two cameras
+    for (const name of ['Balcony', 'Eye level']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('button', { name: 'Add camera here' }).click();
+      await page.locator('#camlist').getByLabel('Light').selectOption('dusk');
+      await page.locator('#camlist').getByLabel('Street').selectOption('both');
+    }
+    await page.getByRole('button', { name: 'Render all 2' }).click();
+    await until(() => native.told.pictures.length === 4 && native.told.pictures.every(q => /done|failed/.test(q.state)));
+    const bad = await page.evaluate(() => native.told.pictures.find(q => q.state === 'failed'));
+    if (bad) throw Error(`${bad.name}: ${bad.why}`);
+    await shot('pair');
   }
   if (does('camera')) {
     await page.getByRole('button', { name: 'Add camera here' }).click();
