@@ -7,7 +7,7 @@ use std::path::Path;
 /// the browser app's own files, and what of them is not ours to give: (kind, content). None: not one of them
 pub fn file(web: &Path, path: &str) -> Option<Option<(&'static str, Vec<u8>)>> {
     let mut parts = path.split('/').skip(1);
-    if !matches!(parts.next(), Some("js" | "vendor" | "assets")) {
+    if !matches!(parts.next(), Some("js" | "vendor" | "assets" | ".maps")) {
         return None;
     }
     if path.contains("..") || path.contains(['\\', ':', '%']) {
