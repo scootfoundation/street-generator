@@ -4,7 +4,7 @@ import { furnish } from './places/auckland-seats.js';
 import { kerbLine, through } from './places/auckland-road.js';
 import { clutter, kerbBins } from './places/auckland-clutter.js';
 import { localMarks, patches, raisedTable, sealed, sealFootpaths } from './places/auckland-marks.js';
-import { TYPES, rng, armOf } from './model.js';
+import { TYPES, rng, armOf, resolve } from './model.js';
 import { builtNew } from './built.js';
 import { roadWear } from './roadwear.js';
 import { aged, leanAll } from './offtrue.js';
@@ -18,6 +18,7 @@ import { city } from './real/city.js';
 import { siteOf, skyline } from './real/landmarks.js';
 import { surveyed } from './around/survey.js';
 import { drift } from './drift.js';
+import { nativeBed } from './places/auckland-flax.js';
 import { stock } from './shops.js';
 import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
@@ -25,6 +26,7 @@ import { company } from './people.js';
 import { cutAtRails } from './rail-gap.js';
 import { chance, gutterLeaves } from './strewn.js';
 import { restock } from './fleet.js';
+import { ownRoll, standing } from './same.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
 import {
   AKL,
@@ -883,8 +885,7 @@ export function generate(R) {
         if (!near(s, m)) f(s, Math.round((s - ph) / g));
     };
     const tree = (s, x, y, big = 1) => {
-      if (akl && (!R.geo || R.geo.cc === 'nz'))
-        return aklTree(o, rnd, W(s, x, y), y, big, R.cross.filter(c => c.s < s).length);
+      if (akl && (!R.geo || R.geo.cc === 'nz')) return aklTree(o, rnd, W(s, x, y), y, big);
       const k = rnd(),
         h = (0.68 + rnd() * 0.18) * big * (k >= 0.9 ? 1.5 : 1),
         sc = [h * 0.84, h, h * 0.84],
@@ -1025,26 +1026,28 @@ export function generate(R) {
       if (q.t === 'green') {
         const wd = r(mid).w,
           n = Math.max(1, Math.round(wd / 0.5));
-        loop(
-          0.5,
-          0.2,
-          s => {
-            for (let j = 0; j < n; j++) {
-              const f = (j + 0.5) / n,
-                e = Math.abs(f - 0.5) * 2,
-                [m, t, h] = drift(s, f * wd + i * 9, n > 2 ? e : 0.5, rnd());
-              plantAt(
-                m,
-                s + (rnd() - 0.5) * 0.3,
-                X(s, 0.5 + (f - 0.5) * 0.9) + (rnd() - 0.5) * 0.2,
-                0.1,
-                t,
-                h,
-              );
-            }
-          },
-          7,
-        );
+        if (nz) loop(4, 2, s => nativeBed(o, W, s - 2, s + 2, X, wd / 2 - 0.08, 0.1), 7);
+        else
+          loop(
+            0.5,
+            0.2,
+            s => {
+              for (let j = 0; j < n; j++) {
+                const f = (j + 0.5) / n,
+                  e = Math.abs(f - 0.5) * 2,
+                  [m, t, h] = drift(s, f * wd + i * 9, n > 2 ? e : 0.5, rnd());
+                plantAt(
+                  m,
+                  s + (rnd() - 0.5) * 0.3,
+                  X(s, 0.5 + (f - 0.5) * 0.9) + (rnd() - 0.5) * 0.2,
+                  0.1,
+                  t,
+                  h,
+                );
+              }
+            },
+            7,
+          );
         loop(7.6, 3, s => tree(s, X(s), 0.1, 0.95), 5.5);
       }
       if (q.t === 'foot') {
@@ -1060,7 +1063,20 @@ export function generate(R) {
               const z = rnd();
               if (z < 0.34) {
                 placeSide('pot', s, B(0.1), 0.15, 1);
-                plantAt(rnd() < 0.6 ? 'plant_shrub' : 'plant_grass', s, B(0.1), 0.58, 1.05, 1.3);
+                plantAt(
+                  rnd() < 0.6
+                    ? nz
+                      ? 'plant_flaxlow'
+                      : 'plant_shrub'
+                    : nz
+                      ? 'plant_rengarenga'
+                      : 'plant_grass',
+                  s,
+                  B(0.1),
+                  0.58,
+                  1.05,
+                  1.3,
+                );
               } else if (z < 0.46) placeSide('board', s, B(0.2), 0.15, 1);
               else if (z < 0.6) {
                 const cx = side * (bl - 1.15);
@@ -1559,15 +1575,18 @@ export function generate(R) {
           0.158,
         );
       const sx = side * bl + side * 3;
+      const roll = ownRoll(c, side); // not the street's own numbers: a side street is the same whatever is designed here
       for (let u = 6; u < FAR - 6; u += 6)
-        for (const e of [-1, 1])
-          if (rnd() < 0.8 && !soft) {
+        for (const e of [-1, 1]) {
+          const own = roll(u, e);
+          if (own() < 0.8 && !soft) {
             const late = akl && u < 13,
               p = P(e * (C.hw - 1.15), side * (bl + u), 0);
-            const car = rnd() < 0.5 ? 'hybrid' : rnd() < 0.4 ? 'sedan' : 'suv',
-              col = hex(CARS[(rnd() * 10) | 0]);
+            const car = own() < 0.5 ? 'hybrid' : own() < 0.4 ? 'sedan' : 'suv',
+              col = hex(CARS[(own() * 10) | 0]);
             if (!late) o.at(car, p[0], 0, p[2], -f.tz + f.tx * A.k * side, f.tx + f.tz * A.k * side, 1, col);
           } // none parked up against the stop line
+        }
       if (akl && !R.geo) {
         // centre line, and a line to stop or give way at on the left half
         const at = c.minor ? k + side * 1.2 : cx + side * 4.6,
@@ -1585,10 +1604,11 @@ export function generate(R) {
       for (let u = 9; u < FAR; u += 9)
         for (const e of [-1, 1]) {
           const p = P(e * (C.hw + 0.9), side * (bl + u), 0.15),
-            a = rnd() * 6,
-            k = rnd(),
+            own = roll(u, e * 2),
+            a = own() * 6,
+            k = own(),
             t = nz ? sideTree(R.cross.indexOf(c), side) : k < 0.5 ? 'locustA' : 'oakA',
-            h = (0.5 + rnd() * 0.2) * (nz ? 1.6 : 1);
+            h = (0.5 + own() * 0.2) * (nz ? 1.6 : 1);
           if (!akl || R.geo || u > 20)
             o.at(t, p[0], 0.15, p[2], Math.sin(a), Math.cos(a), h, nz ? [1, 1, 1] : [0.9, 1, 0.9]);
         } // corner shops have signs and a verandah along here
@@ -1609,7 +1629,8 @@ export function generate(R) {
           );
     };
   const B = st.build,
-    DEP = 22;
+    DEP = 22,
+    walkway = standing(R, R.ver === 'after' ? resolve(st, 'before') : R);
   R.sky = skyline(R);
   if (R.geo) city(o, R);
   else
@@ -1727,10 +1748,7 @@ export function generate(R) {
             far: q.s < -60 || q.s > L + 60,
             walk: akl
               ? Math.min(
-                  ...[q.s, (q.s + q.e) / 2, q.e].map(s => {
-                    const A = layout(Math.max(0.1, Math.min(L - 0.1, s)));
-                    return left ? A[0].x1 + bl : bl - A.at(-1).x0;
-                  }),
+                  ...[q.s, (q.s + q.e) / 2, q.e].map(s => walkway(Math.max(0.1, Math.min(L - 0.1, s)), left)),
                 )
               : undefined,
           });

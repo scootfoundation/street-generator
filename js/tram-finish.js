@@ -1,4 +1,4 @@
-// What a tram's sides are made of: satin paint and lightly tinted safety glass. Both sit in street dust all day,
+// What the sides of a tram, and of Auckland's buses, are made of: satin paint and lightly tinted safety glass. Both sit in street dust all day,
 // so they catch the light softly and do not mirror the platform as a showroom car would.
 const SATIN = { clearcoat: 0.45, clearcoatRoughness: 0.28 };
 const PANE = { roughness: 0.12, specularIntensity: 0.45 };

@@ -25,6 +25,7 @@ const ALL = [
   ['lapse'],
   ['landmarks'],
   ['around'],
+  ['same'],
   ['cars'],
   ['fleet'],
   ['models'],

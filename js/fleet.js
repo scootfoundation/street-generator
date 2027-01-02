@@ -72,6 +72,9 @@ export function restock(o, R) {
     }
     delete o.inst[k];
   }
+  // those outside the street first, so that what is parked in the street can't change them from one design to another
+  const own = new Map(cars.map(v => [v, Math.abs(R.path.nearest(v.x, v.z).x) < R.bl]));
+  cars.sort((a, b) => own.get(a) - own.get(b) || a.x - b.x || a.z - b.z);
   choose(cars, isNZ(R));
   for (const v of cars) o.put(v.k, v.m, v.paint, v.cell);
   o.cars = cars;
@@ -79,7 +82,7 @@ export function restock(o, R) {
 
 /** is this street in Auckland? Its buses run nowhere else */
 const inAuckland = R => R.st.place === 'auckland' && (!R.geo || (Math.abs(R.geo.lat + 36.9) < 0.7 && Math.abs(R.geo.lon - 174.8) < 0.7));
-/** the buses of an Auckland street in its own colours, drawn in places/auckland-bus.js: two in five are double deckers */
+/** the buses of an Auckland street in its own colours, in assets/buses.bin: two in five are double deckers */
 function localBuses(R, veh) {
   if (!inAuckland(R)) return;
   for (const v of veh) if (v.k === 'bus') v.k = (v.r * 97) % 1 < 0.4 ? 'busnz2' : 'busnz';
