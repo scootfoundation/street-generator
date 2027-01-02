@@ -7,13 +7,14 @@
  * secs: how long the shutter is open. moments: how many times people are caught in it. frames: how finely a stride is followed (steps
  * between two of its twelve frames). bikes: share of their true speed, as they would otherwise vanish.
  * sway, turn: how far people shift about while it is open, in metres and radians. away: share of it that somebody standing or sitting is
- * not there, so that the street shows through them. near: full blur up to this many metres from the camera, then less and less, so that
- * small figures stay solid. fast: nobody smears as if quicker than this, in metres a second. soft: fades out towards both ends instead of stopping short.
+ * not there, so that the street shows through them. stand: how much of sway and turn somebody standing or sitting gets. near: full blur
+ * this many metres from the camera, and less and less both beyond it, so that small figures stay solid, and closer, where the same
+ * movement covers far more of the picture and heads would melt away. fast: nobody smears as if quicker than this, in metres a second. soft: fades out towards both ends instead of stopping short.
  */
 export const LAPSES = {
   light: { secs: 0.25, moments: 16, frames: 4, bikes: 0.5, sway: 0, turn: 0, away: 0 },
   strong: { secs: 0.9, moments: 64, frames: 1, bikes: 0.35, sway: 0.008, turn: 0.03, away: 0, soft: 1 },
-  soft: { secs: 0.3, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, away: 0, near: 10, fast: 1.5, soft: 1 },
+  soft: { secs: 0.3, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, stand: 0.25, away: 0, near: 10, fast: 1.5, soft: 1 },
 };
 
 const fract = v => v - Math.floor(v);
@@ -69,7 +70,9 @@ export class Lapse {
   }
   /** share of the full blur for somebody d metres from the camera */
   size(d) {
-    return this.o.near ? Math.min(1, this.o.near / d) : 1;
+    const { near } = this.o;
+    if (!near) return 1;
+    return d > near ? near / d : (d / near) ** 1.5;
   }
   /** what f() says about somebody the first time, for the whole picture: who is drawn must not change while the shutter is open */
   once(a, f) {
@@ -81,10 +84,10 @@ export class Lapse {
    * has with them, such as a dog or a pram, which then moves as they do. f: the pose they are in. Returns [x, y, z, fx, fz] */
   stir(a, f, d, x, y, z, fx, fz) {
     const { o, k } = this;
-    if (k < 0 || a.in) return [x, y, z, fx, fz];
+    if (k < 0 || a.in || a.v) return [x, y, z, fx, fz]; // somebody on a bike moves with it and no further, or the two come apart
     const r = j => fract(a.r * (91.7 + j * 37.3) + x0(a) + (k + 1) * [0.7548777, 0.5698403, 0.8191725, 0.4142136][j]),
-      still = a.w ? a.w.go === false || a.w.k === 'chair' : !a.v && f > 11 && f < 30,
-      size = (a.st?.seat ? 0.5 : 1) * this.once(a.w || a.st || a.c || a.v, () => this.size(d)),
+      still = a.w ? a.w.go === false || a.w.k === 'chair' : f > 11 && f < 30,
+      size = (a.st?.seat ? 0.5 : 1) * (still ? (o.stand ?? 1) : 1) * this.once(a.w || a.st || a.c, () => this.size(d)),
       th = bell(r(2)) * o.turn * 0.5 * size * (still ? 1 : 0.3),
       c = Math.cos(th),
       s = Math.sin(th);
