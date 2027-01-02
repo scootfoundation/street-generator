@@ -1,4 +1,5 @@
 // Every material in the live view, by name. surfaces.js says how the path tracer changes them.
+import { INSIDE, MIRROR } from './window-glass.js';
 import { glows } from './litlive.js';
 import * as T from 'three';
 import { railMats } from './tram.js';
@@ -286,14 +287,15 @@ export function materials(view) {
         float e1=${D[1]},k1=-e1*i.z,e2=${D[2]},k2=-e2*i.z,dp=exp(max(h.z,-9.)*.13);
         if(k1<k){vec4 q=lay(t,1.,fl,rP+d*k1,LOD(e1));c=q.rgb+c*(1.-q.a);dp=mix(dp,.8,q.a);}
         if(k2<k){vec4 q=lay(t,2.,fl,rP+d*k2,LOD(e2));c=q.rgb+c*(1.-q.a);dp=mix(dp,.9,q.a);}
-        vec4 q=lay(t,3.,0.,rP,LOD(0.));stuck=q.a;c=clamp(c,0.,2.);diffuseColor.rgb=c*.22*(1.-q.a)+q.rgb*.9;totalEmissiveRadiance+=c*(1.-q.a)*(.12+.36*dp);}`,
+        vec4 q=lay(t,3.,0.,rP,LOD(0.));stuck=q.a;c=clamp(c,0.,2.);diffuseColor.rgb=c*.12*(1.-q.a)+q.rgb*.9;totalEmissiveRadiance+=c*(1.-q.a)*${INSIDE}*(.12+.36*dp);}`,
           )
           .replace('#include <emissivemap_fragment>', '')
           .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);')
           .replace(
             '#include <roughnessmap_fragment>',
             '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.6,stuck);',
-          );
+          )
+          .replace('#include <lights_physical_fragment>', MIRROR);
       };
       f.key = 'shoproom';
       return f;
