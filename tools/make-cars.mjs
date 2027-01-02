@@ -127,7 +127,29 @@ async function placed(c) {
   const m = new T.Matrix4().makeScale(s * (c.wide || 1), s * (c.tall || 1), s);
   const mid = b.getCenter(new T.Vector3());
   m.multiply(new T.Matrix4().makeTranslation(-mid.x, -b.min.y, -mid.z));
-  return turned.map(t => moved(t, m));
+  const out = turned.map(t => moved(t, m));
+  if (c.along) for (const t of out) for (const p of t.p) p[2] = between(c.along, p[2]);
+  return c.loose ? islands(out).filter(l => !c.loose(box(l))).flat() : out;
+}
+/** [from, to] pairs in order: where a point that was at z has moved to */
+function between(pairs, z) {
+  const i = Math.max(1, pairs.findIndex(q => q[0] >= z) < 0 ? pairs.length - 1 : pairs.findIndex(q => q[0] >= z));
+  const [[a, b], [e, f]] = [pairs[i - 1], pairs[i]];
+  return b + ((z - a) / (e - a)) * (f - b);
+}
+/** the triangles in groups that touch */
+function islands(ts) {
+  const top = ts.map((_, i) => i);
+  const find = i => (top[i] === i ? i : (top[i] = find(top[i])));
+  const at = new Map();
+  ts.forEach((t, i) => {
+    for (const p of t.p) {
+      const k = p.map(v => Math.round(v * 2000)).join();
+      if (at.has(k)) top[find(i)] = find(at.get(k));
+      else at.set(k, i);
+    }
+  });
+  return Object.values(Object.groupBy(ts, (_, i) => find(i)));
 }
 
 const isWheel = (c, t) => c.wheel.test(t.node + '|' + t.mat);

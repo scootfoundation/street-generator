@@ -23,7 +23,7 @@ import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { carModels, loadCars, otherSide } from './carmodels.js';
-import { parkedCars } from './fleet.js';
+import { isCar, parkedCars } from './fleet.js';
 import { Plates } from './plates.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
@@ -373,11 +373,12 @@ export class View {
     railProps(this.props);
     aklProps(this.props);
     for (const k in this.props) {
-      const c = /^(taxi|cab|hybrid|sedan|suv|van|pickup|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k)
-        ? 0.15
-        : /^(dog|plant_)/.test(k)
-          ? 0.06
-          : 0;
+      const c =
+        isCar(k) || /^(taxi|cab|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k)
+          ? 0.15
+          : /^(dog|plant_)/.test(k)
+            ? 0.06
+            : 0;
       if (c) for (const p of this.props[k]) p.g.userData.shade = c;
     }
     this.propsR = this.props; // solid things only: poles and frames would vanish
@@ -733,7 +734,8 @@ export class View {
       }
       const cells = /^(glass|shop|plaque)$/.test(k);
       if (
-        /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
+        isCar(k) ||
+        /nikau|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
         )
       )
@@ -744,9 +746,7 @@ export class View {
           r: 4,
           near: this.props[k + '_lo'] ? 75 : 900,
           off: 60,
-          out: /^(sedan|hybrid|suv|van|pickup)/.test(k)
-            ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12)
-            : [],
+          out: isCar(k) ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12) : [],
           far: /goods|basket|rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
             ? 150
             : 400,
@@ -790,7 +790,7 @@ export class View {
     }
     // moving things
     const V = (this.dyn = {});
-    for (const k of ['taxi', 'cab', 'hybrid', 'sedan', 'suv', 'van', 'pickup', 'truck', 'bus', 'rider']) {
+    for (const k of new Set(this.sim.veh.map(v => v.k).filter(k => k !== 'tram'))) {
       const l = this.sim.veh.filter(v => v.k === k);
       const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k,
         col = l.map(v =>
@@ -806,7 +806,8 @@ export class View {
           out: this.mkFar(this.props[name + '_lo'] || [], l.length, col.flat(), 0.12),
         };
     }
-    this.parked = parkedCars(o);
+    this.parked = parkedCars(o, S.path);
+    this.sim.veh.forEach((v, i) => (v.plate = i));
     this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
     tramBuild(this);
@@ -1129,7 +1130,7 @@ export class View {
     this.plates.begin();
     this.parked.forEach((q, i) => {
       if (Math.hypot(q.m[12] - this.cam.position.x, q.m[14] - this.cam.position.z) < 45 * this.fine)
-        this.plates.add(q.k, q.m, i + 300);
+        this.plates.add(q.k, q.m, i + this.sim.veh.length);
     });
     this.cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(
@@ -1161,7 +1162,7 @@ export class View {
           i = n[v.far]++;
         set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1);
         if (!v.hid && Math.hypot(p[0] - c.x, p[1] - c.z) < 45 * this.fine)
-          this.plates.add(k, m.elements, (v.plate ??= l.indexOf(v) * 7 + k.length));
+          this.plates.add(k, m.elements, v.plate);
         if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3);
       });
       [im, lo, out].forEach((a, i) => {
