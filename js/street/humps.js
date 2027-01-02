@@ -46,7 +46,9 @@ function band(o, mat, q, kind, rows, { lift = LIFT, edge = 0, col = [1, 1, 1] } 
     for (const [v, k] of V) {
       const x = q.x + q.c * u - q.s * v,
         z = q.z + q.s * u + q.c * v;
-      m.p.push(x, lift + rise(S, u) * k, z);
+      // its rim goes down into the road, or light shows under it
+      const rim = lift === LIFT && (!k || Math.abs(u) > S[0] - 0.001);
+      m.p.push(x, rim ? -0.02 : lift + rise(S, u) * k, z);
       m.n.push((-slope * q.c) / l, 1 / l, (-slope * q.s) / l);
       m.uv.push(x, z);
       m.c.push(...col);
