@@ -23,6 +23,7 @@ const ALL = [
   ['lapse'],
   ['landmarks'],
   ['cars'],
+  ['fleet'],
   ['models'],
   ['people'],
   ['mapdata'],
