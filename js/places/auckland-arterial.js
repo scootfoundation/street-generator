@@ -31,7 +31,8 @@ export const ART_STRIPS = {
       [c1, sb - back - long, sb - back, -1],
     ]) {
       if (!c || c.shut) continue;
-      const e = mid ? 0.55 : 0, // inside the round of the kerb
+      const w = at((sa + sb) / 2)[i].x1 - at((sa + sb) / 2)[i].x0,
+        e = mid ? Math.max(0.55, w / 2 - 1.4) : 0, // inside the round of the kerb; a wide median is only paved round its signals
         s0 = Math.max(sa, mid && tip > 0 ? a + 0.9 : a), // a piece of road can be shorter than the paving
         s1 = Math.min(sb, mid && tip < 0 ? b - 0.9 : b);
       if (s1 - s0 < 0.3) continue;

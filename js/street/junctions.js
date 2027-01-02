@@ -6,6 +6,7 @@ import { WIRES, sidePoles } from '../places/auckland-signage.js';
 import { armOf } from '../model.js';
 import { kerbBins } from '../places/auckland-clutter.js';
 import { ownRoll } from '../same.js';
+import { sideLanes } from './side-lanes.js';
 import { raisedTable } from '../places/auckland-marks.js';
 
 const RAD = 1.8; // the round of a kerb at a corner
@@ -261,6 +262,7 @@ export function junctions(tools) {
             : lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]);
         kerb(ln, 0.15);
       }
+      sideLanes(o, R, A, { P, flat, k, side });
       // crossing over the side street, in line with the footway
       const cx = k + side * 1.9;
       if (c.minor) {
