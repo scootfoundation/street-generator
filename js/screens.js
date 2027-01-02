@@ -1,4 +1,4 @@
-// The app as separate screens: Start, Place (the globe), Design and Preview. Loaded only with ?new in the address; without it main.js runs the one-screen app.
+// The app as separate screens: Start, Place (the globe), Design and Preview. With ?old in the address this is not loaded and main.js runs the earlier one-screen app.
 // There is still one street and one 3D view. Design shows that view small, in a corner; Preview gives it the whole window.
 import { sample } from './model.js';
 import { placeOf, addPlace, recallPlace, good } from './real/store.js';
@@ -32,7 +32,7 @@ function bring() {
 }
 
 /* ---- moving between screens. Each one is a step in the browser's history, so Back works and a reload stays put ---- */
-const url = () => location.pathname + '?new' + (screen === 'start' || screen === 'place' ? '' : cur?.link || '') + (screen === 'start' ? '' : '#' + screen);
+const url = () => location.pathname + (screen === 'start' || screen === 'place' ? '' : (cur?.link || '').replace('&', '?')) + (screen === 'start' ? '' : '#' + screen);
 const state = () => ({ screen, id: cur?.id, sample: cur?.sample });
 function show(s, how = 'push') {
   if (screen !== s) snap(); const was = screen; screen = s; document.body.dataset.screen = s; document.title = s === 'start' || s === 'place' || !cur ? TITLE : `${C.app.st.name} · ${TITLE}`; if (how) history[how + 'State'](state(), '', url());
