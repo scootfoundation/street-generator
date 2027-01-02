@@ -7,7 +7,7 @@ export const CHALK = [
   [/cafe/, 'Coffee', WHITE, ['flat white  5', 'long black  4.5', 'chai  6'], 'cup'],
   [/cafe|food/, 'TODAY', GOLD, ['soup + bread', 'pie of the day', 'ginger slice'], 'dots'],
   [/food/, 'LUNCH', CORAL, ['any two  15', 'dumplings  12', 'noodles  14'], 'bowl'],
-  [/./, 'OPEN', MINT, ['come on in', 'dogs welcome'], 'arrow'],
+  [/^/, 'OPEN', MINT, ['come on in', 'dogs welcome'], 'arrow'],
   [/cafe/, 'Brunch', CORAL, ['eggs your way', 'corn fritters', 'till 3 pm'], 'sun'],
   [/food|bar/, 'Tonight', SKY, ['tables free', 'from 5.30', 'walk right in'], 'moon'],
   [/food/, 'NEW!', GOLD, ['hand-pulled', 'noodles', 'hot + spicy'], 'chilli'],

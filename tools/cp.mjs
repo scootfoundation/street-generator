@@ -1,7 +1,7 @@
 // Every pole, bin, tree, bench and standing person must be on a raised surface, clear of the road,
 // bike lanes and the landing of each crossing. Runs every cross section template.
 import * as M from '../js/model.js'; import { generate } from '../js/generate.js';
-const MOVING = /^(sedan|hybrid|suv|van|post)$/, FAC = /^(box|win|win2|glass|shop|sign|door|awning|ac|esc|balcony|stoop|hvac|tank)/; let bad = 0;
+const MOVING = /^(sedan|hybrid|suv|van|post)$/, FAC = /^(box|win|win2|glass|shop|sign|door|shopdoor|awning|ac|esc|balcony|stoop|hvac|tank)/; let bad = 0;
 function check(name, st) {
   const R = M.resolve(st), o = generate(R), T = {}; const test = (k, x, z, r) => {
     const q = R.path.nearest(x, z); if (Math.abs(q.x) > R.bl + .2 || q.s < -150 || q.s > R.L + 150 || q.s < .5 && 0) return; let why;
