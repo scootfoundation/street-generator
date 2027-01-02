@@ -3,6 +3,7 @@
 import { AKL, AKL_STRIPS, aklBed } from './places/auckland.js';
 import { gantries } from './places/auckland-gantry.js';
 import { MWAY_STRIPS } from './places/auckland-motorway.js';
+import { BUSWAY_STRIPS } from './places/auckland-busway.js';
 import { isMotorway } from './places/auckland-motorway-types.js';
 import { ART_STRIPS, carryOver } from './places/auckland-arterial.js';
 import { aklBackdrop } from './places/auckland-around.js';
@@ -51,7 +52,14 @@ import { streetSigns } from './places/auckland-signage.js';
 import { through } from './places/auckland-road.js';
 
 // what stands on each type of strip. A new type's function goes in the file it belongs to
-const STRIPS = { ...STREET_STRIPS, ...RAIL_STRIPS, ...AKL_STRIPS, ...ART_STRIPS, ...MWAY_STRIPS };
+const STRIPS = {
+  ...STREET_STRIPS,
+  ...RAIL_STRIPS,
+  ...AKL_STRIPS,
+  ...ART_STRIPS,
+  ...MWAY_STRIPS,
+  ...BUSWAY_STRIPS,
+};
 
 export function generate(R) {
   const o = new Out();
