@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+// one finished picture: the street is built here and everything else is done by native/tracer. See native/picture.mjs
+import { give } from './give.js';
+const q = new URLSearchParams(location.search);
+give(q, () => {}).catch(e => fetch('/failed', { method: 'POST', body: e.stack }));
+</script>

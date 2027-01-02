@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // what the browser itself provides. Add one here when new code uses it
-const BROWSER = `AbortController AbortSignal Blob ClipboardItem CSS Element Event File FileReader FontFace GPUBufferUsage HTMLElement Image ImageData
+const BROWSER = `AbortController AbortSignal Blob ClipboardItem CSS Element Event File FileReader FontFace GPUBufferUsage GPUCommandEncoder GPUComputePassEncoder GPUDevice GPUMapMode GPUTexture GPUTextureUsage HTMLElement Image ImageData
   MutationObserver OffscreenCanvas Path2D ResizeObserver Response TextDecoder TextEncoder TransformStream URL URLSearchParams Worker
   addEventListener atob btoa caches clearInterval clearTimeout console createImageBitmap crypto devicePixelRatio document fetch
   getComputedStyle getSelection globalThis history innerHeight innerWidth localStorage location matchMedia navigator onmessage onresize
