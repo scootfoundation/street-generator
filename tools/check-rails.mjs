@@ -1,6 +1,9 @@
 // Road markings stop at the tram rails and the slots beside them, on the sample street and for any shape laid across a track.
+// And the sign at a tram stop agrees with the tram that stands there.
 import * as M from '../js/model.js';
 import { generate, Out } from '../js/generate.js';
+import { Sim } from '../js/sim.js';
+import { nextTrams, platforms } from '../js/lightrail.js';
 import { covered, cutAtRails } from '../js/rail-gap.js';
 
 let bad = 0;
@@ -29,4 +32,15 @@ for (let i = 0; i < m.i.length; i += 3) {
 }
 const fine = before > 0.05 && covered(t) < 1e-4 && Math.abs(left + before - all) < 1e-3 && kerb === t.mesh.kerb.p.length && m.p.every(isFinite) && m.uv.length / 2 === m.p.length / 3;
 say('any shape', `${before.toFixed(3)} square m cut out of ${all.toFixed(2)}, ${left.toFixed(3)} left`, fine);
+// the sign at the stop says Due for a tram that stands there
+{
+  const R = M.resolve(st), sim = new Sim(R), [P] = platforms(R);
+  let stood = 0, wrong = 0;
+  for (let i = 0; i < 2400; i++) {
+    const w = nextTrams(sim, P.s);
+    for (const q of sim.veh) if (q.k === 'tram' && q.dwell !== undefined && Math.abs(q.s - P.s) < 1) { stood++; if (w[q.d > 0 ? 0 : 1] !== 'Due') wrong++ }
+    sim.step(0.05);
+  }
+  say('stop sign', `a tram at the stop ${stood} times, the sign wrong ${wrong} times`, stood > 100 && !wrong);
+}
 process.exit(bad ? 1 : 0);
