@@ -22,6 +22,7 @@ The benchmark, always the same and timed from start to saved picture:
 | 10 | The table of light that rough surfaces lose is a file now. The software graphics card made it again each time, and everything waited | street ready at 27 | 23 |
 | 11 | A ray that asks whether a light is hidden is only sent by chance where that light would hardly show, and counts for more when it is. Colours and the sky's table are looked up, not worked out | 4.76² | 4.22 |
 | 12 | Weathering of surfaces keeps its numbers in flat rows and remembers the noise it has already worked out: 1 s, not 5, and the same street to the byte. The workers that paint surfaces start with the page, not after the models | street ready at 23 | 19 |
+| 13 | Which way pictures run across shapes is worked out on plain numbers. Lighter shapes that only the live view and its shadows use are not made for a finished picture. The same street to the byte | street ready at 19 | 17 |
 | | Now, with 8 samples | | 51 |
 | | Now, with 16, the usual since the time allows it: error 35.3, in the tram's windows 28.6 where 8 samples had 26.4 | | 76 |
 
@@ -45,6 +46,9 @@ It follows the finished picture's own numbers for dusk and night (`When` in `fin
 ## To measure on a PC with a graphics card
 - 2, in the live view: glass should clear at 1 to 4 samples.
 - 4: the sheet of pictures took 9 s of the 29 s handover there.
+
+## Before you compare two times
+The cloud machine itself drifts. The same street and the same program took 54 s to trace, and 59 to 63 s half an hour later. So run the old and the new in turns, at least three times each, and never compare with a time from earlier in the day.
 
 ## What did not help
 - Giving up faint paths sooner: 4% quicker, and as much worse.

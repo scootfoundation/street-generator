@@ -162,7 +162,8 @@ export class View {
     q.castShadow = q.receiveShadow = true;
     q.frustumCulled = false;
     this.world.add(q);
-    if (g.userData.shade && tris(g) > 150) {
+    if (!this.unseen && g.userData.shade && tris(g) > 150) {
+      // lighter shadows are only for the live view
       const l = shadowed(g, g.userData.shade);
       if (l !== g) this.dual.push([q, g, l]);
     }
