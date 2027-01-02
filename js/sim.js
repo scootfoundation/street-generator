@@ -371,7 +371,12 @@ export class Sim {
     }
     return [x, y];
   }
-  crosser(q, t = this.t) {
+  /** a time near now that stays within this round of the lights, as everyone crosses back in the next */
+  within(dt) {
+    const p = this.t % CYC;
+    return Math.max(-p, Math.min(CYC - 0.001 - p, dt));
+  }
+  crosser(q, t = this.t + (this.ahead || 0)) {
     const A = this.R.layout(q.c.s + q.e * (q.c.hw + 0.1));
     let i = 0,
       a = -this.R.bl,

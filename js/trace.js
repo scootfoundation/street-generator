@@ -1,6 +1,7 @@
 // Path-traced still: turns the live scene into plain meshes and materials, lights it with one physical
 // sun and sky, and follows light from surface to surface. Needs WebGPU; loaded only when a render starts.
 import { SHOP, TRADES, shopCell, roomOf, repaint } from './shops.js';
+import { AWAY } from './lapse.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
@@ -92,6 +93,66 @@ const f32 = a => {
     for (let k = 0; k < a.itemSize; k++) r[i * a.itemSize + k] = a.getComponent(i, k);
   return r;
 };
+/** the shape of one person part of the way, t, between two of their poses */
+function figure(p, f0, f1, t) {
+  const V = p.m.v,
+    P = p.pt.image.data,
+    N = p.nt.image.data,
+    at = new Float32Array(V * 3),
+    nn = new Float32Array(V * 3);
+  for (let j = 0; j < V; j++)
+    for (let r = 0; r < 3; r++) {
+      const a = P[(f0 * V + j) * 4 + r];
+      at[j * 3 + r] = (a + (P[(f1 * V + j) * 4 + r] - a) * t) * 1e-4;
+      nn[j * 3 + r] = N[(f0 * V + j) * 4 + r] / 127;
+    }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(at, 3));
+  g.setAttribute('normal', new T.BufferAttribute(nn, 3));
+  g.setAttribute('uv', new T.BufferAttribute(f32(p.g.attributes.uv), 2));
+  g.setAttribute('color', new T.BufferAttribute(new Float32Array(V * 4).fill(1), 4));
+  g.setIndex(new T.BufferAttribute(Uint32Array.from(p.g.index.array), 1));
+  return g;
+}
+/**
+ * long exposure of people: every shape anybody takes while the shutter is open is made once, with room for as many as take it at one
+ * moment. pose() then deals them out. The tracer can move shapes quickly but cannot change them part-way.
+ */
+function moments(v, S, inst, mat) {
+  const L = v.lapse,
+    fine = L.o.frames,
+    shapes = new Map();
+  for (let k = 0; k < L.n; k++) {
+    L.at(k);
+    v.placeMoving();
+    for (const c of v.crowd)
+      for (let i = 0; i < (c.im?.count || 0); i++) {
+        const t = Math.round(c.f.getZ(i) * fine) / fine,
+          on = t === 1 ? c.f.getY(i) : c.f.getX(i),
+          to = t % 1 ? c.f.getY(i) : on,
+          id = [c.p.m.n, on, to, t % 1].join();
+        if (!shapes.has(id)) shapes.set(id, { c, on, to, t: t % 1, at: [] });
+        (shapes.get(id).at[k] ||= []).push(c.im.instanceMatrix.array.slice(i * 16, i * 16 + 16));
+      }
+  }
+  S.userData.people = [...shapes.values()].map(({ c, on, to, t, at }) => {
+    const most = Math.max(...at.filter(Boolean).map(a => a.length));
+    return [inst(figure(c.p, on, to, t), mat(c.p.mat, 'p' + c.p.m.n), new Float32Array(most * 16), most), at];
+  });
+  pose(S, 0);
+}
+/** everybody as they are at moment k. Spare shapes wait under the street: tiny, as the tracer cannot take one of no size, and apart, as it cannot sort a heap of them */
+const SPARE = new T.Matrix4().makeScale(0.001, 0.001, 0.001).elements;
+function pose(S, k) {
+  let n = 0;
+  for (const [q, at] of S.userData.people)
+    for (let i = 0; i < q.count; i++, n++) {
+      const a = q.instanceMatrix.array;
+      a.set(at[k]?.[i] || SPARE, i * 16);
+      if (!at[k]?.[i]) a.set([n % 64, -AWAY, n >> 6], i * 16 + 12);
+    }
+}
+
 export function traceScene(v, tod = 'day') {
   v.detail(); // always: a caller may have set v.fine without putting the vehicles back in full
   const S = new T.Scene(),
@@ -490,43 +551,29 @@ export function traceScene(v, tod = 'day') {
     }
   }
   if (trees) plant(v, S, inst, mat);
-  for (const c of v.crowd) {
-    const n = c.im?.count;
-    if (!n) continue;
-    const V = c.p.m.v,
-      P = c.p.pt.image.data,
-      N = c.p.nt.image.data,
-      A = c.im.instanceMatrix.array,
-      pos = new Map(),
-      m = mat(c.p.mat, 'p' + c.p.m.n); // everyone in the same pose shares a shape
-    for (let i = 0; i < n; i++) {
-      const f0 = c.f.getX(i),
-        f1 = c.f.getY(i),
-        t = Math.round(c.f.getZ(i) * 4) / 4,
-        k = f0 + ',' + f1 + ',' + t;
-      (pos.get(k) || pos.set(k, []).get(k)).push(i);
+  if (v.lapse) moments(v, S, inst, mat);
+  else
+    for (const c of v.crowd) {
+      const n = c.im?.count;
+      if (!n) continue;
+      const A = c.im.instanceMatrix.array,
+        pos = new Map(),
+        m = mat(c.p.mat, 'p' + c.p.m.n); // everyone in the same pose shares a shape
+      for (let i = 0; i < n; i++) {
+        const f0 = c.f.getX(i),
+          f1 = c.f.getY(i),
+          t = Math.round(c.f.getZ(i) * 4) / 4,
+          k = f0 + ',' + f1 + ',' + t;
+        (pos.get(k) || pos.set(k, []).get(k)).push(i);
+      }
+      for (const [k, ix] of pos) {
+        const [f0, f1, t] = k.split(',').map(Number),
+          g = figure(c.p, f0, f1, t);
+        const a = new Float32Array(ix.length * 16);
+        ix.forEach((i, j) => a.set(A.subarray(i * 16, i * 16 + 16), j * 16));
+        from.push([inst(g, m, a, ix.length), A, ix]);
+      }
     }
-    for (const [k, ix] of pos) {
-      const [f0, f1, t] = k.split(',').map(Number),
-        p = new Float32Array(V * 3),
-        nn = new Float32Array(V * 3);
-      for (let j = 0; j < V; j++)
-        for (let r = 0; r < 3; r++) {
-          const a = P[(f0 * V + j) * 4 + r];
-          p[j * 3 + r] = (a + (P[(f1 * V + j) * 4 + r] - a) * t) * 1e-4;
-          nn[j * 3 + r] = N[(f0 * V + j) * 4 + r] / 127;
-        }
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.BufferAttribute(p, 3));
-      g.setAttribute('normal', new T.BufferAttribute(nn, 3));
-      g.setAttribute('uv', new T.BufferAttribute(f32(c.p.g.attributes.uv), 2));
-      g.setAttribute('color', new T.BufferAttribute(new Float32Array(V * 4).fill(1), 4));
-      g.setIndex(new T.BufferAttribute(Uint32Array.from(c.p.g.index.array), 1));
-      const a = new Float32Array(ix.length * 16);
-      ix.forEach((i, j) => a.set(A.subarray(i * 16, i * 16 + 16), j * 16));
-      from.push([inst(g, m, a, ix.length), A, ix]);
-    }
-  }
   return S;
 }
 
@@ -778,7 +825,7 @@ export const able = async () => {
 };
 
 /** put everything that moves where the live view has it now */
-function follow(S) {
+function follow(S, far = 4) {
   let c = 0;
   for (const [q, A, ix] of S.userData.from) {
     const a = q.instanceMatrix.array;
@@ -786,9 +833,10 @@ function follow(S) {
       const o = (ix ? ix[j] : j) * 16,
         p = j * 16,
         dx = A[o + 12] - a[p + 12],
+        dy = A[o + 13] - a[p + 13],
         dz = A[o + 14] - a[p + 14],
-        d = dx * dx + dz * dz;
-      if (d && d < 4) {
+        d = dx * dx + dy * dy + dz * dz;
+      if (d && d < far) {
         for (let k = 0; k < 16; k++) a[p + k] = A[o + k];
         c++;
       }
@@ -855,8 +903,9 @@ export async function trace(
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
   const t1 = performance.now();
-  const N = shutter ? Math.min(steps, samples) : 1,
-    per = Math.ceil(samples / N),
+  const few = v.lapse ? v.lapse.n : shutter ? Math.min(steps, samples) : 1,
+    per = Math.ceil(samples / few),
+    N = v.lapse ? Math.ceil(samples / per) : few,
     P = new WebGPUPathTracer(R),
     rt = new T.RenderTarget(W, H, { type: T.FloatType, depthBuffer: false }),
     F = W * H * 4,
@@ -904,10 +953,18 @@ export async function trace(
   if (N > 1) Object.defineProperty(P._pathTracer, 'globalSeed', { get: () => step0, set() {} }); // otherwise every moment of the shutter repeats the same random samples
   for (let f = 0; f < N && !late; f++) {
     step0 = f;
-    if (f) {
+    if (f && !v.lapse) {
       v.sim.step(shutter / (N - 1));
       v.placeMoving();
       moved = follow(S);
+      P.updateTransforms();
+      P.reset();
+    }
+    if (v.lapse) {
+      pose(S, f);
+      v.lapse.at(f);
+      v.placeMoving();
+      follow(S, 1e9);
       P.updateTransforms();
       P.reset();
     }

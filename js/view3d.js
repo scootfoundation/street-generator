@@ -1242,11 +1242,16 @@ export class View {
           if (a.w || a.c) y = this.step(x, y, z);
           if (G) y += G.H(x, z);
         }
-        const d = Math.hypot(x - c.x, z - c.z);
-        if (d > 170) continue;
-        if (d < 0.8 && Math.abs(y + 0.9 - c.y) < 1.5) continue; // the camera is inside them
-        sp.center.set(x, y + 0.9, z);
-        if (d > 25 && !fr.intersectsSphere(sp)) continue;
+        const look = () => {
+          const d = Math.hypot(x - c.x, z - c.z);
+          if (d > 170) return -1;
+          if (d < 0.8 && Math.abs(y + 0.9 - c.y) < 1.5) return -1; // the camera is inside them
+          sp.center.set(x, y + 0.9, z);
+          return d > 25 && !fr.intersectsSphere(sp) ? -1 : d;
+        };
+        const d = this.lapse ? this.lapse.once(a, look) : look();
+        if (d < 0) continue;
+        if (this.lapse) [x, y, z, fx, fz] = this.lapse.stir(a, !a.v && f0 > 11 && f0 < 30, x, y, z, fx, fz);
         if (q.p.m.child && f0 > 17) continue;
         const far = this.fine <= 1 && Math.hypot(d, y - c.y) > (a.in ? 12 : 38) * this.fine,
           go = () => {
