@@ -7,7 +7,7 @@ import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { keep } from './keep.js';
 import { stage, watch } from './ledger.js';
-import { park, shed, fell, handOver, half, release, inBatches } from './spare.js';
+import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
@@ -938,6 +938,7 @@ async function draw(
   });
   await R.init();
   watch(R.backend.device);
+  workOnCard(R);
   stage('start');
   card.device = R.backend.device;
   card.things.push(R);
