@@ -1,5 +1,5 @@
 // The outside of the light rail vehicle, after the official pictures of light rail on Dominion Road: one curved nose, dark glass that runs
-// from the windscreen over the brow, a yellow band that frames the face and sweeps back along the edge of the roof, and pale sides.
+// from the windscreen over the brow, a yellow band that frames the face and sweeps back along the edge of the roof, and pale sides. Its face leans back and the cab narrows towards it.
 // Each side is a sheet marked out in rectangles, bent to shape afterwards. A rectangle has a material, a colour and a depth, and wherever
 // two depths meet a small wall is made, so that seams, doors, lamps and grilles are cut into the body and catch the light at their edges.
 // Metres; x across, y up, z along the tram, the nose towards +z. v runs up the side and over the roof: it is the height up to BEND, and
@@ -35,15 +35,17 @@ export const high = v => (v <= BEND ? v : BEND + ROLL * Math.sin(turn(v)) + 0.05
 /** how far out the side is: tucked in at the foot, gently curved, then round the shoulder */
 const SIDE = soft([[0.2, 1.235], [0.45, 1.29], [1.05, HW], [1.9, 1.318], [BEND, 1.262]]);
 export const side = v => (v <= BEND ? SIDE(v) : (SIDE(BEND) - 0.03 * Math.sin(turn(v)) - 0.31 * (1 - Math.cos(turn(v)))) * (1 - over(v)));
-/** how far forward the nose reaches in the middle: an upright chin, a raked windscreen, then back over the brow in one curve */
-const NOSE = soft([[0.2, 3.9], [0.36, 4.04], [0.68, 4.16], [0.88, 4.175], [1.08, 4.13], [1.7, 4.0], [2.3, 3.82], [BEND, 3.66]]);
-const nose = v => (v <= BEND ? NOSE(v) : NOSE(BEND) - 0.18 * Math.sin(turn(v)) - 0.72 * (1 - Math.cos(turn(v))) - 0.5 * over(v));
+/** how far forward the nose reaches in the middle: a chin that tucks under, a windscreen that leans well back, then over the brow in one curve */
+const NOSE = soft([[0.2, 3.66], [0.34, 3.9], [0.56, 4.09], [0.8, 4.19], [0.98, 4.18], [1.2, 4.09], [1.7, 3.83], [2.3, 3.49], [BEND, 3.24]]);
+const nose = v => (v <= BEND ? NOSE(v) : NOSE(BEND) - 0.2 * Math.sin(turn(v)) - 0.42 * (1 - Math.cos(turn(v))) - 0.4 * over(v));
 const FROM = 1.9; // where the nose starts
 // seen from above, the nose is one curve with no corner in it: |x / half width| ^ P + |forward / length| ^ Q = 1
-const P = line([[0.2, 7], [1.1, 6.4], [BEND, 5.2], [CROWN, 3.6]]), Q = 2.5;
+// and the whole cab narrows towards the face, so that the sides run in to meet it
+const P = line([[0.2, 6], [1.1, 6], [BEND, 5.4], [CROWN, 3.6]]), Q = 2.4, TAPER = 0.25;
 const plan = (f, v) => { // f: 0 in the middle of the face, a quarter turn at the side
   const X = side(v), L = nose(v) - FROM;
-  return [X * Math.sin(f) ** (2 / P(v)), FROM + L * Math.cos(f) ** (2 / Q)];
+  const u = Math.max(0, Math.cos(f)) ** (2 / Q);
+  return [X * Math.sin(f) ** (2 / P(v)) * (1 - TAPER * u ** 1.5), FROM + L * u];
 };
 const N = 900, tables = new Map();
 const table = v => { // distance round the nose from the middle
@@ -69,16 +71,25 @@ const turned = (l, v) => { // the f that lies l metres from the middle
   }
   return (((a + Math.min(1, Math.max(0, (l - d[a]) / (d[b] - d[a] || 1)))) / N) ** 1.6 * Math.PI) / 2;
 };
+const facing = (x, v) => { // the f of the point at x
+  let a = 0, b = Math.PI / 2;
+  for (let i = 0; i < 40; i++) {
+    const m = (a + b) / 2;
+    if (plan(m, v)[0] < x) a = m;
+    else b = m;
+  }
+  return a;
+};
 const reach = (x, v) => { // how far round the point at x is
-  const f = Math.asin(Math.min(1, (x / side(v)) ** (P(v) / 2))), d = table(v), i = Math.min(N, ((f * 2) / Math.PI) ** (1 / 1.6) * N), a = Math.min(N - 1, Math.floor(i));
+  const f = facing(x, v), d = table(v), i = Math.min(N, ((f * 2) / Math.PI) ** (1 / 1.6) * N), a = Math.min(N - 1, Math.floor(i));
   return d[a] + (d[a + 1] - d[a]) * (i - a);
 };
-const SILL = 1.1, HEAD = 2.4, BAND = 2.84; // foot and head of the glass, and where the yellow along the roof begins
-/** the edge of the dark glass on the face, with its lower corners rounded off */
-const GLASS = line([[0.2, 0.79], [0.68, 0.86], [SILL, 0.885], [HEAD, 1.03], [BEND, 1.07]]);
-const glass = v => (v > BEND ? side(v) * (GLASS(BEND) / side(BEND)) : GLASS(v)) - (v >= SILL && v < SILL + 0.13 ? 0.13 - Math.sqrt(0.13 ** 2 - (SILL + 0.13 - v) ** 2) : 0);
+const SILL = 1, HEAD = 2.4, GLAZED = 2.74, BAND = 2.84; // foot and head of the glass, and where the yellow along the roof begins; GLAZED: the top of the windscreen, which has the destination behind it
+/** the edge of the dark part of the face, one clean line from foot to roof */
+const GLASS = line([[0.2, 0.74], [0.68, 0.81], [SILL, 0.835], [HEAD, 0.85], [BEND, 0.84]]);
+const glass = v => (v > BEND ? side(v) * (GLASS(BEND) / side(BEND)) : GLASS(v));
 /** how wide the yellow frame beside it is. At the top it sweeps back along the side */
-const WIDE = soft([[0.2, 0.085], [1.1, 0.1], [1.8, 0.19], [2.4, 0.3], [BEND, 0.4]]), SWEEP = 0.34;
+const WIDE = soft([[0.2, 0.13], [1, 0.14], [1.8, 0.17], [2.4, 0.23], [BEND, 0.3]]), SWEEP = 0.34;
 const frame = v => {
   const k = Math.min(1, Math.max(0, (v - (BAND - SWEEP)) / SWEEP)), s = WIDE(Math.min(v, BEND)) + 0.85 * (1 - Math.sqrt(1 - k * k));
   return Math.min(s, table(v)[N] - reach(glass(v), v) - 0.02) * (1 - over(v)) + 0.01 * over(v);
@@ -92,8 +103,9 @@ const norm = v => { const l = Math.hypot(...v) || 1; return v.map(c => c / l) };
 const curved = {
   at: (a, v) => { const [x, z] = plan(turned(along(a, v), v), v); return [x, high(v), z] },
   n: (a, v) => {
-    const f = turned(along(a, v), v), [x, z] = plan(f, v), X = side(v), L = nose(v) - FROM, p = P(v), e = 1e-3;
-    const g = norm([(p / (X || 1e-6)) * (Math.min(1, x / (X || 1e-6)) ** (p - 1)), 0, (Q / L) * Math.max(0, (z - FROM) / L) ** (Q - 1)]);
+    const l = along(a, v), f = turned(l, v), [x, z] = plan(f, v), e = 1e-3, h = 4e-3, end = table(v)[N];
+    const s = plan(turned(Math.max(0, l - h), v), v), t = plan(turned(Math.min(end, l + h), v), v);
+    const g = l < h ? [0, 0, 1] : l > end - h ? [1, 0, 0] : norm([s[1] - t[1], 0, t[0] - s[0]]);
     const v0 = Math.max(0.2, v - e), v1 = Math.min(CROWN - 1e-3, v + e), A = plan(f, v0), B = plan(f, v1), up = [B[0] - A[0], high(v1) - high(v0), B[1] - A[1]], go = [g[2], 0, -g[0]];
     const n = norm([go[1] * up[2] - go[2] * up[1], go[2] * up[0] - go[0] * up[2], go[0] * up[1] - go[1] * up[0]]);
     const back = n[0] * g[0] + n[2] * g[2] + n[1] * 0.5 * Math.sign(over(v) || turn(v)) < 0 ? -1 : 1, [b, c] = wave(x - z, v);
@@ -362,16 +374,15 @@ export function front(S, back, doors, wheels, rear) {
   bellows(S, a, back - 0.07);
 
   const n = new Skin(0, 3, [...steps(0, 1, 12), ...steps(1, 2, 7), ...steps(2, 2.5, 14), ...steps(2.5, 3, 6)]), end = CROWN - 0.004;
-  n.put(0, 3, 0.2, 0.25, { ...SK, d: 0.02 }).put(0, 1, 0.25, WAIST, W).put(1, 3, 0.25, SILL, Y).put(0, 1, WAIST, TOP, { ...K, d: 0.01 }).put(0, 1, TOP, BAND, { ...B, d: 0.004 }).put(0, 1, BAND, EDGE, Y).put(1, 2, SILL, EDGE, Y);
+  n.put(0, 3, 0.2, 0.25, { ...SK, d: 0.02 }).put(0, 1, 0.25, WAIST, W).put(1, 2, 0.25, SILL, Y).put(2, 3, 0.25, SILL, { ...B, d: 0.006 }).put(0, 1, WAIST, TOP, { ...K, d: 0.01 }).put(0, 1, TOP, BAND, { ...B, d: 0.004 }).put(0, 1, BAND, EDGE, Y).put(1, 2, SILL, EDGE, Y);
   n.put(2, 3, SILL, EDGE, { ...B, d: 0.004 }).put(0, 3, EDGE, end, { ...B, d: 0.004 });
   n.ledge(WAIST, 0, 1, 0.012, 0.018).ledge(BAND, 0, 1, 0.01, 0.014).put(0.994, 1.006, 0.25, WAIST, { m: 'gloss', c: COL.seal, d: 0.01 }).put(0, 0.004, 0.25, EDGE, { m: 'gloss', c: COL.seal, d: 0.01 });
   n.put(0.07, 0.95, SILL + 0.02, HEAD, G); // the driver's side window, which leans with the frame
-  n.put(2, 2.022, SILL, EDGE, { m: 'gloss', c: COL.seal, d: 0.012 }).put(2.03, 3, SILL + 0.03, HEAD, { ...G, m: 'tramscreen', d: 0.01 }); // the windscreen, in its seal
-  n.put(2.4, 3, 2.475, 2.695, { ...CLEAR, d: 0.01 }); // the destination stands behind this
+  n.put(2, 2.022, SILL, EDGE, { m: 'gloss', c: COL.seal, d: 0.012 }).put(2.03, 3, SILL + 0.03, GLAZED, { ...G, m: 'tramscreen', d: 0.01 }).put(2.03, 2.33, 2.44, GLAZED, { ...K, d: 0.01 }).put(2.33, 3, 2.44, 2.475, { ...K, d: 0.01 }).put(2.33, 3, 2.695, GLAZED, { ...K, d: 0.01 }); // the windscreen, in its seal
   // a slim dark strip right across the face, with the lamps at both ends of it under one clear cover
-  n.put(1, 3, 0.69, 0.875, { ...K, d: 0.012 }).put(2.02, 2.56, 0.702, 0.863, { ...CLEAR, d: 0.008 });
+  n.put(2, 3, 0.69, 0.875, { ...K, d: 0.012 }).put(2.02, 2.56, 0.702, 0.863, { ...CLEAR, d: 0.008 });
   // the lid over the coupler, the joints of the bumper beside it and the eyes for towing, so that the yellow is panels and not one sheet
-  n.seam(2.45, 0.25, 0.69, 0.006, 0.014).seam(1.55, SILL - 0.17, SILL, 0.006, 0.014).ledge(0.43, 1, 2.45, 0.008, 0.016).ledge(0.62, 2.45, 3, 0.008, 0.016).ledge(0.36, 2.45, 3, 0.008, 0.016).ledge(0.93, 1, 3, 0.006, 0.012);
+  n.seam(2.45, 0.25, 0.69, 0.006, 0.014).ledge(0.43, 2, 2.45, 0.008, 0.016).ledge(0.62, 2.45, 3, 0.008, 0.016).ledge(0.36, 2.45, 3, 0.008, 0.016).ledge(0.935, 2, 3, 0.006, 0.012);
   n.put(2.22, 2.28, 0.33, 0.37, { m: 'gloss', c: COL.seal, d: 0.03 });
   n.ledge(0.5, 0, 1, 0.01, 0.018).seam(0.5, 0.25, WAIST, 0.01, 0.016);
   const w = new Skin(1.98, 2.6, steps(1.98, 2.6, 10));
@@ -392,4 +403,4 @@ export function front(S, back, doors, wheels, rear) {
   }
 }
 /** the face of the cab, for things that lie on it: how far forward it is at x, y */
-export const faceAt = (x, y) => plan(Math.asin((Math.abs(x) / side(y)) ** (P(y) / 2)), y)[1];
+export const faceAt = (x, y) => plan(facing(Math.abs(x), y), y)[1];
