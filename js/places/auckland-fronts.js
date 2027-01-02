@@ -15,12 +15,12 @@ export const PLATES = [
   ['1926', 'caps', 0.75],
   ['1910', 'slab', 1],
   ['1928', 'deco', 1],
-  ['BRIDGMAN BUILDING', 'caps', 0.9],
-  ['WOROTA BUILDING', 'tight', 0.8],
+  ['BRIDGMAN BUILDING', 'caps', 0.3],
+  ['WOROTA BUILDING', 'tight', 0.2],
   ['VICTORY BUILDINGS', 'caps', 1],
-  ['PENROSE BUILDING', 'deco', 1],
+  ['PENROSE BUILDING', 'deco', 0.35],
   ["OWEN'S BUILDINGS", 'tight', 1],
-  ['AUCKLAND MEAT CO', 'tight', 1],
+  ['AUCKLAND MEAT CO', 'tight', 0.5],
   ['1907', 'slab', 0.75],
   ['1912', 'slab', 0.9],
 ];
@@ -46,14 +46,14 @@ function surround(o, f, u0, v0, u1, v1, colour, k = 1) {
   sweep(o, 'trim', f, path, 0, PROFILE.band, colour, { k });
 }
 
-/** a name or date, no wider than room. v: its bottom. Returns half its width */
-export function plate(o, { inst }, f, u, v, room, i, colour, far) {
+/** a name or date, no wider than room and no higher than high. v: its bottom. out: how far it stands from the wall. Returns half its width */
+export function plate(o, { inst }, f, u, v, room, i, colour, plain, high = 0.62, out = 0.012) {
   const shape = isDate(i) ? SHAPE.date : SHAPE.name;
-  const h = Math.min(0.62, room / shape);
+  const h = Math.min(high, room / shape);
   const w = h * shape;
-  const up = v + (0.62 - h) / 2;
-  inst('plaque', f, u, up, 0.012, w, h, 1, colour, i);
-  if (!far) surround(o, f, u - w / 2, up, u + w / 2, up + h, colour, 1.1);
+  const up = v + (high - h) / 2;
+  inst('plaque', f, u, up, out, w, h, 1, colour, i);
+  if (!plain) surround(o, f, u - w / 2, up, u + w / 2, up + h, colour, 1.1);
   return w / 2;
 }
 
