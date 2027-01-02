@@ -1,7 +1,8 @@
 // Road markings stop at the tram rails and the slots beside them, on the sample street and for any shape laid across a track.
 // And the sign at a tram stop agrees with the tram that stands there.
 import * as M from '../js/model.js';
-import { generate, Out } from '../js/generate.js';
+import { generate } from '../js/generate.js';
+import { Out } from '../js/street/out.js';
 import { Sim } from '../js/sim.js';
 import { nextTrams, platforms } from '../js/lightrail.js';
 import { covered, cutAtRails } from '../js/rail-gap.js';

@@ -11,7 +11,12 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 
 ## Files
 - `js/model.js` strip types, templates, path, blending of cross sections. No DOM, no renderer.
-- `js/generate.js`, `js/buildings.js` street to scene data (meshes by material, instances by name). No renderer.
+- `js/generate.js` street to scene data (meshes by material, instances by name), in the order it is built. No renderer. Each part is in `js/street/`:
+  - `tools.js` what every part lays and places things with; `out.js` the scene itself
+  - `raised.js` footways and islands with their kerbs; `markings.js` the paint on the road
+  - `strips.js` what stands on each type of strip; `kerbside.js` lights, signals and kerb trees
+  - `junctions.js` crossings, corners and side streets; `rows.js` the rows of buildings
+- `js/buildings.js` New York building patterns.
 - `js/matter.js` what walls are made of: one entry per material with its scan, real size, roughness and weathering. Generators ask for a surface (`brick({ tone, paint, age })`) and get a material name and colour; the live view (`materials.js`) and path-traced pictures (`surfaces.js`) are both built from the same entry. Change a material here, not in a place's own file.
 - `js/skins.js` the pictures for those materials: colour, roughness and relief, from a scan or drawn in code.
 - `js/roadwear.js` repair patches, sealed cracks and manholes, placed by position along the street so Today and Proposed match. `WEAR` in `matter.js` sets how worn everything is.
@@ -57,6 +62,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
 - `js/signals.js` what the traffic lights show in each phase. Poles carry dark lenses; the lit set follows `phase()` in `sim.js`, so lights, traffic and people agree.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
+- `js/objects.js` how each model is drawn and how much room it takes on the footpath, one line each.
+- `js/where.js` which place's rules a street follows: New Zealand, Auckland, New York or what is borrowed. Everything reads it as `R.where`.
 - `js/suits.js`, `js/suits/` which city, country or wider area each asset is right for, one line each. Anything new needs a line there or `npm run check` fails. `node tools/suits.mjs wellington` lists what a place has ready, borrows and lacks.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. The map credit goes under the pictures in both, never on them.
 - `js/credits.js` who made the map data of a street. Pictures are clean; the credit is a link in the live view, a line to copy under a finished picture, and an option to print it on the image (`&stamp=1` on `trace.html`). A new data source gets a line there and in `CREDITS.txt`.
@@ -75,7 +82,7 @@ Asset origins and licences: `CREDITS.txt`.
 
 ## Adding a place
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
-Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
+Each new strip type also needs a surface in `SURF` and a function in `js/street/strips.js` for what stands on it, and a figure in `section.js`.
 
 ## Screens
 The app runs from Start to Design to a full-window Preview. A street chosen on Start opens in Design. `?old` in the address still runs the earlier one-screen app, which loads nothing from `screens.js`. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
@@ -101,6 +108,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - `city.js` close to the street: street grid, buildings on their outlines, parks. Houses, trees and everything further out come from `js/around/`. `geom.js` polygon helpers.
 - `fetch.js` and `mapdata.js` the only files that go online. Map data (`mapdata.js`): ovp.dresel.systems, and overpass.private.coffee as soon as that fails or takes over 7 seconds; answers are kept for a week. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
 - `landmarks.js` the skyline: some 1,200 well-known tall buildings worldwide in their mapped shapes, at their true position, height and bearing, up to 20 km off. A place draws those that would stand out most from the street; one that is close by replaces the plain building on its spot. Dominion Road gets the Sky Tower and central Auckland this way. The shapes are in `assets/landmarks`, made by `tools/make-landmarks.py`, so nothing is fetched from elsewhere. Bridges are left out, as are landmarks whose shape the map does not hold (the script lists them).
+- `js/landmarks/` landmarks that people know by heart, modelled here in place of the mapped shape but on its spot: `own.js` lists them, `kit.js` has the round bodies, bars and plates they are made of, `sky-tower.js` is Auckland's, from published dimensions. Each part can say what it gives off after dark; `floodlit.js` gathers those for the path tracer.
 - `../first-look.js` where the opening view of a real street stands: the spot with the least in the way, and the skyline in sight where there is one.
 - `horizon.js` the other tall buildings out to 4.5 km, in any city, from a second map request made once the street is on screen. Closer than 900 m, the street's own map data has them.
 - `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
