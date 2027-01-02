@@ -1,6 +1,7 @@
 // Finds every asset the app has, by the names js/suits.js uses. Models are really built, so a new one is found without being listed.
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { SHEDS } from '../js/places/auckland-sheds.js';
 
 const root = new URL('..', import.meta.url);
 registerHooks({
@@ -36,6 +37,7 @@ export async function assets() {
   add(Object.keys(M.TYPES), 'TYPES in js/model.js', 'strip:');
   add(building.kinds, 'K in js/buildings.js', 'building:');
   add(Object.keys(AKL_PATTERNS), 'AKL_PATTERNS in js/places/auckland.js', 'building:');
+  add(Object.keys(SHEDS).map(k => 'shed' + k), 'SHEDS in js/places/auckland-sheds.js', 'building:');
   for (const k in SETS) add(Object.keys(SETS[k]).map(kind => `${k}.${kind}`), 'SETS in js/signs.js', 'signs:');
   // and whatever else the two sample streets put down
   for (const name of ['', 'dominion'])

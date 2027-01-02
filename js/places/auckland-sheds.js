@@ -1,6 +1,7 @@
 // Industrial Auckland: warehouses, factories and rows of workshops on their real outlines. One call, industrial(), from
 // js/real/city.js, for buildings on land that R.area says is industrial. What stands in the yards is in auckland-yards.js.
 import { area } from '../real/geom.js';
+import { rod } from '../lightrail.js';
 import { H, hex, kit, pick } from './auckland-kit.js';
 import { layRoof, roofOver, underRoof, wall } from './auckland-shed-shape.js';
 
@@ -54,6 +55,8 @@ function design(A, W, old, lv, h, r) {
     span: saw ? 7.5 : aged ? 17 : 34,
     pitch: aged ? 0.2 : 0.06,
     parapet: kind === 'slab' || kind === 'block' || (kind === 'brick' && r() < 0.7) || (kind === 'steel' && r() < 0.35),
+    skin: r() < 0.25 ? 'precast' : 'trim', // bare concrete, or painted
+    bond: r() < 0.7 ? 'brick_r' : 'brick',
     units: !big && W > 19 && (kind === 'block' ? r() < 0.75 : r() < 0.4),
     office: A > 260,
     wall: pick(r, { slab: PANEL, steel: STEEL, iron: OLDIRON, block: BLOCKS, brick: BRICKS }[kind]),
@@ -72,7 +75,7 @@ function parts(o, f, near) {
     flat = (mat, u0, v0, u1, v1, n, c, turn) =>
       o.quad(mat, at(u0, v0, n), at(u1, v0, n), at(u1, v1, n), at(u0, v1, n), [f.nx, 0, f.nz], turn ? [v0, u0, v0, u1, v1, u1, v1, u0] : [u0, v0, u1, v0, u1, v1, u0, v1], c),
     bar = (u, v, n, su, sv, sn, c) => K.box(F, u, v, n, su, sv, sn, c);
-  return { K, F, at, flat, bar };
+  return { o, f, K, F, at, flat, bar };
 }
 
 /** a roller door in its opening: slats run across, guides at the sides, a drum box above */
@@ -81,7 +84,7 @@ function roller(g, q, c, r, near) {
     up = q.open ? v1 * (0.45 + r() * 0.5) : 0,
     n = -0.22;
   if (up) inside(g, q);
-  g.flat('iron', u0, up, u1, v1, n, c, true);
+  g.flat('lining', u0, up, u1, v1, n, c);
   if (!near) return;
   g.K.reveal('trim', g.F, u0, 0, u1, v1, 0.24, CONCRETE);
   g.bar((u0 + u1) / 2, up, n + 0.01, u1 - u0 - 0.1, 0.12, 0.05, TRIM);
@@ -89,12 +92,30 @@ function roller(g, q, c, r, near) {
   for (const u of [u0 - 0.35, u1 + 0.35]) g.bar(u, 0, 0.35, 0.16, 1.05, 0.16, [0.72, 0.5, 0.05]); // posts that guard the jambs
 }
 
+/** metres from a wall, straight in, to the wall across from it */
+function room({ f, ring }, u) {
+  let m = 99;
+  const x = f.ox + f.ux * u - f.nx * 0.05,
+    z = f.oz + f.uz * u - f.nz * 0.05;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length],
+      dx = q[0] - p[0],
+      dz = q[1] - p[1],
+      k = -f.nx * dz + f.nz * dx;
+    if (Math.abs(k) < 1e-6) return;
+    const t = ((p[0] - x) * dz - (p[1] - z) * dx) / k,
+      s = (-(p[0] - x) * f.nz + (p[1] - z) * f.nx) / k;
+    if (t > 0 && s >= 0 && s <= 1) m = Math.min(m, t);
+  });
+  return m;
+}
+
 /** the near end of a dark shed, seen through an open door */
 function inside(g, { u0, u1, v1 }) {
-  const d = 9,
-    a = u0 - 1.5,
-    b = u1 + 1.5,
-    h = v1 + 0.8,
+  const a = Math.max(0.3, u0 - 1.5),
+    b = Math.min(g.f.W - 0.3, u1 + 1.5),
+    d = Math.min(9, ...[a, (a + b) / 2, b].map(u => room(g, u) - 0.3)),
+    h = v1 + 0.5,
     { o } = g,
     q = (m, A, B, C, D, n, c) => o.quad(m, g.at(...A), g.at(...B), g.at(...C), g.at(...D), n, [0, 0, 6, 0, 6, 5, 0, 5], c),
     f = g.F,
@@ -235,8 +256,8 @@ export function industrial(o, R, b, a) {
             ]
           : underRoof(f, roof, h),
         holes = mid && !blocked ? openings(f, S, role, r, h) : [];
-      g.o = o;
-      g.tie = (p, q) => o.rod?.(p, q);
+      g.ring = ring;
+      g.tie = (p, q) => rod(o, p, q, 0.025, FRAME);
       cladding(o, f, g, S, top, holes, role, lip, near);
       if (level) backOf(o, f, roof, h, lip, S);
       for (const q of holes) {
@@ -270,8 +291,8 @@ function cladding(o, f, g, S, top, holes, role, lip, near) {
       f,
       top,
       [
-        { to: lip - 1.5, mat: 'precast', col: shade },
-        { mat: 'precast', col: S.parapet ? S.dark : S.wall },
+        { to: lip - 1.5, mat: S.skin, col: shade },
+        { mat: S.skin, col: S.parapet ? S.dark : S.wall },
       ],
       holes,
       cuts,
@@ -285,13 +306,13 @@ function cladding(o, f, g, S, top, holes, role, lip, near) {
       top,
       [
         { to: S.kind === 'steel' ? 1.8 : 0.5, mat: 'precast', col: S.kind === 'steel' ? [0.62, 0.62, 0.6] : CONCRETE },
-        { mat: 'iron', col: S.wall },
+        { mat: S.kind === 'steel' ? 'lining' : 'iron', col: S.wall },
       ],
       holes,
       [],
       uo,
     );
-  else if (S.kind === 'brick') wall(o, f, top, [{ mat: 'brick', col: S.wall }], holes, [], uo);
+  else if (S.kind === 'brick') wall(o, f, top, [{ mat: S.bond, col: S.wall }], holes, [], uo);
   else wall(o, f, top, [{ to: 1.1, mat: 'brick_painted', col: two }, { mat: 'brick_painted', col: S.wall }], holes, [], uo);
 }
 
@@ -380,3 +401,6 @@ function trims(g, f, S, top, holes, role, lip, level) {
   if (S.eave > 6.2) g.bar(m, 3.15, 0, w - 0.8, 0.6, 0.12, S.accent);
   if (door) g.bar((door.u0 + door.u1) / 2, 3, 0, door.u1 - door.u0 + 1.2, 0.2, 2.2, S.dark);
 }
+
+/** the kinds of shed there are, for the list of what suits where */
+export const SHEDS = { slab: 1, steel: 1, iron: 1, block: 1, brick: 1 };
