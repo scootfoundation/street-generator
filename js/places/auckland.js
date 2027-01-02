@@ -153,7 +153,7 @@ export const AKL_STRIPS = {
   garden(c) {
     // beds and a tree, then a paved bay with tables under umbrellas
     const { at, i, sa, sb, W, near, rnd, st, placeSide, person, tree, bed } = c,
-      RED = H(['#c8584f', '#b9473f', '#d9c9a8']);
+      RED = H(['#c8584f', '#e6d8b8', '#2f6f6a', '#d8a63a', '#efeade', '#3c5d86']);
     for (let g = Math.ceil(sa / 12) * 12; g < sb - 6; g += 12) {
       if (near(g - 1, 7) || near(g + 9, 7) || g < sa + 1 || g + 10 > sb) continue;
       const q = at(g + 4)[i],
@@ -803,7 +803,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       box(f, (u0 + u1) / 2, Y + 2.15, -0.4, u1 - u0, 0.07, 0.09, DARK);
       for (let j = 0, m = Math.max(2, Math.round((u1 - u0) / 1.4)); j <= m; j++)
         box(f, u0 + ((u1 - u0) * j) / m, Y, -0.4, 0.055, gh, 0.1, DARK);
-      inst('door', f, door, Y, -0.3, 1, 1, 1, rnd() < 0.6 ? DARK : sg);
+      inst('shopdoor', f, door, Y, -0.3, 1, 1, 1, rnd() < 0.6 ? DARK : sg);
       // signs: on the edge of the verandah, hanging under it, and sometimes one on the wall above
       steps(f, door, cut);
       if (cut) continue;

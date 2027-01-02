@@ -1,4 +1,5 @@
 // New York building patterns. Each is a small set of rules (bay width, floor height, window, base, cornice, extras).
+import { fitRoom } from './rooms.js';
 import { kin } from './shops.js';
 import { addSign, boardColour } from './signs.js';
 import { EXT } from './model.js';
@@ -79,9 +80,11 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
     for (let i = 0; i < n; i++) {
       const a = i * uw, u0 = a + .28, u1 = a + uw - .28, door = rnd() < .5 ? u0 + .7 : u1 - .7, sg = pickOf(rnd, AWN), cell = rnd() * 16 | 0;
       quad('stone', f, a, Y, u0, Y + gh + .05, 0, c); quad('stone', f, u1, Y, a + uw, Y + gh + .05, 0, c); reveal('stone', f, u0, Y, u1, Y + gh + .05, .4, c);
+      const fit = fitRoom(faces, f, u0, u1);
+      if (fit) (o.rooms ||= []).push(fit);
       inst('shop', f, (u0 + u1) / 2, Y + .02, -.38, u1 - u0, gh, 1, [1, 1, 1], rnd() * 4 | 0); box(f, (u0 + u1) / 2, Y, -.36, u1 - u0, .42, .1, DARK); box(f, (u0 + u1) / 2, Y + gh - .5, -.36, u1 - u0, .07, .09, DARK);
       for (let x = u0; x <= u1 + .01; x += (u1 - u0) / Math.max(2, Math.round((u1 - u0) / 1.5))) box(f, x, Y, -.36, .06, gh, .09, DARK);
-      inst('door', f, door, Y, -.3, 1, 1, 1, rnd() < .5 ? DARK : sg);
+      inst('shopdoor', f, door, Y, -.3, 1, 1, 1, rnd() < .5 ? DARK : sg);
       { const R3 = [f.ux, 0, f.uz], N3 = [f.nx, 0, f.nz], back = [-f.nx, 0, -f.nz], mid = (u0 + u1) / 2, H = .6 + rnd() * .2, W1 = Math.min(u1 - u0 - .1, H * (6.7 + rnd() * .7)), z = rnd(), full = rnd() < .4; if (full) box(f, mid, Y + gh + .12, .01, u1 - u0, .86, .06, boardColour('ny', 'long', cell)); addSign(o, 'ny', 'long', cell, P(f, mid, Y + gh + .55, full ? .1 : .09), R3, N3, W1, H, full ? .03 : .08);
         const u = door < mid ? u1 + .1 : u0 - .1, v = Y + gh + .45, edge = (w, h, kind, n) => { const c = P(f, u, v, .16 + w / 2); addSign(o, 'ny', kind, n, [c[0] + f.ux * .035, c[1], c[2] + f.uz * .035], back, R3, w, h, .07, true); box(f, u, v + h / 2, .02, .03, .03, w + .2, DARK) }; const front = P(f, mid, 0, .1); if (z < .22) edge(1.15, .415, 'hang', kin(o, 'ny', 'hang', rnd() * 20 | 0, front)); else if (z < .36) edge(.68, .68, 'round', kin(o, 'ny', 'round', rnd() * 10 | 0, front));
         if (q.fl > 2 && rnd() < .14 && !k.glass) { const h = 1.9 + rnd() * .8, w = h * .37, c = P(f, u, H0 + .4 + h / 2, .14 + w / 2); addSign(o, 'ny', 'tall', rnd() * 16 | 0, [c[0] + f.ux * .07, c[1], c[2] + f.uz * .07], back, R3, w, h, .14, true); for (const e of [.15, .85]) box(f, u, H0 + .4 + h * e, 0, .05, .05, .16, DARK) } }

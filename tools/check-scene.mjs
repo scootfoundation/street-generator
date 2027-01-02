@@ -16,12 +16,21 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const PAGE = `<!doctype html><div style="width:320px;height:200px"><canvas id=c></canvas></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script>globalThis.bareDrawing = true</script>
 <script type="module">
 import { openStreet } from './js/open.js';
 import { traceScene } from './js/trace.js';
 const times = {}, lap = name => { const t = performance.now(); times[name] = Math.round(t - lap.t); lap.t = t }; lap.t = 0;
 const v = await openStreet(c, new URLSearchParams(location.search)); lap('open');
-v.placeMoving(); v.cull(); v.live(); v.draw(); v.R.getContext().finish(); lap('draw');
+v.placeMoving(); v.cull(); v.live(); v.draw();
+// how much of the live view is black, in hundredths. One undefined pixel spreads through the reflections to everything.
+const small = Object.assign(document.createElement('canvas'), { width: 160, height: 100 }), pen = small.getContext('2d');
+pen.drawImage(v.R.domElement, 0, 0, 160, 100);
+const px = pen.getImageData(0, 0, 160, 100).data;
+let black = 0;
+for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] < 15) black++;
+black = Math.round(black / 160);
+lap('draw');
 const light = v.dual.filter(([q, g]) => q.geometry !== g).length;
 const S = traceScene(v); lap('picture');
 // Layers on the road are pressed together in a picture. One left a few millimetres down has the surface under it showing through.
@@ -38,6 +47,7 @@ S.traverse(m => {
   }
 });
 window.result = {
+  black,
   sunk,
   times, // ms
   meshes: S.children.length,
@@ -65,7 +75,7 @@ async function check(name, query, skyline) {
   page.on('pageerror', e => faults.push(e.stack || e.message));
   page.on('console', m => { if (/no geometry for|no skyline|WebGLProgram|Shader Error/.test(m.text())) faults.push(m.text().slice(0, 1500)) });
   page.on('response', r => { if (r.status() > 399 && !/favicon/.test(r.url())) faults.push(`${r.status()} ${r.url()}`) });
-  await page.goto(`http://127.0.0.1:${server.address().port}/scene?${query}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/scene?${query}`, { waitUntil: 'commit' }); // building the street holds up the load event, sometimes past its 30 s
   const failed = new Promise(r => page.once('pageerror', () => r(null)));
   const got = await Promise.race([failed, page.waitForFunction('window.result', null, { timeout: 120000 }).then(h => h.jsonValue(), e => { faults.push(e.message.split('\n')[0]); return null })]);
   if (got) {
@@ -73,6 +83,7 @@ async function check(name, query, skyline) {
     if (skyline && !got.skyline) faults.push('the skyline is missing from the picture');
     if (!got.light) faults.push('the live view has no lighter shapes, so this check no longer tests anything');
     if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
+    if (got.black > 10) faults.push(`${got.black}% of the live view is black: something in it has no direction or an undefined colour (js/sound-pixels.js)`);
     if (got.left) faults.push(`${got.left} light stand-in shapes are left in the picture`);
   }
   await page.close();
