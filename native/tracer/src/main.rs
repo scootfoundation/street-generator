@@ -74,18 +74,21 @@ fn main() {
     }
 
     let (colour, guides) = e.picture();
-    let sky = behind(&mut e.parts, &e.scene, w, h);
+    let sky = behind(&mut e.parts, &e.scene, &colour, w, h);
     drop(e);
     last(&colour, &guides, &sky, w, h, &out, t0);
 }
 
 /// the sky was written down at one size: for another, every so many dots of it
-fn behind(parts: &mut Parts, scene: &serde_json::Value, w: u32, h: u32) -> Vec<f32> {
-    if let Some(seen) = parts.maybe("sky.seen").filter(|s| s.len() == (w * h * 16) as usize) {
-        return words(&seen).into_iter().map(f32::from_bits).collect();
-    }
+fn behind(parts: &mut Parts, scene: &serde_json::Value, colour: &[u32], w: u32, h: u32) -> Vec<f32> {
+    let all = (w * h) as usize;
     if let Some(about) = parts.maybe("sky.about") {
-        return street_render::sky::Sky::read(&about).0.seen(w as usize, h as usize);
+        let mut seen = match parts.maybe("sky.seen").filter(|s| s.len() == all * 16) {
+            Some(s) => words(&s).into_iter().map(f32::from_bits).collect(),
+            None => vec![f32::NAN; all * 4],
+        };
+        street_render::sky::Sky::read(&about).0.finish(&mut seen, w as usize, h as usize, |i| f32::from_bits(colour[3 * all + i]) >= 1.0);
+        return seen;
     }
     let all = parts.words("sky.bin");
     let sw = scene["W"].as_u64().unwrap() as usize;
@@ -105,9 +108,10 @@ fn on_processor(parts: Parts, out: &str, w: u32, h: u32, n: u32, still: bool, t0
     e.sample(n);
     say!("{:7.2}s  traced {w} x {h}, {} samples: {:.2}s   ({})", t0.elapsed().as_secs_f32(), n, t.elapsed().as_secs_f32(), memory::now());
     let t = Instant::now();
-    let sky = behind(&mut e.parts, &e.scene, w, h);
+    let colour = e.sheet(1).to_vec();
+    let sky = behind(&mut e.parts, &e.scene, &colour, w, h);
     say!("{:7.2}s  sky: {:.2}s", t0.elapsed().as_secs_f32(), t.elapsed().as_secs_f32());
-    last(e.sheet(1), e.sheet(24), &sky, w, h, out, t0);
+    last(&colour, e.sheet(24), &sky, w, h, out, t0);
 }
 
 #[allow(clippy::too_many_arguments)]
