@@ -31,7 +31,7 @@ export class Sim {
         ['van', 0.94],
         ['truck', 1],
       ],
-      akl = R.st.place === 'auckland';
+      akl = R.where.nzKit;
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);

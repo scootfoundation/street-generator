@@ -22,7 +22,7 @@ const twist = (m, i, a) => { const c = Math.cos(a), s = Math.sin(a); for (let j 
 const GOODS = { market: ['goods_fruit', 'goods_flowers'], dairy: ['goods_flowers', 'goods_crates'], books: ['goods_books'], records: ['goods_books'], clothes: ['goods_rail'], hardware: ['goods_tools'], food: ['goods_crates'], bar: ['goods_crates'] }, BOARD = /^(cafe|food|dairy|bar|barber|books|market)$/, GREY = [.3, .31, .31], DARK = [.02, .02, .022];
 
 export function inUse(o, R) {
-  const { path, layout, cross, bl } = R, akl = R.st.place === 'auckland', neat = R.ver === 'after', near = (k, x, z, r) => { const M = o.inst[k]?.m || []; for (let i = 0; i < M.length; i += 16) if (Math.hypot(M[i + 12] - x, M[i + 14] - z) < r) return true; return false }, FULL = Object.keys(o.inst).filter(k => /^(cafe|pot|board|bench|stoop|bin|planter|kiosk|treeguard|goods|hydrant|cabinet|mailbox)/.test(k));
+  const { path, layout, cross, bl } = R, akl = R.where.nzKit, neat = R.ver === 'after', near = (k, x, z, r) => { const M = o.inst[k]?.m || []; for (let i = 0; i < M.length; i += 16) if (Math.hypot(M[i + 12] - x, M[i + 14] - z) < r) return true; return false }, FULL = Object.keys(o.inst).filter(k => /^(cafe|pot|board|bench|stoop|bin|planter|kiosk|treeguard|goods|hydrant|cabinet|mailbox)/.test(k));
   // what people put down is never quite straight, and parked cars are not either
   for (const [k, a] of [['board', .3], ['bin', .1], ['pot', .5], ['planter', .025], ['bench', .03], ['hybrid', .022], ['sedan', .022], ['suv', .022], ['van', .018], ['pickup', .022]]) { const m = o.inst[k]?.m || []; for (let i = 0; i < m.length; i += 16) twist(m, i, (chance(m[i + 12], m[i + 14], 81) - .5) * 2 * a) }
   // outside the shops

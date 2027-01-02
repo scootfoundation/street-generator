@@ -5,7 +5,7 @@
 //   LINZ           linz.govt.nz/products-services/data/licensing-and-using-data/attributing-linz-data
 //   heights        github.com/tilezen/joerd/blob/master/docs/attribution.md
 import { placeOf } from './real/store.js';
-import { regionAt } from './real/regions.js';
+import { whereIs } from './where.js';
 
 /** the published list of everything in the app, with licences. Written out in full, as pictures travel without the app */
 export const FULL = 'https://scootfoundation.github.io/street-generator/CREDITS.txt';
@@ -14,12 +14,11 @@ const LINZ_HEIGHTS = 'Heights © Crown copyright, LINZ, CC BY 3.0 NZ';
 /** one line for each source of data in this street. None for a street that is made up */
 export function creditsFor(st) {
   const geo = placeOf(st),
-    l = [];
-  if (geo || st.lots || st.place === 'auckland') l.push('Map data © OpenStreetMap contributors, openstreetmap.org/copyright');
+    l = [],
+    { country, nz, nzKit } = whereIs(st, geo);
+  if (geo || st.lots || nzKit) l.push('Map data © OpenStreetMap contributors, openstreetmap.org/copyright');
   if (geo?.heights) {
-    const us = regionAt(geo.lat, geo.lon)?.id === 'nyc' || geo.cc === 'us',
-      nz = !us && (geo.cc === 'nz' || !!regionAt(geo.lat, geo.lon));
-    l.push(nz ? LINZ_HEIGHTS + ', via Mapzen' : us ? 'Heights courtesy of the U.S. Geological Survey, via Mapzen' : 'Heights from Mapzen Terrain Tiles');
+    l.push(nz ? LINZ_HEIGHTS + ', via Mapzen' : country === 'us' ? 'Heights courtesy of the U.S. Geological Survey, via Mapzen' : 'Heights from Mapzen Terrain Tiles');
   }
   if (st.lots) {
     l.push(LINZ_HEIGHTS + ', via Mapzen');
