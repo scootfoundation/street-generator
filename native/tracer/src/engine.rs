@@ -16,6 +16,13 @@ impl Parts {
     pub fn take(&mut self, f: &str) -> Vec<u8> {
         self.maybe(f).unwrap_or_else(|| panic!("the street has no {f}"))
     }
+    /// the same as numbers
+    pub fn words(&mut self, f: &str) -> Vec<u32> {
+        let b = self.take(f);
+        let mut o = vec![0u32; b.len().div_ceil(4)];
+        bytemuck::cast_slice_mut::<u32, u8>(&mut o)[..b.len()].copy_from_slice(&b);
+        o
+    }
     pub fn maybe(&mut self, f: &str) -> Option<Vec<u8>> {
         match self {
             Parts::Folder(dir) => std::fs::read(format!("{dir}/{f}")).ok(),

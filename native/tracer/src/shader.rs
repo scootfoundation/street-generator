@@ -32,6 +32,25 @@ pub fn format(s: &str) -> wgpu::TextureFormat {
     }
 }
 
+/** bytes for each dot, and the name cpu.h has for it */
+pub fn on_processor(s: &str) -> (usize, &'static str) {
+    match s {
+        "rgba8unorm" => (4, "RGBA8"),
+        "rgba8unorm-srgb" => (4, "RGBA8S"),
+        "rgba32float" => (16, "RGBA32F"),
+        "rgba32uint" => (16, "RGBA32U"),
+        "rg32uint" => (8, "RG32U"),
+        "rgba16float" => (8, "RGBA16F"),
+        "r32float" => (4, "R32F"),
+        "r32uint" => (4, "R32U"),
+        "r16float" => (2, "R16F"),
+        "r8unorm" => (1, "R8"),
+        "rg16float" => (4, "RG16F"),
+        "rg32float" => (8, "RG32F"),
+        _ => panic!("no such format here: {s}"),
+    }
+}
+
 fn line(wgsl: &str, b: u32) -> &str {
     wgsl.lines().find(|l| l.starts_with(&format!("@binding( {b} )"))).unwrap_or("")
 }
@@ -132,6 +151,36 @@ pub fn with_hardware(wgsl: &str) -> String {
     let end = at + s[at..].find("bvh_nodes : bvh_nodesStruct;").unwrap() + 28;
     format!("enable wgpu_ray_query;\n{}@binding( 3 ) @group( 0 ) var street : acceleration_structure;\n{}", &s[..at], &s[end..])
 }
+
+/** the same program for the processor: what stands between `walk_begin` and `walk_end` is asked of each thing a ray meets, see cpu.rs */
+pub fn with_walks(wgsl: &str) -> String {
+    let s = as_is(wgsl);
+    let turn = |s: &str, flags: &str| {
+        let q = s.replace("var rq: ray_query;", "var c: Met;").replace("c.instance_custom_data", "c.id").replace("c.primitive_index", "c.face").replace("rayQueryConfirmIntersection( &rq );", "c.take = 1u;").replace("continue;", "return_from_walk(); ");
+        let a = q.find("rayQueryInitialize(").unwrap();
+        let b = a + q[a..].find(';').unwrap() + 1;
+        let q = format!("{}c.at = shape.origin; c.way = shape.direction; c.most = select( 1e30, shape.maxDist, shape.maxDist > 0.0 ); c.flags = {flags};{}", &q[..a], &q[b..]);
+        let a = q.find("while (").unwrap();
+        let b = q[a..].find("let c = rayQuery").map(|k| a + k).unwrap();
+        let b2 = b + q[b..].find(';').unwrap() + 1;
+        let end = b2 + q[b2..].find("\n\t}").unwrap();
+        format!("{}walk_begin( &c ); {{{}\n\t}} walk_end( &c );{}", &q[..a], &q[b2..end], &q[end + 3..])
+    };
+    let first = turn(FIRST, "0u").replace("let hit = rayQueryGetCommittedIntersection( &rq );", "").replace("hit.kind == RAY_QUERY_INTERSECTION_NONE", "c.hit == 0u").replace("hit.instance_custom_data", "c.id").replace("hit.primitive_index", "c.face").replace("hit.t", "c.most").replace("hit.bary", "c.bary");
+    let shadow = turn(SHADOW, "1u").replace("rayQueryGetCommittedIntersection( &rq ).kind != RAY_QUERY_INTERSECTION_NONE", "c.hit != 0u");
+    let s = swap(&s, "raycastFirstHit", &first);
+    let s = swap(&s, "raycastShadow", &shadow);
+    let s = swap(&s, "raycastVolumeHit", "fn raycastVolumeHit( shape: Ray, result: ptr<function, VolumeHit> ) -> bool { return false; }");
+    let at = s.find("struct bvh_nodesStruct").unwrap();
+    let end = at + s[at..].find("bvh_nodes : bvh_nodesStruct;").unwrap() + 28;
+    format!("{}{MET}{}", &s[..at], &s[end..])
+}
+const MET: &str = "
+struct Met { at: vec3f, most: f32, way: vec3f, flags: u32, barycentrics: vec2f, id: u32, face: u32, hit: u32, take: u32 }
+fn walk_begin( c: ptr<function, Met> ) { ( *c ).hit = 0u; }
+fn walk_end( c: ptr<function, Met> ) { ( *c ).hit = 0u; }
+fn return_from_walk() { }
+";
 
 const FIRST: &str = "
 fn faceOf( indices: vec3u, attributesOffset: u32 ) -> vec3f {

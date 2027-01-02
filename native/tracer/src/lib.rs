@@ -16,6 +16,7 @@ pub fn told(line: &str) {
 }
 
 pub mod accel;
+pub mod cpu;
 pub mod engine;
 pub mod finish;
 pub mod memory;

@@ -1,5 +1,5 @@
 // Shows the app at work on a computer without a graphics card: the app's own page, with the app's own renderer behind it.
-//   node native/look.mjs "st=dominion&v=after&cam=207.6,9,1.7,215,3,1.9&fov=40" out.png [--n 4] [--size 480x320] [--move] [--keep <folder>]
+//   node native/look.mjs "st=dominion&v=after&cam=207.6,9,1.7,215,3,1.9&fov=40" out.png [--n 4] [--size 480x320] [--move] [--keep <folder>] [--say]
 //   node native/look.mjs <folder> out.png ...      the street that --keep wrote down: no building, for work on the renderer alone
 // --move drags the view round first, and saves what shows on the way as out-moving.png. Build first: see native/README.md.
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const n = +take('--n', 4);
 const [width, height] = take('--size', '480x320').split('x').map(Number);
 const keep = take('--keep');
 const move = args.includes('--move');
-const [what, out = 'look.png'] = args.filter(a => a !== '--move');
+const [what, out = 'look.png'] = args.filter(a => !['--move', '--say'].includes(a));
 const folder = fs.existsSync(what);
 
 const t0 = performance.now();
@@ -33,6 +33,7 @@ const app = spawn(path.join(bin, 'street-app'), [...(folder ? [what] : ['--stree
   env: { ...process.env, LD_LIBRARY_PATH: bin },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
+const said = args.includes('--say'); // all the app prints, with when
 const log = [];
 let most = 0;
 const weigh = setInterval(() => {
@@ -40,7 +41,10 @@ const weigh = setInterval(() => {
     most = Math.max(most, +fs.readFileSync(`/proc/${app.pid}/status`, 'utf8').match(/VmHWM:\s+(\d+)/)[1] / 1024);
   } catch {}
 }, 200);
-for (const s of [app.stdout, app.stderr]) s.on('data', d => log.push(String(d)));
+for (const s of [app.stdout, app.stderr]) s.on('data', d => {
+  log.push(String(d));
+  if (said) for (const l of String(d).trimEnd().split('\n')) console.log(at(), l.slice(0, 300));
+});
 let over = false;
 let browser;
 const fail = why => {

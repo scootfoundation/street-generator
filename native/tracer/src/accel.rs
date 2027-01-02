@@ -6,7 +6,7 @@ use wgpu::util::DeviceExt;
 use wgpu::*;
 
 /// numbers in the record of each thing: where it is, back again, which shape and surface it has, its colour
-const THING: usize = 44;
+pub const THING: usize = 44;
 
 pub struct Trees {
     pub top: Tlas,
@@ -17,36 +17,47 @@ pub struct Trees {
     was: Vec<u32>,
 }
 
-fn stands(o: &[u32]) -> [f32; 12] {
+pub fn stands(o: &[u32]) -> [f32; 12] {
     let m = |i: usize| f32::from_bits(o[i]);
     [m(0), m(4), m(8), m(12), m(1), m(5), m(9), m(13), m(2), m(6), m(10), m(14)]
 }
 
+/// one thing that stands in the street
+pub struct Thing {
+    pub id: usize,
+    pub shape: usize,
+    pub solid: bool, // whatever a ray meets of it stops the ray
+}
+
+/// each shape once, however many things have it (where its corners' order and its corners start, and its triangles), and the things
+pub fn things(wgsl: &str, scene: &Value, materials: &[u32], objects: &[u32]) -> (Vec<(u32, u32, u32)>, Vec<Thing>) {
+    let at = |f: &str| material(wgsl, f).0;
+    let size = material(wgsl, "color").1;
+    let (see, cut, side, pass, thin) = (at("transparent"), at("alphaTest"), at("side"), at("transmission"), at("thinWall"));
+    let mut which: HashMap<(u32, u32), usize> = HashMap::new();
+    let (mut list, mut all) = (vec![], vec![]);
+    for (i, q) in scene["info"].as_array().unwrap().iter().enumerate() {
+        let o = &objects[i * THING..(i + 1) * THING];
+        let m = &materials[o[35] as usize * size..];
+        assert!(!(f32::from_bits(m[pass]) > 0.0 && m[thin] == 0), "glass with an inside is not in this test");
+        let solid = m[see] == 0 && f32::from_bits(m[cut]) <= 0.0 && f32::from_bits(m[side]) == 0.0 && o[36] != 0;
+        let n = q[3].as_u64().unwrap() as u32;
+        if o[32] == 0 || n == 0 {
+            continue;
+        }
+        let shape = *which.entry((o[33], o[34])).or_insert_with(|| {
+            list.push((o[33], o[34], n));
+            list.len() - 1
+        });
+        all.push(Thing { id: i, shape, solid });
+    }
+    (list, all)
+}
+
 impl Trees {
     pub fn new(device: &Device, queue: &Queue, wgsl: &str, scene: &Value, geometry: &[u32], materials: &[u32], objects: &[u32]) -> Self {
-        let at = |f: &str| material(wgsl, f).0;
-        let size = material(wgsl, "color").1;
-        let (see, cut, side, pass, thin) = (at("transparent"), at("alphaTest"), at("side"), at("transmission"), at("thinWall"));
         let info = scene["info"].as_array().unwrap();
-        // each shape once, however many things have it
-        let mut which: HashMap<(u32, u32), usize> = HashMap::new();
-        let mut list: Vec<(u32, u32, u32)> = vec![];
-        let mut of = vec![usize::MAX; info.len()];
-        let mut solid = vec![false; info.len()];
-        for (i, q) in info.iter().enumerate() {
-            let o = &objects[i * THING..(i + 1) * THING];
-            let m = &materials[o[35] as usize * size..];
-            assert!(!(f32::from_bits(m[pass]) > 0.0 && m[thin] == 0), "glass with an inside is not in this test");
-            solid[i] = m[see] == 0 && f32::from_bits(m[cut]) <= 0.0 && f32::from_bits(m[side]) == 0.0 && o[36] != 0;
-            let n = q[3].as_u64().unwrap() as u32;
-            if o[32] == 0 || n == 0 {
-                continue;
-            }
-            of[i] = *which.entry((o[33], o[34])).or_insert_with(|| {
-                list.push((o[33], o[34], n));
-                list.len() - 1
-            });
-        }
+        let (list, all) = things(wgsl, scene, materials, objects);
         let mut blas: Vec<Blas> = vec![];
         let (mut next, mut triangles) = (0, 0);
         while next < list.len() {
@@ -126,16 +137,11 @@ impl Trees {
             flags: AccelerationStructureFlags::PREFER_FAST_TRACE,
             update_mode: AccelerationStructureUpdateMode::Build,
         });
-        let mut things = 0;
-        for i in 0..info.len() {
-            if of[i] == usize::MAX {
-                continue;
-            }
-            things += 1;
-            let flags = if solid[i] { AccelerationStructureInstanceFlags::FORCE_OPAQUE } else { AccelerationStructureInstanceFlags::FORCE_NO_OPAQUE };
-            top[i] = Some(TlasInstance::new(&blas[of[i]], stands(&objects[i * THING..]), i as u32, 0xff, 0, flags));
+        for q in &all {
+            let flags = if q.solid { AccelerationStructureInstanceFlags::FORCE_OPAQUE } else { AccelerationStructureInstanceFlags::FORCE_NO_OPAQUE };
+            top[q.id] = Some(TlasInstance::new(&blas[q.shape], stands(&objects[q.id * THING..]), q.id as u32, 0xff, 0, flags));
         }
-        let mut s = Self { top, shapes: list.len(), triangles, things, bytes: 0, was: vec![] };
+        let mut s = Self { top, shapes: list.len(), triangles, things: all.len(), bytes: 0, was: vec![] };
         s.build(device, queue);
         s.bytes = device.generate_allocator_report().map_or(0, |r| r.total_allocated_bytes);
         s.was = objects.to_vec();

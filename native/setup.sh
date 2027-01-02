@@ -24,4 +24,17 @@ if [ ! -e "$to/libOpenImageDenoise.so.2" ]; then
   cp -P "$tmp"/oidn-*/lib/libOpenImageDenoise{.so*,_core.so*,_device_cpu.so*} "$tmp"/oidn-*/lib/libtbb.so* "$to/"
   rm -r "$tmp"
 fi
+
+# rays without a graphics card
+v=4.4.0
+if [ ! -e "$to/libembree4.so.4" ]; then
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/embree.tar.gz" "https://github.com/RenderKit/embree/releases/download/v$v/embree-$v.x86_64.linux.tar.gz"
+  echo "cb3d4402537fc9165c76c3316b8953dcfea523cd1eaf588e2de7639864ee3c57  $tmp/embree.tar.gz" | sha256sum -c --quiet
+  tar xzf "$tmp/embree.tar.gz" -C "$tmp"
+  cp -P "$tmp"/lib/libembree4.so* "$to/"
+  cp -r "$tmp/include" "$to/"
+  rm -r "$tmp"
+fi
+command -v clang++ >/dev/null || say apt-get install -y -qq clang >/dev/null
 echo "ready: cd native && cargo build --release"
