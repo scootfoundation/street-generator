@@ -15,7 +15,7 @@ import {
 } from '../vendor/pathtracer.js';
 
 /** share of the air's own light in something d metres away */
-const airy = d => 1 - Math.exp(-((d * 0.00008) ** 1.25));
+const airy = d => 1 - Math.exp(-((d * 0.00004) ** 1.25));
 /** landmarks far off take on the colour of the sky low down in the direction of view; there is no air in the traced scene itself */
 function haze(S, sky, cam) {
   if (!S.userData.far.length) return;

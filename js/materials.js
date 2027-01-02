@@ -128,7 +128,7 @@ export function materials(view) {
     s.uniforms.air = view.air;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float air;attribute float low;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvFogDepth=vFogDepth*air+low*3000.;');
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvFogDepth=vFogDepth*air+low*600.;');
   };
   clearAir.key = 'clearair';
   view.air = { value: 1 };
