@@ -27,6 +27,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/shopbase.js` how the lower part of an old shop is finished: glazed tiles or paint, and the boards under its verandah. The `tile` and `lining` materials it uses are in `matter.js`, for any building.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
 - `js/carmodels.js` cars, taxis, utes, vans and trucks: models by other people, packed into `assets/cars.bin`. `tools/cars-list.mjs` says which model each is and what its parts are made of; after changing it run `tools/make-cars.mjs`. Look at one on its own with `tools/model.html?k=taxi`.
+- `js/trucks.js` large trucks, semi-trailers and shipping containers, modelled here; `js/truck-sizes.js` how big each is, for traffic. Look at one with `tools/model.html?k=trucksemi&d=70&y=1.8`.
+- `js/when-asked.js` shapes that are made when a street first asks for one. Use it for anything most streets don't have.
 - `js/bus.js` the bus: one smooth body with windows, lights, trim and lettering (`js/glyphs.js`) laid on as outlines.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
