@@ -103,7 +103,7 @@ export function onDeck(R) {
   return (x, z) => {
     if (x < x0 || x > x1 || z < z0 || z > z1) return false;
     const q = R.path.nearest(x, z);
-    return Math.abs(q.x) < R.bl + 0.02;
+    return Math.abs(q.x) < R.bl + 0.06;
   };
 }
 

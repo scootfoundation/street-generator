@@ -200,7 +200,8 @@ export function city(o, R) {
   };
   // the strip of land the designed street stands on
   const edge = [],
-    beside = bl + (underneath(R) ? 0.06 : 0); // where the street is a bridge, what is beside it must not hang from its edge
+    U = underneath(R),
+    beside = bl + (U ? 0.14 : 0); // where the street is a bridge, what is beside it must not hang from its edge
   {
     const n = Math.ceil((hi - lo) / 3),
       a = [],
@@ -307,6 +308,7 @@ export function city(o, R) {
       if (l < 0.02) continue;
       const q = lat((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       if (from(a[0], a[1]) > 330 || (q.in && Math.abs(q.x) < bl + 0.15 && arm(q))) continue;
+      if (U && q.in && Math.abs(q.x) < bl + 0.25 && q.s > U.a && q.s < U.b) continue; // the motorway goes on under the street
       const nx = (b[1] - a[1]) / l,
         nz = -(b[0] - a[0]) / l,
         n = Math.ceil(l / 12);

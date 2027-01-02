@@ -142,6 +142,13 @@ for (const k in o3.mesh)
     const [x, y, z] = m.p.slice(i, i + 3);
     if (Math.abs(x) < 120 && Math.abs(z) < 80 && y > -5.7 && y < -1.2 && Math.min(Math.abs(x + 9), Math.abs(x - 8)) < 4.5) hung.push(k);
   }
+// nothing that lies on the ground stretches from the street down to the motorway
+for (const k of ['asphalt', 'flags', 'kerb', 'lawn', 'turf'])
+  for (let i = 0, m = o3.mesh[k] || { i: [] }; i < m.i.length; i += 3) {
+    const t = m.i.slice(i, i + 3),
+      y = t.map(v => m.p[v * 3 + 1]);
+    if (Math.max(...y) - Math.min(...y) > 3 && t.some(v => Math.abs(R3.path.nearest(m.p[v * 3], m.p[v * 3 + 2]).x) < R3.bl)) hung.push(k);
+  }
 ok(!hung.length, `${hung.length} corners hang over the motorway: ${[...new Set(hung)]}`);
 for (const k in o3.inst)
   if (objectOf(k).rooted) for (let i = 0, m = o3.inst[k].m; i < m.length; i += 16) ok(Math.abs(m[i + 12]) > 15 || Math.abs(m[i + 14]) > R3.bl, `a ${k} grows on the bridge`);
