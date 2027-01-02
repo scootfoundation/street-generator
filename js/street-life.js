@@ -24,3 +24,6 @@ export function traffic(R, kinds) {
     ['van', 1],
   ];
 }
+
+/** how much further apart vehicles are than on a busy street */
+export const spacing = R => (works(R) ? 3 : 1);

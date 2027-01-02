@@ -7,7 +7,7 @@ import { waiting } from './places/auckland-road.js';
 import { roundX } from './street/roundabouts.js';
 import { slips } from './street/slip-lanes.js';
 import { waitingToTurn } from './places/auckland-arterial.js';
-import { crowd, traffic } from './street-life.js';
+import { crowd, spacing, traffic } from './street-life.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { bikeLine } from './bike-line.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
@@ -43,7 +43,8 @@ export class Sim {
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
     if (akl && R.geo && (carriageway < 6 || quiet)) kinds[0][0] = 'van';
-    const mix = traffic(R, kinds);
+    const mix = traffic(R, kinds),
+      thin = spacing(R);
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
       for (const q of R.layout(s)) {
@@ -57,7 +58,7 @@ export class Sim {
               ? 190
               : homes
                 ? 48
-                : 26 - busy * 13
+                : (26 - busy * 13) * thin
             : q.t === 'bus' || q.t === 'track'
               ? 150
               : 17 - busy * 9;
