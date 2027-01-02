@@ -40,7 +40,7 @@ jobs:
           cp -r index.html CREDITS.txt js vendor assets street-app/web/
           curl -fsSL -o oidn.zip https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x64.windows.zip
           echo "f11f91bc072a5e3a564515724cb72ab8fcfbc445c84a84c197ff9b16cc01396f  oidn.zip" | sha256sum -c
-          unzip -q oidn.zip
+          7z x oidn.zip > /dev/null # this machine has no unzip
           cp oidn-*/bin/{OpenImageDenoise,OpenImageDenoise_core,OpenImageDenoise_device_cpu,OpenImageDenoise_device_cuda,OpenImageDenoise_device_hip,tbb12}.dll street-app/
       - uses: actions/upload-artifact@v5
         with:
