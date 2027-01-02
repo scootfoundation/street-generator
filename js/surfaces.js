@@ -98,10 +98,11 @@ function finish(m, k, map, tex, dark) {
     q.emissive.set(1, 0.85, 0.6);
     q.emissiveIntensity = 0.02;
   }
-  if (k === 'tramdest' || k === 'tramtime') {
+  if (/^tram(dest2?|time)$/.test(k)) {
+    // tramdest2: where the ones that go the other way are heading
     q.emissive.set(1, 1, 1);
     q.emissiveMap = q.map;
-    q.emissiveIntensity = dark ? 5 : k === 'tramdest' ? 6 : 2; // the one on the tram is read in full sun
+    q.emissiveIntensity = k === 'tramtime' ? (dark ? 5 : 2) : dark ? 9 : 12; // the ones on the tram are read through tinted glass, in full sun
   }
   if (/^(flags|slab|plaza)$/.test(k)) q.map = paved(tex, m.map, k === 'plaza' ? 6 : 4);
   if (k === 'lawn') q.color.set('#67743f'); // in full light the live colour looks like plastic

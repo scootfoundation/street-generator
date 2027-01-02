@@ -41,6 +41,9 @@ export function nativeBed(o, W, a, b, x, h, y, big = 1) {
     }
 }
 
+/** how high a plant stands in a pot on the footpath: its leaves bend down to just above this, so they lie over the pot's rim */
+export const IN_POT = 0.76;
+
 /** what fills a planter box, end to end, for the i-th along the street: [plant, size] */
 export const boxful = i =>
   [
