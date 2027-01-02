@@ -2,6 +2,8 @@
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { TYPES, rng, armOf } from './model.js';
 import { roadWear } from './roadwear.js';
+import { aged, leanAll } from './offtrue.js';
+import { slabs, services } from './footway.js';
 import { gutter, seam, drains } from './edges.js';
 import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
@@ -24,9 +26,9 @@ export class Out {
     for (const k in this.mesh) { const p = this.mesh[k].p; for (let i = a[k] || 0; i < p.length; i += 3) p[i + 1] += h - G.H(p[i], p[i + 2]) } for (const k in this.inst) { const q = this.inst[k]; q.fix ||= new Map(); for (let i = b[k] || 0; i < q.cell.length; i++) q.fix.set(i, h) } for (const p of this.people.slice(n)) p.y += h - G.H(p.x, p.z);
   }
   /** a building: level with the ground at its front (or its middle), on a base that runs down to the low side */
-  seat({ O, U, N, w, d, k = 0, openL, openR }, fn, mid) { // k: how far the side walls lean along the street per metre of depth; the base follows them
+  seat({ O, U, N, w, d, k = 0, openL, openR, much }, build, mid) { // k: how far the side walls lean along the street per metre of depth; the base follows them
     if (!mid) for (const [a, b, n] of [[[0, 0], [w, 0], N], ...(openR ? [[[w, 0], [w, d], U]] : []), ...(openL ? [[[0, d], [0, 0], [-U[0], -U[1]]]] : [])]) { const P = [a, b].map(([x, z]) => [O[0] + U[0] * (x + z * k) - N[0] * z, O[1] + U[1] * (x + z * k) - N[1] * z]); seam(this, P, [n, n], .156, 'grime', .7) } // dirt gathers on the footway along the foot of a wall
-    const G = this.G; if (!G) return fn(); const lean = mid ? 0 : k, top = mid ? .02 : .15, at = (a, b) => [O[0] + U[0] * (a + b * lean) - N[0] * b, O[1] + U[1] * (a + b * lean) - N[1] * b], C = [at(0, 0), at(w, 0), at(w, d), at(0, d)], h = C.map(p => G.H(...p)), y = mid ? (h[0] + h[1] + h[2] + h[3]) / 4 : (h[0] + h[1]) / 2, lo = Math.min(...h) - y - .3;
+    const fn = () => aged(this, build, O[0], O[1], much), G = this.G; if (!G) return fn(); const lean = mid ? 0 : k, top = mid ? .02 : .15, at = (a, b) => [O[0] + U[0] * (a + b * lean) - N[0] * b, O[1] + U[1] * (a + b * lean) - N[1] * b], C = [at(0, 0), at(w, 0), at(w, d), at(0, d)], h = C.map(p => G.H(...p)), y = mid ? (h[0] + h[1] + h[2] + h[3]) / 4 : (h[0] + h[1]) / 2, lo = Math.min(...h) - y - .3;
     this.fixed(y, () => { fn(); const ns = [N, U, [-N[0], -N[1]], [-U[0], -U[1]]]; for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], l = i % 2 ? d : w; this.quad('plaster', [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], [ns[i][0], 0, ns[i][1]], [0, lo, l, lo, l, top, 0, top], [.34, .33, .31]) } });
   }
   m(k) { return this.mesh[k] ||= { p: [], n: [], uv: [], c: [], i: [] } }
@@ -77,12 +79,15 @@ export function generate(R) {
   const decal = (cell, s, x, w, l, d) => { const p = path.pos(s, x), [fx, fz] = dir(s, d), rx = -fz, rz = fx, c = (a, b) => [p[0] + rx * a * w / 2 + fx * b * l / 2, .012, p[1] + rz * a * w / 2 + fz * b * l / 2], u = (cell % 4) / 4, v = 1 - (cell >> 2) / 2; o.quad('decal', c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), UP, [u, v - .5, u + .25, v - .5, u + .25, v, u, v]) };
 
   /* ---- base ground ---- */
-  const S0 = -R.ext[0], S1 = L + R.ext[1], allRows = []; for (let s = S0; s < S1; s += 6) allRows.push(s); allRows.push(S1);
-  grid('asphalt', allRows, () => [-bl, -bl / 3, bl / 3, bl], -.015);
+  const S0 = -R.ext[0], S1 = L + R.ext[1], allRows = []; for (let s = S0; s < S1; s += 2) allRows.push(s); // close enough to follow a slope, or patches laid on the road sink into it
+  allRows.push(S1);
+  grid('asphalt', allRows, () => Array.from({ length: 9 }, (_, i) => bl * (i / 4 - 1)), -.015);
 
   /* ---- strips between junctions ---- */
   const SURF = { foot: 'flags', furn: 'pavers', plaza: 'plaza', green: 'soil', stop: 'flags', dine: 'wood', med: 'conc', bike: 'bike', bus: 'bus', lane: 'asphalt', park: 'asphalt', buf: 'asphalt', ...RAIL_SURF, ...AKL_SURF };
   roadWear(o, { s0: S0, s1: S1, bl, W, decal, open(s, x) { if (Math.abs(x) > bl - .3) return false; const q = layout(s).find(l => x >= l.x0 + .12 && x <= l.x1 - .12); return !!q && !q.h && (SURF[q.t] === 'asphalt' || near(s, 0) && !/bike|bus|track|plat/.test(q.t)) } });
+  { const paved = (s, x) => { if (Math.abs(x) > bl - .05 || near(s, 2.2)) return false; const A = layout(s), i = A.findIndex(l => x >= l.x0 && x < l.x1), q = A[i]; return !!q && SURF[q.t] === 'flags' && q.t === 'foot' && x - q.x0 > (A[i - 1]?.h || !i ? 0 : .2) && q.x1 - x > (A[i + 1]?.h || i === A.length - 1 ? 0 : .2) };
+    slabs(o, { s0: S0, s1: S1, bl, W, paved }); services(o, { s0: S0, s1: S1, bl, W, paved, nz: akl, layout, bare: (s, x) => { const q = layout(s).find(l => x >= l.x0 + .12 && x <= l.x1 - .12); return !!q && !q.h && !near(s, 7) && SURF[q.t] === 'asphalt' } }) }
   for (let bi = 0; bi < breaks.length - 1; bi++) {
     const sa = breaks[bi], sb = breaks[bi + 1], mid = (sa + sb) / 2, cr = cross.find(c => Math.abs(mid - c.s) < c.hw), T = layout(mid), eps = 1e-3;
     const at = s => layout(Math.min(sb - eps, Math.max(sa + eps, s)));
@@ -225,7 +230,7 @@ export function generate(R) {
   }
 
   /* ---- buildings ---- */
-  const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => { const f = () => a.q.akl ? aklBuild(o, a) : building(o, a); a.q.style === 'yard' ? f() : o.seat(a.q.akl ? a : { ...a, k: 0 }, f, a.q.k === 'villa') };
+  const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => { const f = () => a.q.akl ? aklBuild(o, a) : building(o, a); a.q.style === 'yard' ? f() : o.seat(a.q.akl ? a : { ...a, k: 0, much: /modern|post/.test(a.q.k) ? .006 : .03 }, f, a.q.k === 'villa') };
   const B = st.build, DEP = 22;
   R.sky = skyline(R); if (R.geo) city(o, R); else for (const side of [-1, 1]) {
     const cfg = B[side < 0 ? 'L' : 'R'], sides = cross.filter(c => armOf(c, side)), edges = [S0, ...sides.flatMap(c => { const A = armOf(c, side); return [c.s + A.o - A.hw - A.fw, c.s + A.o + A.hw + A.fw] }), S1];
@@ -247,6 +252,6 @@ export function generate(R) {
   }
   if (R.geo) for (const k of ['lantern', 'tallsign']) delete o.inst[k]; // these belong to Dominion Road
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
-  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); if (o.G) liftAll(o.G, o);
+  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); leanAll(o); if (o.G) liftAll(o.G, o);
   return o;
 }

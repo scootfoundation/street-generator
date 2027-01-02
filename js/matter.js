@@ -28,7 +28,8 @@ const KINDS = {
   // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
   bike: { draw: 'coated', size: 8, coat: [66, 114, 86], gone: .26, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [122, 60, 55], gone: .26, relief: .8, rough: 1, lies: 1 },
   white: { draw: 'coated', size: 8, coat: [214, 213, 206], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [206, 156, 64], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
-  flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
+  flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, slab: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1, over: 1 }, // slab: single ones laid over, see footway.js
+  pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
   kerb: { scan: 'kerb', size: 3, relief: .5, rough: .92, lies: 1 }, conc: { scan: 'conc', size: 4, tint: [.716, .701, .658], relief: .4, rough: .95, lies: 1 }, roof: { scan: 'roof', size: 8, relief: .4, rough: .95, lies: 1 },
 };
 /** every material by name: `brick_r` is the worn one, `brick_r_old` and `brick_r_fresh` its neighbours */
