@@ -19,7 +19,7 @@ import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
-import { otherSide } from './cars.js';
+import { carModels, loadCars, otherSide } from './carmodels.js';
 import { parkedCars } from './fleet.js';
 import { Plates } from './plates.js';
 import { settle } from './grit.js';
@@ -137,6 +137,7 @@ export async function loadAssets(progress) {
   };
   const out = { people: [], trees: {}, cafe: [] };
   await Promise.all([
+    loadCars().then(cars => (out.cars = cars)),
     ...people.map(async m => {
       const [b, t] = await Promise.all([get(m.n + '.bin'), tex(m.n + '.webp', false)]);
       let o = 0;
@@ -366,6 +367,7 @@ export class View {
     };
     this.tx = textures();
     this.props = makeProps();
+    Object.assign(this.props, carModels(assets.cars));
     railProps(this.props);
     aklProps(this.props);
     for (const k in this.props) {

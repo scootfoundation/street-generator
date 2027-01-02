@@ -20,6 +20,7 @@ const ALL = [
   ['view'],
   ['room'],
   ['landmarks'],
+  ['cars'],
   ['models'],
   ['people'],
   ['mapdata'],
