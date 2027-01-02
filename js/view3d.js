@@ -25,7 +25,7 @@ import { Bounce, skyRadiance } from './gi.js';
 T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars_fragment.replace(/return PI \* envMapColor\.rgb \* envMapIntensity;/, 'return vec3(0.0);');
 // Film-like response: highlights run to white, shade keeps its detail. Shade leans cool, sunlight warm.
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) { vec3 x=max(color,0.)*toneMappingExposure; float m=max(x.r,max(x.g,x.b)); x=mix(x,vec3(dot(x,vec3(.3,.6,.1))),smoothstep(1.2,7.,m)*.6);
-  vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.022,.014,-.012)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); return pow(clamp(g,0.,1.),vec3(2.2)); }`);
+  vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.012,.001,.009)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); return pow(clamp(g,0.,1.),vec3(2.2)); }`);
 // One undefined pixel in the reflection picture would spread to every surface, so drop any that appear.
 T.ShaderChunk.opaque_fragment = 'if(!(dot(outgoingLight,vec3(1.))<1e4))outgoingLight=vec3(.2);\n' + T.ShaderChunk.opaque_fragment;
 // Street-scale light volumes (gi.js): sky seen from each place, and sunlight bounced off walls and ground.
