@@ -41,6 +41,7 @@ const ALL = [
   ['glare'],
   ['credits'],
   ['where'],
+  ['area'],
   ['names'],
 ];
 

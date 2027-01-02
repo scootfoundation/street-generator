@@ -31,6 +31,17 @@ const CAR = {
   road: 2,
 };
 const rank = t => CAR[(t.highway || '').replace('_link', '')] || 0;
+/** what a building is for, where the map says so, for js/area.js */
+const useOf = t =>
+  t.shop === 'mall' || t.building === 'mall'
+    ? 'mall'
+    : /^(industrial|warehouse|factory|manufacture|hangar)$/.test(t.building)
+      ? 'industrial'
+      : t.building === 'office' || (t.building === 'commercial' && !t.shop)
+        ? 'office'
+        : t.building === 'apartments'
+          ? 'flats'
+          : '';
 const num = v => {
   const m = /^\s*(\d+(\.\d+)?)\s*(m|')?/.exec(v || '');
   return m ? +m[1] * (m[3] === "'" ? 0.3048 : 1) : 0;
@@ -241,7 +252,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       (t.amenity === 'parking' || /^(retail|commercial|industrial)$/.test(t.landuse || '')) &&
       !/underground|multi-storey|rooftop/.test(t.parking || '')
     )
-      lots.push({ k: t.amenity ? 'parking' : 'paved', p: p.slice(0, -1) });
+      lots.push({ k: t.amenity ? 'parking' : 'paved', use: t.amenity ? '' : t.landuse, p: p.slice(0, -1) });
     else if (p.length > 3 && !t.amenity)
       (t.natural === 'water' ? water : green).push({
         p: p.slice(0, -1),
@@ -786,7 +797,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   }
 
   /* ---- the surroundings ---- */
-  const rd = p => p.map(q => [r1(q[0]), r1(q[1])]),
+  const through = cars.reduce((n, c) => n + c.lanes[0] + c.lanes[1], 0),
+    rd = p => p.map(q => [r1(q[0]), r1(q[1])]),
     geo = {
       v: 1,
       lat,
@@ -800,7 +812,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       trees: [],
       green: green.map(g => ({ p: rd(thin(g.p, 0.3)), ...(g.wood ? { wood: 1 } : {}) })),
       water: water.map(g => ({ p: rd(thin(g.p, 0.5)) })),
-      lots: lots.map(g => ({ k: g.k, p: rd(thin(g.p, 0.5)) })),
+      lots: lots.map(g => ({ k: g.k, ...(g.use ? { use: g.use } : {}), p: rd(thin(g.p, 0.5)) })),
+      road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js
       heights: null,
     };
   for (const w of ways) {
@@ -893,6 +906,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(b.h ? { h: r1(b.h) } : {}),
       ...(sure ? { k: 1 } : {}),
       ...(shop ? { shop: 1 } : {}),
+      ...(useOf(b.t) ? { use: useOf(b.t) } : {}),
       ...(b.house || small ? { home: 1 } : {}),
     });
   }

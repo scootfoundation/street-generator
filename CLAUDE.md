@@ -13,6 +13,7 @@ Several threads change this app at once. README.md says what each file does; thi
 - Every new model, surface, strip, building type or sign set gets one line in `js/suits/` saying where in the world it is right. `js/suits.js` explains the form.
 - Every new model also gets one line in `js/objects.js`: from how far off it is drawn, and how much room it takes. Don't pick objects out by a pattern in their name.
 - Anything that is only right in some places asks `R.where` (`js/where.js`: `nz`, `auckland`, `newYork`, `nzKit`). Never work out the place from `st.place`, a country code or the side people drive on.
+- Anything that is only right in some kinds of area (houses, sheds, malls) asks `R.area` (`js/area.js`), and its line in `js/suits/` names the kind, as in `'nz @suburb'`.
 - In any file, put one step on each line. Git can't combine two edits to the same line, however far apart they are.
 - Anything a street needs before it can be looked at goes in `js/open.js`, and `View.ready()` if the app needs it too. Never copy those steps into a test page.
 - A bug that reached `main` gets a check in `tools/`, listed in `tools/check.mjs` or added to `check-scene.mjs`.
