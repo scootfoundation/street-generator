@@ -4,6 +4,7 @@ import { railMats } from './tram.js';
 import { tramFinish } from './tram-finish.js';
 import { TRADES, DEPTH, SHOP } from './shops.js';
 import { gritMats } from './grit.js';
+import { plateMats } from './plates.js';
 import { billMats } from './wares.js';
 import { MATTER, weatherGLSL } from './matter.js';
 import { skin } from './skins.js';
@@ -299,7 +300,7 @@ export function materials(view) {
     })(),
   );
   for (const k of ['akl', 'ny']) M['signs_' + k] = std({ vertexColors: true, roughness: 0.42 });
-  for (const f of [railMats, aklMats, gritMats, billMats]) f({ M, std, G, wall, cell, t, a });
+  for (const f of [railMats, aklMats, gritMats, billMats, plateMats]) f({ M, std, G, wall, cell, t, a });
   tramFinish(M);
   const thin = T.ShaderChunk.lights_physical_pars_fragment
       .replace(
