@@ -29,6 +29,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/fleet.js`, `js/plates.js`: which model and colour each car is, so that no two beside each other match, and their number plates.
 - `js/eats.js`: what is behind the glass of restaurants, tea shops and bakeries; the other shops are in `js/shops.js`.
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
+- `js/wardrobe.js`: the same people again in other colours, so fewer look alike.
 - `js/people.js`: where people stand and why (queues, windows, groups talking), the lines walkers take round furniture, and how they step aside for each other.
 - `js/poses.js`, `js/carried.js`: extra poses bent from the ones each person comes with, and what people carry (bags, phones, cups, helmets, dog leads).
 - `js/tables.js`, `js/crossing.js`, `js/backpack.js`: where the seats are at a café table and keeping tables clear of other things, who walks where at the lights, and the backpack.

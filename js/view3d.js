@@ -26,6 +26,7 @@ import { traced, averaged, SUN, SKY } from './still.js';
 import { sunOver, sunsetOver } from './sun.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
+import { inOtherClothes } from './wardrobe.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
 T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars_fragment.replace(
@@ -255,6 +256,15 @@ export async function loadAssets(progress) {
     })(),
   ]);
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
+  out.people.push(
+    ...inOtherClothes(out.people, (canvas, like) => {
+      const t = new T.CanvasTexture(canvas);
+      t.flipY = like.flipY;
+      t.colorSpace = like.colorSpace;
+      t.anisotropy = like.anisotropy;
+      return t;
+    }),
+  );
   await signFonts;
   return out;
 }
@@ -825,6 +835,7 @@ export class View {
             const t = set[(at + k) % set.length];
             let d = 60;
             for (const e of near.get(t) || []) d = Math.min(d, Math.hypot(e[0] - p0[0], e[1] - p0[1]));
+            for (const e of near.get(t.twin) || []) d = Math.min(d, 2 * Math.hypot(e[0] - p0[0], e[1] - p0[1])); // the same face in other clothes
             if (d > best) {
               best = d;
               p = t;
