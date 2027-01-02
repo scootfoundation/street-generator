@@ -49,6 +49,6 @@ export function kerbTree(o, p) {
     turn = u * 6.3,
     h = 1.02 + ((u * 7) % 1) * 0.12,
     q = 0.92 + ((u * 13) % 1) * 0.16;
-  o.at('planetree', p[0], p[1], p[2], Math.sin(turn), Math.cos(turn), [0.8, h, 0.8], [q, q, q * 0.95]);
+  o.at('planetree', p[0], p[1], p[2], Math.sin(turn), Math.cos(turn), [0.66, h, 0.66], [q, q, q * 0.95]);
   return true;
 }

@@ -1239,8 +1239,14 @@ export function generate(R) {
           side < 0 ? 4 : 8,
           s => {
             const x = E(s);
-            if (x == null || !kerbTree(o, W(s, x - side * 0.1, 0.14))) return;
-            grid('soil', [s - 0.6, s + 0.6], () => [x - 0.42, x + 0.24].map(v => (side < 0 ? 2 * x - v : v)).sort((a, b) => a - b), 0.158);
+            if (x == null || (st.lots === 'valley' && side > 0 && s > 164 && s < 184)) return; // the opening view looks along here
+            if (!kerbTree(o, W(s, x - side * 0.1, 0.14))) return;
+            grid(
+              'soil',
+              [s - 0.6, s + 0.6],
+              () => [x - 0.42, x + 0.24].map(v => (side < 0 ? 2 * x - v : v)).sort((a, b) => a - b),
+              0.158,
+            );
             strew('leafspot', s + 0.3, x, -side, 0.7, 1, 0.16);
           },
           8,
