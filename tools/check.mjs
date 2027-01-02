@@ -45,11 +45,8 @@ const ALL = [
   ['where'],
   ['area'],
   ['names'],
-<<<<<<< HEAD
   ['cameras'],
-=======
   ['carparks'],
->>>>>>> origin/main
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
