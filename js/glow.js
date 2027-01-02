@@ -13,7 +13,7 @@ const K = {
   amber: [[1, .3, 0], [1.2, .6, .5]],
   lantern: [[1, .09, .03], [0, 5, 5]], screen: [[.5, .8, 1], [1, 7, 7]], cab: [[1, .8, .45], [0, 9, 9]],
   drl: [[.93, .97, 1], [40, 60, 60]], // lamps that stay on by day
-  coach: [[1, .93, .82], [0, 14, 14]], // the ceiling lamps of a tram, far gentler than a street lamp
+  coach: [[1, .88, .7], [0, 140, 100]], // the ceiling lamps of a tram, strong enough for the seats to show through tinted glass that mirrors the street
 };
 /** brightness of other lit things after dark: ceiling lights in shops, signs, the picture of a room behind a window */
 export const LIT = { shop: 55, sign: 1.5, room: .8, tube: 40 };

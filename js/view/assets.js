@@ -9,7 +9,7 @@ import { loadSignFonts } from '../signs.js';
 import { skinsReady, startSkins } from '../skinahead.js';
 import { raiseSet } from '../tables.js';
 import { openPack } from '../unpack.js';
-import { inOtherClothes } from '../wardrobe.js';
+import { inOtherClothes, inUniform } from '../wardrobe.js';
 
 const A = 'assets/';
 let pack,
@@ -203,15 +203,14 @@ export async function loadAssets(progress) {
   performance.mark('street: files read');
   await skinsReady();
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
-  out.people.push(
-    ...inOtherClothes(out.people, (canvas, like) => {
-      const t = new T.CanvasTexture(canvas);
-      t.flipY = like.flipY;
-      t.colorSpace = like.colorSpace;
-      t.anisotropy = like.anisotropy;
-      return t;
-    }),
-  );
+  const redrawn = (canvas, like) => {
+    const t = new T.CanvasTexture(canvas);
+    t.flipY = like.flipY;
+    t.colorSpace = like.colorSpace;
+    t.anisotropy = like.anisotropy;
+    return t;
+  };
+  out.people.push(...inOtherClothes(out.people, redrawn), ...inUniform(out.people, redrawn));
   await signFonts;
   return out;
 }

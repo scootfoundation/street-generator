@@ -12,6 +12,8 @@ export const ROOM = { tram: 1.24, bus: 1.2 };
 export const reachOf = (P, n) => [POSE.sit, POSE.idle].map(([from, count]) => { let a = 0, b = 0; for (let i = from * n; i < (from + count) * n; i++) { a = Math.min(a, P[i * 4]); b = Math.max(b, P[i * 4]) } return [a, b] });
 /** how big somebody with the number r is drawn */
 export const sizeOf = q => (.96 + q.r * .07) * (q.in?.size || 1);
+/** does somebody in this place drive a bus or a tram, and so wear a uniform? The driver's is the only place there that is always taken */
+export const atWheel = q => q.in?.often === 1 && /^(bus|tram)$/.test(q.v?.k);
 /** where across the vehicle somebody has to be so that no elbow or foot goes through its side */
 export function keepInside(q, reach) {
   const room = ROOM[q.v?.k], o = q.in; if (!room || !reach) return o.x; const k = sizeOf(q); let [a, b] = reach[o.sit ? 0 : 1]; if (o.face) { const r = Math.max(-a, b); a = -r; b = r }

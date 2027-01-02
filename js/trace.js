@@ -15,6 +15,7 @@ import { BY_DAY, shopPane, wavy } from './window-glass.js';
 import { note, steady } from './guides.js';
 import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
+import { beams } from './beams.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
 import { SPECIES } from './trees.js';
@@ -619,6 +620,7 @@ export function traceScene(v, tod = 'day', lite = false) {
     }
   }
   if (trees) plant(v, S, inst, mat, more);
+  beams(v, S, dark);
   if (v.lapse) moments(v, S, inst, mat);
   else
     for (const c of v.crowd) {
