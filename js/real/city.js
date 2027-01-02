@@ -13,6 +13,11 @@ const ROOF = { us: H(['#4a4a4b', '#57565a', '#8b8b88']), gb: H(['#4b4d52', '#5a5
 /** which set of building patterns suits a country */
 export const region = cc => cc === 'us' || cc === 'ca' ? 'us' : cc === 'gb' || cc === 'ie' ? 'gb' : cc === 'nz' || cc === 'au' ? 'nz' : /^(jp|kr|cn|tw|hk|mo|sg|my|th|vn|id|ph)$/.test(cc) ? 'asia' : 'eu';
 const UP = [0, 1, 0];
+/** leaves out pieces too small to be a piece of road */
+const whole = a => {
+  const size = rings(a).map(area);
+  return a.filter((_, i) => size[i] < 0 || size[i] > 4); // below nothing = a hole in another piece
+};
 
 /** a flat area at height y (buildings: inside Out.fixed), cut small enough to follow the ground */
 function sheet(o, mat, a, y, { max = 12, col = [1, 1, 1], uv = 1 } = {}) { const t = tris(a, max), m = o.m(mat), b = m.p.length / 3; for (const [x, z] of t.p) { m.p.push(x, y, z); m.n.push(0, 1, 0); m.uv.push(x * uv, z * uv); m.c.push(...col) } for (let i = 0; i < t.i.length; i += 3) { const [p, q, r] = [t.p[t.i[i]], t.p[t.i[i + 1]], t.p[t.i[i + 2]]], up = (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) > 0; m.i.push(b + t.i[i], b + t.i[i + (up ? 1 : 2)], b + t.i[i + (up ? 2 : 1)]) } }
@@ -38,7 +43,14 @@ export function city(o, R) {
 
   /* ---- streets around it ---- */
   const car = geo.roads.filter(r => r.k === 'car'), svc = geo.roads.filter(r => r.k === 'svc'), ped = geo.roads.filter(r => r.k === 'ped'), cut = a => minus(a, own);
-  const wide = grow(grow(ribbons(car), 4), -4), C = cut(wide), S = minus(ribbons(svc), own, wide), F = minus(grow(wide, 2.8), wide, own), P = minus(ribbons(ped), wide, own), T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
+  const all = grow(grow(ribbons(car), 4), -4);
+  // a lane that only just shows past the edge of the designed street is paved over, or it reads as a hole in the footpath
+  const C = whole(cut(all));
+  const wide = plus(C, own);
+  const S = whole(minus(ribbons(svc), own, wide));
+  const F = minus(grow(all, 2.8), wide, own);
+  const P = minus(ribbons(ped), wide, own);
+  const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
   sheet(o, 'asphalt', C, -.012); sheet(o, 'asphalt', S, .01); sheet(o, 'flags', minus(F, S), .15); sheet(o, 'pavers', T, .03);
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : []; R.leafy = geo.bld.reduce((a, b) => a + (from(...b.p[0]) < 220 ? Math.abs(area(b.p)) : 0), 0) / (Math.PI * 220 * 220) < .24;
   sheet(o, 'pavers', P, R.leafy ? .04 : .148); // pedestrian streets are level with the footways they meet
@@ -70,7 +82,7 @@ export function city(o, R) {
     const V = ring.map(p => o.G ? o.G.H(...p) : 0), base = front && o.G ? (o.G.H(front.ox, front.oz) + o.G.H(front.ox + front.ux * front.W, front.oz + front.uz * front.W)) / 2 : V.reduce((a, v) => a + v, 0) / V.length, low = Math.min(...V) - base - .3, stand = fn => o.G ? o.fixed(base, () => { fn(); if (low < -.35) for (const f of faces) o.quad('plaster', [f.ox, low, f.oz], [f.ox + f.ux * f.W, low, f.oz + f.uz * f.W], [f.ox + f.ux * f.W, .02, f.oz + f.uz * f.W], [f.ox, .02, f.oz], [f.nx, 0, f.nz], [0, low, f.W, low, f.W, 0, 0, 0], [.34, .33, .31]) }) : fn();
     const roof = (y, mat = 'roof', col = [.34, .34, .35]) => sheet(o, mat, poly([ring]), y, { max: 60, col }), c = b.c, fill = Math.abs(ring.reduce((a, p, i) => { const q = ring[(i + 1) % ring.length]; return a + p[0] * q[1] - q[0] * p[1] }, 0) / 2) / c.A;
     if (front && front.q.s > -115 && front.q.s < L + 115 && front.W > 2.6) { // on the street: full detail
-      for (const f of faces) { const m = [.25, .5, .75].map(k => [f.ox + f.ux * f.W * k + f.nx * .9, f.oz + f.uz * f.W * k + f.nz * .9]), nb = m.map(p => other(...p, b)); if (!f.street) { f.party = nb.filter(Boolean).length > 1; f.hide = f.party && nb.every(q => q && q.lv >= fl); if (!f.party && onRoad(f.ox + f.ux * f.W / 2 + f.nx * 4, f.oz + f.uz * f.W / 2 + f.nz * 4)) f.street = 1 } }
+      for (const f of faces) { const m = [.25, .5, .75].map(k => [f.ox + f.ux * f.W * k + f.nx * .9, f.oz + f.uz * f.W * k + f.nz * .9]), nb = m.map(p => other(...p, b)); if (!f.street) { f.party = nb.filter(Boolean).length > 1; if (!f.party && onRoad(f.ox + f.ux * f.W / 2 + f.nx * 4, f.oz + f.uz * f.W / 2 + f.nz * 4)) f.street = 1 } }
       const mix = look[front.q.x < 0 ? 'L' : 'R'], p = pattern(b, reg, mix, br, front.W, c.A), q = { ...p, fl: Math.max(1, fl), shop: p.shop && front.W > 4 }, U = [front.ux, front.uz], N = [front.nx, front.nz], O = [front.ox, front.oz], deep = Math.max(...ring.map(p => -((p[0] - O[0]) * N[0] + (p[1] - O[1]) * N[1]))), a = { O, U, N, w: front.W, d: Math.max(6, deep), q, rnd: br, far: false };
       // Auckland and Australian shops: a box with a verandah over the footpath, where the outline is close to one
       if (p.akl && fill > .8 && front.W > 3.4 && front.W < 42 && deep > 7 && !b.home && Math.abs(front.q.x) < bl + 2.5) { const nU = Math.max(1, Math.round(front.W / 5.2)), side = e => faces.some(f => f.street && f !== front && (f.nx * U[0] + f.nz * U[1]) * e > .8); q.n = nU; q.style = fl > 3 ? 'flats' : br() < .42 ? 'plaster' : br() < .4 ? 'brick' : br() < .5 ? 'deco' : fl > 1 ? 'infill' : 'plaster'; if (fl > 1 && q.style === 'plaster') q.ped = br() < .5 ? 'arch' : 'tri'; o.seat(a, () => aklBuild(o, { ...a, openL: side(-1), openR: side(1), k: 0 })); if (deep > 17) rear(b, faces, ring, O, N, U, br) ; return }
@@ -79,7 +91,7 @@ export function city(o, R) {
     // everything further off: real outline and height, plain walls
     const h = Math.max(2.5, b.h || fl * 3.2 + .4), low1 = h < 9 && c.A < 320 && fill > .6 && c.w < 26, house = low1 && (b.home || R.leafy || reg === 'nz') && reg !== 'asia', wall = pick(br, WALL[reg]), D = dist < 120;
     if (house) return void plain.add(b.src); // drawn with the rest of the neighbourhood, below
-    stand(() => { const fk = h > 40 && br() < .6 ? 'far2' : br() < .5 ? 'far' : 'far1', v = Math.max(1, Math.round(h / 3.2)); for (const f of faces) { if (f.W < .3) continue; if (dist < 260 && f.W > 1 && other(f.ox + f.ux * f.W / 2 + f.nx * .8, f.oz + f.uz * f.W / 2 + f.nz * .8, b)?.lv >= fl) continue; const n = Math.max(f.W < 2 ? 0 : 1, Math.round(f.W / 3.2)), s = Math.round(br() * 5), A = [f.ox, 0, f.oz], Z = [f.ox + f.ux * f.W, 0, f.oz + f.uz * f.W]; o.quad(n && h > 3 ? fk : 'plaster', A, Z, [Z[0], h, Z[2]], [A[0], h, A[2]], [f.nx, 0, f.nz], n ? [s, 0, s + n, 0, s + n, v, s, v] : [0, 0, f.W, 0, f.W, h, 0, h], wall.map(v => v * .92)) } roof(h, 'roof', br() < .5 ? [.34, .34, .35] : pick(br, ROOF[reg])) });
+    stand(() => { const fk = h > 40 && br() < .6 ? 'far2' : br() < .5 ? 'far' : 'far1', v = Math.max(1, Math.round(h / 3.2)); for (const f of faces) { if (f.W < .3) continue; const n = Math.max(f.W < 2 ? 0 : 1, Math.round(f.W / 3.2)), s = Math.round(br() * 5), A = [f.ox, 0, f.oz], Z = [f.ox + f.ux * f.W, 0, f.oz + f.uz * f.W]; o.quad(n && h > 3 ? fk : 'plaster', A, Z, [Z[0], h, Z[2]], [A[0], h, A[2]], [f.nx, 0, f.nz], n ? [s, 0, s + n, 0, s + n, v, s, v] : [0, 0, f.W, 0, f.W, h, 0, h], wall.map(v => v * .92)) } roof(h, 'roof', br() < .5 ? [.34, .34, .35] : pick(br, ROOF[reg])) });
     if (Math.abs(b.q.x) < bl + 70 && b.q.s > -80 && b.q.s < L + 80) o.boxes.push({ x: c.x - c.c * c.w / 2 - -c.s * c.d / 2 * 1, z: c.z - c.s * c.w / 2 + c.c * c.d / 2, ux: c.c, uz: c.s, w: c.w, d: c.d, h, c: wall.map(v => v * .7) });
   };
   B.forEach((b, n) => { try { one(b, n) } catch (e) { console.warn('left out one building', e) } }); // one odd outline on the map must not cost the whole street

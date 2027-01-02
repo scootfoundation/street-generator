@@ -33,6 +33,9 @@ export class Sim {
       ],
       akl = R.st.place === 'auckland';
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
+    // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
+    const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
+    if (akl && R.geo && carriageway < 6) kinds[0][0] = 'van';
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
       for (const q of R.layout(s)) {
