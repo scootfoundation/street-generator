@@ -7,6 +7,7 @@ export default {
   'building:shediron': ['auckland nz? @industrial', 'sheds', 'older sheds in corrugated iron'],
   'building:shedblock': ['auckland nz? @industrial', 'sheds', 'rows of small workshops in painted blockwork'],
   'building:shedbrick': ['auckland nz? @industrial', 'sheds', 'brick factories, some with saw-tooth roofs'],
+  'building:aklold': ['auckland nz?', 'shops', 'plastered and brick commercial blocks of two to nine storeys, 1900s to 1930s @centre'],
   'building:tenement': ['nyc', 'shops'],
   'building:corner': ['nyc', 'shops'],
   'building:loft': ['nyc', 'shops'],
