@@ -236,7 +236,9 @@ export function city(o, R) {
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path' && !r.over)), wide, own, F, P);
   sheet(o, 'asphalt', C, -0.012);
   sheet(o, 'asphalt', S, 0.01);
-  sheet(o, 'flags', whole(grow(grow(minus(F, S), -0.45), 0.45)), 0.15); // without the splinters that lanes running close by cut off it
+  const clean = a => whole(grow(grow(a, -0.45), 0.45)); // without the splinters that lanes running close by cut off it
+  const walks = clean(minus(F, S));
+  sheet(o, 'flags', walks, 0.15);
   if (homes.length) sheet(o, 'turf', berm, 0.15);
   sheet(o, 'pavers', T, 0.03);
   carparks(o, R, own, wide);
@@ -262,9 +264,15 @@ export function city(o, R) {
       a.push(path.pos(s, -e));
       b.push(path.pos(s, e));
     }
-    sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0, K), 0.145);
+    sheet(o, 'flags', clean(minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0, K)), 0.145);
   } // paving up to buildings that stand back a little
-  if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S, K), 0.02, { max: 20 });
+  if (geo.green.length) {
+    // grass goes right up to the paving beside it: the map often leaves a strip between them, which would show as a trench
+    const hard = plus(wide, walks, berm, P, T, S, K),
+      near = grow(G0, 2.4);
+    const shut = grow(grow(plus(G0, hard), 1.2), -1.2);
+    sheet(o, 'lawn', minus(plus(G0, minus(near, minus(near, shut))), hard), 0.02, { max: 20 });
+  }
   if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: 30 });
   const arm = q =>
       R.cross.some(c => {

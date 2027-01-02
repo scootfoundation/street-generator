@@ -1,5 +1,6 @@
 // Big stores, malls and rows of shops on made-up land: each turns its front to the car park, every board is in the open in front of
 // its wall, no name is used twice while others are free, and nothing is drawn far outside the outline.
+import { serving } from '../js/retail/fast.js';
 import { Out } from '../js/street/out.js';
 import { parkingBuilding } from '../js/carpark/tower.js';
 import { store, storeKind } from '../js/retail/store.js';
@@ -99,6 +100,16 @@ for (const s of SELLS) if (!TRADES.some(t => t[0] === s.trade)) bad.push(`no roo
       if (y < slope(x, z) - 0.7) bad.push('a car on a floor of a parking building is in the ground');
     }
   if (floors.size < 6) bad.push(`there are cars on ${floors.size} floors of a parking building, and it has 4, a roof and one or two below the road`);
+}
+// the food is handed out of the wall beside the lane, whichever side of the building that is
+{
+  const ring = rect(0, 0, 20, 12).reverse(),
+    all = facesOf(ring);
+  for (const [side, p] of [['south', [[-10, 15], [30, 15]]], ['west', [[-3, -10], [-3, 22]]], ['east', [[23, -10], [23, 22]]]]) {
+    const f = serving(all, { roads: [{ thru: 1, p }] }),
+      on = f.nz > 0.9 ? 'south' : f.nx < -0.9 ? 'west' : f.nx > 0.9 ? 'east' : 'north';
+    if (on !== side) bad.push(`the lane is on the ${side} side of a drive-through and its window on the ${on} side`);
+  }
 }
 // letters the cut-down fonts do not have
 for (const [, t, [font]] of RETAIL.long) if (/[^A-Z&7 ]|[JX]/.test(t.join(' ')) || (font === 'soft' && /Q/.test(t[0])) ) bad.push(`"${t.join(', ')}" has letters that are not in assets/fonts: see tools/sign-fonts.py`);
