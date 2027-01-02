@@ -2,6 +2,7 @@
 // They tile, keep real sizes, and are ordinary textures, so the live view and path-traced pictures show the same surface.
 import * as T from 'three';
 import { noise } from './textures.js';
+import { DIRT } from './matter.js';
 const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t) };
 const sheet = N => { const c = document.createElement('canvas'); c.width = c.height = N; return c };
 const tex = (D, N, size, srgb) => { const c = sheet(N); c.getContext('2d').putImageData(D, 0, 0); const o = new T.CanvasTexture(c); o.wrapS = o.wrapT = T.RepeatWrapping; o.repeat.set(1 / size, 1 / size); o.anisotropy = 8; if (srgb) o.colorSpace = T.SRGBColorSpace; return o };
@@ -55,15 +56,15 @@ const DRAW = {
   /** warning tiles: 300 mm square, five domes each way, grey where feet and wheels have rubbed the colour off the tops, dirt between */
   domes(size, { coat, age }) {
     const N = 512, a = noise(N, 3, 111), b = noise(N, 18, 112), d = noise(N, 200, 113), P = size / 10;
-    return drawn(N, size, (u, v, i) => { const x = (u / P % 1 - .5) * P * 1000, y = (v / P % 1 - .5) * P * 1000, r = Math.hypot(x, y), dome = 1 - ss(11, 17.5, r), foot = ss(15, 18, r) * (1 - ss(18, 25, r)), j = Math.min(u % .3, .3 - u % .3, v % .3, .3 - v % .3) * 1000, gap = 1 - ss(1, 2.6, j), soil = ss(.35, .75, a[i] * .5 + b[i] * .5), rub = dome * ss(.42, .62, b[i] * .5 + d[i] * .3 + a[i] * .2) * .55 * age, k = (.86 + (d[i] - .5) * .16) * (1 - foot * (.22 + soil * .3) * age) * (1 - (1 - dome) * soil * .22 * age) * (1 - gap * .6);
+    return drawn(N, size, (u, v, i) => { const x = (u / P % 1 - .5) * P * 1000, y = (v / P % 1 - .5) * P * 1000, r = Math.hypot(x, y), dome = 1 - ss(11, 17.5, r), foot = ss(15, 18, r) * (1 - ss(18, 25, r)), j = Math.min(u % .3, .3 - u % .3, v % .3, .3 - v % .3) * 1000, gap = 1 - ss(1, 2.6, j), soil = ss(.35, .75, a[i] * .5 + b[i] * .5), rub = dome * ss(.42, .62, b[i] * .5 + d[i] * .3 + a[i] * .2) * .25 * age, k = (.9 + (d[i] - .5) * .16) * (1 - foot * (.16 + soil * .3 * DIRT) * age) * (1 - (1 - dome) * soil * .22 * DIRT) * (1 - gap * .45);
       for (let q = 0; q < 3; q++) RGB[q] = (coat[q] * (1 - rub) + [150, 146, 138][q] * rub) * k; return [RGB, 0, .82 - dome * .16 + soil * .1, dome * 5 + d[i] * .25 - gap * 2] });
   },
   /** setts: each a little different in tone and height, worn round at the edges, with dirt and sand in the joints, oil and a few cracked or replaced ones */
   setts(size) {
     const N = 1024, a = noise(N, 4, 101), b = noise(N, 24, 102), c = noise(N, 110, 103), d = noise(N, 400, 104), R = (x, y, k) => { let h = Math.imul(x * 374761 + y * 668265 + k * 9176 | 0, 1274126177); h ^= h >>> 15; h = Math.imul(h, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296 };
-    return drawn(N, size, (u, v, i) => { const y = v / size * 32, J = Math.floor(y), x = u / size * 16 + (J % 2) * .5, I = Math.floor(x) % 16, r = k => R(I, J, k), X = (x - Math.floor(x)) * 225, Y = (y - J) * 112.5, near = Math.min(X, 225 - X, Y, 112.5 - Y) + (c[i] - .5) * 7 + (b[i] - .5) * 3, f = ss(2.6, 7.5, near), worn = ss(4, 16, near), fresh = r(1) > .955, old = r(2);
-      const sand = ss(.5, .68, a[i] * .6 + b[i] * .4), soil = ss(.45, .78, a[(i + N * 300) % (N * N)] * .55 + b[i] * .45), crack = r(3) > .94 ? ss(3, 1, Math.abs(X - 70 - r(4) * 85 + (b[i] - .5) * 60)) : 0, pit = ss(.72, .84, c[i] * .5 + d[i] * .5);
-      const t = (fresh ? 1.16 : .8 + old * .27) * (1 + (d[i] - .5) * .24 + (c[i] - .5) * .12) * (1 - (1 - worn) * .2) * (1 - soil * .2) * (1 - pit * .22) * (1 - crack * .5), w = (r(5) - .5) * .09 + soil * .03, j = .24 + sand * .22 + (d[i] - .5) * .12; return [(t * .47) * f + j * (1 - f), w * f + .14 * (1 - f) * (.4 + sand), .9 - worn * .2 + (c[i] - .5) * .12, f * 3.2 + worn * 1.1 + r(6) * 1.2 + c[i] * .7 + d[i] * .35 - pit * .5 - crack * 1.5] });
+    return drawn(N, size, (u, v, i) => { const y = v / size * 32, J = Math.floor(y), x = u / size * 16 + (J % 2) * .5, I = Math.floor(x) % 16, r = k => R(I, J, k), X = (x - Math.floor(x)) * 225, Y = (y - J) * 112.5, near = Math.min(X, 225 - X, Y, 112.5 - Y) + (c[i] - .5) * 7 + (b[i] - .5) * 3, f = ss(1.6, 5, near), worn = ss(4, 16, near), fresh = r(1) > .955, old = r(2);
+      const sand = ss(.5, .68, a[i] * .6 + b[i] * .4), soil = ss(.45, .78, a[(i + N * 300) % (N * N)] * .55 + b[i] * .45), crack = r(3) > .97 ? ss(3, 1, Math.abs(X - 70 - r(4) * 85 + (b[i] - .5) * 60)) : 0, pit = ss(.72, .84, c[i] * .5 + d[i] * .5);
+      const t = (fresh ? 1.1 : .9 + old * .18) * (1 + (d[i] - .5) * .24 + (c[i] - .5) * .12) * (1 - (1 - worn) * .2) * (1 - soil * .2 * DIRT) * (1 - pit * .12) * (1 - crack * .35), w = (r(5) - .5) * .06 + soil * .03 * DIRT, j = .33 + sand * .08 + (d[i] - .5) * .1; return [(t * .54) * f + j * (1 - f), .02 + w * f, .9 - worn * .2 + (c[i] - .5) * .12, f * 3.2 + worn * 1.1 + r(6) * 1.2 + c[i] * .7 + d[i] * .35 - pit * .5 - crack * 1.5] });
   },
   /** worn asphalt: the scan, with the stones in it showing as light and dark grit */
   asphalt(size, q, a) { const N = 1536, A = tarmac(a, N); return drawn(N, size, (u, v, i) => [(RGB[0] = A[i * 4], RGB[1] = A[i * 4 + 1], RGB[2] = A[i * 4 + 2], RGB), 0, .86 - A[i * 4 + 3] * .12, A[i * 4 + 1] * .03 + A[i * 4 + 3] * 1.6]) },
@@ -104,4 +105,4 @@ function metal(size, ribs) {
 }
 const made = new Map();
 /** { map, rough, normal } for an entry in matter.js; a holds the loaded scans, t the textures drawn in textures.js */
-export function skin(a, q, t) { const id = q.draw ? q.draw + q.size + (q.coat ? q.coat + 'x' + q.age : '') : q.scan + !!q.paint; if (!made.has(id)) made.set(id, q.draw ? DRAW[q.draw](q.size, q, a) : q.lies ? trodden(a[q.scan]?.image && q.scan !== 'conc' ? a[q.scan] : t[q.scan]) : scanned(a, q)); return made.get(id) }
+export function skin(a, q, t) { const id = q.draw ? q.draw + q.size + (q.coat || q.draw === 'setts' ? q.coat + 'x' + q.age : '') : q.scan + !!q.paint; if (!made.has(id)) made.set(id, q.draw ? DRAW[q.draw](q.size, q, a) : q.lies ? trodden(a[q.scan]?.image && q.scan !== 'conc' ? a[q.scan] : t[q.scan]) : scanned(a, q)); return made.get(id) }

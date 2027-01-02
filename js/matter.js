@@ -4,6 +4,11 @@
 
 /** how much wear the whole street shows: 0 is new, 1 is a lived-in city. Walls, worn paint, road patches and cracks all follow it */
 export const WEAR = 1;
+/**
+ * how dirty it is: 0 is scrubbed, 1 is neglected. Separate from WEAR on purpose: uneven slabs, repairs and worn corners make a street look lived in, while silt,
+ * soot and stains make it look uncared for. Keep this low. What a proposal builds new is cleaner still (see `built` in generate.js).
+ */
+export const DIRT = .3;
 /** how worn a surface is: 1 is an ordinary city wall */
 export const AGES = { fresh: .45, worn: 1, old: 1.5 };
 // scan: picture of the surface. size: metres across the picture. gain: brightness that makes the picture average to the building's own colour.
@@ -26,8 +31,8 @@ const KINDS = {
   asphalt: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1 },
   repair: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1, over: 1 },  // patches; coloured darker when new, lighter when old
   // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
-  bike: { draw: 'coated', size: 8, coat: [66, 114, 86], gone: .26, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [122, 60, 55], gone: .26, relief: .8, rough: 1, lies: 1 },
-  white: { draw: 'coated', size: 8, coat: [214, 213, 206], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [206, 156, 64], gone: .2, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
+  bike: { draw: 'coated', size: 8, coat: [66, 124, 88], gone: .1, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [126, 60, 55], gone: .1, relief: .8, rough: 1, lies: 1 },
+  white: { draw: 'coated', size: 8, coat: [216, 215, 208], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [208, 158, 64], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
   flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, slab: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1, over: 1 }, // slab: single ones laid over, see footway.js
   pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
   tactile: { draw: 'domes', size: .6, coat: [176, 74, 70], relief: 1, rough: 1, lies: 1, over: 2 }, tactileY: { draw: 'domes', size: .6, coat: [214, 172, 70], relief: 1, rough: 1, lies: 1, over: 2 }, // raised domes at a crossing, 60 mm apart
@@ -68,14 +73,14 @@ const PARTS = {
   splash: (u, y, h, noise) => 1. - smoothstep(.1, 2.6, h + noise(u * .5, y * .17) * 2.), // dirt thrown up from the footway
   foot: (u, y, h, noise) => 1. - smoothstep(.02, .55, h - noise(u * 3.1, 3.) * .35), // the dark band where wall meets pavement
 };
-const TONE = (blotch, streak, splash, foot, age) => mix(1., (.8 + .36 * blotch) * (1. - .34 * streak) * (1. - .3 * splash) * (1. - .3 * foot), age);
-const WARM = (blotch, streak, splash, foot, age) => (splash * .075 + streak * .05) * age;
+const TONE = (blotch, streak, splash, foot, age) => mix(1., (.8 + .36 * blotch) * (1. - .2 * streak) * (1. - .12 * splash) * (1. - .14 * foot), age);
+const WARM = (blotch, streak, splash, foot, age) => (splash * .03 + streak * .025) * age;
 /** brightness and warmth of a weathered wall */
 export function weather(u, y, h, age, noise) { const p = Object.values(PARTS).map(f => f(u, y, h, noise)); return [Math.max(.2, TONE(...p, age)), WARM(...p, age)] }
 const body = f => String(f).replace(/^[^=]*=>\s*/, '').replace(/(?<![\w.])(\d+)(?![\w.])/g, '$1.');
 // ground: x and z in metres
 const LAND = { wide: (x, z, noise) => noise(x * .11, z * .11), mid: (x, z, noise) => noise(x * .9 + 5., z * .9), spot: (x, z, noise) => smoothstep(.6, .78, noise(x * 3.1, z * 3.1 + 9.)) };
-const LANDTONE = (wide, mid, spot) => (.62 + .7 * wide) * (.82 + .34 * mid) * (1. - .3 * spot), LANDWARM = (wide, mid, spot) => (wide - .47) * .12;
+const LANDTONE = (wide, mid, spot) => (.79 + .38 * wide) * (.9 + .18 * mid) * (1. - .09 * spot), LANDWARM = (wide, mid, spot) => (wide - .47) * .06;
 /** brightness and warmth of ground or a roof, in patches */
 export function groundWeather(x, z, noise) { const p = Object.values(LAND).map(f => f(x, z, noise)); return [LANDTONE(...p), LANDWARM(...p)] }
 /** the same as shader code; needs float noise(float, float) */

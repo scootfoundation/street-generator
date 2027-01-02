@@ -4,6 +4,7 @@ import * as T from 'three';
 import { Bld } from './geoms.js';
 import { canvas, noise } from './textures.js';
 import { chance } from './strewn.js';
+import { DIRT } from './matter.js';
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z), IRON = '#1b1d1e', one = (g, m = 'plain') => [{ g, m }];
 const lathe = (pts, n) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 
@@ -77,8 +78,8 @@ export function settle(I, props, add, neat = false) { // neat: a street only a f
 }
 /** soft ragged dirt: darkest under the object, breaking up towards the edge */
 export function gritMats({ M }) {
-  const S = 256, A = noise(S, 7, 3), B = noise(S, 24, 8), D = noise(S, 80, 5), c = canvas(S, S, x => { const d = x.createImageData(S, S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const u = Math.abs(i / S - .5) * 2, v = Math.abs(j / S - .5) * 2, n = j * S + i, e = 1 - (u ** 4 + v ** 4) ** .25, k = Math.max(0, Math.min(1, (e - .02) * 2.1 + (A[n] - .5) * 1.1 + (B[n] - .5) * .7 - .08)), fade = Math.min(1, e * 9); d.data.set([58, 54, 49, 255 * .4 * k * Math.max(0, fade) * (.72 + .28 * D[n])], n * 4) } x.putImageData(d, 0, 0) }), map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-  M.grime = new T.MeshStandardMaterial({ map, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, depthWrite: false });
+  const S = 256, A = noise(S, 7, 3), B = noise(S, 24, 8), D = noise(S, 80, 5), c = canvas(S, S, x => { const d = x.createImageData(S, S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const u = Math.abs(i / S - .5) * 2, v = Math.abs(j / S - .5) * 2, n = j * S + i, e = 1 - (u ** 4 + v ** 4) ** .25, k = Math.max(0, Math.min(1, (e - .02) * 2.1 + (A[n] - .5) * 1.1 + (B[n] - .5) * .7 - .08)), fade = Math.min(1, e * 9); d.data.set([58, 54, 49, 255 * .76 * k * Math.max(0, fade) * (.72 + .28 * D[n])], n * 4) } x.putImageData(d, 0, 0) }), map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  M.grime = new T.MeshStandardMaterial({ map, transparent: true, opacity: .15 + DIRT, roughness: .95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, depthWrite: false });
 }
 const patch = () => { const g = new T.PlaneGeometry(1, 1); return g.rotateX(-Math.PI / 2) };
 export const grit = () => ({ grime: one(patch(), 'grime'), weed: one(weed(), 'foliage'), leafline: one(gutter(), 'foliage'), leafline_lo: one(gutter(1), 'foliage'), leafspot: one(scatter(), 'foliage'), leafspot_lo: one(scatter(1), 'foliage'), treeguard: one(guard(), 'gloss'), treeguard_lo: one(guard(1), 'gloss'),

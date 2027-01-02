@@ -2,10 +2,9 @@
 // `node tools/tidy.mjs` tidies them in place and changes nothing about what they do. `--check` only says which need it.
 //
 // `node tools/tidy.mjs catch-up` is for a branch started before main was tidied. Commit your work first. It merges main as
-// it was just before the tidy, tidies your copy the same way, and then merges the rest of main.
+// it was just before the tidy, tidies your copy the same way, and then merges the rest of main. If the branch has no copy of
+// this script: git fetch origin main && git show origin/main:tools/tidy.mjs > /tmp/tidy.mjs && node /tmp/tidy.mjs catch-up
 import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const FILES = [
   'js/view3d.js',
@@ -18,7 +17,7 @@ export const FILES = [
   'js/places/auckland.js',
 ];
 const SUBJECT = 'Lay out the busiest files one step per line';
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(); // not where this file is: an older branch runs a copy from elsewhere
 const STYLE = ['--no-config', '--print-width', '110', '--single-quote', '--arrow-parens', 'avoid'];
 
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
@@ -30,7 +29,7 @@ else if (word === '--check') prettier('--check');
 else if (word === 'catch-up') {
   const main = process.argv[3] || 'origin/main';
   if (git('status', '--porcelain', '--untracked-files=no')) throw Error('commit your work first');
-  const tidied = git('log', main, '--format=%H', '--fixed-strings', '--grep', SUBJECT, '-1');
+  const tidied = git('log', main, '--no-merges', '--format=%H', '--fixed-strings', '--grep', SUBJECT, '-1');
   if (!tidied) throw Error(`${main} has not been tidied yet: fetch it first`);
   const has = git('merge-base', 'HEAD', tidied) === tidied;
   if (has) console.log('this branch already has the tidy');
