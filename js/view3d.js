@@ -619,7 +619,7 @@ export class View {
       const m = new T.Mesh(g, this.M[k]);
       m.receiveShadow = true;
       m.castShadow =
-        !/white|yellow|repair|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
+        !/white|yellow|repair|footseal|aklpaint|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
           k,
         );
       this.world.add(m);
