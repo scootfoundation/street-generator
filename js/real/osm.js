@@ -3,7 +3,7 @@
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
 import { isShared, sharedLanes } from '../street/shared.js';
-import { joinArms } from './side-roads.js';
+import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
 
@@ -233,7 +233,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       const p = xz(e);
       if (t.natural === 'tree') trees.push(p);
       else if (t.highway === 'traffic_signals') signals.push(p);
-      else if (t.shop || t.amenity) shops.push(p);
+      else if (t.shop || t.amenity) shops.push(Object.assign(p, { sells: t.shop || t.amenity }));
       continue;
     }
     if (e.type === 'relation') {
@@ -872,6 +872,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       w: r1(Math.min(30, k === 'path' ? 2 : roadWidth(w.t))),
       k,
       ...(f && b && k === 'car' && rank(w.t) > 1 ? { mid: 1 } : {}),
+      ...((cc === 'nz' || cc === 'au') && isSlip(w.t, oneway, lanes) ? { slip: 1, w: SLIP } : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
     });
@@ -944,6 +945,11 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(shop ? { shop: 1 } : {}),
       ...(/^~?\d{4}/.test(b.t.start_date || '') ? { yr: +b.t.start_date.match(/\d{4}/)[0] } : {}),
       ...(useOf(b.t) ? { use: useOf(b.t) } : {}),
+      ...(b.t.building === 'supermarket' ||
+      b.t.shop === 'supermarket' ||
+      (b.A > 500 && shops.some(p => p.sells === 'supermarket' && inside(b.r, ...p)))
+        ? { sells: 'food' }
+        : {}),
       ...(b.house || small ? { home: 1 } : {}),
     });
   }

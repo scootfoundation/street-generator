@@ -31,6 +31,7 @@ import { restock } from './fleet.js';
 import { rng } from './model.js';
 import { roadWear } from './roadwear.js';
 import { services, slabs } from './footway.js';
+import { slipLanes } from './street/slip-lanes.js';
 import { skyline } from './real/landmarks.js';
 import { stock } from './shops.js';
 import { streetSigns } from './places/auckland-signage.js';
@@ -376,6 +377,7 @@ export function generate(R) {
           return a > -0.2 && a < w + 0.2 && b > -0.2 && b < d;
         }),
     ); // none inside a shop or its base
+  slipLanes(o, R);
   leanAll(o);
   if (sealed(R)) sealFootpaths(o);
   if (inStone(R)) layStone(o);

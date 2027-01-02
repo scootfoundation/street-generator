@@ -129,9 +129,12 @@ function edging(o, ring, mouth, taken) {
   });
 }
 /** one straight kerb from a to b, standing outside that line on the side `out` */
-function stone(o, a, b, out, high = 0.12, deep = -0.1) {
+function stone(o, a, b, out, high = 0.12, deep = -0.1, mitre = 0) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-    P = (p, y, e) => [p[0] + out[0] * e, y, p[1] + out[1] * e],
+    c = (b[0] - a[0]) / l,
+    s = (b[1] - a[1]) / l,
+    // the outer edge runs on a little at each end, to meet the next stone round a corner
+    P = (p, y, e) => [p[0] + out[0] * e + (e ? (p === a ? -c : c) * mitre : 0), y, p[1] + out[1] * e + (e ? (p === a ? -s : s) * mitre : 0)],
     face = (p, q, r, t, n, v) => {
       // wound so that it is seen from the side n points to
       const e = [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
@@ -155,7 +158,7 @@ function island(o, q) {
       d = Math.hypot(b[0] - a[0], b[1] - a[1]),
       n = [(b[1] - a[1]) / d, -(b[0] - a[0]) / d],
       k = n[0] * ((a[0] + b[0]) / 2 - q.x) + n[1] * ((a[1] + b[1]) / 2 - q.z) > 0 ? 1 : -1;
-    stone(o, a, b, [n[0] * k, n[1] * k], 0.13, 0);
+    stone(o, a, b, [n[0] * k, n[1] * k], 0.13, 0, RIM * 0.414);
   });
   flat(o, 'soil', poly([P]), 0.1);
 }
