@@ -15,6 +15,12 @@ export default {
   farblob: 'anywhere',
 
   bin: ['nyc', 'bins', 'a pair of solar compacting bins'],
+  binnz: ['auckland nz?', 'bins', 'steel slats and a hood with a green band'],
+  wheelie: ['nz', null, 'red lid for rubbish and yellow for recycling, the national colours'],
+  cabinetnz: ['nz', null, 'telecom cabinet; cabinetnz1 to 3 are painted by artists, as many are in Auckland'],
+  cabinetnz1: 'auckland nz?',
+  cabinetnz2: 'auckland nz?',
+  cabinetnz3: 'auckland nz?',
   mailbox: ['us', 'post', 'blue USPS box'],
   hydrant: ['us', 'hydrants', 'New Zealand hydrants are under covers in the ground'],
   kiosk: ['nyc', 'kiosks'],

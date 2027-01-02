@@ -78,7 +78,7 @@ function weed() {
   const g = new T.BufferGeometry(); for (const [k, v, m] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, m)); g.setIndex(I); return g;
 }
 /* ---- where things meet the ground ---- */
-const STAND = /^(lamp|lampnz|signpost|signal|signalnz0?|post|bin|mailbox|hydrant|kiosk|cabinet|planter|bench|rack|board|powerpole|pot|tramsign|tramtkt|dock|treeguard|rubbish2?|stoop|goods_\w+)$/, FIRM = /^(lamp|lampnz|signpost|signal|signalnz0?|post|mailbox|hydrant|kiosk|cabinet|powerpole|tramsign|tramtkt|stoop)$/, feet = new WeakMap();
+const STAND = /^(lamp|lampnz|signpost|signal|signalnz0?|post|bin(nz)?|wheelie|mailbox|hydrant|kiosk|cabinet(nz\d?)?|planter|bench|rack|board|powerpole|pot|tramsign|tramtkt|dock|treeguard|rubbish2?|stoop|goods_\w+)$/, FIRM = /^(lamp|lampnz|signpost|signal|signalnz0?|post|mailbox|hydrant|kiosk|cabinet(nz\d?)?|powerpole|tramsign|tramtkt|stoop)$/, feet = new WeakMap();
 /** the patch of ground a model stands on: middle and half-size across x and z, from its lowest 12 cm */
 const foot = P => { if (!feet.has(P)) { const b = [9, -9, 9, -9]; for (const { g } of P) { const a = g.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) < .12) { const x = a.getX(i), z = a.getZ(i); b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], z); b[3] = Math.max(b[3], z) } } feet.set(P, b[1] > b[0] ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[1] - b[0]) / 2, (b[3] - b[2]) / 2] : null) } return feet.get(P) };
 /** soil the ground under everything that stands on it, with a weed at some of the fixed ones. I: what is placed where; add(kind, matrix, colour) */
