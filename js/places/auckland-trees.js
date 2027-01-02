@@ -28,41 +28,41 @@ const rand = s => () => {
  */
 const KIND = {
   titoki: {
-    seed: 4,
+    seed: 5,
     fork: 1.45,
-    stems: [4, 0.42, 0.2],
+    stems: [4, 0.46, 0.3],
     low: 2.55,
     at: 5.1,
-    size: [2.65, 2.75],
+    size: [2.8, 2.75],
     lumps: 0.36,
     trunk: 0.125,
     points: 1000,
     card: 0.74,
-    cards: 1350,
+    cards: 1400,
     sprigs: 3,
     droop: 0.5,
     bark: [1, 1, 1],
   },
   pohutukawa: {
-    seed: 9,
-    fork: 1.7,
-    stems: [4, 0.66, 0.5],
+    seed: 12,
+    fork: 1.9,
+    stems: [4, 0.5, 0.8],
     low: 2.6,
-    at: 4.75,
-    size: [2.95, 2.25],
+    at: 4.85,
+    size: [2.9, 2.45],
     lumps: 0.34,
-    trunk: 0.165,
+    trunk: 0.18,
     points: 1000,
     card: 0.62,
-    cards: 1500,
+    cards: 1600,
     sprigs: 3,
     droop: -0.25,
     bark: [1, 1, 1],
   },
   planetree: {
-    seed: 3,
+    seed: 4,
     fork: 3,
-    stems: [5, 0.36, 0.72],
+    stems: [5, 0.5, 0.78],
     low: 4.1,
     at: 7.1,
     size: [3.3, 3.2],
@@ -84,7 +84,8 @@ function skeleton(k, seed) {
     [W, H] = k.size,
     lobes = [
       [0, k.at, 0, 0.6],
-      [0.15, k.at + H * 0.62, 0.1, 0.4],
+      [0.15, k.at + H * 0.62, 0.1, 0.46],
+      [-0.1, k.at + H * 0.7, 0, 0.4],
     ];
   for (let i = 0; i < 11; i++) {
     const a = i * GOLD + r(),
@@ -100,7 +101,7 @@ function skeleton(k, seed) {
       e = Math.sqrt(1 - c * c),
       d = (0.35 + 0.65 * Math.cbrt(r())) * q,
       p = V(x + Math.cos(a) * e * d * W, y + c * d * H, z + Math.sin(a) * e * d * W);
-    if (p.y > k.low) points.push(p);
+    if (p.y > k.low + Math.max(0, 1 - Math.hypot(p.x, p.z) / (W * 0.6)) * 0.8) points.push(p); // the underside is hollow round the trunk
   }
   const N = [],
     add = (p, up) => N.push({ p, up, kids: [], r: 0, n: 0 }) - 1,
@@ -114,13 +115,14 @@ function skeleton(k, seed) {
     top = k.at + H * 0.45;
   for (let i = 0; i < many; i++) {
     const a = spin + (i / many) * TAU + (r() - 0.5) * 0.7,
-      e0 = lean0 * (0.65 + r() * 0.6),
-      e1 = lean1 * (0.6 + r() * 0.8),
+      steep = [1.2, 0.55, 1.05, 0.75, 1.1][i % 5], // some stand up inside the others
+      e0 = lean0 * steep * (0.85 + r() * 0.3),
+      e1 = lean1 * steep * (0.8 + r() * 0.4),
       tall = top - k.fork;
-    last = trunk - (i % 2);
+    last = trunk - (i % 3);
     for (let p = N[last].p; p.y < top && Math.hypot(p.x, p.z) < W * 0.62; p = N[last].p) {
-      const e = e0 + (e1 - e0) * ((p.y - k.fork) / tall),
-        b = a + Math.sin(p.y * 1.3 + i * 2) * 0.5;
+      const e = e0 + (e1 - e0) * ((p.y - k.fork) / tall) + Math.sin(p.y * 1.9 + i * 2.3) * 0.2,
+        b = a + Math.sin(p.y * 1.3 + i * 2) * 0.7;
       last = add(V(p.x + Math.sin(e) * Math.cos(b) * step, p.y + Math.cos(e) * step, p.z + Math.sin(e) * Math.sin(b) * step), last);
     }
   }
@@ -174,12 +176,15 @@ function skeleton(k, seed) {
   for (const q of N) q.r *= 1 + (f - 1) * Math.min(1, q.r / N[3].r) ** 0.95;
   N[0].r *= 1.5;
   N[1].r *= 1.14;
+  // it swells where it divides
+  N[trunk].r = Math.max(N[trunk].r, k.trunk) * 1.22;
+  N[trunk - 1].r *= 1.12;
   return N;
 }
 
 /** limbs as tapering tubes, thickest first so that a shortened list keeps the trunk and main limbs. least: leave out anything thinner */
-function wood(N, least) {
-  const pos = [], nor = [], uv = [], ix = [], runs = [];
+function wood(N, least, lit) {
+  const pos = [], nor = [], uv = [], col = [], ix = [], runs = [];
   const follow = (i, from) => {
     const run = from < 0 ? [] : [from];
     for (;;) {
@@ -210,7 +215,8 @@ function wood(N, least) {
       if (a.lengthSq() < 1e-4) a.set(d.y, -d.x, 0);
       side = a.normalize();
       const c = V().crossVectors(d, side),
-        rad = thick[q];
+        rad = thick[q],
+        o = n.p.y < 2.5 ? 1 : 0.55 + 0.45 * lit(n.p); // dimmer deep in the leaves
       if (q) long += n.p.distanceTo(N[run[q - 1]].p);
       for (let j = 0; j <= sides; j++) {
         const t = (j / sides) * TAU,
@@ -218,6 +224,7 @@ function wood(N, least) {
         pos.push(n.p.x + m.x * rad, n.p.y + m.y * rad, n.p.z + m.z * rad);
         nor.push(m.x, m.y, m.z);
         uv.push(j / sides, long * 0.5);
+        col.push(o, o, o);
       }
       rows++;
       if (q && rad < least * 0.8) break;
@@ -229,7 +236,7 @@ function wood(N, least) {
         ix.push(a, a + 1, c, a + 1, c + 1, c);
       }
   }
-  return geometry({ pos, nor, uv, ix });
+  return geometry({ pos, nor, uv, col, ix });
 }
 
 function geometry({ pos, nor, uv, col, size = 3, ix }) {
@@ -275,7 +282,7 @@ function clump(S, p) {
 }
 
 /** pōhutukawa flower in clumps, a branch here and there ahead of the rest */
-const inBloom = p => Math.hypot(p.x / 2.9, (p.y - 4.3) / 2.5, p.z / 2.9) > 0.62 && Math.sin(p.x * 3.1 + 1) + Math.sin(p.z * 3.3) + Math.sin(p.y * 2.9 + 2) > 1.15;
+const inBloom = p => Math.hypot(p.x / 2.9, (p.y - 4.3) / 2.5, p.z / 2.9) > 0.7 && Math.sin(p.x * 2.9 + p.y + 1) + Math.sin(p.z * 3.1 - p.y * 1.3) + Math.sin(p.y * 2.1 + p.x * 1.7) > 1.05;
 
 /** the live view's tree: limbs, and sprays of leaves as flat pictures. 4 corners and 6 indices a spray, which materials.js relies on */
 function liveTree(name) {
@@ -290,19 +297,26 @@ function liveTree(name) {
   for (const { p, d } of S) {
     const mass = p.clone().sub(clump(S, p)).multiplyScalar(2.2);
     for (owed += each; owed >= 1; owed--) {
-      const a = r() * TAU,
+      const bloom = name === 'pohutukawa' && inBloom(p) && r() < 0.6,
+        a = r() * TAU,
         v = d.clone().multiplyScalar(0.55).add(V(Math.cos(a) * 0.85, 0.25 - k.droop * r() * 1.3, Math.sin(a) * 0.85)).normalize(),
         s = V().crossVectors(v, UP).applyAxisAngle(v, (r() - 0.5) * 2.2).normalize(),
         out = p.clone().sub(V(0, k.at - 0.8, 0)).normalize(),
-        size = k.card * (0.72 + r() * 0.5),
+        size = k.card * (0.72 + r() * 0.5);
+      if (bloom) {
+        // flowers lie flat against the outside of the crown
+        v.addScaledVector(out, -v.dot(out)).addScaledVector(UP, 0.3).normalize();
+        s.crossVectors(v, out).normalize();
+      }
+      const
         flat = V().crossVectors(s, v),
-        n = out.multiplyScalar(0.4).add(mass).addScaledVector(UP, 0.25).addScaledVector(flat, flat.y < 0 ? -0.4 : 0.4).normalize(),
+        n = out.clone().multiplyScalar(0.4).add(mass).addScaledVector(UP, 0.25).addScaledVector(flat, flat.y < 0 ? -0.4 : 0.4).normalize(),
         tone = 0.86 + r() * 0.28,
-        bloom = name === 'pohutukawa' && inBloom(p) && r() < 0.6,
         u = name === 'pohutukawa' ? (bloom ? 0.5 : 0) : r() < 0.5 ? 0 : 0.5,
         turn = r() < 0.5,
         b = pos.length / 3,
-        base = p.clone().addScaledVector(v, -size * 0.12);
+        base = p.clone().addScaledVector(v, -size * (bloom ? 0.5 : 0.12));
+      if (bloom) base.addScaledVector(out, 0.16);
       for (const [x, y] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) {
         const q = base.clone().addScaledVector(s, x * size).addScaledVector(v, y * size),
           o = (0.62 + 0.48 * lit(q)) * tone;
@@ -314,7 +328,7 @@ function liveTree(name) {
       ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
   }
-  return { b: wood(N, 0.011), l: geometry({ pos, nor, uv, col, ix }), leaf: name, bark: 'bark_' + name, fine: 1 };
+  return { b: wood(N, 0.011, lit), l: geometry({ pos, nor, uv, col, ix }), leaf: name, bark: 'bark_' + name, fine: 1 };
 }
 
 /** adds the three leafy trees to the loaded ones */
@@ -376,14 +390,14 @@ const DRAW = {
     c.moveTo(0, 0);
     c.quadraticCurveTo(14, -180, 0, -330);
     c.stroke();
-    for (let i = 0; i < 8; i++) {
-      const y = -70 - i * 38,
+    for (let i = 0; i < 11; i++) {
+      const y = -60 - i * 29,
         s = i % 2 ? 1 : -1,
-        L = 150 + r() * 45,
+        L = 128 + r() * 62,
         tone = r() < 0.05 ? [72, 34, 33] : [91, 29, 17 + r() * 11];
       c.save();
       c.translate(r() * 10 - 5, y);
-      c.rotate(i > 6 ? -Math.PI / 2 : -Math.PI / 2 + s * (1.45 - i * 0.13 + r() * 0.3));
+      c.rotate(i > 9 ? -Math.PI / 2 : -Math.PI / 2 + s * (1.5 - i * 0.1 + r() * 0.35));
       c.strokeStyle = '#6a6a3a';
       c.lineWidth = 3;
       c.beginPath();
@@ -395,7 +409,7 @@ const DRAW = {
           c.save();
           c.translate(L * (0.28 + j * 0.24), 0);
           c.rotate(g * (0.95 - j * 0.08) + (r() - 0.5) * 0.35);
-          blade(c, 74 + r() * 16, 42, shade(tone, r, 4), '#9aa860');
+          blade(c, 56 + r() * 13, 29, shade(tone, r, 4), '#9aa860');
           c.restore();
         }
       c.restore();
@@ -403,13 +417,13 @@ const DRAW = {
   },
   pohutukawa(c, r, bloom) {
     // blunt leathery leaves fanned out round the shoot ends, dark above, some showing pale undersides
-    for (let i = 0; i < 15; i++) {
-      const f = Math.sqrt((i + 0.3) / 15),
-        a = i * GOLD,
-        x = Math.cos(a) * f * 180,
-        y = -255 + Math.sin(a) * f * 185;
-      c.strokeStyle = '#6b6354';
-      c.lineWidth = 4;
+    for (let i = 0; i < 17; i++) {
+      const f = Math.sqrt((i + 0.3) / 17) * (0.8 + r() * 0.3),
+        a = i * GOLD + r() * 0.5,
+        x = Math.cos(a) * f * 200,
+        y = -255 + Math.sin(a) * f * 200;
+      c.strokeStyle = '#4b4a38';
+      c.lineWidth = 2.5;
       c.beginPath();
       c.moveTo(0, 0);
       c.quadraticCurveTo(x * 0.3, y * 0.6, x, y);
@@ -417,17 +431,20 @@ const DRAW = {
       c.save();
       c.translate(x, y);
       const n = 11,
-        t = Math.atan2(y + 200, x);
+        t = Math.atan2(y + 200, x) * 0.5 - Math.PI / 4 + (r() - 0.5);
       for (let j = 0; j < n; j++) {
+        // in pairs down the last of the shoot
         c.save();
-        c.rotate(t + ((j % 2 ? 1 : -1) * (n - j) * 2.5) / n + (r() - 0.5) * 0.3);
-        blade(c, 66 + r() * 20, 36, shade(r() < 0.1 ? [82, 10, 42] : [94, 17, 17 + r() * 9], r, 4), '#8d9270', 1);
+        c.rotate(t);
+        c.translate(-(n - j) * 3.5, 0);
+        c.rotate((j % 2 ? 1 : -1) * (0.25 + ((n - j) / n) * 1.25) + (r() - 0.5) * 0.35);
+        blade(c, 52 + r() * 17, 27, shade(r() < 0.1 ? [82, 10, 42] : [92, 18, 20 + r() * 10], r, 4), '#8d9270', 1);
         c.restore();
       }
       for (let j = 0; j < 3; j++) {
         c.save();
         c.rotate(t + (j - 1) * 0.6);
-        blade(c, 34, 17, shade([82, 13, 42], r, 5), '#a9ad90', 1);
+        blade(c, 26, 13, shade([82, 13, 42], r, 5), '#a9ad90', 1);
         c.restore();
       }
       if (bloom && i % 4 !== 1)
@@ -451,12 +468,12 @@ const DRAW = {
   },
   planetree(c, r) {
     // broad lobed leaves on long stalks
-    for (let i = 0; i < 14; i++) {
-      const f = Math.sqrt(i / 14),
+    for (let i = 0; i < 18; i++) {
+      const f = Math.sqrt(i / 18) * (0.85 + r() * 0.25),
         a = i * GOLD,
         x = Math.cos(a) * f * 165,
         y = -245 + Math.sin(a) * f * 175,
-        R = 62 + r() * 24,
+        R = 50 + r() * 26,
         t = Math.atan2(y + 200, x) + (r() - 0.5) * 1.4;
       c.strokeStyle = '#7c7a48';
       c.lineWidth = 3;
@@ -471,7 +488,7 @@ const DRAW = {
       c.moveTo(0, 0);
       for (const [q, d] of LOBES) c.lineTo(Math.cos(q) * d * R, Math.sin(q) * d * R);
       c.closePath();
-      c.fillStyle = shade([86, 34, 24 + r() * 15], r, 4);
+      c.fillStyle = shade([87, 33, 21 + r() * 14], r, 4);
       c.fill();
       c.strokeStyle = '#b4c07a';
       c.lineWidth = 1.6;
@@ -589,10 +606,10 @@ function barkPicture(seed, base, draw) {
 const BARK = {
   /** smooth grey, mottled with pale lichen and darker blotches */
   titoki: () =>
-    barkPicture(8, '#7c7a70', ({ r, patch, crack }) => {
+    barkPicture(8, '#77756a', ({ r, patch, crack }) => {
       for (let i = 0; i < 120; i++) {
         const w = 5 + r() * r() * 30;
-        patch(w, w * (0.5 + r() * 0.5), ['rgba(172,173,156,.5)', 'rgba(160,162,148,.4)', 'rgba(76,75,67,.38)', 'rgba(96,96,80,.4)', 'rgba(190,190,176,.4)'][(r() * 5) | 0]);
+        patch(w, w * (0.5 + r() * 0.5), ['rgba(172,173,156,.5)', 'rgba(160,162,148,.4)', 'rgba(70,69,61,.55)', 'rgba(84,83,70,.5)', 'rgba(190,190,176,.4)'][(r() * 5) | 0]);
       }
       for (let i = 0; i < 90; i++) crack(5 + r() * 14, 1 + r(), 5, 'rgba(52,50,44,.3)');
     }),
@@ -605,10 +622,10 @@ const BARK = {
   /** grey-brown, shed in rounded flakes to olive and, here and there, cream */
   planetree: () =>
     barkPicture(5, '#8a7f6e', ({ r, patch }) => {
-      for (let i = 0; i < 210; i++) {
-        const w = 5 + r() * r() * 24,
+      for (let i = 0; i < 190; i++) {
+        const w = 4 + r() ** 3 * 46,
           u = r();
-        patch(w, w * (1 + r() * 0.9), u < 0.1 ? '#c4bda3' : ['#9c927e', '#8c8570', '#786d5d', '#a59d88', '#857f66', '#70665a'][(r() * 6) | 0]);
+        patch(w, w * (1 + r() * 0.9), u < 0.06 ? '#bdb69c' : ['#9c927e', '#8c8570', '#786d5d', '#a59d88', '#857f66', '#70665a'][(r() * 6) | 0]);
       }
     }),
 };
@@ -617,7 +634,7 @@ const BARK = {
 export function aklTreeMats(M, std, leafy) {
   for (const k of AKL_TREES) {
     M['leaf_' + k] = leafy(leafPicture(k), true);
-    M['bark_' + k] = std({ map: BARK[k](), color: new T.Color(...KIND[k].bark) });
+    M['bark_' + k] = std({ map: BARK[k](), color: new T.Color(...KIND[k].bark), vertexColors: true });
   }
 }
 
@@ -722,13 +739,13 @@ const LEAF = {
           L.tint(young ? [0.25, 0.29, 0.17] : u < 0.14 ? [0.3, 0.32, 0.22] : [0.058, 0.082, 0.034], 0.22),
         );
       }
-      if (bloom && r() < 0.8)
-        for (let b = 0; b < 2; b++) {
-          const at = end.clone().addScaledVector(lean(v, b * 3 + r(), 0.6), b * 0.05 + 0.015),
+      if (bloom && r() < 0.65)
+        for (let b = 0; b < 3; b++) {
+          const at = end.clone().addScaledVector(lean(v, b * 2.1 + r(), 1), 0.045).addScaledVector(v, 0.02),
             col = L.tint([0.46, 0.014, 0.022], 0.2);
-          for (let j = 0; j < 46; j++) {
-            const w = lean(v, j * GOLD, 0.1 + Math.sqrt(j / 46) * 1.35);
-            L.thread(at, w, 0.036 + r() * 0.012, 0.0028, col);
+          for (let j = 0; j < 30; j++) {
+            const w = lean(v, j * GOLD, 0.1 + Math.sqrt(j / 30) * 1.35);
+            L.thread(at, w, 0.04 + r() * 0.012, 0.0038, col);
           }
         }
     }
@@ -760,7 +777,7 @@ export function aklTree(name, seed) {
       LEAF[name](L, p.clone().addScaledVector(v, 0.16 + r() * 0.24), v, r);
     }
   }
-  return { b: wood(N, 0), l: geometry({ pos: L.pos, nor: L.nor, col: L.col, size: 4 }) };
+  return { b: wood(N, 0, () => 1), l: geometry({ pos: L.pos, nor: L.nor, col: L.col, size: 4 }) };
 }
 
 /* ---- the palm ---- */
@@ -770,7 +787,7 @@ export function nikau(lo) {
   const B = new Bld(),
     H = 3.7,
     r = rand(77),
-    rings = lo ? 2 : 34,
+    rings = lo ? 2 : 48,
     c = new T.Color(),
     tint = (a, b, t) => '#' + c.set(a).lerp(new T.Color(b), t).getHexString(),
     lean = y => 0.05 * (y / H) ** 2;
@@ -780,9 +797,9 @@ export function nikau(lo) {
       q = y / H,
       R = 0.1 + 0.03 * (1 - q) ** 3,
       green = Math.max(0, (q - 0.84) / 0.16) * 0.8,
-      base = tint(tint('#6f6b61', '#7f7b6e', r()), '#66703f', green);
-    B.tube([lean(y), y, 0], [lean(y + h), y + h, 0], R, base, lo ? 6 : 9, R);
-    if (!lo) B.tube([lean(y + h), y + h * 0.86, 0], [lean(y + h), y + h, 0], R * 1.018, tint('#5a564b', '#4f5a33', green), 9, R * 1.018);
+      base = tint(tint('#665d4e', '#837967', r()), '#66703f', green);
+    B.tube([lean(y), y, 0], [lean(y + h), y + h, 0], R, base, lo ? 6 : 8, R);
+    if (!lo) B.tube([lean(y + h), y + h * 0.9, 0], [lean(y + h), y + h, 0], R * 1.01, tint('#585040', '#4f5a33', green), 8, R * 1.01);
     y += h;
   }
   // the smooth green bulge, widest low down
@@ -794,7 +811,7 @@ export function nikau(lo) {
       b = a + k;
     B.tube([0.05, H + a * 0.105, 0], [0.05, H + b * 0.105, 0], bulge[a], tint('#4f5a30', '#5b6436', r()), lo ? 6 : 12, bulge[b]);
   }
-  const pos = [], nor = [], col = [], top = H + 0.72, N = 15, K = lo ? 12 : 32;
+  const pos = [], nor = [], col = [], top = H + 0.72, N = 15, K = lo ? 12 : 30;
   const tri = (a, b, d, n) => {
     for (const p of [a, b, d]) {
       pos.push(p.x + 0.05, p.y, p.z);
@@ -807,10 +824,10 @@ export function nikau(lo) {
       age = f / (N - 1), // the oldest lean out furthest
       out = V(Math.sin(az), 0, Math.cos(az)),
       side = V(Math.cos(az), 0, -Math.sin(az)),
-      L = 2.2 + r() * 0.4,
-      rise = 1.47 - age ** 1.25 * 1.02 - r() * 0.06,
-      bend = 0.12 + age * 0.26, // the outer half of an old frond tips over
-      at = t => out.clone().multiplyScalar((Math.cos(rise) * t + 0.16 * (1 - age) * t ** 3) * L).add(V(0, top + (Math.sin(rise) * t - bend * t ** 3) * L, 0)),
+      L = (2.2 + r() * 0.35) * (1 + age * 0.12),
+      rise = 1.47 - age * 0.98 - r() * 0.06,
+      bend = 0.09 + age * 0.19, // the outer half of an old frond tips over
+      at = t => out.clone().multiplyScalar((Math.cos(rise) * t + 0.16 * (1 - age) * t ** 3) * L).add(V(0, top + (Math.sin(rise) * t - bend * t ** 2.2) * L, 0)),
       hue = c.set('#333f27').lerp(new T.Color(age > 0.7 ? '#4a4f2c' : '#3b4c2b'), r() * 0.8).clone();
     let q = at(0);
     for (let i = 1; i <= (lo ? 3 : 8); i++) {
@@ -823,8 +840,8 @@ export function nikau(lo) {
         a = at(t),
         d = at(Math.min(1, t + 0.02)).sub(at(t - 0.02)).normalize(),
         up = V().crossVectors(side, d).normalize(),
-        w = lo ? 0.11 : 0.042;
-      if (up.dot(out) > 0) up.negate();
+        w = lo ? 0.11 : 0.042 + age * 0.008;
+      if (up.y < 0) up.negate();
       for (const g of [-1, 1]) {
         const l = (0.34 + 0.52 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.18))) * (1 - age * 0.15 + r() * (0.14 + age * 0.2)),
           v = d.clone().multiplyScalar(0.85 + t * 0.5).addScaledVector(side, g * (0.72 + (r() - 0.5) * age * 0.3)).addScaledVector(up, 0.34 - age * 0.24).normalize(),
@@ -860,7 +877,7 @@ export function nikau(lo) {
     };
     spray(0.6, 16, 1.5, 0.42, ['#5a4030', '#6b5140', '#4c382b'], 0.01);
     spray(3.9, 14, 1.3, 0.34, ['#6b5140', '#5a4030', '#7d6a52'], 0.01);
-    spray(2.3, 20, 0.9, 0.3, ['#5e2422', '#54261f', '#6b2f28'], 0.014);
+    spray(2.3, 11, 0.7, 0.3, ['#5e2422', '#54261f', '#6b2f28'], 0.014);
   }
   return [{ g: B.geo(), m: 'plain' }, { g: geometry({ pos, nor, col }), m: 'foliage' }];
 }
