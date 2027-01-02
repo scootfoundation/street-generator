@@ -19,7 +19,7 @@ import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { otherSide } from './cars.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
-import { CREDIT } from './places/valley-road-map.js';
+import { traced, averaged, SUN, SKY } from './still.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
 
@@ -75,7 +75,6 @@ export async function loadAssets(progress) {
 }
 
 /** light strengths: direct sun, and brightness of the sky dome */
-const SUN = 4.5, SKY = 1.3;
 
 /** send the graphics card only the first n entries of a list: the rest is not drawn */
 const send = (a, n) => { a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true } };
@@ -240,34 +239,7 @@ export class View {
   look(kind, s) { const S = this.S, d = s > S.L * .62 ? -1 : 1, W = (a, x, y) => { const p = S.path.pos(a, x); return new T.Vector3(p[0], y + this.H(...p), p[1]) }, A = S.layout(s), fw = A.find(q => q.t === 'foot') || A[0]; let p, t; const c = S.cross.filter(c => !c.ghost).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0], n = c ? c.s : s;
     if (kind === 'balcony') { const k = S.geo ? { ...AKL.balcony, out: Math.min(5.9, S.bl * .8), y: S.bl > 14 ? 15 : 9 } : S.st.place === 'auckland' ? AKL.balcony : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 }; p = W(n - d * k.back, -d * (S.bl - k.out), k.y); t = W(n + d * k.to, d * k.x, k.ty) } else if (kind === 'eye') { p = W(s - d * 6, d > 0 ? fw.x0 * .35 + fw.x1 * .65 : -fw.x0 * .3 - fw.x1 * .7, 1.75); t = W(s + d * 24, 0, 2.6) } else { p = W(s - d * 62, d * 6, 66); t = W(s + d * 6, 0, 0) } this.cam.position.copy(p); this.ctl.target.copy(t); this.ctl.home = () => this.look(kind, s); this.ctl.update(); this.moved = true }
 
-  /* ---- the render step ---- */
-  /** map data credit, on pictures of streets laid out from OpenStreetMap */
-  credit(cv, W, H) { if (!this.S.st.lots && !this.S.geo && !this.S.sky?.length) return cv; const credit = CREDIT + (!this.G?.real ? '' : this.S.geo ? '. Heights: Terrain Tiles' : '. Heights © LINZ, CC BY 3.0 NZ'), k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), z = Math.max(11, Math.round(W / 110)); g.drawImage(cv, 0, 0, W, H); g.font = `600 ${z}px Overpass, sans-serif`; g.textAlign = 'right'; const w = g.measureText(credit).width; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(W - w - z * 1.2, H - z * 1.8, w + z * 1.2, z * 1.8); g.fillStyle = '#222'; g.fillText(credit, W - z * .6, H - z * .6); return k; }
-  /** picture by path tracing: real light bounces, on graphics cards with WebGPU */
-  async traced({ width = 2400, samples = 128, shutter = 0, tod = 'day', shape, on }) {
-    const { trace } = await import('./trace.js'), back = this.frameTo(shape), W = Math.round(width), H = Math.round(width / this.cam.aspect), t0 = performance.now(), fine0 = this.fine; this.rendering = false; this.stop = false; this.fine = 2.2; this.placeMoving(); this.rendering = true; this.cull();
-    try { const r = await trace(this, { width: W, height: H, samples, shutter, tod, stop: () => this.stop, on }), c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(r.image, 0, 0); r.free(); const blob = await new Promise(f => this.credit(c, W, H).toBlob(f, 'image/png')); return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times } }
-    finally { back(); this.fine = fine0; this.rendering = false; this.clock.getDelta(); this.cull(); this.moved = true }
-  }
-  /** give the picture its own shape (width over height), whatever shape the view on screen is. Returns a way back */
-  frameTo(shape) { const c = this.cam, a = c.aspect, f = c.fov; if (shape) { c.aspect = shape; if (shape > 1) c.fov = 45; c.updateProjectionMatrix() } return () => { c.aspect = a; c.fov = f; c.updateProjectionMatrix() } }
-  async render({ width = 2400, samples = 320, shape, on }) {
-    const back = this.frameTo(shape), R = this.R, cam = this.cam, asp = cam.aspect, W = Math.round(width), H = Math.round(width / asp), old = R.getPixelRatio(); this.rendering = false; this.stop = false; const fine0 = this.fine; this.fine = 2.2; R.shadowMap.autoUpdate = true; this.placeMoving(); this.rendering = true; this.cull();
-    R.setPixelRatio(1); R.setSize(W, H, false); const opt = { type: T.HalfFloatType, depthBuffer: true }, hdr = new T.WebGLRenderTarget(W, H, opt), ft = R.extensions.has('EXT_color_buffer_float') ? T.FloatType : T.HalfFloatType, acc = [0, 1].map(() => new T.WebGLRenderTarget(W, H, { type: ft, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }));
-    const q = new T.Mesh(new T.PlaneGeometry(2, 2)), qs = new T.Scene(), qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); q.frustumCulled = false; qs.add(q); const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
-    const mix = new T.ShaderMaterial({ depthTest: false, uniforms: { a: { value: null }, b: { value: hdr.texture }, k: { value: 1 } }, vertexShader: vs, fragmentShader: 'varying vec2 u;uniform sampler2D a,b;uniform float k;void main(){gl_FragColor=mix(texture2D(a,u),min(texture2D(b,u),vec4(9.)),k);}' });
-    const show = new T.ShaderMaterial({ depthTest: false, uniforms: { a: { value: null }, px: { value: new T.Vector2(1 / W, 1 / H) } }, vertexShader: vs, fragmentShader: `varying vec2 u;uniform sampler2D a;uniform vec2 px;void main(){vec3 c=texture2D(a,u).rgb;vec3 b=vec3(0.);float t=0.;for(int i=0;i<40;i++){float f=float(i),r=sqrt(f+.5)*2.6,an=f*2.4;float w=exp(-f*.06);vec3 h=min(max(texture2D(a,u+vec2(cos(an),sin(an))*r*px).rgb-1.1,0.),1.5);b+=mix(vec3(dot(h,vec3(.33))),h,.5)*w;t+=w;}c+=b/t*.35;c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.06);vec2 v=u-.5;c*=1.-dot(v,v)*.28;gl_FragColor=vec4(c,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      }` });
-    const halt = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }, [ctr, rad] = this.focus(), t0 = performance.now(), up = new T.Vector3(0, 1, 0), sd = new T.Vector3(), tm = new T.Vector3(), bt = new T.Vector3(); tm.crossVectors(this.sunDir, up).normalize(); bt.crossVectors(tm, this.sunDir); this.sky.visible = true; if (this.skyWant) this.sunRest(); this.bounceStep(1e9); this.sun.intensity = SUN; this.gi.giK.value = 0; this.hemi.intensity = .05; let last = 0, n = 0;
-    for (let i = 0; i < samples && !this.stop; i++) {
-      cam.setViewOffset(W, H, halt(i + 1, 2) - .5, halt(i + 1, 3) - .5, W, H);
-      const r = Math.sqrt(halt(i + 1, 5)) * .042, a = halt(i + 1, 7) * 6.2832; sd.copy(this.sunDir).addScaledVector(tm, Math.cos(a) * r).addScaledVector(bt, Math.sin(a) * r).normalize(); this.aimLight(this.sun, sd, ctr, rad);
-      const y = .03 + .97 * halt(i + 1, 2), ph = halt(i + 1, 3) * 6.2832, c = Math.sqrt(1 - y * y), d = new T.Vector3(c * Math.cos(ph), y, c * Math.sin(ph)); this.aimLight(this.sky, d, ctr, rad * 1.1); const s8 = Math.max(0, d.dot(this.sunDir)) ** 4 * .25, c3 = skyRadiance(y, this.warm), L = SKY * 6.2832; this.sky.color.setRGB(c3[0] + s8, c3[1] + s8 * .85, c3[2] + s8 * .6); this.sky.intensity = L;
-      R.setRenderTarget(hdr); R.render(this.scene, cam); mix.uniforms.a.value = acc[i % 2].texture; mix.uniforms.k.value = 1 / (i + 1); q.material = mix; R.setRenderTarget(acc[(i + 1) % 2]); R.render(qs, qc); R.setRenderTarget(null); n = i + 1;
-      if (i === samples - 1 || performance.now() - last > 350) { q.material = show; show.uniforms.a.value = acc[(i + 1) % 2].texture; R.render(qs, qc); R.getContext().finish(); last = performance.now(); on?.(n / samples, (last - t0) / 1000); await new Promise(r => setTimeout(r)) }
-    }
-    q.material = show; show.uniforms.a.value = acc[n % 2].texture; R.render(qs, qc); cam.clearViewOffset(); back(); const cv = this.credit(R.domElement, W, H); const blob = await new Promise(r => cv.toBlob(r, 'image/png')); for (const x of [hdr, ...acc, mix, show, q.geometry]) x.dispose(); this.fine = fine0; R.setPixelRatio(old); this.w = 0; this.rendering = false; this.clock.getDelta(); this.resize(); this.cull(); this.moved = true; return { blob, W, H, secs: (performance.now() - t0) / 1000, n };
-  }
+  /* ---- finished pictures: see still.js ---- */
+  async traced(o) { return traced(this, o) }
+  async render(o) { return averaged(this, o) }
 }

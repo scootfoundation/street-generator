@@ -1,6 +1,7 @@
 // Opens both sample streets in a browser, draws the live view once, and builds the scene a traced picture is made from.
 // It catches what the other checks cannot see: an error while building, a shader that no longer compiles, a picture
 // without its skyline, and light stand-in shapes left in a picture. It does not judge how anything looks.
+// `check-scene.mjs first` or `check-scene.mjs dominion` opens only that street; GitHub runs the two on separate machines.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,11 +19,13 @@ const PAGE = `<!doctype html><div style="width:320px;height:200px"><canvas id=c>
 <script type="module">
 import { openStreet } from './js/open.js';
 import { traceScene } from './js/trace.js';
-const v = await openStreet(c, new URLSearchParams(location.search));
-v.placeMoving(); v.cull(); v.live(); v.draw();
+const times = {}, lap = name => { const t = performance.now(); times[name] = Math.round(t - lap.t); lap.t = t }; lap.t = 0;
+const v = await openStreet(c, new URLSearchParams(location.search)); lap('open');
+v.placeMoving(); v.cull(); v.live(); v.draw(); v.R.getContext().finish(); lap('draw');
 const light = v.dual.filter(([q, g]) => q.geometry !== g).length;
-const S = traceScene(v);
+const S = traceScene(v); lap('picture');
 window.result = {
+  times, // ms
   meshes: S.children.length,
   skyline: S.userData.far.length,
   light, // stand-ins in the live view, which are meant to be there
@@ -65,8 +68,10 @@ async function check(name, query, skyline) {
 
 let bad = 0;
 try {
-  const n = await Promise.all([check('First Avenue', 'v=before', false), check('Dominion Road', 'st=dominion', true)]);
-  bad = n[0] + n[1];
+  const streets = [['first', 'v=before', false], ['dominion', 'st=dominion', true]], only = process.argv[2];
+  const run = streets.filter(q => !only || q[0] === only);
+  if (!run.length) throw Error('no street called ' + only);
+  for (const q of run) bad += await check(...q); // one at a time: side by side they fight over the processor
 } finally {
   await browser.close();
   server.close();

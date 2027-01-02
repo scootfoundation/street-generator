@@ -35,7 +35,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.
-- `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
+- `js/view3d.js` the live three.js view. `js/still.js` finished pictures, for the Render button and `trace.html` alike; `js/trace.js` the path tracing itself. `js/open.js` opens one street for the test pages. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
 - `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens (see below).
 - `vendor/` three.js r187 (three.module.js, three.core.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.

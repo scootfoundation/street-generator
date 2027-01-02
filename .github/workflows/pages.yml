@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  # The three jobs below run side by side, and all must pass before anything is published.
+  # The jobs below run side by side, and all must pass before anything is published.
   check:
     runs-on: ubuntu-latest
     steps:
@@ -23,14 +23,17 @@ jobs:
   # In the runner's own Chrome: both streets build and draw, and every Save button hands over a picture
   browser:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [check-save.mjs, check-scene.mjs first, check-scene.mjs dominion]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: npm i --no-save --no-package-lock playwright-core@1.56.1
-      - run: npm run check:save
-      - run: npm run check:scene
+      - run: node tools/${{ matrix.part }}
 
   build:
     runs-on: ubuntu-latest
