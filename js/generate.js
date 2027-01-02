@@ -26,6 +26,7 @@ import {
   AKL_STRIPS,
   aklTree,
   sideTree,
+  kerbTree,
   aklPick,
   aklBuild,
   aklBackdrop,
@@ -1232,6 +1233,18 @@ export function generate(R) {
               if (x8 != null && !akl) placeSide('bin', s8, x8 + side * 0.25, 0.15, side);
             }
           }
+      if (akl && T.some(q => q.t === 'plat'))
+        loop(
+          10.5,
+          side < 0 ? 4 : 8,
+          s => {
+            const x = E(s);
+            if (x == null || !kerbTree(o, W(s, x - side * 0.1, 0.14))) return;
+            grid('soil', [s - 0.6, s + 0.6], () => [x - 0.42, x + 0.24].map(v => (side < 0 ? 2 * x - v : v)).sort((a, b) => a - b), 0.158);
+            strew('leafspot', s + 0.3, x, -side, 0.7, 1, 0.16);
+          },
+          8,
+        );
       if (
         !R.geo &&
         !T.some(q => q.t === 'peak' || q.t === 'plat' || (q.t === 'furn' && q.x0 > 0 === side > 0)) &&
