@@ -106,6 +106,28 @@ pub fn with_notes(s: &str) -> String {
     s.replacen(at, &format!("sample_notes[ 0 ] = vec4f( auxAlbedo, resultColor.a );\nsample_notes[ 1 ] = vec4f( auxNormal, 0.0 );\n{at}"), 1)
 }
 
+/** A ray that asks whether a light is hidden is only sent by chance where that light would hardly show, and counts for more when it
+ * is: the same on average, for fewer rays. faintest() is the light that always gets its ray, which cpu.rs sets by how bright the picture is */
+pub fn with_thrift(s: &str) -> String {
+    let put = |s: String, at: &str, with: &str| {
+        assert!(s.contains(at), "no `{at}` in the program");
+        s.replacen(at, with, 1)
+    };
+    let ask = "var shadowRay: Ray;\n\t\t\t\tgetShadowRay( hitPoint, hitNormal, lightRec.direction";
+    let s = put(
+        s.to_string(),
+        ask,
+        &format!(
+            "let open = getDirectLight( lightRec.pdf, lightRec.emission, lightRec.lightType, evalColor, evalPdf, vec3f( 1.0 ), 0.0, throughput, bounce + 1u, maxBounces );
+let chance = saturate( max( max( open.r, open.g ), open.b ) / faintest() );
+if ( sobol1( 51 ) >= chance ) {{ return vec3f( 0.0 ); }}
+{ask}"
+        ),
+    );
+    let s = put(s, "return getDirectLight(\n\t\t\t\t\tlightRec.pdf", "return ( 1.0 / chance ) * getDirectLight(\n\t\t\t\t\tlightRec.pdf");
+    put(s, "fn getLightContribution(", "fn faintest() -> f32 { return 1e-9; }\nfn getLightContribution(")
+}
+
 /** which places for buffers and pictures the program really uses */
 pub fn used(wgsl: &str) -> Vec<u32> {
     (0..64)

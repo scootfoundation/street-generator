@@ -23,5 +23,5 @@ Several threads change this app at once. README.md says what each file does; thi
 - One view, in a browser without a graphics card: `dev.html?st=dominion&p=184,0,5,225,0.3,2.2`, about 12 seconds. Add `&n=2` for a rough still.
 - A real street: `dev.html?place=-36.8758,174.8638&p=100,-3,1.8,135,9,2.5`. Save the map's answer in `.maps/` (not committed) and add `&map=/.maps/<name>.json`: the services are run by volunteers.
 - One model on its own, much quicker: `tools/model.html?k=taxi`.
-- A finished path-traced picture, in about a minute and without a graphics card: `node native/picture.mjs "st=dominion&v=after&cam=...&people=soft" out.png`. Set it up once as native/README.md says.
+- A finished path-traced picture, in about a minute and a half and without a graphics card (`--n 8` for a quicker look): `node native/picture.mjs "st=dominion&v=after&cam=...&people=soft" out.png`. Set it up once as native/README.md says.
 - How quick things are on a real graphics card needs Scott's PC. Ask the coordinator, and carry on with other work while you wait.
