@@ -1207,7 +1207,8 @@ export function generate(R) {
           [c1, sb - 1.2, -1],
         ])
           if (c && !c.minor) {
-            const x = E(s);
+            const edge = E(s),
+              x = edge == null ? null : edge + side * 0.35; // far enough back for its base plate to clear the kerb
             if (x != null) {
               placeSide(
                 akl ? (side * d > 0 ? AKL.signal : 'signalnz0') : 'signal',
