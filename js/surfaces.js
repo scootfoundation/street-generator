@@ -186,7 +186,7 @@ export function wear(g, k, eye, H) {
         r[q] = Array.from(a.subarray(i * s, i * s + s));
       }
       r.i = i;
-      r.up = r.position[1] - H(r.position[0], r.position[2]);
+      r.up = r.position[1] - H(r.position[0], r.position[2], r.position[1]);
       return r;
     },
     mid = (a, b) => {
@@ -299,7 +299,7 @@ export function wear(g, k, eye, H) {
     const up = out.up[i / 3],
       path = up > 0.14 && up < 0.17,
       on = path && (plain || /^tactile/.test(k)) ? 0.15 : 0,
-      g = H(O[i], O[i + 2]) + on,
+      g = H(O[i], O[i + 2], O[i + 1]) + on,
       h = up - on;
     if (path && !on) {
       O[i + 1] = g + up; // the paving itself follows the ground as closely as what lies on it, or that sinks in
