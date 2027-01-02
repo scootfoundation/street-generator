@@ -41,6 +41,9 @@ export function drivesOf(R) {
   return out;
 }
 
+/** whether a place on the street is part of a crossing */
+export const onDrive = (R, s, x) => drivesOf(R).some(q => q.side * x > 0 && Math.abs(s - q.s) < q.half + 0.7);
+
 /** the crossings themselves, from the building line to the kerb, wider at the road */
 export function layDrives(o, R, kerbAt) {
   for (const q of drivesOf(R)) {

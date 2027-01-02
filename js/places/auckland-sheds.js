@@ -2,6 +2,7 @@
 // js/real/city.js, for buildings on land that R.area says is industrial. What stands in the yards is in auckland-yards.js.
 import { area } from '../real/geom.js';
 import { rod } from '../lightrail.js';
+import { addSign } from '../signs.js';
 import { H, hex, kit, pick } from './auckland-kit.js';
 import { layRoof, roofOver, underRoof, wall } from './auckland-shed-shape.js';
 
@@ -57,6 +58,7 @@ function design(A, W, old, lv, h, r) {
     parapet: kind === 'slab' || kind === 'block' || (kind === 'brick' && r() < 0.7) || (kind === 'steel' && r() < 0.35),
     skin: r() < 0.25 ? 'precast' : 'trim', // bare concrete, or painted
     bond: r() < 0.7 ? 'brick_r' : 'brick',
+    sign: Math.floor(r() * 97),
     units: !big && W > 19 && (kind === 'block' ? r() < 0.75 : r() < 0.4),
     office: A > 260,
     wall: pick(r, { slab: PANEL, steel: STEEL, iron: OLDIRON, block: BLOCKS, brick: BRICKS }[kind]),
@@ -367,6 +369,12 @@ function lights(o, roof, h, S, near) {
   }
 }
 
+/** a name on a wall, w wide */
+function board(g, u, v, w, i) {
+  const { f } = g;
+  addSign(g.o, 'ind', 'long', i, g.at(u, v, 0.09), [f.ux, 0, f.uz], [f.nx, 0, f.nz], w, w / 7.1, 0.08);
+}
+
 /** gutters, downpipes, flashings, canopies and the frame round the offices */
 function trims(g, f, S, top, holes, role, lip, level) {
   const free = u => !holes.some(q => q.u0 < u + 0.35 && q.u1 > u - 0.35);
@@ -387,9 +395,10 @@ function trims(g, f, S, top, holes, role, lip, level) {
   else for (let u = 0.25; u < f.W; u += 14) if (role === 'side' && free(u)) g.bar(u, 0, 0.02, 0.12, lip - 1.6, 0.12, S.wall.map(v => v * 0.85));
   if (role === 'units') {
     const n = Math.max(2, Math.round(f.W / 8.4));
-    for (let i = 0; i < n; i++) g.bar(((i + 0.5) * f.W) / n, Math.min(4.2, S.eave * 0.68) + 0.35, 0, f.W / n - 1.4, 0.75, 0.07, PALE); // where each unit has its name
+    for (let i = 0; i < n; i++) board(g, ((i + 0.5) * f.W) / n, Math.min(4.2, S.eave * 0.68) + 0.8, Math.min(5.4, f.W / n - 1.4), S.sign + i * 5);
   }
   const s = role === 'front' && S.suite;
+  if (s && f.W > 15 && S.eave > 6.2) board(g, (s.u0 + s.u1) / 2, Math.min(7.5, lip - 1), Math.min(7, (s.u1 - s.u0) * 0.6), S.sign);
   if (!s || S.aged) return s && canopy(g, s.u0 + 0.3, s.u0 + Math.min(9, s.u1 - s.u0), 2.75, 1.4, S.dark);
   // offices: a dark frame stands forward round the glass, with the entry under a canopy
   const w = s.u1 - s.u0,

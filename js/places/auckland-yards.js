@@ -288,7 +288,7 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
       if (!clear(s, 1)) continue;
       const p = path.pos(s, side * (bl + 1.1)),
         tall = 2.6 + id * 1.2;
-      addSign(o, 'ind', 'tall', Math.floor(id * 97), [p[0], 0.2 + tall / 2, p[1]], [t.tz, 0, -t.tx], [t.tx, 0, t.tz], tall * 0.37, tall, 0.18, true);
+      addSign(o, 'ind', 'tall', drives.indexOf(d) * 5 + Math.floor(tone * 90), [p[0], 0.2 + tall / 2, p[1]], [t.tz, 0, -t.tx], [t.tx, 0, t.tz], tall * 0.37, tall, 0.18, true);
       hold(p[0], p[1], t.tx, t.tz, 1, 1.5);
       const g = d.s - e * (d.half + 3.5);
       if (id > 0.45 && [-3, 0, 3].every(k => clear(g + k, VERGE) && !gate(g + k))) {
