@@ -1,6 +1,7 @@
 // The car parks of a real place: which there are on the map, laid out once for the ground picture, the parked cars and the
 // street alike, and drawn in full where they can be seen from the street. No renderer.
-import { area, grow, inside, minus, poly, rings } from '../real/geom.js';
+import { area, grow, inside, minus, plus, poly, rings } from '../real/geom.js';
+import { bedsOf, border } from './border.js';
 import { carpark, covers } from './build.js';
 import { layOut } from './plan.js';
 
@@ -36,8 +37,8 @@ const near = (geo, R) =>
       }),
   );
 
-/** draws those near the street. own, lanes: areas that are already paved, from geom.js */
-export function carparks(o, R, own, wide) {
+/** draws those near the street. own, wide, walks: areas that are already paved, from geom.js */
+export function carparks(o, R, own, wide, walks = []) {
   const { geo, path, bl, L, ext } = R,
     plans = near(geo, R),
     roads = geo.roads.filter(r => (r.k === 'car' || r.k === 'svc') && r.p.length > 1);
@@ -56,13 +57,18 @@ export function carparks(o, R, own, wide) {
         return Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z) < r.w / 2 + 0.9;
       }),
     );
+  const built = plus(own, wide, walks, grow(poly(geo.bld.map(b => b.p)), 0.4)),
+    trees = geo.trees || [];
   for (const p of plans) {
+    const beds = bedsOf(p, { roads, full: plus(built, covers(plans.filter(q => q !== p))) }),
+      planted = rings(beds);
+    border(o, p, beds, { nz: R.where.nz, trees });
     const others = plans.filter(q => q !== p);
     carpark(o, p, {
       nz: R.where.nz,
       taken,
       land: minus(poly([p.ring]), own, wide),
-      mouth: (x, z) => onRoad(x, z) || others.some(q => inside(q.ring, x, z)) || geo.bld.some(b => inside(b.p, x, z)),
+      mouth: (x, z) => planted.some(q => inside(q, x, z)) || onRoad(x, z) || others.some(q => inside(q.ring, x, z)) || geo.bld.some(b => inside(b.p, x, z)),
       tone: 0.9 + (Math.abs(p.ring[0][0] * 7.3) % 1) * 0.25,
     });
   }
