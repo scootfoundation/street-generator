@@ -268,16 +268,16 @@ export function materials(view) {
         s.fragmentShader = s.fragmentShader
           .replace(
             '#include <common>',
-            `#include <common>\nvarying vec3 rP,rV;varying vec2 rS;flat varying float rC;const vec4 rW[16]=vec4[16](${room});const vec3 rF[16]=vec3[16](${floor});`,
+            `#include <common>\nvarying vec3 rP,rV;varying vec2 rS;flat varying float rC;const vec4 rW[${TRADES.length}]=vec4[${TRADES.length}](${room});const vec3 rF[${TRADES.length}]=vec3[${TRADES.length}](${floor});`,
           )
           .replace(
             '#include <map_pars_fragment>',
             `#include <map_pars_fragment>
-        vec4 lay(float t,float l,float flip,vec3 h,float lod){vec2 q=vec2(h.x/rS.x+.5,h.y/rS.y);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return vec4(0.);if(flip>.5)q.x=1.-q.x;q=clamp(q,.006,.994);return textureLod(map,(vec2(mod(t,4.)*2.+mod(l,2.),7.-floor(t/4.)*2.-floor(l/2.))+q)/8.,lod);}`,
+        vec4 lay(float t,float l,float flip,vec3 h,float lod){vec2 q=vec2(h.x/rS.x+.5,h.y/rS.y);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return vec4(0.);if(flip>.5)q.x=1.-q.x;q=clamp(q,.006,.994);return textureLod(map,(vec2(mod(t,5.)*2.+mod(l,2.),${SHOP.N - 1}.-floor((t+.5)/5.)*2.-floor(l/2.))+q)/${SHOP.N}.,lod);}`,
           )
           .replace(
             '#include <map_fragment>',
-            `float stuck=0.;{float t=mod(rC,16.),fl=step(15.5,mod(rC,32.)),pv=floor(rC/32.);int ti=int(t+.5);vec3 d=rV,b=vec3(rS.x*.5,rS.y,${D[0]});d.z=min(d.z,-.05*length(d)-1e-4);d.x+=d.x<0.?-1e-4:1e-4;d.y+=d.y<0.?-1e-4:1e-4;vec3 i=1./d;float tx=((d.x>0.?b.x:-b.x)-rP.x)*i.x,ty=((d.y>0.?b.y:0.)-rP.y)*i.y,tz=-b.z*i.z,k=min(tx,min(ty,tz)),px=max(length(dFdx(rP)),length(dFdy(rP)))*${(SHOP.CELL / SHOP.W).toFixed(1)};vec3 h=rP+d*k,c;
+            `float stuck=0.;{float t=mod(rC,32.),fl=step(31.5,mod(rC,64.)),pv=floor(rC/64.);int ti=int(t+.5);vec3 d=rV,b=vec3(rS.x*.5,rS.y,${D[0]});d.z=min(d.z,-.05*length(d)-1e-4);d.x+=d.x<0.?-1e-4:1e-4;d.y+=d.y<0.?-1e-4:1e-4;vec3 i=1./d;float tx=((d.x>0.?b.x:-b.x)-rP.x)*i.x,ty=((d.y>0.?b.y:0.)-rP.y)*i.y,tz=-b.z*i.z,k=min(tx,min(ty,tz)),px=max(length(dFdx(rP)),length(dFdy(rP)))*${(SHOP.CELL / SHOP.W).toFixed(1)};vec3 h=rP+d*k,c;
         #define LOD(Q) clamp(log2(max(px*(1.-(Q)*i.b),.001))-.3,0.,5.)
         if(k==tz)c=lay(t,0.,fl,h,LOD(b.z)).rgb;
         else if(k==ty){if(d.y>0.){vec2 g=abs(fract(vec2(h.x/1.5,h.z/1.4))-.5);c=vec3(.45)+vec3(1.9,1.7,1.35)*step(g.x,.3)*step(g.y,.07);}else{vec2 g=fract(h.xz/.6);c=rF[ti]*(.85+.15*step(.03,min(g.x,g.y)));}}
