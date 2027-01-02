@@ -1,0 +1,353 @@
+// Bridges that carry another road or a path over the street. The land beside the street rises to meet them (see ground.js), and here is the
+// deck itself, with its parapets and piers. The map says where a bridge is and not how high, so it clears the street by what is usual.
+// In metres. No renderer in here.
+import { hash } from '../noise.js';
+import { inside, poly, ribbons, rings } from '../real/geom.js';
+
+const CLEAR = 5.3, // under the deck. A guess from what is usual over a motorway, not from a standard
+  DEEP = 1.1, // the deck from top to bottom
+  TOP = CLEAR + DEEP;
+const BANK = 9, // the slope from the edge of the street up to the end of the bridge
+  FLAT = 6, // the land keeps its full height this far round the deck
+  FADE = 130; // and comes down to where it was over this much more
+const CONC = [0.78, 0.77, 0.74],
+  STEEL = [0.6, 0.63, 0.66],
+  KERB = [0.34, 0.35, 0.36];
+const UP = [0, 1, 0];
+const smooth = (a, b, v) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** the bridges over street R, worked out once: [{ r: the road on it, p: its line, made longer to reach the top of both banks, s }] */
+export function overbridges(R) {
+  if (R.over) return R.over;
+  const all = (R.geo?.roads || []).filter(r => r.bridge),
+    reach = R.bl + BANK + 1,
+    out = [];
+  for (const r of all) delete r.over;
+  const lat = p => R.path.nearest(...p);
+  const meets = new Map(),
+    key = p => p.map(v => v.toFixed(1)).join();
+  for (const r of all) for (const p of [r.p[0], r.p.at(-1)]) meets.set(key(p), (meets.get(key(p)) || 0) + 1);
+  const on = all.filter(r =>
+    dense(r.p).some((p, i, A) => {
+      const q = lat(p),
+        b = A[i ? i - 1 : 1],
+        f = R.path.at(q.s),
+        along =
+          Math.abs((p[0] - b[0]) * f.tx + (p[1] - b[1]) * f.tz) / (Math.hypot(p[0] - b[0], p[1] - b[1]) || 1);
+      if (along > 0.85) return false; // it runs beside the street, on the same bridge
+      return (
+        Math.abs(q.x) < R.bl && q.d < Math.abs(q.x) + 1 && q.s > -R.ext[0] + 8 && q.s < R.L + R.ext[1] - 8
+      );
+    }),
+  );
+  for (const r of on) {
+    let p = r.p.map(q => q.slice());
+    for (const end of [0, 1]) {
+      if (end) p.reverse();
+      if (meets.get(key(p[0])) < 2) {
+        const [a, b] = p,
+          l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1,
+          v = [(a[0] - b[0]) / l, (a[1] - b[1]) / l];
+        let n = 0;
+        while (n < 60 && Math.abs(lat([a[0] + v[0] * n, a[1] + v[1] * n]).x) < reach) n += 0.5;
+        if (n) p.unshift([a[0] + v[0] * n, a[1] + v[1] * n]);
+      }
+      if (end) p.reverse();
+    }
+    const mid = dense(p).sort((a, b) => Math.abs(lat(a).x) - Math.abs(lat(b).x))[0];
+    out.push({ r, p, s: lat(mid).s });
+    r.over = 1; // drawn here and not with the streets around
+  }
+  return (R.over = out);
+}
+const dense = p => {
+  const out = [p[0]];
+  for (let i = 1; i < p.length; i++) {
+    const [a, b] = [p[i - 1], p[i]],
+      n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+    for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  return out;
+};
+const gap = (p, x, z) => {
+  let m = 1e9;
+  for (let i = 1; i < p.length; i++) {
+    const [a, b] = [p[i - 1], p[i]],
+      dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      f = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    m = Math.min(m, Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z));
+  }
+  return m;
+};
+
+/**
+ * The land with its rises to the bridges over street R: land(x, z) as it was, off(x, z): metres from the middle of the street, line(s): the
+ * street's own height. Returns land itself where there is no bridge
+ */
+export function risen(R, land, off, line) {
+  const B = overbridges(R);
+  if (!B.length) return land;
+  for (const b of B) {
+    // where the land beside the street already stands above it, as by a cutting, the bridge meets it there
+    const ends = [b.p[0], b.p.at(-1)].map(q => {
+      const n = R.path.nearest(...q);
+      return land(...R.path.pos(b.s, Math.sign(n.x) * (R.bl + 48)));
+    });
+    const own = line(b.s);
+    b.y = own + Math.max(TOP, (ends[0] + ends[1]) / 2 - own);
+  }
+  for (const b of B) b.y = Math.max(...B.filter(q => Math.abs(q.s - b.s) < 40).map(q => q.y)); // side by side, they are level
+  return (x, z) => {
+    let k = 0,
+      y = 0;
+    for (const b of B) {
+      const v = 1 - smooth(FLAT, FLAT + FADE, gap(b.p, x, z) - b.r.w / 2);
+      if (v > k) [k, y] = [v, b.y];
+    }
+    const h = land(x, z);
+    return k ? h + (y - h) * k * smooth(R.bl, R.bl + BANK, off(x, z)) : h;
+  };
+}
+
+/** draws the bridges over street R in scene o, before it is laid over the land */
+export function drawOverbridges(o, R) {
+  const B = overbridges(R);
+  if (!B.length) return;
+  for (const b of B) b.area = rings(poly(rings(ribbons([{ p: b.p, w: b.r.w + 0.2 }]))));
+  for (const b of B) under(o, b);
+  o.fixed(0, () => {
+    for (const b of B) deck(o, R, b, B);
+  });
+}
+/** nothing that stands by the street may stick up through a deck */
+function under(o, b) {
+  const hit = (x, z) => gap(b.p, x, z) < b.r.w / 2 + 2.6;
+  for (const k in o.inst) {
+    const q = o.inst[k],
+      stay = [];
+    for (let i = 0; i < q.cell.length; i++) if (!hit(q.m[i * 16 + 12], q.m[i * 16 + 14])) stay.push(i);
+    if (stay.length === q.cell.length) continue;
+    q.m = stay.flatMap(i => q.m.slice(i * 16, i * 16 + 16));
+    q.c = stay.flatMap(i => q.c.slice(i * 3, i * 3 + 3));
+    q.cell = stay.map(i => q.cell[i]);
+    if (q.fix) q.fix = new Map(stay.flatMap((i, j) => (q.fix.has(i) ? [[j, q.fix.get(i)]] : [])));
+  }
+}
+
+function deck(o, R, b, B) {
+  const P = dense(b.p),
+    car = b.r.k !== 'path',
+    half = b.r.w / 2 + (car ? 0 : 0.2),
+    y = b.y;
+  // which way is across, at each point
+  const N = P.map((p, i) => {
+    const a = P[Math.max(0, i - 1)],
+      c = P[Math.min(P.length - 1, i + 1)],
+      l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    return [-(c[1] - a[1]) / l, (c[0] - a[0]) / l];
+  });
+  const at = (i, w, h) => [P[i][0] + N[i][0] * w, h, P[i][1] + N[i][1] * w];
+  let u = 0;
+  const len = P.map((p, i) => (i ? (u += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1])) : 0));
+  /** a strip along the bridge between two places across it, [across, up] each */
+  const strip = (mat, [w0, h0], [w1, h1], col, skip) => {
+    const l = Math.hypot(w1 - w0, h1 - h0),
+      up = (w1 - w0) / l,
+      out = -(h1 - h0) / l;
+    for (let i = 1; i < P.length; i++) {
+      if (skip?.[i]) continue;
+      const v = [at(i - 1, w0, h0), at(i - 1, w1, h1), at(i, w1, h1), at(i, w0, h0)],
+        n = [N[i][0] * out, up, N[i][1] * out];
+      solid(o, mat, v, n, [0, len[i - 1], l, len[i - 1], l, len[i], 0, len[i]], col);
+    }
+  };
+  strip('asphalt', [-half, y], [half, y]);
+  const edge = {};
+  for (const e of [-1, 1]) {
+    const m = P.length >> 1,
+      beside = at(m, e * (half + 2), 0),
+      joined = B.some(q => q !== b && q.area.some(r => inside(r, beside[0], beside[2]))), // the other half of a divided road, or a cycleway
+      walk = joined || !car || b.r.fast ? 0.3 : 1.9,
+      w = half + walk;
+    edge[e] = w;
+    // where another road joins or leaves on the bridge, nothing stands between the two
+    const open = P.map((_, i) => {
+      const [x, , z] = at(i, e * (w + 0.1), 0);
+      return B.some(q => q !== b && q.r.k !== 'path' && car && q.area.some(r => inside(r, x, z)));
+    });
+    const skip = open.map((v, i) => v || open[i - 1]);
+    const S = (mat, a, c, col) =>
+      e > 0 ? strip(mat, a, c, col, skip) : strip(mat, [-c[0], c[1]], [-a[0], a[1]], col, skip); // both given from the road outwards
+    if (car) {
+      S('kerb', [half, y + 0.15], [half + 0.17, y + 0.15], KERB);
+      S('kerb', [half, y], [half, y + 0.15], KERB);
+      S(joined ? 'conc' : 'flags', [half + 0.17, y + 0.15], [w, y + 0.15]);
+    } else S('conc', [half, y], [w, y]);
+    // the outside of the deck, and a parapet
+    const top = joined ? y + 0.15 : y + (car ? 0.95 : 0.25);
+    S('precast', [w + 0.25, top], [w + 0.25, y - DEEP], CONC);
+    S('precast', [w, top], [w + 0.25, top], CONC);
+    S('precast', [w, y], [w, top], CONC);
+    if (!joined) railing(o, at, P, e * (w + 0.12), top, car ? 0.3 : 1.15, skip);
+  }
+  strip('precast', [edge[1] + 0.25, y - DEEP], [-edge[-1] - 0.25, y - DEEP], CONC);
+  if (car && b.r.mid)
+    for (let i = 2; i + 2 < P.length; i += 5)
+      solid(
+        o,
+        'white',
+        [
+          at(i, -0.06, y + 0.006),
+          at(i, 0.06, y + 0.006),
+          at(i + 1, 0.06, y + 0.006),
+          at(i + 1, -0.06, y + 0.006),
+        ],
+        UP,
+        [0, 0, 0.12, 0, 0.12, 2, 0, 2],
+      );
+  piers(o, R, { P, N, at, edge, y });
+  if (car) traffic(o, R, b, { P, N, at, half, y });
+}
+/** a quad turned so that it is seen from the side n points to */
+function solid(o, mat, v, n, uv, col) {
+  const e = (p, q) => [0, 1, 2].map(j => q[j] - p[j]),
+    a = e(v[0], v[2]),
+    b = e(v[1], v[3]),
+    c =
+      (a[1] * b[2] - a[2] * b[1]) * n[0] +
+      (a[2] * b[0] - a[0] * b[2]) * n[1] +
+      (a[0] * b[1] - a[1] * b[0]) * n[2];
+  if (c < 0) {
+    v = v.toReversed();
+    uv = [3, 2, 1, 0].flatMap(j => [uv[j * 2], uv[j * 2 + 1]]);
+  }
+  o.quad(mat, ...v, n, uv, col);
+}
+/** a square bar from a to b, t thick */
+function bar(o, a, b, t, col) {
+  const d = [0, 1, 2].map(j => b[j] - a[j]),
+    flat = Math.hypot(d[0], d[2]),
+    s = flat < 0.01 ? [1, 0, 0] : [-d[2] / flat, 0, d[0] / flat],
+    q = flat < 0.01 ? [0, 0, 1] : UP,
+    c = (p, i, j) => [0, 1, 2].map(k => p[k] + (s[k] * i + q[k] * j) * (t / 2));
+  const l = Math.hypot(...d);
+  for (const [i, j, k, m, n] of [
+    [-1, 1, 1, 1, q],
+    [1, 1, 1, -1, s],
+    [1, -1, -1, -1, q.map(v => -v)],
+    [-1, -1, -1, 1, s.map(v => -v)],
+  ])
+    solid(o, 'metal', [c(a, i, j), c(a, k, m), c(b, k, m), c(b, i, j)], n, [0, 0, t, 0, t, l, 0, l], col);
+}
+function railing(o, at, P, w, y, h, skip) {
+  for (let i = 1; i < P.length; i++) {
+    if (skip[i]) continue;
+    for (const f of h > 0.6 ? [1, 0.75, 0.5, 0.25] : [1])
+      bar(o, at(i - 1, w, y + h * f), at(i, w, y + h * f), f === 1 ? 0.07 : 0.03, STEEL);
+    bar(o, at(i, w, y), at(i, w, y + h), 0.05, STEEL);
+  }
+}
+
+/** rows of columns under a deck: in the middle of the street if there is a median to stand on, and behind each edge of the road */
+function piers(o, R, { P, N, at, edge, y }) {
+  const A = R.layout(R.path.nearest(...P[P.length >> 1]).s),
+    flat = A.filter(q => !q.h),
+    med = A.find(q => q.h && q.w > 0.7 && q.x0 > flat[0]?.x0 && q.x1 < flat.at(-1)?.x1),
+    want = [flat[0].x0 - 1.6, med && (med.x0 + med.x1) / 2, flat.at(-1).x1 + 1.6].filter(
+      v => v !== undefined,
+    );
+  for (const x of want) {
+    const X = P.map(p => R.path.nearest(...p).x - x),
+      i = X.findIndex((v, k) => k && v * X[k - 1] <= 0);
+    if (i < 1) continue;
+    const f = R.path.at(R.path.nearest(...P[i]).s),
+      w0 = -edge[-1] + 0.3,
+      w1 = edge[1] - 0.3,
+      // the row runs along the street, however the bridge crosses it
+      k = 1 / Math.max(0.5, Math.abs(N[i][0] * f.tx + N[i][1] * f.tz)),
+      sign = N[i][0] * f.tx + N[i][1] * f.tz > 0 ? 1 : -1,
+      t = Math.abs(X[i - 1]) / (Math.abs(X[i]) + Math.abs(X[i - 1]) || 1),
+      c = [0, 1].map(j => P[i - 1][j] + (P[i][j] - P[i - 1][j]) * t),
+      spot = (w, h) => [c[0] + f.tx * sign * w * k, h, c[1] + f.tz * sign * w * k],
+      n = Math.max(1, Math.ceil((w1 - w0) / 6)),
+      foot = o.G ? o.G.H(...c) : 0;
+    beam(o, spot(w0, 0), spot(w1, 0), y - DEEP - 0.9, y - DEEP, 0.45);
+    for (let j = 0; j < n; j++)
+      column(o, spot(w0 + ((w1 - w0) * (j + 0.5)) / n, 0), foot - 0.3, y - DEEP - 0.9, 0.4);
+  }
+}
+function column(o, [x, , z], y0, y1, r) {
+  const M = 14,
+    v = i => [Math.cos((i / M) * 2 * Math.PI), Math.sin((i / M) * 2 * Math.PI)];
+  for (let i = 0; i < M; i++) {
+    const [a, b, n] = [v(i), v(i + 1), v(i + 0.5)];
+    solid(
+      o,
+      'precast',
+      [
+        [x + a[0] * r, y0, z + a[1] * r],
+        [x + b[0] * r, y0, z + b[1] * r],
+        [x + b[0] * r, y1, z + b[1] * r],
+        [x + a[0] * r, y1, z + a[1] * r],
+      ],
+      [n[0], 0, n[1]],
+      [0, y0, 0.2, y0, 0.2, y1, 0, y1],
+      CONC,
+    );
+  }
+}
+function beam(o, a, b, y0, y1, t) {
+  const l = Math.hypot(b[0] - a[0], b[2] - a[2]),
+    d = [(b[0] - a[0]) / l, (b[2] - a[2]) / l],
+    n = [-d[1], d[0]],
+    v = (p, e, y) => [p[0] + n[0] * t * e, y, p[2] + n[1] * t * e];
+  for (const e of [-1, 1])
+    solid(
+      o,
+      'precast',
+      [v(a, e, y0), v(b, e, y0), v(b, e, y1), v(a, e, y1)],
+      [n[0] * e, 0, n[1] * e],
+      [0, 0, l, 0, l, y1 - y0, 0, y1 - y0],
+      CONC,
+    );
+  solid(
+    o,
+    'precast',
+    [v(a, -1, y0), v(b, -1, y0), v(b, 1, y0), v(a, 1, y0)],
+    [0, -1, 0],
+    [0, 0, l, 0, l, t, 0, t],
+    CONC,
+  );
+  for (const [p, e] of [
+    [a, -1],
+    [b, 1],
+  ])
+    solid(
+      o,
+      'precast',
+      [v(p, -1, y0), v(p, 1, y0), v(p, 1, y1), v(p, -1, y1)],
+      [d[0] * e, 0, d[1] * e],
+      [0, 0, t, 0, t, y1 - y0, 0, y1 - y0],
+      CONC,
+    );
+}
+
+/** a few cars on the bridge, standing still like those in the streets around */
+function traffic(o, R, b, { P, N, at, half, y }) {
+  const left = R.st.drive === 'left' ? -1 : 1, // across, for someone driving along P: N points to their right
+    ways = b.r.mid ? [1, -1] : [1];
+  for (const d of ways)
+    for (let i = 3; i < P.length - 3; i += 5) {
+      const r = hash(P[i][0] + d * 7, P[i][1]);
+      if (r > 0.5) continue;
+      const w = b.r.mid ? left * d * (half / 2) : 0,
+        v = at(i, w, y),
+        t = [N[i][1] * d, -N[i][0] * d],
+        g = 0.25 + ((r * 37) % 1) * 0.65;
+      o.at(r < 0.2 ? 'hybrid' : r < 0.35 ? 'suv' : 'sedan', v[0], y, v[2], t[0], t[1], 1, [g, g, g * 1.03]);
+    }
+}

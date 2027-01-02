@@ -37,6 +37,7 @@ import { restock } from './fleet.js';
 import { rng } from './model.js';
 import { roadWear } from './roadwear.js';
 import { services, slabs } from './footway.js';
+import { drawOverbridges } from './street/overbridges.js';
 import { roundabouts } from './street/roundabouts.js';
 import { slipLanes } from './street/slip-lanes.js';
 import { skyline } from './real/landmarks.js';
@@ -396,6 +397,7 @@ export function generate(R) {
     cityStreet(o, R);
   }
   dropKerbs(dip, o);
+  drawOverbridges(o, R);
   if (o.G) liftAll(o.G, o);
   restock(o, R);
   cutAtRails(o);

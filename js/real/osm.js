@@ -221,7 +221,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   const kx = 111320 * Math.cos((lat * Math.PI) / 180),
     kz = 110540,
     xz = p => [(p.lon - lon) * kx, (lat - p.lat) * kz],
-    left = drivesLeft(cc);
+    left = drivesLeft(cc),
+    kiwi = cc === 'nz' || cc === 'au';
   const ways = [],
     bld = [],
     green = [],
@@ -916,6 +917,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
       ...(/^motorway/.test(h) && (cc === 'nz' || cc === 'au') ? { fast: 1 } : {}), // no footpaths beside it
+      ...(kiwi && w.t.bridge && w.t.bridge !== 'no' && !ids.has(w.id) ? { bridge: 1 } : {}),
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
       ...(/^drive.through$/.test(w.t.service || '') ? { thru: 1 } : {}),
     });
@@ -1012,8 +1014,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
 
   const plainS = l => l.map(q => ({ t: q.t, w: q.w, d: q.d })),
     secs = []; // one cross section, or one at each end of every stretch, just clear of the junction where it changes
-  const meets = ends.map((c, i) => ({ s: (c[0] + c[1]) / 2, hw: (c[1] - c[0]) / 2, minor: cross[i].minor })),
-    kiwi = cc === 'nz' || cc === 'au';
+  const meets = ends.map((c, i) => ({ s: (c[0] + c[1]) / 2, hw: (c[1] - c[0]) / 2, minor: cross[i].minor }));
   if (kiwi)
     runs = throughRuns(
       runs,

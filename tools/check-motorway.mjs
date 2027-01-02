@@ -4,6 +4,7 @@ import { Sim } from '../js/sim.js';
 import { addPlace } from '../js/real/store.js';
 import { readPlace } from '../js/real/osm.js';
 import { resolve } from '../js/model.js';
+import { overbridges } from '../js/street/overbridges.js';
 import { slips } from '../js/street/slip-lanes.js';
 
 let bad = 0;
@@ -54,5 +55,27 @@ for (const k of ['benchnz', 'pot', 'board', 'bin']) ok(!o.inst[k], `a ${k} stand
 const sim = new Sim(R, 0);
 ok(!sim.walk.length, 'people walk along a motorway');
 ok(sim.veh.length > 30, 'there is next to no traffic');
+// the same with a road over it: the deck clears the traffic, its ends meet the land, and the street itself stays where it was
+way({ highway: 'secondary', name: 'Over Road', lanes: '2' }, [-300, -60], [-45, -60]);
+way({ highway: 'secondary', name: 'Over Road', lanes: '2', bridge: 'yes', layer: '1' }, [-45, -60], [45, -60]);
+way({ highway: 'secondary', name: 'Over Road', lanes: '2' }, [45, -60], [300, -60]);
+const two = readPlace(els, { lat, lon: lon - 6 / kx, cc: 'nz' });
+two.st.real = addPlace('check-motorway-bridge', two.geo);
+const R2 = resolve(two.st),
+  o2 = generate(R2),
+  [b] = overbridges(R2);
+ok(overbridges(R2).length === 1, `${overbridges(R2).length} bridges, not one`);
+ok(b.y > 5.5 && b.y < 9, `the bridge is ${b.y} m up`);
+for (const p of [b.p[0], b.p.at(-1)]) ok(Math.abs(o2.G.H(...p) - b.y) < 0.4, `the land at its end is at ${o2.G.H(...p).toFixed(1)} m, and the deck at ${b.y.toFixed(1)}`);
+for (let s = 0; s < R2.L; s += 20) for (const x of [-R2.bl + 2, 0, R2.bl - 2]) ok(Math.abs(o2.G.H(...R2.path.pos(s, x))) < 0.6, `the motorway is lifted at ${s} m`);
+let low = 9;
+for (const k of ['precast', 'asphalt'])
+  for (let i = 0, m = o2.mesh[k]; i < m.p.length; i += 3) {
+    const q = R2.path.nearest(m.p[i], m.p[i + 2]);
+    // between the rows of columns, over the lanes
+    const lane = R2.layout(q.s).find(l => l.t === 'lane' && q.x > l.x0 && q.x < l.x1);
+    if (lane && Math.abs(q.s - b.s) < 9 && m.p[i + 1] > 0.5) low = Math.min(low, m.p[i + 1]);
+  }
+ok(low > 4.3 && low < 9, `something hangs ${low.toFixed(1)} m over the lanes`);
 console.log(bad ? `motorways: ${bad} problems` : 'motorways ok');
 process.exit(bad ? 1 : 0);
