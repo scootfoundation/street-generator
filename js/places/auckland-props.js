@@ -3,16 +3,11 @@ import * as T from 'three';
 import { Bld } from '../geoms.js';
 import { wrap, scuffed } from '../textures.js';
 import { lit, DIM } from '../signals.js';
+import { nikau } from './auckland-trees.js';
+import { farTrees } from './auckland-far.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
 const ext = (f, d = 1) => { const s = new T.Shape(); f(s); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }) };
 const half = (s, r = .5, h = 1) => { for (let k = 0; k <= 16; k++) { const a = Math.PI * (1 - k / 16); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * h) } };
-function nikau() { // the native palm: ringed trunk, green crownshaft, upswept fronds
-  const B = b(), H = 4.1; for (let k = 0; k < 8; k++) B.tube([0, k * H / 8, 0], [0, (k + 1) * H / 8, 0], .135, k % 2 ? '#8b8a7c' : '#77776a', 9, .125); B.tube([0, H, 0], [0, H + .45, 0], .15, '#7d9a4a', 10, .2); B.tube([0, H + .45, 0], [0, H + 1, 0], .2, '#86a552', 10, .09); const pos = [], col = [], c = new T.Color();
-  for (let f = 0; f < 15; f++) { const az = f * 2.4, lift = 1.28 - f * .048, L = 2.7 + (f % 3) * .2, P = t => { const r = Math.cos(lift) * L * t + .32 * t * t, y = H + .9 + Math.sin(lift) * L * t - .95 * t * t * (1.1 - lift * .4); return [Math.sin(az) * r, y, Math.cos(az) * r] }, sx = Math.cos(az), sz = -Math.sin(az); let q = P(0);
-    for (let k = 1; k <= 8; k++) { const e = P(k / 8); B.tube(q, e, .022, '#6f8c43', 4); q = e }
-    for (let k = 3; k < 34; k++) { const t = k / 34, a = P(t), e = P(Math.min(1, t + .1)), w = .74 * Math.sin(Math.PI * Math.min(1, t * .92 + .08)) ** .6, n = P(t + .022); for (const s of [-1, 1]) { const tip = [e[0] + sx * s * w, e[1] - .12 - w * .2, e[2] + sz * s * w]; c.set(['#4f7a34', '#5b8a3b', '#47702f'][(k + f) % 3]); for (const v of [[a, n, tip], [n, a, tip]]) for (const p of v) { pos.push(...p); col.push(c.r, c.g, c.b) } } } }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * .4, Math.abs(n.getY(i)) * .6 + .5, n.getZ(i) * .4); g.normalizeNormals() } return [{ g: B.geo(), m: 'plain' }, { g, m: 'plain' }];
-}
 const HEADS = [[0, 0], [Math.PI / 2, 0], [-Math.PI / 2, 0], [Math.PI / 2, 3.5], [-Math.PI / 2, 3.5]].map(([r, z]) => z ? { x: Math.sign(r) * .1, y: 5.95, z, turn: r } : { x: Math.sin(r) * .16, y: 3.1, z: Math.cos(r) * .16, turn: r, side: !r }); // the one facing across the street is for the side street
 const heads = arm => arm ? HEADS : HEADS.filter(h => h.y < 4);
 function signal(arm = 1) { // grey pole with black signal heads and an outreach arm
@@ -35,8 +30,9 @@ function crown(lobes, sprays, seed) {
   const g = new T.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n)); g.setIndex([...Array(pos.length / 3).keys()]); B.tube([0, 0, 0], [0, .6, 0], .06, '#5d5142', 5); const t = B.geo(), m = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'uv']) m.setAttribute(k, new T.Float32BufferAttribute([...g.attributes[k].array, ...t.attributes[k].array], g.attributes[k].itemSize)); m.setIndex([...g.index.array, ...[...t.index.array].map(i => i + pos.length / 3)]); return m;
 }
 export function aklProps(P) {
+  farTrees(P);
   const one = (g, m = 'tint') => [{ g, m }], geo = g => b().add(g, '#fff').geo(), arch = (r0, k) => geo(ext(s => { half(s); const h = new T.Path(); half(h, .5 - r0, 1 - k); s.lineTo(-.5, 0); h.closePath(); s.holes.push(h) }));
-  P.plaque = [{ g: P.sign[0].g, m: 'plaque' }, { g: P.sign[1].g, m: 'tint' }]; P.lantern = lantern(); P.norfolk = norfolk(); P.blade = [{ g: P.sign[0].g, m: 'blade' }]; P.signalnz = signal(); P.signalnz0 = signal(0); { const B = b(); pedHead(B); P.signalpednz = one(B.geo(), 'plain'); const ped = side => [{ x: 0, y: 2.1, z: .208, turn: 0, side }]; P.signalnz.lit = lit(HEADS, k => [new T.CylinderGeometry(.1, .1, .024, 18).rotateX(Math.PI / 2), 0, .3 - k * .3, .212], ped(1)); P.signalnz0.lit = lit(heads(0), k => [new T.CylinderGeometry(.1, .1, .024, 18).rotateX(Math.PI / 2), 0, .3 - k * .3, .212], ped(1)); P.signalpednz.lit = lit([], null, ped(0)) } P.nikau = nikau();
+  P.plaque = [{ g: P.sign[0].g, m: 'plaque' }, { g: P.sign[1].g, m: 'tint' }]; P.lantern = lantern(); P.norfolk = norfolk(); P.blade = [{ g: P.sign[0].g, m: 'blade' }]; P.signalnz = signal(); P.signalnz0 = signal(0); { const B = b(); pedHead(B); P.signalpednz = one(B.geo(), 'plain'); const ped = side => [{ x: 0, y: 2.1, z: .208, turn: 0, side }]; P.signalnz.lit = lit(HEADS, k => [new T.CylinderGeometry(.1, .1, .024, 18).rotateX(Math.PI / 2), 0, .3 - k * .3, .212], ped(1)); P.signalnz0.lit = lit(heads(0), k => [new T.CylinderGeometry(.1, .1, .024, 18).rotateX(Math.PI / 2), 0, .3 - k * .3, .212], ped(1)); P.signalpednz.lit = lit([], null, ped(0)) } P.nikau = nikau(); P.nikau_lo = nikau(1);
   P.archhead = one(geo(ext(s => half(s)))); P.archped = P.archhead; P.archrim = one(arch(.06, .11)); P.triped = one(geo(ext(s => { s.moveTo(-.5, 0); s.lineTo(.5, 0); s.lineTo(0, 1) })));
   { const B = b(), a = Math.atan2(1, .5), l = Math.hypot(.5, 1); for (const s of [-1, 1]) B.box(s * .25, .5, .5, l, .07, 1, '#fff', 0, 0, -s * a); P.tririm = one(geo(ext(s => { s.moveTo(-.54, 0); s.lineTo(-.44, 0); s.lineTo(0, .88); s.lineTo(.44, 0); s.lineTo(.54, 0); s.lineTo(0, 1.09) }))) }
   P.finial = one(b().box(0, .05, 0, .42, .1, .42, '#fff').add(new T.CylinderGeometry(.08, .15, .16, 10), '#fff', M4().makeTranslation(0, .18, 0)).add(new T.SphereGeometry(.16, 12, 9), '#fff', M4().makeTranslation(0, .4, 0)).geo());

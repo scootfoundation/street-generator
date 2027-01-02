@@ -506,7 +506,7 @@ function build3d() {
   if (fresh) {
     fresh = false;
     view.look(
-      'balcony',
+      app.st.place === 'auckland' && !app.R.geo ? 'eye' : 'balcony',
       app.R.geo
         ? (app.R.cross
             .filter(c => !c.minor && c.s > 0 && c.s < app.R.L)
@@ -662,6 +662,7 @@ async function run(o, both) {
       if (o.traced)
         try {
           r = await view.traced({ ...o, on });
+          o.exposure = r.exposure; // both pictures of a pair are exposed alike
         } catch (e) {
           console.error(e);
           o.traced = false;

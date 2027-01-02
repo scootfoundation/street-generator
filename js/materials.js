@@ -1,12 +1,15 @@
 // Every material in the live view, by name. surfaces.js says how the path tracer changes them.
 import * as T from 'three';
 import { railMats } from './tram.js';
+import { tramFinish } from './tram-finish.js';
 import { TRADES, DEPTH, SHOP } from './shops.js';
 import { gritMats } from './grit.js';
+import { plateMats } from './plates.js';
 import { billMats } from './wares.js';
 import { MATTER, weatherGLSL } from './matter.js';
 import { skin } from './skins.js';
 import { aklMats } from './places/auckland-props.js';
+import { aklTrees, aklTreeMats } from './places/auckland-trees.js';
 /** noise and sky colour, for shaders */
 export const SKYF = `
 float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
@@ -266,16 +269,16 @@ export function materials(view) {
         s.fragmentShader = s.fragmentShader
           .replace(
             '#include <common>',
-            `#include <common>\nvarying vec3 rP,rV;varying vec2 rS;flat varying float rC;const vec4 rW[16]=vec4[16](${room});const vec3 rF[16]=vec3[16](${floor});`,
+            `#include <common>\nvarying vec3 rP,rV;varying vec2 rS;flat varying float rC;const vec4 rW[${TRADES.length}]=vec4[${TRADES.length}](${room});const vec3 rF[${TRADES.length}]=vec3[${TRADES.length}](${floor});`,
           )
           .replace(
             '#include <map_pars_fragment>',
             `#include <map_pars_fragment>
-        vec4 lay(float t,float l,float flip,vec3 h,float lod){vec2 q=vec2(h.x/rS.x+.5,h.y/rS.y);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return vec4(0.);if(flip>.5)q.x=1.-q.x;q=clamp(q,.006,.994);return textureLod(map,(vec2(mod(t,4.)*2.+mod(l,2.),7.-floor(t/4.)*2.-floor(l/2.))+q)/8.,lod);}`,
+        vec4 lay(float t,float l,float flip,vec3 h,float lod){vec2 q=vec2(h.x/rS.x+.5,h.y/rS.y);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return vec4(0.);if(flip>.5)q.x=1.-q.x;q=clamp(q,.006,.994);return textureLod(map,(vec2(mod(t,5.)*2.+mod(l,2.),${SHOP.N - 1}.-floor((t+.5)/5.)*2.-floor(l/2.))+q)/${SHOP.N}.,lod);}`,
           )
           .replace(
             '#include <map_fragment>',
-            `float stuck=0.;{float t=mod(rC,16.),fl=step(15.5,mod(rC,32.)),pv=floor(rC/32.);int ti=int(t+.5);vec3 d=rV,b=vec3(rS.x*.5,rS.y,${D[0]});d.z=min(d.z,-.05*length(d)-1e-4);d.x+=d.x<0.?-1e-4:1e-4;d.y+=d.y<0.?-1e-4:1e-4;vec3 i=1./d;float tx=((d.x>0.?b.x:-b.x)-rP.x)*i.x,ty=((d.y>0.?b.y:0.)-rP.y)*i.y,tz=-b.z*i.z,k=min(tx,min(ty,tz)),px=max(length(dFdx(rP)),length(dFdy(rP)))*${(SHOP.CELL / SHOP.W).toFixed(1)};vec3 h=rP+d*k,c;
+            `float stuck=0.;{float t=mod(rC,32.),fl=step(31.5,mod(rC,64.)),pv=floor(rC/64.);int ti=int(t+.5);vec3 d=rV,b=vec3(rS.x*.5,rS.y,${D[0]});d.z=min(d.z,-.05*length(d)-1e-4);d.x+=d.x<0.?-1e-4:1e-4;d.y+=d.y<0.?-1e-4:1e-4;vec3 i=1./d;float tx=((d.x>0.?b.x:-b.x)-rP.x)*i.x,ty=((d.y>0.?b.y:0.)-rP.y)*i.y,tz=-b.z*i.z,k=min(tx,min(ty,tz)),px=max(length(dFdx(rP)),length(dFdy(rP)))*${(SHOP.CELL / SHOP.W).toFixed(1)};vec3 h=rP+d*k,c;
         #define LOD(Q) clamp(log2(max(px*(1.-(Q)*i.b),.001))-.3,0.,5.)
         if(k==tz)c=lay(t,0.,fl,h,LOD(b.z)).rgb;
         else if(k==ty){if(d.y>0.){vec2 g=abs(fract(vec2(h.x/1.5,h.z/1.4))-.5);c=vec3(.45)+vec3(1.9,1.7,1.35)*step(g.x,.3)*step(g.y,.07);}else{vec2 g=fract(h.xz/.6);c=rF[ti]*(.85+.15*step(.03,min(g.x,g.y)));}}
@@ -298,7 +301,8 @@ export function materials(view) {
     })(),
   );
   for (const k of ['akl', 'ny']) M['signs_' + k] = std({ vertexColors: true, roughness: 0.42 });
-  for (const f of [railMats, aklMats, gritMats, billMats]) f({ M, std, G, wall, cell, t, a });
+  for (const f of [railMats, aklMats, gritMats, billMats, plateMats]) f({ M, std, G, wall, cell, t, a });
+  tramFinish(M);
   const thin = T.ShaderChunk.lights_physical_pars_fragment
       .replace(
         'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
@@ -321,10 +325,11 @@ export function materials(view) {
         );
     };
   leaf.key = 'leaf';
-  for (const k of ['ash', 'oak', 'aspen'])
-    M['leaf_' + k] = std(
+  const leafy = (map, shaded) =>
+    std(
       {
-        map: a['leaf_' + k],
+        map,
+        vertexColors: !!shaded,
         alphaTest: 0.42,
         side: T.DoubleSide,
         roughness: 1,
@@ -338,6 +343,7 @@ export function materials(view) {
       },
       leaf,
     );
+  for (const k of ['ash', 'oak', 'aspen']) M['leaf_' + k] = leafy(a['leaf_' + k]);
   M.foliage = std(
     { vertexColors: true, side: T.DoubleSide, roughness: 0.9, envMapIntensity: 0.2 },
     Object.assign(
@@ -353,6 +359,8 @@ export function materials(view) {
     ),
   );
   M.bark = std({ map: a.bark, color: '#b9b2a8' });
+  aklTrees(a.trees);
+  aklTreeMats(M, std, leafy);
   M.cafechair = std({ map: a.cafe_chair, roughness: 0.6, color: '#cfe6ea' });
   M.cafetable = std({ map: a.cafe_table, roughness: 0.6 });
   // people: poses are stored per frame in a texture
@@ -454,17 +462,18 @@ export function materials(view) {
     g.setAttribute('position', new T.BufferAttribute(np, 3));
     g.setAttribute('normal', q.l.attributes.normal);
     g.setAttribute('uv', q.l.attributes.uv);
+    if (q.l.attributes.color) g.setAttribute('color', q.l.attributes.color);
     const bi = q.b.index.array,
       bg = q.b.clone();
     bg.setIndex(new T.BufferAttribute(bi.slice(0, Math.floor((bi.length * 0.22) / 3) * 3), 1));
     q.lo = [
-      [bg, 'bark'],
+      [bg, q.bark || 'bark'],
       [g, 'leaf_' + q.leaf],
     ];
     q.hi = /bush/.test(k)
       ? [[q.l, 'leaf_' + q.leaf]]
       : [
-          [q.b, 'bark'],
+          [q.b, q.bark || 'bark'],
           [q.l, 'leaf_' + q.leaf],
         ];
   }

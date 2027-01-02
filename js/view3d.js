@@ -14,10 +14,13 @@ import { Sky } from './sky.js';
 import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
+import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { otherSide } from './cars.js';
+import { parkedCars } from './fleet.js';
+import { Plates } from './plates.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
@@ -645,7 +648,7 @@ export class View {
           q,
           n,
           r: 0.7,
-          near: 20,
+          near: 14,
           far: 260,
           hi: [this.mkInst(P.g, this.M[P.m], n, null, q.c)],
           lo: [this.mkInst(Q.g, this.M[Q.m], n, null, q.c)],
@@ -690,7 +693,7 @@ export class View {
       }
       const cells = /^(glass|shop|plaque|blade)$/.test(k);
       if (
-        /sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
+        /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
         )
       )
@@ -710,7 +713,7 @@ export class View {
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
           lo: (this.props[k + '_lo'] || []).map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
         });
-      else if (k === 'blob')
+      else if (/^blob/.test(k))
         this.lod.push({
           q,
           n,
@@ -720,7 +723,10 @@ export class View {
           far: 2600,
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
           lo: [],
-          out: this.mkFar(P, n, q.c, 0.3),
+          out:
+            k === 'blob'
+              ? this.mkFar(P, n, q.c, 0.3)
+              : this.props['far' + k].map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
         });
       else
         for (const p of P) {
@@ -747,7 +753,7 @@ export class View {
       const l = this.sim.veh.filter(v => v.k === k);
       const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k,
         col = l.map(v =>
-          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : k === 'bus' ? [1, 1, 1] : this.carCol(v.r),
+          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : k === 'bus' ? [1, 1, 1] : v.paint || this.carCol(v.r),
         ),
         mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat()));
       if (l.length)
@@ -759,6 +765,8 @@ export class View {
           out: this.mkFar(this.props[name + '_lo'] || [], l.length, col.flat(), 0.12),
         };
     }
+    this.parked = parkedCars(o);
+    this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
     tramBuild(this);
     this.ext = {};
@@ -829,6 +837,7 @@ export class View {
           }
           (near.get(p) || near.set(p, []).get(p)).push(p0);
         }
+        q.looks = p.m.n;
         this.crowd.find(c => c.p === p).l.push(q);
       }
     }
@@ -1080,6 +1089,11 @@ export class View {
       sp = (this.sp ||= new T.Sphere()),
       m3 = (this.m3 ||= new T.Vector3());
     this.dress();
+    this.plates.begin();
+    this.parked.forEach((q, i) => {
+      if (Math.hypot(q.m[12] - this.cam.position.x, q.m[14] - this.cam.position.z) < 45 * this.fine)
+        this.plates.add(q.k, q.m, i + 300);
+    });
     this.cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(
       new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse),
@@ -1109,6 +1123,8 @@ export class View {
         const to = [im, lo, out][v.far],
           i = n[v.far]++;
         set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1);
+        if (!v.hid && Math.hypot(p[0] - c.x, p[1] - c.z) < 45 * this.fine)
+          this.plates.add(k, m.elements, (v.plate ??= l.indexOf(v) * 7 + k.length));
         if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3);
       });
       [im, lo, out].forEach((a, i) => {
@@ -1120,6 +1136,7 @@ export class View {
         }
       });
     }
+    this.plates.end();
     tramPlace(this, set);
     for (const k in this.ext) {
       const { l, im } = this.ext[k],
@@ -1232,6 +1249,7 @@ export class View {
         }
         const d = Math.hypot(x - c.x, z - c.z);
         if (d > 170) continue;
+        if (d < 0.8 && Math.abs(y + 0.9 - c.y) < 1.5) continue; // the camera is inside them
         sp.center.set(x, y + 0.9, z);
         if (d > 25 && !fr.intersectsSphere(sp)) continue;
         if (q.p.m.child && f0 > 17) continue;
@@ -1493,6 +1511,10 @@ export class View {
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       p = W(n - d * k.back, -d * (S.bl - k.out), k.y);
       t = W(n + d * k.to, d * k.x, k.ty);
+    } else if (kind === 'eye' && !S.geo && S.st.place === 'auckland' && Math.abs(n - s) < 60) {
+      const k = AKL.eye;
+      p = W(n - d * k.back, d * k.x, k.y);
+      t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye') {
       p = W(s - d * 6, d > 0 ? fw.x0 * 0.35 + fw.x1 * 0.65 : -fw.x0 * 0.3 - fw.x1 * 0.7, 1.75);
       t = W(s + d * 24, 0, 2.6);
@@ -1502,6 +1524,7 @@ export class View {
     }
     this.cam.position.copy(p);
     this.ctl.target.copy(t);
+    if (this.sim) roomFor(this);
     this.ctl.home = () => this.look(kind, s);
     this.ctl.update();
     this.moved = true;

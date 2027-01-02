@@ -1,7 +1,9 @@
 // How surfaces look in a path-traced picture: material changes from the live view, joints, wear and stains, and trees.
 import * as T from 'three';
 import { tree, bush, SPECIES } from './trees.js';
+import { aklTree } from './places/auckland-trees.js';
 import { MATTER, weather, groundWeather } from './matter.js';
+import { dull, tramBase } from './tram-finish.js';
 const EARTH = /^(flags|slab|plaza|pavers|kerb)$/,
   ROAD = /^(asphalt|repair|bike|bus|white|yellow|tactile)$/;
 /** paving photograph with its joints and marks drawn in more strongly */
@@ -57,7 +59,8 @@ export const grime = k =>
       }
     : null;
 /** path-tracer version of live material m, called k; map() copies a texture, dark = lights are on */
-export function surface(m, k, map, tex, dark) {
+export const surface = (m, k, map, tex, dark) => dull(finish(m, tramBase(k), map, tex, dark), k);
+function finish(m, k, map, tex, dark) {
   k = k.replace(/_(old|fresh)$/, '');
   const q = new T.MeshPhysicalMaterial({
     color: m.color,
@@ -186,7 +189,7 @@ export function wear(g, k, eye, H) {
         r[q] = Array.from(a.subarray(i * s, i * s + s));
       }
       r.i = i;
-      r.up = r.position[1] - H(r.position[0], r.position[2]);
+      r.up = r.position[1] - H(r.position[0], r.position[2], r.position[1]);
       return r;
     },
     mid = (a, b) => {
@@ -299,7 +302,7 @@ export function wear(g, k, eye, H) {
     const up = out.up[i / 3],
       path = up > 0.14 && up < 0.17,
       on = path && (plain || /^tactile/.test(k)) ? 0.15 : 0,
-      g = H(O[i], O[i + 2]) + on,
+      g = H(O[i], O[i + 2], O[i + 1]) + on,
       h = up - on;
     if (path && !on) {
       O[i + 1] = g + up; // the paving itself follows the ground as closely as what lies on it, or that sinks in
@@ -358,10 +361,10 @@ export function plant(v, S, inst, mat) {
     by.forEach(([m, c], i) => {
       if (!m.length) return;
       const id = k + i;
-      if (!grown.has(id)) grown.set(id, bu ? bush(k, i + 1) : tree(sp, i + 1));
+      if (!grown.has(id)) grown.set(id, bu ? bush(k, i + 1) : sp === k ? aklTree(k, i + 1) : tree(sp, i + 1));
       const g = grown.get(id),
         c8 = m.length / 16;
-      inst(g.b, bark, m, c8, null);
+      inst(g.b, sp === k ? mat(v.M['bark_' + k], 'bark_' + k) : bark, m, c8, null);
       inst(g.l, leaf, m, c8, c);
     });
   }

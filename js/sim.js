@@ -1,5 +1,7 @@
 // Moving things: traffic, bikes and people on foot. Pure numbers, no renderer.
 import { rng, armOf } from './model.js';
+import { mixed } from './fleet.js';
+import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
@@ -89,6 +91,7 @@ export class Sim {
               j: 0,
             });
           }
+    mixed(this.veh, akl || R.geo?.cc === 'nz');
     const n = Math.round((hi - lo) * (0.2 + busy * 0.62));
     for (let i = 0; i < n; i++)
       this.walk.push({
@@ -118,6 +121,7 @@ export class Sim {
               r: r(),
               ph: r(),
             });
+    this.cross = spread(this.cross, (q, t) => this.crosser(q, t), CYC, GREEN + AMB);
     for (let i = 0; i < 260; i++) this.step(0.12);
     this.t = Math.floor(this.t / CYC) * CYC + GREEN + AMB + 6.5;
     this.settle();
@@ -367,7 +371,7 @@ export class Sim {
     }
     return [x, y];
   }
-  crosser(q) {
+  crosser(q, t = this.t) {
     const A = this.R.layout(q.c.s + q.e * (q.c.hw + 0.1));
     let i = 0,
       a = -this.R.bl,
@@ -375,11 +379,11 @@ export class Sim {
     while (i < A.length && A[i].h) a = A[i++].x1;
     i = A.length - 1;
     while (i >= 0 && A[i].h) b = A[i--].x0;
-    const tc = this.t % CYC,
+    const tc = t % CYC,
       T = CYC - GREEN - AMB,
       p = tc - GREEN - AMB,
-      n = Math.floor(this.t / CYC) % 2 ? -1 : 1,
-      o2 = q.r * 2.6,
+      n = Math.floor(t / CYC) % 2 ? -1 : 1,
+      o2 = (q.back ?? q.r) * 2.6,
       W = b - a + 2.4 + o2 * 2,
       dl = q.dl * 0.5,
       v = Math.max(q.v, W / (T - dl - 0.6)),

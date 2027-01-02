@@ -15,6 +15,7 @@ import { city } from './real/city.js';
 import { skyline } from './real/landmarks.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
+import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
 import { company } from './people.js';
 import { chance, gutterLeaves, parked } from './strewn.js';
@@ -24,6 +25,8 @@ import {
   AKL_SURF,
   AKL_STRIPS,
   aklTree,
+  sideTree,
+  kerbTree,
   aklPick,
   aklBuild,
   aklBackdrop,
@@ -869,7 +872,8 @@ export function generate(R) {
         if (!near(s, m)) f(s, Math.round((s - ph) / g));
     };
     const tree = (s, x, y, big = 1) => {
-      if (akl && (!R.geo || R.geo.cc === 'nz') && aklTree(o, rnd, W(s, x, y), y, big)) return;
+      if (akl && (!R.geo || R.geo.cc === 'nz'))
+        return aklTree(o, rnd, W(s, x, y), y, big, R.cross.filter(c => c.s < s).length);
       const k = rnd(),
         h = (0.68 + rnd() * 0.18) * big * (k >= 0.9 ? 1.5 : 1),
         sc = [h * 0.84, h, h * 0.84],
@@ -1229,6 +1233,24 @@ export function generate(R) {
               if (x8 != null && !akl) placeSide('bin', s8, x8 + side * 0.25, 0.15, side);
             }
           }
+      if (akl && T.some(q => q.t === 'plat'))
+        loop(
+          10.5,
+          side < 0 ? 4 : 8,
+          s => {
+            const x = E(s);
+            if (x == null || (st.lots === 'valley' && side > 0 && s > 164 && s < 184)) return; // the opening view looks along here
+            if (!kerbTree(o, W(s, x - side * 0.1, 0.14))) return;
+            grid(
+              'soil',
+              [s - 0.6, s + 0.6],
+              () => [x - 0.42, x + 0.24].map(v => (side < 0 ? 2 * x - v : v)).sort((a, b) => a - b),
+              0.158,
+            );
+            strew('leafspot', s + 0.3, x, -side, 0.7, 1, 0.16);
+          },
+          8,
+        );
       if (
         !R.geo &&
         !T.some(q => q.t === 'peak' || q.t === 'plat' || (q.t === 'furn' && q.x0 > 0 === side > 0)) &&
@@ -1548,9 +1570,12 @@ export function generate(R) {
         for (const e of [-1, 1]) {
           const p = P(e * (C.hw + 0.9), side * (bl + u), 0.15),
             a = rnd() * 6,
-            t = rnd() < 0.5 ? 'locustA' : 'oakA',
-            h = 0.5 + rnd() * 0.2;
-          if (!akl || R.geo || u > 20) o.at(t, p[0], 0.15, p[2], Math.sin(a), Math.cos(a), h, [0.9, 1, 0.9]);
+            nz = akl && (!R.geo || R.geo.cc === 'nz'),
+            k = rnd(),
+            t = nz ? sideTree(R.cross.indexOf(c), side) : k < 0.5 ? 'locustA' : 'oakA',
+            h = (0.5 + rnd() * 0.2) * (nz ? 1.6 : 1);
+          if (!akl || R.geo || u > 20)
+            o.at(t, p[0], 0.15, p[2], Math.sin(a), Math.cos(a), h, nz ? [1, 1, 1] : [0.9, 1, 0.9]);
         } // corner shops have signs and a verandah along here
     }
   }
@@ -1743,6 +1768,7 @@ export function generate(R) {
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
   inUse(o, R);
+  atTables(o);
   company(o, R);
   if (o.plots)
     o.people = o.people.filter(

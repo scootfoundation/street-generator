@@ -19,14 +19,18 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/offtrue.js` how far things lean, sag and waver, from position alone: `lean`, `tilt` and `wander` for anything placed, `aged` for a whole building.
 - `js/ramps.js` dropped kerbs: how far the footpath goes down at each crossing, for surfaces, people and the path tracer alike.
 - `js/built.js` what a proposal builds new, compared with today: those surfaces and kerbs look a few years old. `DIRT` in `matter.js` sets how dirty everything is, apart from `WEAR`.
+- `js/shopbase.js` how the lower part of an old shop is finished: glazed tiles or paint, and the boards under its verandah. The `tile` and `lining` materials it uses are in `matter.js`, for any building.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
 - `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
 - `js/shops.js`: what is inside each kind of shop, drawn in four layers and chosen from the words on its sign.
+- `js/fleet.js`, `js/plates.js`: which model and colour each car is, so that no two beside each other match, and their number plates.
+- `js/eats.js`: what is behind the glass of restaurants, tea shops and bakeries; the other shops are in `js/shops.js`.
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
 - `js/people.js`: where people stand and why (queues, windows, groups talking), the lines walkers take round furniture, and how they step aside for each other.
 - `js/poses.js`, `js/carried.js`: extra poses bent from the ones each person comes with, and what people carry (bags, phones, cups, helmets, dog leads).
+- `js/tables.js`, `js/crossing.js`, `js/backpack.js`: where the seats are at a café table and keeping tables clear of other things, who walks where at the lights, and the backpack.
 - `js/figures.js` where drivers and passengers sit and stand in vehicles. They are the same people as on the pavement.
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
@@ -69,6 +73,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 
 ## Places and light rail
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials. `js/places/auckland-road.js` is the paint on the road: the painted median, right-turn bays, where bus lanes stop and start, no-stopping lines, and the cars waiting to turn.
+- `js/places/auckland-trees.js` Auckland's street trees: tītoki, pōhutukawa, London plane and nīkau, grown in code for the live view and, leaf by leaf, for path-traced pictures. `js/places/auckland-planting.js` decides which one stands where: one kind between side streets, with nīkau among them. Real streets in New Zealand use them too. `js/places/auckland-far.js` has the same species for the distance, a few hundred triangles each.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).
 - `tools/stops.mjs` checks that everything at a tram stop fits on its platform; the placement and real-place checks both run it.
 - `tools/clashes.mjs` checks that no pole or standing person passes through a building or verandah. `node tools/check-clashes.mjs list` says where. Faults still being fixed are counted in `KNOWN`; lower the number when a fix lands.

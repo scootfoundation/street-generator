@@ -6,9 +6,11 @@ import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
 import { kin } from '../shops.js';
+import { shopBase } from '../shopbase.js';
 import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
+import { gardenTree, distant } from './auckland-planting.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => {
@@ -44,6 +46,7 @@ export const AKL = {
   exposure: 0.72,
   absent: ['hydrant', 'mailbox'],
   balcony: { back: 34, out: 5.9, y: 9, to: 14, x: 1.8, ty: 1.9 },
+  eye: { back: 32.4, x: 8.5, y: 1.7, to: 10.1, tx: 4.5, ty: 2.4 }, // on the footpath under the verandahs on the sunny side, looking towards a junction
   tactile: 'tactileY',
 };
 
@@ -241,13 +244,7 @@ export const AKL_STRIPS = {
     }
   },
 };
-export const aklTree = (o, rnd, p, y, big) => {
-  if (rnd() > 0.34) return false;
-  const a = rnd() * 6.3,
-    s = (0.85 + rnd() * 0.3) * big;
-  o.at('nikau', p[0], y, p[2], Math.sin(a), Math.cos(a), s, [1, 1, 1]);
-  return true;
-};
+export { aklTree, sideTree, kerbTree } from './auckland-planting.js';
 
 /* ---- buildings ---- */
 // The shops either side of Valley Road and Walters Road, from building outlines in OpenStreetMap: start and end in metres north (+) or south (-)
@@ -673,7 +670,7 @@ function yard(o, { O, U, N, w, d, rnd }) {
   if (w > 6)
     for (const u of [w * 0.2, w * 0.75]) {
       const p = P(F, u, 0, -16);
-      o.at('oakA', p[0], 0, p[2], 1, 0, 0.6, [0.9, 1, 0.8]);
+      o.at('titoki', p[0], 0, p[2], 1, 0, 0.8, [1, 1, 1]);
     }
 }
 
@@ -764,7 +761,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       }
   };
   (o.plots ||= []).push({ O, U, D, w, d: Math.min(d, 16) }); // nobody stands in here
-  const F0 = F;
+  const F0 = F,
+    finish = shopBase(O[0] * 1.3 + O[1], flat);
   let sgn = 0;
   const board = rnd() < 0.62,
     longC = pick(rnd, H(['#f4f2ec', '#f4f2ec', '#f4f2ec', '#17181a', '#a31f1a', '#f0e3b4']));
@@ -781,12 +779,20 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         door = rnd() < 0.5 ? u0 + 0.62 : u1 - 0.62,
         cell = q.sig ? q.sig[sgn++ % q.sig.length] : (rnd() * 16) | 0,
         sg = pick(rnd, SIGN);
-      quad('plaster', f, u, Y, u0, H0, 0, c);
-      quad('plaster', f, u1, Y, u + uw, H0, 0, c);
-      quad('plaster', f, u0, Y + gh + 0.62, u1, H0, 0, c);
-      reveal('plaster', f, u0, Y, u1, Y + gh + 0.62, 0.45, c);
+      const { pier, panel } = finish.shop(i, c, tile),
+        tiled = Y + gh + 0.62; // glazed tiles stop level with the top of the shopfront
+      for (const [a, b] of [
+        [u, u0],
+        [u1, u + uw],
+      ]) {
+        quad(pier.m, f, a, Y, b, tiled, 0, pier.c);
+        quad('plaster', f, a, tiled, b, H0, 0, c);
+      }
+      quad('plaster', f, u0, tiled, u1, H0, 0, c);
+      reveal(pier.m, f, u0, Y, u1, tiled, 0.45, pier.c);
       inst('shop', f, (u0 + u1) / 2, Y + 0.02, -0.42, u1 - u0, gh, 1, [1, 1, 1], (rnd() * 4) | 0);
-      box(f, (u0 + u1) / 2, Y, -0.4, u1 - u0, 0.48, 0.14, tile);
+      if (far) box(f, (u0 + u1) / 2, Y, -0.4, u1 - u0, 0.48, 0.14, panel.c);
+      else block(o, panel.m, f, (u0 + u1) / 2, Y, -0.4, u1 - u0, 0.48, 0.14, panel.c, 0.014, uo);
       box(
         f,
         (u0 + u1) / 2,
@@ -976,7 +982,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       }
       if (!far && rnd() < 0.36) {
         const t = P(f, u + uw * 0.5, Y, 0.78);
-        inst('cafe', f, u + uw * 0.5, Y, 0.78, 1, 1, 1);
+        o.at('cafe', t[0], t[1], t[2], f.ux, f.uz); // the chairs along the wall
         const h = Math.atan2(f.ux, f.uz);
         for (const g of [-1, 1])
           if (rnd() < 0.75)
@@ -1009,7 +1015,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       return iron.map((v, i) => (v * 0.85 + 0.04) * k * (1 - r) + RUST[i] * (0.7 + n * 0.6) * r);
     };
   const cap = (f, u, W) => {
-    box(f, u, Y + VY, 0, W, 0.1, dep, [0.7, 0.7, 0.67]);
+    block(o, 'lining', f, u, Y + VY, 0, W, 0.1, dep - 0.03, finish.lining, 0.014, uo); // stops short of the front board's face, or it shows through as a broken pale line
     box(
       f,
       u,
@@ -1059,12 +1065,13 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
   function verandah(f, W, k) {
     // suspended over the footpath, hung from rods
     const z = Y + VY;
-    box(f, W / 2, z, 0, W, 0.1, dep, [0.7, 0.7, 0.67]);
     if (far) {
+      box(f, W / 2, z, 0, W, 0.1, dep - 0.03, finish.lining);
       box(f, W / 2, z + 0.1, 0, W - 0.1, 0.02, dep - 0.05, iron);
       box(f, W / 2, z - 0.12, dep - 0.06, W, 0.74, 0.07, vf);
       for (const u of [0.035, W - 0.035]) box(f, u, z - 0.12, 0, 0.06, 0.26, dep, vf);
     } else {
+      block(o, 'lining', f, W / 2, z, 0, W, 0.1, dep - 0.03, finish.lining, 0.014, uo);
       // ribbed iron falling to a gutter behind the front board, a flashing where it meets the wall
       corrugated(o, 'sheet', f, 0.05, W - 0.05, [0.02, z + 0.5], [dep - 0.2, z + 0.22], rusty, { uo });
       box(
@@ -1110,8 +1117,6 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         vf.map(v => v * 0.8 + 0.03),
       );
       for (const u of [0.03, W - 0.03]) box(f, u, z - 0.1, 0.02, 0.05, 0.62, dep - 0.05, vf);
-      for (let u = 0.6; u < W; u += 1.2)
-        box(f, u, z - 0.025, 0.1, 0.06, 0.03, dep - 0.25, [0.62, 0.62, 0.59]);
     }
     for (let i = 0; i <= k; i++) {
       const u = Math.min(W - 0.25, Math.max(0.25, (i * W) / k));
@@ -1572,7 +1577,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         box(F, (i * w) / n, top, -dr * 0.45, 0.55, 2.3, 1, brick ? base : BRICK[0]);
         box(F, (i * w) / n, top + 2.3, -dr * 0.45 - 0.05, 0.65, 0.12, 1.1, trim);
       }
-  inst('hvac', F, w * 0.3, top + 0.2, -dr + 2, 0.7, 0.7, 0.7, [0.7, 0.71, 0.72]);
+  if (!openL && !openR) inst('hvac', F, w * 0.3, top + 0.2, -dr + 2, 0.7, 0.7, 0.7, [0.7, 0.71, 0.72]); // on a corner it would stick out through the slanted side wall
   // lean-to and yard behind
   if ((!far || rnd() < 0.6) && !(Math.abs(lean) > 0.04 && (openL || openR))) {
     const e = Math.min(d - 0.5, dr + 4.5),
@@ -1955,20 +1960,11 @@ function aklMap(o, R, r) {
         !BUILDINGS.some(b => Math.hypot(b[0] - tx, b[1] - tz) < Math.max(b[2], b[3]) * 0.6 + 1)
       ) {
         if (dist < 140)
-          o.at(
-            r() < 0.5 ? 'oakA' : r() < 0.6 ? 'locustA' : 'nikau',
-            tx,
-            0,
-            tz,
-            Math.sin(a),
-            Math.cos(a),
-            0.7 + r() * 0.4,
-            [0.8, 0.95, 0.75],
-          );
+          o.at(gardenTree(r()), tx, 0, tz, Math.sin(a), Math.cos(a), 0.8 + r() * 0.5, [1, 1, 1]);
         else {
           const k = 2 + r() * 2.2;
           o.at(
-            'blob',
+            distant('blob', tx, tz),
             tx,
             0,
             tz,
@@ -2035,8 +2031,7 @@ function aklMap(o, R, r) {
         }
   }
   for (const [x, z] of TREES)
-    if (Math.abs(lat(x, z)[1]) > bl + 2)
-      o.at(r() < 0.6 ? 'oakA' : 'locustA', x, 0, z, 0, 1, 0.8 + r() * 0.3, [0.85, 0.95, 0.8]);
+    if (Math.abs(lat(x, z)[1]) > bl + 2) o.at(gardenTree(r()), x, 0, z, 0, 1, 0.9 + r() * 0.5, [1, 1, 1]);
 }
 
 /** Low roofs and trees around, and two of the volcanic cones. The Sky Tower and the city centre come from real/landmarks.js. */
@@ -2075,16 +2070,11 @@ export function aklBackdrop(o, R, r) {
           if (r() < 0.8) {
             const q = path.pos(s + 8, side * (x + 9)),
               z = 0.8 + r() * 0.5;
-            o.at(
-              r() < 0.5 ? 'oakA' : r() < 0.5 ? 'locustA' : 'nikau',
-              q[0],
-              0,
-              q[1],
-              Math.sin(k * 9),
-              Math.cos(k * 9),
-              z,
-              [0.7 + r() * 0.3, 0.9, 0.7],
-            );
+            o.at(gardenTree(r()), q[0], 0, q[1], Math.sin(k * 9), Math.cos(k * 9), z, [
+              0.85 + r() * 0.3,
+              1,
+              0.9,
+            ]);
           }
           continue;
         }
@@ -2107,7 +2097,7 @@ export function aklBackdrop(o, R, r) {
           const z = 2.2 + r() * 3,
             q = path.pos(s + 9, side * x);
           o.at(
-            'blob',
+            distant('blob', q[0], q[1]),
             q[0],
             0,
             q[1],
@@ -2125,7 +2115,16 @@ export function aklBackdrop(o, R, r) {
     for (let j = 0; j < 5; j++)
       for (let i = -2; i <= 2; i++) {
         const q = path.pos(s0 + d * j * 24, i * 9 + r() * 4);
-        o.at('blob', q[0], 0, q[1], 1, 0, [4, 4.6 + r() * 2, 4], [0.8 + r() * 0.4, 1, 0.8]);
+        o.at(
+          distant('blob', q[0], q[1]),
+          q[0],
+          0,
+          q[1],
+          1,
+          0,
+          [4, 4.6 + r() * 2, 4],
+          [0.8 + r() * 0.4, 1, 0.8],
+        );
       }
   const G = o.G,
     put = (k, s, x, sc, c) => {
@@ -2157,7 +2156,7 @@ export function aklBackdrop(o, R, r) {
       else if (k < (g > 0.2 ? 0.3 : 1)) {
         const q = 2.4 + r() * 3.2;
         o.at(
-          'farblob',
+          distant('farblob', x, z),
           x,
           0,
           z,

@@ -1,6 +1,7 @@
 // What is inside a shop. Every trade is drawn once, in four layers set at different depths behind the glass: the back wall,
 // the furniture in the room, the display in the window, and what is stuck on the glass. The live view and the path tracer
 // both build the room from these, so they agree. A shop's trade is read from the words on its own sign.
+import { EATS, WORDS, eats } from './eats.js';
 import { SETS } from './signs.js';
 import { chance } from './strewn.js';
 
@@ -10,35 +11,39 @@ export const DEPTH = [3.6, 1.9, .5, .012];
 export const TRADES = [
   ['cafe', /coffee|cà phê|bake|bagel|gelato|tea|茶|espresso|cafe/i, '#4b5a4c', '#6b4f38', 0], ['dairy', /dairy|deli\b|grocery/i, '#8a8a80', '#77736a', 1], ['barber', /barber|hair|massage|nail|tattoo|cuts/i, '#5d6a72', '#3b3a3a', 0], ['food', /kitchen|hot pot|noodle|dumpling|bbq|pizza|taq|ramen|sushi|curry|yum cha|restaurant|snack|bánh|fish & chips|grill|pho\b|pie\b|oyster|酒家|飯|面|麵|锅|鍋|笼|식당|福/i, '#6e2c22', '#4a3022', 0],
   ['records', /record|vinyl/i, '#39434f', '#40352c', 0], ['books', /book/i, '#5a4630', '#5f452e', 1], ['hardware', /hardware|paint|keys|lock/i, '#8b7f63', '#6c6a66', 1], ['pharmacy', /pharm|optic|apothec|drugs|藥|眼/i, '#aab4b2', '#8f9492', 1],
-  ['laundry', /laund|wash/i, '#7f9aa3', '#8b8d8c', 0], ['market', /fruit|vege|market|greengrocer|bloom|flower|marigold|florist/i, '#6c7452', '#5d5a52', 0], ['office', /travel|realty|property|parking|hotel/i, '#8f8d86', '#4a4f57', 0], ['bar', /liquor|wine|spirits|pint|\bales?\b|vino|bar\b|酒/i, '#3a2a22', '#33251c', 0],
-  ['clothes', /gift|cloth|vintage|tailor|gallery|superfine|shoe|weav/i, '#9a8f84', '#8a6c4e', 0], ['bikes', /cycle|bike/i, '#55606a', '#6f6d69', 0], ['closed', /^$/, '#6f6c66', '#5c5751', 0], ['lobby', /^$/, '#8b8273', '#57504a', 0]
+  ['laundry', /laund|wash/i, '#7f9aa3', '#8b8d8c', 0], ['market', /fruit|vege|market|greengrocer|bloom|flower|marigold|florist/i, '#6c7452', '#5d5a52', 0], ['office', /travel|realty|property|parking|hotel/i, '#8f8d86', '#4a4f57', 0], ['bar', /liquor|wine|spirits|pint|\bales?\b|vino|bar\b|酒/i, '#7d6450', '#5c4836', 0],
+  ['clothes', /gift|cloth|vintage|tailor|gallery|superfine|shoe|weav/i, '#9a8f84', '#8a6c4e', 0], ['bikes', /cycle|bike/i, '#55606a', '#6f6d69', 0], ['closed', /^$/, '#6f6c66', '#5c5751', 0], ['lobby', /^$/, '#8b8273', '#57504a', 0],
+  ...EATS,
 ];
 const PAINTED = /^(cafe|food|barber|records|clothes|bar)$/;
+/** what is in a shop, from its cell: the room, 32 more if it is the other way round, and 64 or 128 more for other colours on the walls */
+export const roomOf = c => ({ t: c % 32, turned: c % 64 >= 32, hue: c >> 6 });
+/** the broad kind of a shop: every place to eat counts as food or as a cafe */
+export const kindOf = c => TRADES[c % 32][5] || TRADES[c % 32][0];
 /** the walls in another colour: 0 as drawn, 1 greener, 2 paler. Linear colour in and out; the live view has the same sum in its shader */
 export const repaint = (v, [r, g, b]) => v === 1 ? [b * .8 + g * .2, r * .45 + g * .4, g * .6 + b * .4] : v === 2 ? [r * .4 + .3, g * .5 + .27, b * .5 + .22] : [r, g, b];
 const id = n => TRADES.findIndex(t => t[0] === n);
 /** the trade a sign belongs to, or -1 if its words do not say */
-export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const s = l[i % l.length][1].join(' '), order = ['books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
+export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const s = l[i % l.length][1].join(' '), order = [...EATS.map(t => t[0]), 'books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
 /** the second sign of a shop: one of the same trade as the board nearest to p, or else someone who might rent upstairs */
 export function kin(o, place, kind, i, p) {
   let t = -1, best = 5; for (const b of o.boards || []) if (b.kind === 'long' && b.place === place) { const d = Math.hypot(b.x - p[0], b.z - p[2]), q = d < best ? tradeOf(place, 'long', b.i) : -1; if (q >= 0) { best = d; t = q } }
   const all = SETS[place][kind].map((_, k) => k), same = all.filter(k => tradeOf(place, kind, k) === t), up = all.filter(k => [id('office'), id('barber')].includes(tradeOf(place, kind, k))), l = t < 0 ? all : same.length ? same : up.length ? up : all; return l[i % l.length];
 }
-/** fit out every shop front in the street to match the nearest sign on it. 16 is added where the room is the other way round, 32 or 64 for other
- * colours on the walls */
+/** fit out every shop front in the street to match the nearest sign on it. See roomOf for the number */
 export function stock(o) {
   const q = o.inst.shop; if (!q) return; const S = (o.boards || []).map(b => ({ ...b, t: tradeOf(b.place, b.kind, b.i) })).filter(b => b.t >= 0), M = q.m;
   for (let i = 0; i < q.cell.length; i++) { const m = i * 16, w = Math.hypot(M[m], M[m + 2]), ux = M[m] / w, uz = M[m + 2] / w, nx = M[m + 8], nz = M[m + 10], x = M[m + 12], z = M[m + 14]; let t, best = 9;
     if (w < 2.2) t = id('lobby'); else {
       for (const b of S) { const dx = b.x - x, dz = b.z - z; if (Math.abs(dx) + Math.abs(dz) > 14) continue; const a = Math.abs(dx * ux + dz * uz), n = dx * nx + dz * nz; if (n < -.5 || n > 4 || a > 6.5) continue; const s = a + (b.kind === 'long' ? 0 : 2.5) + (n < 2 ? 1.5 : 0); /* the board on the verandah, before one on the wall above for whoever is upstairs */ if (s < best) { best = s; t = b.t } }
-      const r = chance(Math.round(x * 2), Math.round(z * 2), 73); if (r < .05) t = id('closed'); t ??= [0, 3, 12, 10, 3, 0, 5, 2][r * 8 | 0] }
-    q.cell[i] = t + (chance(Math.round(x), Math.round(z), 72) < .5 ? 16 : 0) + (PAINTED.test(TRADES[t][0]) ? 32 * (chance(Math.round(x * 3), Math.round(z * 3), 74) * 3 | 0) : 0) }
+      const r = chance(Math.round(x * 2), Math.round(z * 2), 73); if (r < .05) t = id('closed'); t ??= [0, 3, 12, 10, id('noodle'), id('bakery'), 5, 2][r * 8 | 0] }
+    q.cell[i] = t + (!WORDS.test(TRADES[t][0]) && chance(Math.round(x), Math.round(z), 72) < .5 ? 32 : 0) + (PAINTED.test(TRADES[t][0]) ? 64 * (TRADES[t][0] === 'food' ? (chance(Math.round(x * 3), Math.round(z * 3), 74) < .5 ? 0 : 2) : chance(Math.round(x * 3), Math.round(z * 3), 74) * 3 | 0) : 0) }
 }
 
 /* ---- drawing, in metres from the bottom left of a front 5.2 wide and 2.72 high ---- */
-export const SHOP = { W: 5.2, H: 2.72, CELL: 384, N: 8 };
+export const SHOP = { W: 5.2, H: 2.72, CELL: 408, N: 10 };
 /** where layer l of trade t lies in the sheet: column, row from the top */
-export const shopCell = (t, l) => [(t % 4) * 2 + (l & 1), (t >> 2) * 2 + (l >> 1)];
+export const shopCell = (t, l) => [(t % 5) * 2 + (l & 1), (t / 5 | 0) * 2 + (l >> 1)];
 const BRIGHT = ['#c8342b', '#e0a81e', '#2b6cb0', '#2f8a4b', '#e8e2d2', '#d9682a', '#7a3b8c', '#1f2a44', '#e7c9a0', '#b7d1d8'], BOOKS = ['#7b3b30', '#3c5163', '#a8946c', '#4c5b3e', '#8b6a42', '#2e2d33', '#c9bda2', '#6a2f3b'], GLASS = ['#3a5a34', '#6b3c1e', '#1d2b1c', '#8c6a2a', '#a9b7ae', '#4a2018'];
 export function drawShops(x) { // x: a canvas context, SHOP.CELL * SHOP.N square
   const { W, H, CELL } = SHOP; let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, of = l => l[r() * l.length | 0], sx = CELL / W, sy = CELL / H;
@@ -95,7 +100,7 @@ export function drawShops(x) { // x: a canvas context, SHOP.CELL * SHOP.N square
     office: [() => { wall('#c9c5b8'); R(.3, 1.05, 2, 1.25, '#3f7ea3'); for (const [a, y, q, s] of [[.8, 1.8, .3, .2], [.95, 1.4, .13, .24], [1.45, 1.85, .2, .14], [1.45, 1.5, .14, .22], [1.85, 1.85, .32, .2], [2.02, 1.32, .13, .09]]) E(a, y, q, s, '#c2ad6c'); for (let i = 0; i < 4; i++) poster(2.6 + i * .63, 1.15, .52, .95); R(0, 0, W, .12, '#8a857a') },
       () => { for (const a of [.5, 2.1, 3.7]) { R(a, .68, 1.2, .05, '#d9d3c4'); R(a + .05, 0, .05, .68, '#8b8d8c'); R(a + 1.1, 0, .05, .68, '#8b8d8c'); R(a + .35, .85, .5, .32, '#1e2226'); R(a + .38, .88, .44, .26, '#6a9fc4'); R(a + .57, .73, .06, .12, '#1e2226'); R(a + .9, .73, .2, .08, '#f0ecdf'); R(a + .3, .35, .5, .08, '#33414e'); R(a + .32, .43, .46, .3, '#33414e') } },
       () => { for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { const a = .7 + i * .62; R(a, 1.05 + j * .42, .5, .36, '#f4f1e8'); R(a + .03, 1.17 + j * .42, .44, .21, of(['#7f9fb0', '#8aa06a', '#c9a36a', '#b06a4a'])); R(a + .04, 1.1 + j * .42, .3, .025, '#3a3a3a') } L([[.95, 1.0], [.95, H]], .006, '#999'); L([[4.1, 1.0], [4.1, H]], .006, '#999'); pot(.35, 0, 1.7, '#e8e5db'); pot(4.85, 0, 1.7, '#e8e5db') }, () => { R(0, .5, W, .28, '#e4e8e6'); hours(4.85, 1.5, '#f1eee4') }],
-    bar: [() => { wall('#2c1f18', '#1f1510'); R(.3, .95, 4.6, 1.5, '#c98a3a'); for (let i = 0; i < 4; i++) { goods(.36, .98 + i * .37, 4.48, .31, 'bottle', GLASS); R(.3, .95 + i * .37, 4.6, .03, '#2a1a10') } R(0, 0, W, .9, '#3a2618') },
+    bar: [() => { wall('#75594a', '#4a3528'); R(.3, .95, 4.6, 1.5, '#edc07a'); for (let i = 0; i < 4; i++) { goods(.36, .98 + i * .37, 4.48, .31, 'bottle', GLASS); R(.3, .95 + i * .37, 4.6, .03, '#2a1a10') } R(0, 0, W, .9, '#6a4a34') },
       () => { counter(.5, 3.9, 1.05, '#5a3820', '#8a5a34'); for (let i = 0; i < 4; i++) { R(1.9 + i * .14, 1.1, .05, .34, '#b9924a'); R(1.89 + i * .14, 1.4, .07, .16, ['#c8342b', '#1f4f9e', '#1c1c1c', '#e0a81e'][i]) } for (const a of [.9, 1.5, 2.9, 3.5, 4.1]) { R(a - .17, .72, .34, .07, '#7a1f1c'); R(a - .02, 0, .04, .72, '#8b8d8c'); R(a - .14, .2, .28, .025, '#8b8d8c') } for (const a of [1.2, 2.5, 3.8]) lamp(a, 2.05, '#2e2a26', .2) },
       () => { for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) { const a = .2 + i * .52; R(a, j * .38, .48, .35, '#a8804e'); R(a + .03, j * .38 + .05, .42, .25, '#8a643a'); for (let k = 0; k < 4; k++) E(a + .08 + k * .1, j * .38 + .18, .035, .035, '#2b3a26') } for (let i = 0; i < 12; i++) { R(3.3 + i * .14, .55, .085, .22, of(GLASS)); R(3.325 + i * .14, .77, .03, .12, of(GLASS)) } R(3.2, 0, 1.8, .55, '#4a2e1c') }, () => { neon('BEER', 4.3, 1.75, .18, '#ffb83c'); neon('WINE', .9, 1.75, .18, '#ff5d6c'); T('COLD  ·  CRAFT  ·  CHILLED', 2.6, .62, .09, '#e9dcb8', '400') }],
     clothes: [() => { wall('#cbbfb0'); R(.2, 1.72, 2.2, .03, '#3a3a3a'); R(2.8, 1.72, 2.2, .03, '#3a3a3a'); for (const a0 of [.25, 2.85]) for (let i = 0; i < 20; i++) garment(a0 + i * .105, 1.7, of(['#2e3f55', '#b0553a', '#d9cdb5', '#5b6b4a', '#1f1f22', '#a98a5a', '#8c3b4a', '#c9c4b8']), .09, .6 + r() * .35); for (let i = 0; i < 9; i++) R(.3 + i * .52, 1.95, .36, .16, of(['#8a5a34', '#2a2a2a', '#c9b48a'])); R(0, 1.92, W, .03, '#8a6a46'); R(0, 0, W, .1, '#8a7a68') },
@@ -107,5 +112,6 @@ export function drawShops(x) { // x: a canvas context, SHOP.CELL * SHOP.N square
       () => { x.globalAlpha = 1; for (let i = 0; i < 4; i++) { const a = .05 + i * 1.3; R(a, .46, 1.24 - r() * .06, 1.55 - r() * .12, ['#b59a70', '#ab9068', '#bda37a', '#b0956b'][i]); R(a + .6, .5, .01, 1.4, 'rgba(80,60,30,.4)'); R(a, 1.1, 1.2, .01, 'rgba(80,60,30,.4)') } R(1.75, 1.05, 1.5, .85, '#f4f1e8'); R(1.75, 1.55, 1.5, .35, '#b3241e'); T('TO LET', 2.5, 1.64, .2, '#fff', '900'); for (let i = 0; i < 3; i++) R(1.9, 1.42 - i * .1, .6 + r() * .55, .04, '#33312d'); for (const [a, y] of [[.25, 1.2], [.6, .9], [4.2, 1.3], [4.55, .85], [4.7, 1.5]]) poster(a, y, .3, .42) }],
     lobby: [() => { wall('#a89a82', '#857860'); R(1.2, 0, 1.3, 2.1, '#9aa0a2'); R(1.84, 0, .015, 2.1, '#4a4e50'); R(1.1, 0, .1, 2.2, '#4a4038'); R(2.5, 0, .1, 2.2, '#4a4038'); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { R(3.1 + i * .3, .9 + j * .25, .28, .23, '#b08d4a'); R(3.2 + i * .3, 1 + j * .25, .08, .015, '#4a3a1c') } }, () => { pot(4.4, 0, 1.8, '#3a3a3a'); lamp(2.6, 2.2, '#d9b45a', .25) }, () => { }, () => { }]
   };
+  Object.assign(art, eats({ x, W, H, r, of, R, E, L, O, T, wall, goods, shelves, pot, counter, lamp, chair, table, hours, cards, neon, sheets }));
   TRADES.forEach(([n], t) => art[n].forEach((f, l) => { const [c, q] = shopCell(t, l); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.beginPath(); x.rect(c * CELL, q * CELL, CELL, CELL); x.clip(); x.setTransform(sx, 0, 0, -sy, c * CELL, (q + 1) * CELL); seed = 11 + t * 97 + l * 13; f(); x.restore() }));
 }

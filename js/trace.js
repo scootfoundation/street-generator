@@ -1,6 +1,7 @@
 // Path-traced still: turns the live scene into plain meshes and materials, lights it with one physical
 // sun and sky, and follows light from surface to surface. Needs WebGPU; loaded only when a render starts.
-import { SHOP, shopCell, repaint } from './shops.js';
+import { SHOP, TRADES, shopCell, roomOf, repaint } from './shops.js';
+import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
@@ -160,7 +161,7 @@ export function traceScene(v, tod = 'day') {
     bulb = (k, pw = 1) => {
       const id = 'glow' + k + pw;
       if (!M.has(id)) {
-        const { color, power } = glow(k, tod);
+        const { color, power } = glow(k, tod, v.S.st.place);
         M.set(
           id,
           new T.MeshPhysicalMaterial({
@@ -209,7 +210,8 @@ export function traceScene(v, tod = 'day') {
       }
       return M.get(id);
     },
-    rw = unit({ vertexColors: true, roughness: 0.8, side: T.DoubleSide }),
+    // seen from inside only: at a corner, one shop's side wall stands right behind the other shop's glass
+    rw = unit({ vertexColors: true, roughness: 0.8, side: T.FrontSide }),
     rl = unit({
       color: 0,
       emissive: new T.Color(1, 0.82, 0.6),
@@ -275,7 +277,7 @@ export function traceScene(v, tod = 'day') {
             k,
             v.cam.position,
             /^(flags|slab|pavers|plaza|kerb|edge|tactile|service|repair|decal)/.test(k) && v.S.dip
-              ? (x, z) => v.H(x, z) - v.S.dip(x, z)
+              ? (x, z, y) => onRamp(v.H(x, z), v.S.dip(x, z), y)
               : (x, z) => v.H(x, z),
           ),
           mat(m.material, k),
@@ -404,10 +406,8 @@ export function traceScene(v, tod = 'day') {
         q = M.get(key);
         g = geo(m.geometry);
       } else if (k === 'shopglass') {
-        const t = c % 16,
-          turned = c % 32 >= 16,
-          hue = c >> 5,
-          { box, lamps, layers } = (rooms[t + 16 * hue] ||= shopRoom(t, hue));
+        const { t, turned, hue } = roomOf(c),
+          { box, lamps, layers } = (rooms[t + 32 * hue] ||= shopRoom(t, hue));
         // most rooms are square and share one shape; the rest are drawn in to fit their building
         const fit = j =>
             v.out.rooms?.find(r => Math.hypot(r.x - a[j * 16 + 12], r.z - a[j * 16 + 14]) < 0.02),
@@ -421,7 +421,7 @@ export function traceScene(v, tod = 'day') {
           fits.forEach((f, j) => f && inst(squeeze(g, f), m, one(j), 1));
         };
         furnish(geo(box, null, 'room'), rw);
-        furnish(geo(lamps, null, 'room'), t === 14 ? rw : rl);
+        furnish(geo(lamps, null, 'room'), TRADES[t][0] === 'closed' ? rw : rl);
         inst(geo(m.geometry), pane, a, ix.length);
         if (!M.has('shopwall')) {
           const p = map(m.material.map);
@@ -650,16 +650,14 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
       if (W2 < 4 || H2 < 4) break;
       const b = new Float32Array(W2 * H2 * 3);
       for (let y = 0; y < H2; y++)
-        for (let x = 0; x < W2; x++)
-          for (let k = 0; k < 3; k++) {
-            const i = (y * 2 * w + x * 2) * s + k;
-            b[(y * W2 + x) * 3 + k] =
-              (Math.min(a[i], top) +
-                Math.min(a[i + s], top) +
-                Math.min(a[i + w * s], top) +
-                Math.min(a[i + w * s + s], top)) /
-              4;
+        for (let x = 0; x < W2; x++) {
+          const i = (y * 2 * w + x * 2) * s;
+          for (const q of [i, i + s, i + w * s, i + w * s + s]) {
+            // held to the limit as a whole, so a warm lamp keeps a warm halo
+            const part = Math.min(1, top / Math.max(1e-6, a[q], a[q + 1], a[q + 2])) / 4;
+            for (let k = 0; k < 3; k++) b[(y * W2 + x) * 3 + k] += a[q + k] * part;
           }
+        }
       L.push([b, W2, H2, 3]);
     }
     let up = null;
@@ -734,8 +732,9 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
     }
   } // and hold back for sunlit pale walls, which lose their texture near white
   // meter the scene, as a camera does
+  develop.exposure = exposure;
   const day = tod === 'day',
-    WB = { day: [1, 1, 1], dusk: [0.93, 1, 1.12], night: [0.97, 1, 1.1] }[tod],
+    WB = { day: [0.985, 1, 1.05], dusk: [0.93, 1, 1.12], night: [0.97, 1, 1.1] }[tod],
     z = [0, 0, 0],
     E = even(px, W, H, local);
   for (let i = 0; i < W * H; i++) {
@@ -755,7 +754,7 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
       z[k] = y;
     }
     const m = z[0] * 0.2126 + z[1] * 0.7152 + z[2] * 0.0722,
-      cool = (day ? 0.028 : 0) * (1 - m) * (1 - m) * m * 6,
+      cool = (day ? 0.014 : 0) * (1 - m) * (1 - m) * m * 6,
       warm = 0.03 * m * m * (1.35 - m);
     for (let k = 0; k < 3; k++)
       d[i * 4 + k] =
@@ -970,6 +969,12 @@ export async function trace(
       im = data => ({ data, width: W, height: H });
     px = (await d.denoise({ color: im(sum[0]), albedo: im(sum[1]), normal: im(sum[2]) })).output.data;
     d.dispose();
+    // the denoiser shifts the colour of very bright lamps, which are never grainy: take those as traced
+    if (tod !== 'day')
+      for (let i = 0; i < F; i += 4) {
+        const a = sum[0];
+        if (Math.min(a[i], a[i + 1], a[i + 2]) > 60) for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
+      }
   }
   if (lost) throw Error('graphics card stopped: ' + lost);
   {
@@ -1000,6 +1005,7 @@ export async function trace(
     R,
     S,
     develop,
+    exposure: develop.exposure, // what it settled on, so that the other picture of a pair can share it
     times: [t1 - t0, t2 - t1, t3 - t2, performance.now() - t3],
   };
 }

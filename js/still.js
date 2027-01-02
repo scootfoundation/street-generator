@@ -4,6 +4,7 @@ import * as T from 'three';
 import { CREDIT } from './places/valley-road-map.js';
 import { skyRadiance } from './gi.js';
 import { clearFor } from './vista.js';
+import { roomFor } from './elbow-room.js';
 
 /** strength of the sun and of the sky in the live view and in averaged pictures */
 export const SUN = 4.5, SKY = 1.3;
@@ -39,6 +40,7 @@ export async function traced(view, { width = 2400, height, samples = 128, shutte
   view.stop = false;
   view.fine = 2.2; // every shape in full
   clearFor(view); // no bus or truck beside the camera hiding the street
+  roomFor(view);
   view.placeMoving();
   view.rendering = true;
   view.cull();
@@ -51,7 +53,7 @@ export async function traced(view, { width = 2400, height, samples = 128, shutte
     done?.(r);
     r.free();
     const blob = await new Promise(f => credit(view, c, W, H).toBlob(f, 'image/png'));
-    return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times };
+    return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times, exposure: r.exposure };
   } finally {
     back();
     view.fine = fine0;
@@ -64,7 +66,7 @@ export async function traced(view, { width = 2400, height, samples = 128, shutte
 
 /** picture by averaging many lighting samples, for browsers that cannot path trace */
 export async function averaged(view, { width = 2400, samples = 320, shape, on }) {
-  const back = frameTo(view, shape), R = view.R, cam = view.cam, asp = cam.aspect, W = Math.round(width), H = Math.round(width / asp), old = R.getPixelRatio(); view.rendering = false; view.stop = false; const fine0 = view.fine; view.fine = 2.2; R.shadowMap.autoUpdate = true; clearFor(view); view.placeMoving(); view.rendering = true; view.cull();
+  const back = frameTo(view, shape), R = view.R, cam = view.cam, asp = cam.aspect, W = Math.round(width), H = Math.round(width / asp), old = R.getPixelRatio(); view.rendering = false; view.stop = false; const fine0 = view.fine; view.fine = 2.2; R.shadowMap.autoUpdate = true; clearFor(view); roomFor(view); view.placeMoving(); view.rendering = true; view.cull();
   R.setPixelRatio(1); R.setSize(W, H, false); const opt = { type: T.HalfFloatType, depthBuffer: true }, hdr = new T.WebGLRenderTarget(W, H, opt), ft = R.extensions.has('EXT_color_buffer_float') ? T.FloatType : T.HalfFloatType, acc = [0, 1].map(() => new T.WebGLRenderTarget(W, H, { type: ft, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }));
   const q = new T.Mesh(new T.PlaneGeometry(2, 2)), qs = new T.Scene(), qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); q.frustumCulled = false; qs.add(q); const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const mix = new T.ShaderMaterial({ depthTest: false, uniforms: { a: { value: null }, b: { value: hdr.texture }, k: { value: 1 } }, vertexShader: vs, fragmentShader: 'varying vec2 u;uniform sampler2D a,b;uniform float k;void main(){gl_FragColor=mix(texture2D(a,u),min(texture2D(b,u),vec4(9.)),k);}' });

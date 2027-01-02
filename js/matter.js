@@ -24,6 +24,8 @@ const KINDS = {
   trim: { draw: 'trim', size: 2.4, gain: 1, relief: .8, rough: 1, wear: .8 },
   precast: { draw: 'precast', size: 4.8, gain: 1, relief: .8, rough: 1, wear: 1.1 },  // concrete panels, 4.8 m wide
   weather: { draw: 'boards', size: 2.6, gain: 1, relief: 1, rough: 1, wear: .7 },      // painted weatherboards, 162 mm apart
+  tile: { draw: 'tiles', size: .9, gain: 1, relief: 1, rough: 1, wear: .35 },          // glazed tiles, 150 by 75 mm, as on old shopfronts
+  lining: { draw: 'lining', size: 1.2, gain: 1, relief: 1, rough: 1, wear: .25 },      // painted boards with grooves between, 100 mm wide, under verandahs and eaves
   // lies: 1 is for surfaces that rain falls on: they weather in patches, not in streaks
   iron: { draw: 'iron', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },           // corrugated iron on a flat surface, ribs 76 mm apart, running up the picture
   sheet: { draw: 'sheet', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },         // the same metal where the ribs are real (corrugated() in solids.js)
