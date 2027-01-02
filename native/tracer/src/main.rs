@@ -33,7 +33,7 @@ fn main() {
     }
     if cpu {
         let parts = if browser {
-            let parts = street_render::browser::street(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+            let parts = street_render::browser::street(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), w, h);
             if let (Parts::Given(all), false) = (&parts, keep.is_empty()) {
                 std::fs::create_dir_all(&keep).unwrap();
                 all.iter().for_each(|(name, b)| std::fs::write(format!("{keep}/{name}"), b).unwrap());
@@ -85,9 +85,11 @@ fn main() {
 
 /// the sky was written down at one size: for another, every so many dots of it
 fn behind(parts: &mut Parts, scene: &serde_json::Value, w: u32, h: u32) -> Vec<f32> {
+    if let Some(seen) = parts.maybe("sky.seen").filter(|s| s.len() == (w * h * 16) as usize) {
+        return words(&seen).into_iter().map(f32::from_bits).collect();
+    }
     if let Some(about) = parts.maybe("sky.about") {
-        let low = street_render::sky::Sky::read(&about).0.draw(w as usize, h as usize, 4);
-        return low.chunks_exact(w as usize * 4).rev().flatten().copied().collect();
+        return street_render::sky::Sky::read(&about).0.seen(w as usize, h as usize);
     }
     let all = parts.words("sky.bin");
     let sw = scene["W"].as_u64().unwrap() as usize;

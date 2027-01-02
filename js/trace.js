@@ -1021,7 +1021,7 @@ async function draw(
   const S = traceScene(v, tod, lite);
   if (once) dropLive(v, S);
   const air = v.skyAt(tod, light);
-  await native?.sky(air);
+  await native?.sky(air, v.cam, W / H);
   S.environment = air.light();
   haze(S, S.environment, v.cam);
   R.setClearColor(0, 0);
@@ -1087,7 +1087,7 @@ async function draw(
     v.lapse.at(f);
     v.placeMoving();
     follow(S, 1e9);
-    P.updateTransforms();
+    native ? native.placed(P, S) : P.updateTransforms();
   };
   if (native) return native.take(R, P, { air, cam, N, moment });
   const carry = await handOver(R, P);

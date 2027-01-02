@@ -64,7 +64,7 @@ impl Hands {
             to.clear();
         }
         to.extend_from_slice(body);
-        self.whole = name == "scene.json";
+        self.whole |= name == "scene.json";
     }
 
     pub fn take(&mut self) -> Parts {

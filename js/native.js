@@ -2,6 +2,7 @@
 // picture, and what it would have put on the graphics card goes to the app instead: shapes, surfaces, lights, and its program.
 // A browser on its own never loads this.
 import { MeshBVH } from '../vendor/pathtracer.js';
+import { NOISE } from './sky.js';
 import { release } from './spare.js';
 
 const PIECE = 2 ** 25;
@@ -9,7 +10,7 @@ const BYTES = { rgba8unorm: 4, 'rgba8unorm-srgb': 4, rgba32float: 16, rgba32uint
 const MINE = /auxTarget|globalSeed/; // both words are in the tracing program and no other
 const ALSO = /maxTransparentBounces/;
 
-/** all there is to say about a sky, for a renderer that draws it itself: see native/tracer/src/sky.rs */
+/** all there is to say about a sky, for a renderer that draws it itself: see native/tracer/src/sky.rs. Returns what packs it, with more words */
 export function describe(sky, mode, cam) {
   const size = { width: 2, height: 2, scissor: { set() {} } };
   const { pass, keep } = sky; // what it is told is set by draw(), which here draws nothing
@@ -25,27 +26,14 @@ export function describe(sky, mode, cam) {
       values.push(...(value.toArray ? value.toArray() : [value]));
     }
   }
-  const air = u.C.value.image;
-  const n = sky.noise.width;
-  if (!sky.grain) {
-    sky.grain = new Uint8Array(n ** 3 * 4);
-    const gl = sky.R.getContext();
-    const was = sky.R.getRenderTarget();
-    for (let z = 0; z < n; z++) {
-      sky.R.setRenderTarget(sky.noise, z);
-      gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, sky.grain.subarray(z * n * n * 4, (z + 1) * n * n * 4));
-    }
-    sky.R.setRenderTarget(was);
-  }
-  const about = { mode, code: m.fragmentShader, values, aw: air.width, ah: air.height, noise: n };
-  return about;
+  const { width, height, data } = u.C.value.image;
+  return more => new Blob([`${JSON.stringify({ mode, code: m.fragmentShader, values, aw: width, ah: height, noise: sky.noise.width, grow: NOISE, ...more })}\n`, data]);
 }
-const packed = (about, sky, more) => new Blob([`${JSON.stringify({ ...about, ...more })}\n`, sky.u.C.value.image.data, sky.grain]);
 
 /** has the app draw the sky that lights the street, which a browser without a graphics card does slowly. ask: sends it, and gives what comes back */
 export async function skyFrom(sky, ask) {
   const w = globalThis.skyWidth || 2048;
-  const a = new Float32Array(await ask(packed(describe(sky, 1), sky, { w, h: w / 2 })));
+  const a = new Float32Array(await ask(describe(sky, 1)({ w, h: w / 2 })));
   const { draw, read } = sky;
   sky.draw = () => {};
   sky.read = () => {
@@ -61,12 +49,14 @@ export function handOver(to, own) {
   let groups = [];
   let taken = null;
   const undo = [];
+  let movers = null;
+  let back = null;
   const sent = { bytes: 0 };
 
   const send = async (name, a) => {
     const u = typeof a === 'string' ? new TextEncoder().encode(a) : new Uint8Array(a.buffer ?? a, a.byteOffset ?? 0, a.byteLength);
     sent.bytes += u.length;
-    for (let i = 0; i < u.length || !i; i += PIECE) await to(name, u.subarray(i, i + PIECE), i > 0);
+    for (let i = 0; i < u.length || !i; i += PIECE) await to(name, new Blob([u.subarray(i, i + PIECE)]), i > 0); // as a Blob it goes 7 times as quickly
   };
 
   /** stands in for a method for now, until take() is done */
@@ -176,7 +166,28 @@ export function handOver(to, own) {
     },
 
     /** before the sky is asked for its light */
-    sky: air => own?.(air),
+    async sky(air, cam, aspect) {
+      if (!own) return;
+      // what the camera sees of it can be drawn while the rest is made ready
+      const c = cam.clone();
+      c.aspect = aspect;
+      c.updateMatrixWorld(true);
+      const seen = describe(air, 2, c)();
+      await own(air);
+      await to('sky.about', seen, false);
+    },
+
+    /** after people have moved: only what they are made of is worked out again */
+    placed(P, S) {
+      const b = P._bvhData;
+      if (!movers) {
+        const who = new Set([...S.userData.people, ...S.userData.from].map(([q]) => q));
+        movers = [...b._getTransformMap(b.bvh).values()].filter(o => who.has(o.object));
+        back = b.bvh.matrixWorld.clone().invert();
+      }
+      const { buffer } = b.storage.objects.proxyNode.value.array;
+      for (const o of movers) b.writeObjectRecord(o, back, o.objectIndex, buffer);
+    },
 
     /** everything the tracer has made ready, sent to the app. moment(k) puts people where they are at each of N */
     async take(R, P, { air, cam, N, moment }) {
@@ -196,9 +207,7 @@ export function handOver(to, own) {
       nodes.array = new nodes.array.constructor(nodes.itemSize * 16);
       lap('shapes');
 
-      if (own) {
-        await send('sky.about', new Uint8Array(await packed(describe(air, 2, cam), air, {}).arrayBuffer()));
-      } else {
+      if (!own) {
         // the sky all round, lowest row first
         const w = globalThis.nativeSky || 4096;
         const rt = air.target(w, w / 2);
@@ -260,7 +269,7 @@ export function handOver(to, own) {
               d = packed;
             }
             sent.bytes += d.length;
-            for (let i = 0; i < d.length; i += PIECE) await to(it.file, d.subarray(i, i + PIECE), l > 0 || i > 0);
+            for (let i = 0; i < d.length; i += PIECE) await to(it.file, new Blob([d.subarray(i, i + PIECE)]), l > 0 || i > 0);
             done();
           }
         } else Object.assign(it, { kind: 'sampler', d: r.d });

@@ -5,7 +5,7 @@ use std::sync::{mpsc, Mutex};
 use tiny_http::{Header, Response, Server};
 
 /// says where the page is, and returns once the street is here. No other site may ask it for anything
-pub fn street(web: &Path) -> Parts {
+pub fn street(web: &Path, w: u32, h: u32) -> Parts {
     let server = Server::http(("127.0.0.1", 0)).unwrap();
     let own = format!("127.0.0.1:{}", server.server_addr().to_ip().unwrap().port());
     say!("http://{own}/");
@@ -57,6 +57,11 @@ pub fn street(web: &Path) -> Parts {
                         },
                     };
                     let _ = q.respond(Response::from_data(b).with_header(Header::from_bytes("content-type", kind).unwrap()));
+                    if path == "/hand/sky.about" {
+                        // while the browser makes the rest ready, most of the processor has nothing to do
+                        let seen = bytemuck::cast_slice(&Sky::read(&body).0.seen(w as usize, h as usize)).to_vec();
+                        hands.lock().unwrap().give("sky.seen", false, &seen);
+                    }
                     if whole {
                         let _ = told.send(Ok(()));
                     }

@@ -27,7 +27,7 @@ function dim(d, s, dusk, o) {
   else { const e = Math.exp(-y * 5.5); for (let k = 0; k < 3; k++) o[k] = [.0011, .0017, .0034][k] * (1 - e) + [.0172, .0162, .0165][k] * e } }
 
 const VS = 'out vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const NOISE = `in vec2 u;out vec4 o;uniform float z;precision highp float;
+export const NOISE = `in vec2 u;out vec4 o;uniform float z;precision highp float;
 vec3 h3(ivec3 p,int n){p=((p%n)+n)%n;uvec3 q=uvec3(p)*uvec3(1597334673u,3812015801u,2798796415u);uint x=(q.x^q.y^q.z);return vec3(uvec3(x*1597334673u,x*3812015801u,x*2798796415u)>>8)/16777216.;}
 float worley(vec3 x,int n){x*=float(n);ivec3 i=ivec3(floor(x));vec3 f=fract(x);float d=1.;for(int a=-1;a<2;a++)for(int b=-1;b<2;b++)for(int c=-1;c<2;c++){ivec3 g=ivec3(a,b,c);vec3 r=vec3(g)+h3(i+g,n)-f;d=min(d,dot(r,r));}return 1.-sqrt(d);}
 float perlin(vec3 x,int n){x*=float(n);ivec3 i=ivec3(floor(x));vec3 f=fract(x),w=f*f*f*(f*(f*6.-15.)+10.);float v[8];for(int k=0;k<8;k++){ivec3 g=ivec3(k&1,(k>>1)&1,k>>2);v[k]=dot(normalize(h3(i+g,n)-.5),f-vec3(g));}
@@ -65,7 +65,8 @@ export class Sky {
   constructor(R) {
     this.R = R; this.q = new T.Mesh(new T.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.q); this.cam = new T.Camera();
     const n = 96, rt = new T.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = this.N = rt.texture; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; this.noise = rt;
-    const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VS, fragmentShader: NOISE }); this.keep(() => { for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + .5) / n; this.pass(m, rt, i) } }); m.dispose();
+    const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VS, fragmentShader: NOISE }); this.grow = () => { this.grow = null; for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + .5) / n; this.pass(m, rt, i) } m.dispose() };
+   
     const v3 = () => ({ value: new T.Vector3() }); this.u = { N: { value: t }, C: { value: null }, S: v3(), sunE: v3(), ambT: v3(), ambB: v3(), cx: v3(), cy: v3(), cz: v3(), cover: { value: .5 }, seed: { value: 1 }, under: { value: .65 }, amb0: { value: .3 }, tint: v3(), rim: v3(), jit: { value: new T.Vector2() }, mode: { value: 0 } };
     this.m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: this.u, vertexShader: VS, fragmentShader: SKY });
     this.float = R.extensions.has('EXT_color_buffer_float') ? T.FloatType : T.HalfFloatType;
@@ -85,7 +86,7 @@ export class Sky {
   }
   draw(rt, mode, n, cam, rows) { // n passes, each a fraction of a pixel apart; rows = only this band
     const u = this.u; u.mode.value = mode; const [high, low] = mode === 1 || this.tod !== 'day' ? [[1, 1, 1], [1, 1, 1]] : skyTint(this.sun.y); u.tint.value.set(...high); u.rim.value.set(...low); if (cam) { const t = Math.tan(cam.fov * Math.PI / 360), [x, y, z] = [0, 1, 2].map(i => new T.Vector3().setFromMatrixColumn(cam.matrixWorld, i)); u.cx.value.copy(x).multiplyScalar(t * cam.aspect); u.cy.value.copy(y).multiplyScalar(t); u.cz.value.copy(z).negate() }
-    const gl = this.R; this.keep(() => { gl.setClearColor(0, 0); this.m.blendSrc = T.ConstantAlphaFactor; this.m.blendAlpha = 1 / n; const h = rt.height, b = rows || [0, h], st = 64; if (!rows || !rows[0]) { rt.scissorTest = false; gl.setRenderTarget(rt); gl.clear(true, false, false) } rt.scissorTest = true; for (let y = b[0]; y < b[1]; y += st) { rt.scissor.set(0, y, rt.width, Math.min(st, b[1] - y)); for (let i = 0; i < n; i++) { u.jit.value.set(((i * .7549 + .25) % 1 - .5) / rt.width, ((i * .5698 + .25) % 1 - .5) / rt.height); this.pass(this.m, rt) } if (!rows) gl.getContext().flush() } rt.scissorTest = false });
+    const gl = this.R; this.keep(() => { this.grow?.(); gl.setClearColor(0, 0); this.m.blendSrc = T.ConstantAlphaFactor; this.m.blendAlpha = 1 / n; const h = rt.height, b = rows || [0, h], st = 64; if (!rows || !rows[0]) { rt.scissorTest = false; gl.setRenderTarget(rt); gl.clear(true, false, false) } rt.scissorTest = true; for (let y = b[0]; y < b[1]; y += st) { rt.scissor.set(0, y, rt.width, Math.min(st, b[1] - y)); for (let i = 0; i < n; i++) { u.jit.value.set(((i * .7549 + .25) % 1 - .5) / rt.width, ((i * .5698 + .25) % 1 - .5) / rt.height); this.pass(this.m, rt) } if (!rows) gl.getContext().flush() } rt.scissorTest = false });
   }
   target(w, h, type = this.float) { const rt = new T.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); rt.texture.wrapS = T.RepeatWrapping; return rt }
   read(rt) { const { width: w, height: h } = rt, n = w * h * 4; if (rt.texture.type === T.FloatType) { const a = new Float32Array(n); this.R.readRenderTargetPixels(rt, 0, 0, w, h, a); return a } const a = new Uint16Array(n); this.R.readRenderTargetPixels(rt, 0, 0, w, h, a); return Float32Array.from(a, T.DataUtils.fromHalfFloat) }

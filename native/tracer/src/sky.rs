@@ -6,7 +6,7 @@ use serde_json::Value;
 
 const HEAD: &str = r#"#include "cpu.h"
 using namespace metal;
-typedef float2 vec2; typedef float3 vec3; typedef float4 vec4;
+typedef int3 ivec3; typedef uint3 uvec3; typedef float2 vec2; typedef float3 vec3; typedef float4 vec4;
 IN float atan(float a, float b) { return atan2(a, b); }
 struct Volume { const uint8_t* at; int n; }; // one of its colours
 struct Flat { const float4* at; int w, h; };
@@ -27,9 +27,24 @@ static IN float4 texture(const Flat& C, vec2 p) {
   const int x0 = a < 0 ? C.w - 1 : int(a), x1 = (x0 + 1) % C.w, y0 = b < 0 ? 0 : int(b), y1 = y0 + 1 < C.h ? y0 + 1 : y0;
   return mix(mix(C.at[y0 * C.w + x0], C.at[y0 * C.w + x1], x - a), mix(C.at[y1 * C.w + x0], C.at[y1 * C.w + x1], x - a), y - b);
 }
-static Volume N_g, N_b;
-static Flat C;
+#define OWN static thread_local __attribute__((tls_model("initial-exec")))
+OWN Volume N_g, N_b;
+OWN Flat C;
 "#;
+
+/// in place of a word that stands by itself
+fn whole(s: &str, word: &str, by: &str) -> String {
+    let mut o = String::new();
+    let mut last = 0;
+    for (i, _) in s.match_indices(word) {
+        if !s[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+            o += &s[last..i];
+            o += by;
+            last = i + word.len();
+        }
+    }
+    o + &s[last..]
+}
 
 /// one drawing program for a shape the size of the picture, as C++
 fn program(glsl: &str) -> String {
@@ -39,7 +54,7 @@ fn program(glsl: &str) -> String {
         let b = a + s[a..].find(';').unwrap() + 1;
         let (kind, list) = s[a + 8..b - 1].split_once(' ').unwrap();
         if !kind.starts_with("sampler") {
-            globals += &format!("static {kind} {list};\n");
+            globals += &format!("OWN {kind} {list};\n");
             names.extend(list.split(',').map(|n| (kind.to_string(), n.trim().to_string())));
         }
         s.replace_range(a..b, "");
@@ -57,11 +72,11 @@ fn program(glsl: &str) -> String {
         s.replace_range(end + 1..end + 3, "");
         s.replace_range(a..a + 10, &format!("texture(N_{which},"));
     }
-    for (is, n) in [("vec2", "float2"), ("vec3", "float3"), ("vec4", "float4")] {
-        s = s.replace(&format!("{is}("), &format!("metal::{n}("));
+    for (is, n) in [("vec2", "float2"), ("vec3", "float3"), ("vec4", "float4"), ("ivec3", "int3"), ("uvec3", "uint3")] {
+        s = whole(&s, &format!("{is}("), &format!("metal::{n}("));
     }
     let at = s.find("void main()").expect("the sky's program has no main");
-    let s = format!("{}static vec3 look(vec2 u, vec2 gl_FragCoord) {{ vec4 o; {} return o.xyz; }}", &s[..at], &s[at + 11..]);
+    let s = format!("{}static vec4 look(vec2 u, vec2 gl_FragCoord) {{ vec4 o; {} return o; }}", &s[..at], &s[at + 11..]);
     // numbers such as `.5` and `1.` get their zeros, which the next step counts on
     let mut t = String::new();
     let c: Vec<char> = s.chars().collect();
@@ -81,82 +96,84 @@ fn program(glsl: &str) -> String {
         k => format!("  for (int i = 0; i < {}; i++) {n}[i] = *v++;\n", &k[3..]),
     }).collect();
     format!("{HEAD}{globals}{}
-extern \"C\" void sky_set(const float* v, const uint8_t* g, const uint8_t* b, int n, const float* c, int w, int h) {{
-  N_g = {{g, n}}; N_b = {{b, n}}; C = {{(const float4*)c, w, h}};
-{sets}}}
-extern \"C\" void sky_row(float* to, int w, int h, int y, int passes) {{
-  for (int x = 0; x < w; x++) {{
+struct Told {{ const float* v; const uint8_t *g, *b; const float4* air; int n, w, h; }};
+/// every row is told all of it again: another sky may be drawn at the same time
+extern \"C\" void sky_row(const Told& it, float* to, int w, int h, int y, int passes) {{
+  N_g = {{it.g, it.n}}; N_b = {{it.b, it.n}}; C = {{it.air, it.w, it.h}};
+  const float* v = it.v;
+{sets}  for (int x = 0; x < w; x++) {{
     vec3 s(0.f);
     for (int i = 0; i < passes; i++) {{
-      jit = vec2{{(fract(i * .7549f + .25f) - .5f) / w, (fract(i * .5698f + .25f) - .5f) / h}};
-      s += look(vec2{{(x + .5f) / w, (y + .5f) / h}}, vec2{{x + .5f, y + .5f}});
+      JIT = vec2{{(fract(i * .7549f + .25f) - .5f) / w, (fract(i * .5698f + .25f) - .5f) / h}};
+      s += look(vec2{{(x + .5f) / w, (y + .5f) / h}}, vec2{{x + .5f, y + .5f}}).xyz;
     }}
     s /= float(passes);
     to[x * 4] = s.x; to[x * 4 + 1] = s.y; to[x * 4 + 2] = s.z; to[x * 4 + 3] = 1.f;
   }}
 }}
-", cpu::words(&t)).replace("static vec2 jit;", "static thread_local vec2 jit;")
+", cpu::words(&t)).replace("JIT = ", if names.iter().any(|n| n.1 == "jit") { "jit = " } else { "(void)" })
+}
+
+#[repr(C)]
+struct Told {
+    v: *const f32,
+    g: *const u8,
+    b: *const u8,
+    air: *const f32,
+    n: i32,
+    w: i32,
+    h: i32,
+}
+// Safety: only ever read
+unsafe impl Sync for Told {}
+
+fn rows(lib: &Library, told: &Told, w: usize, h: usize, passes: u32) -> Vec<f32> {
+    let mut o = vec![0f32; w * h * 4];
+    // Safety: made by program(), and each row writes only its own part
+    let row = unsafe { lib.get::<unsafe extern "C" fn(&Told, *mut f32, i32, i32, i32, i32)>(b"sky_row").unwrap() };
+    o.par_chunks_exact_mut(w * 4).with_max_len(1).enumerate().for_each(|(y, r)| unsafe { row(told, r.as_mut_ptr(), w as i32, h as i32, y as i32, passes as i32) });
+    o
+}
+
+/// the noise that clouds are made of: two of its colours, n dots each way
+fn grown(glsl: &str, n: usize) -> [Vec<u8>; 2] {
+    let lib = cpu::made("noise", &program(glsl));
+    let slices: Vec<Vec<f32>> = (0..n).into_par_iter().map(|z| {
+        let z = (z as f32 + 0.5) / n as f32;
+        rows(&lib, &Told { v: &z, g: std::ptr::null(), b: std::ptr::null(), air: std::ptr::null(), n: 1, w: 1, h: 1 }, n, n, 1)
+    }).collect();
+    [1, 2].map(|k| slices.iter().flat_map(|s| s.iter().skip(k).step_by(4)).map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8).collect())
 }
 
 pub struct Sky {
     lib: Library,
-    code: String,
     values: Vec<f32>,
-    data: Vec<Vec<u8>>, // two colours of noise
-    air: Vec<[f32; 4]>,
+    noise: [Vec<u8>; 2],
+    air: Vec<f32>,
     size: [i32; 3],
 }
 
 impl Sky {
-    /// what the page says of its sky: a line of JSON, then the air's table and the noise
+    /// what the page says of its sky: a line of JSON, then the air's table. Gives back the JSON too
     pub fn read(b: &[u8]) -> (Self, Value) {
         let end = b.iter().position(|c| *c == b'\n').unwrap();
         let v: Value = serde_json::from_slice(&b[..end]).unwrap();
         let n = |k: &str| v[k].as_u64().unwrap() as usize;
-        let code = v["code"].as_str().unwrap().to_string();
-        let (w, h, d) = (n("aw"), n("ah"), n("noise"));
-        let from = end + 1;
-        let air: Vec<[f32; 4]> = b[from..from + w * h * 16].chunks_exact(16).map(|c| std::array::from_fn(|k| f32::from_le_bytes(c[k * 4..k * 4 + 4].try_into().unwrap()))).collect();
-        let noise = &b[from + w * h * 16..];
-        assert_eq!(noise.len(), d * d * d * 4);
-        let data = [1, 2].map(|k| noise.iter().skip(k).step_by(4).copied().collect()).into();
+        let text = |k: &str| v[k].as_str().unwrap();
+        let air: Vec<f32> = b[end + 1..].chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        assert_eq!(air.len(), n("aw") * n("ah") * 4);
         let values = v["values"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
-        (Sky { lib: cpu::made("sky", &program(&code)), code, values, data, air, size: [d as i32, w as i32, h as i32] }, v)
-    }
-
-    /// the names of what its program is told, in order
-    fn names(&self) -> Vec<String> {
-        self.code.split("uniform ").skip(1).filter_map(|s| {
-            let (kind, list) = s[..s.find(';').unwrap()].split_once(' ').unwrap();
-            (!kind.starts_with("sampler")).then(|| list.split(',').map(|n| format!("{kind} {}", n.trim())).collect::<Vec<_>>())
-        }).flatten().collect()
-    }
-
-    /// changes one of them
-    pub fn tell(&mut self, name: &str, to: &[f32]) {
-        let mut at = 0;
-        for n in self.names() {
-            let (kind, n) = n.split_once(' ').unwrap();
-            let size = kind.strip_prefix("vec").map_or(1, |k| k.parse().unwrap());
-            if n == name {
-                self.values[at..at + size].copy_from_slice(to);
-                return;
-            }
-            at += size;
-        }
-        panic!("the sky has no {name}");
+        (Sky { lib: cpu::made("sky", &program(text("code"))), values, noise: grown(text("grow"), n("noise")), air, size: ["noise", "aw", "ah"].map(|k| n(k) as i32) }, v)
     }
 
     /// four numbers a dot, lowest row first
     pub fn draw(&self, w: usize, h: usize, passes: u32) -> Vec<f32> {
-        let mut o = vec![0f32; w * h * 4];
-        // Safety: made above with these names, and each row writes only its own part
-        unsafe {
-            self.lib.get::<unsafe extern "C" fn(*const f32, *const u8, *const u8, i32, *const f32, i32, i32)>(b"sky_set").unwrap()(
-                self.values.as_ptr(), self.data[0].as_ptr(), self.data[1].as_ptr(), self.size[0], self.air.as_ptr().cast(), self.size[1], self.size[2]);
-            let row = self.lib.get::<unsafe extern "C" fn(*mut f32, i32, i32, i32, i32)>(b"sky_row").unwrap();
-            o.par_chunks_exact_mut(w * 4).with_max_len(1).enumerate().for_each(|(y, r)| row(r.as_mut_ptr(), w as i32, h as i32, y as i32, passes as i32));
-        }
-        o
+        let [n, aw, ah] = self.size;
+        rows(&self.lib, &Told { v: self.values.as_ptr(), g: self.noise[0].as_ptr(), b: self.noise[1].as_ptr(), air: self.air.as_ptr(), n, w: aw, h: ah }, w, h, passes)
+    }
+
+    /// what the camera sees of it, highest row first
+    pub fn seen(&self, w: usize, h: usize) -> Vec<f32> {
+        self.draw(w, h, 4).chunks_exact(w * 4).rev().flatten().copied().collect()
     }
 }
