@@ -103,12 +103,13 @@ const DRAW = {
   plaster(size) {
     const N = 1024, a = noise(N, 5, 1), b = noise(N, 17, 2), c = noise(N, 70, 3), d = noise(N, 330, 4), k = cracks(N, 9, 42, 77), mend = [[.14, .3, .09, .06], [.62, .72, .05, .1], [.82, .18, .11, .045]];
     return drawn(N, size, (u, v, i) => { const x = u / size, y = v / size; let p = 0; for (const [X, Y, w, h] of mend) { const e = Math.max(Math.abs(x - X) / w, Math.abs(y - Y) / h) + (b[i] - .5) * .25; p = Math.max(p, 1 - ss(.94, 1.02, e)) }
-      const chalk = ss(.5, .8, a[i] * .7 + b[i] * .3), soil = ss(.58, .85, b[i] * .55 + c[i] * .45), pit = ss(.8, .92, d[i] * .7 + c[i] * .3); return [.91 + (b[i] - .5) * .1 + (c[i] - .5) * .09 + (d[i] - .5) * .06 + chalk * .05 - soil * .05 - k[i] * .3 - pit * .12 + p * .05, soil * .035 - chalk * .02, .8 + chalk * .14 + (c[i] - .5) * .14 - p * .1 + k[i] * .2, a[i] * 20 + b[i] * 30 + c[i] * 9 * (1 - p * .7) + d[i] * 1.2 - k[i] * 2 - pit * .9 + p * 2] });
+      const chalk = ss(.5, .8, a[i] * .7 + b[i] * .3), soil = ss(.58, .85, b[i] * .55 + c[i] * .45), pit = ss(.8, .92, d[i] * .7 + c[i] * .3); return [.91 + (b[i] - .5) * .1 + (c[i] - .5) * .09 + (d[i] - .5) * .06 + chalk * .05 - soil * .05 - k[i] * .3 - pit * .12 + p * .05, soil * .035 - chalk * .02, .8 + chalk * .14 + (c[i] - .5) * .14 - p * .1 + k[i] * .2, a[i] * 14 + b[i] * 10 + c[i] * 2.4 * (1 - p * .7) + d[i] * .4 - k[i] * 1.4 - pit * .6 + p * 1.2] });
   },
   /** painted mouldings, pilasters and sills: brush marks, small chips and grime in the hollows */
+  // nearly smooth: sun that skims a pilaster turns even 3 mm of unevenness into pebbledash
   trim(size) {
     const N = 1024, a = noise(N, 6, 11), b = noise(N, 26, 12), c = noise(N, 120, 13), d = noise(N, 400, 14), k = cracks(N, 7, 26, 31, .2);
-    return drawn(N, size, (u, v, i) => { const chip = ss(.78, .82, c[i] * .5 + b[i] * .5 + (a[i] - .5) * .14), soil = ss(.52, .85, a[i] * .5 + b[i] * .5), z = d[(i % N >> 3) + (i / N | 0) * N]; return [.92 + (b[i] - .5) * .07 + (c[i] - .5) * .06 + (z - .5) * .05 + (d[i] - .5) * .035 - soil * .035 - chip * .07 - k[i] * .14, soil * .02 + chip * .03, .66 + a[i] * .16 + (c[i] - .5) * .16 + chip * .25, a[i] * 6 + b[i] * 11 + c[i] * 3.6 + z * .5 - chip * .9 - k[i] * 1.1] });
+    return drawn(N, size, (u, v, i) => { const chip = ss(.78, .82, c[i] * .5 + b[i] * .5 + (a[i] - .5) * .14), soil = ss(.52, .85, a[i] * .5 + b[i] * .5), z = d[(i % N >> 3) + (i / N | 0) * N]; return [.92 + (b[i] - .5) * .07 + (c[i] - .5) * .06 + (z - .5) * .05 + (d[i] - .5) * .035 - soil * .035 - chip * .07 - k[i] * .14, soil * .02 + chip * .03, .66 + a[i] * .16 + (c[i] - .5) * .16 + chip * .25, a[i] * 3 + b[i] * 1.5 + c[i] * .3 + z * .25 - chip * .5 - k[i] * .7] });
   },
   /** concrete cast in panels: pores, tie holes, water stains below the joints */
   precast(size) {

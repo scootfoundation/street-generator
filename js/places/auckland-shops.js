@@ -2,7 +2,6 @@
 import { rod } from '../lightrail.js';
 import { brick as bricks, paint, seeded } from '../matter.js';
 import { shopBase } from '../shopbase.js';
-import { kin } from '../shops.js';
 import { addSign } from '../signs.js';
 import { block } from '../solids.js';
 import { faceCrown, faceOf, faceUpper } from './auckland-faces.js';
@@ -22,8 +21,8 @@ import {
   kit,
   noise2,
   pick,
-  unlike,
 } from './auckland-kit.js';
+import { asHung, nameShop, owns, shopAt, wallBoard } from './auckland-shopnames.js';
 import { crown, ground, upper, verandah } from './auckland-shopfront.js';
 import { grown, upperLife } from './auckland-upper.js';
 import { parapetBacks } from './parapet-backs.js';
@@ -176,16 +175,21 @@ export function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far
       vf.map(v => v * 0.8 + 0.03),
     );
     if (far || W < 1.2) return;
-    const H = 0.56,
-      Wd = Math.min(W - 0.12, H * 2.78),
-      c = P(f, u, Y + VY + 0.245, dep + 0.05),
-      used = (o.edges ||= []).filter(q => Math.hypot(q[1] - c[0], q[2] - c[2]) < 20).map(q => q[0]),
-      n = [0, 1, 2, 3, 4, 5, 6, 7]
-        .map(t => kin(o, 'akl', 'hang', ((hash2(uo, u + W) * 40) | 0) + t, c))
-        .find(n => !used.includes(n));
-    if (n == null) return;
-    o.edges.push([n, c[0], c[2]]);
+    // the shop on the corner has its one name on every side it shows
+    const c = P(f, u, Y + VY + 0.245, dep + 0.05);
+    const shop =
+      (o.corners ||= []).find(q => Math.hypot(q.x - c[0], q.z - c[2]) < 9) ||
+      nameShop(o, c, (hash2(uo, u + W) * 40) | 0);
+    if (!o.corners.includes(shop)) o.corners.push(shop);
+    shop.corner = true;
+    // once on each side: the piece over the cut corner and the one beside it lie in one line
+    const shown = (shop.faces ||= []);
+    if (shown.some(n => n[0] * f.nx + n[1] * f.nz > 0.9)) return;
+    shown.push([f.nx, f.nz]);
+    const Wd = Math.min(W - 0.12, 0.56 * 2.78);
+    const n = asHung(shop);
     addSign(o, 'akl', 'hang', n, c, [f.ux, 0, f.uz], [f.nx, 0, f.nz], Wd, Wd / 2.78, 0.05);
+    owns(o, shop);
   };
   const dr = Math.min(d, st === 'flats' ? 16 : 11 + rnd() * 5), // never deeper than its plot
     sR = openR ? sp : 0,
@@ -219,18 +223,7 @@ export function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far
     brick: c => bricks({ r, tone: c, scan: 'brick_r', age: 'old' }),
     sign: (f, u, v, n, W, H) => {
       const c = P(f, u, v, n);
-      addSign(
-        o,
-        'akl',
-        'long',
-        unlike(o, 'long', (hash2(uo, u) * 16) | 0, c),
-        c,
-        [f.ux, 0, f.uz],
-        [f.nx, 0, f.nz],
-        W,
-        H,
-        0.06,
-      );
+      wallBoard(o, shopAt(o, c, (hash2(uo, u) * 16) | 0), c, [f.ux, 0, f.uz], [f.nx, 0, f.nz], W, H, 0.06);
     },
     frame: face.dark ? DARK : face.dark === 0 || q.fr ? WHITE : frame,
     accent: q.accent && paint(hex(q.accent)),
@@ -456,11 +449,9 @@ export function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far
         if (z(8) < 0.5 && q.fl > 1) {
           const W = Math.min(dr * 0.55, 6.5),
             c = P(f, X(dr * 0.34), pv - 0.95, 0.02);
-          addSign(
+          wallBoard(
             o,
-            'akl',
-            'long',
-            unlike(o, 'long', (uo * 13) | 0, c),
+            shopAt(o, c, (uo * 13) | 0, 12),
             c,
             [f.ux, 0, f.uz],
             [f.nx, 0, f.nz],

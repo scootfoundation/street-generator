@@ -1,6 +1,4 @@
 // What every Auckland building is made with: its colours, and kit(), which puts walls, mouldings and objects on the faces of one plot.
-import { SIGHT } from '../shops.js';
-import { SETS } from '../signs.js';
 import { PROFILE, block, moulding, panel, sweep } from '../solids.js';
 
 export const hex = h => {
@@ -68,18 +66,6 @@ export const RUST = [0.2, 0.088, 0.038],
       (hash2(i, j + 1) * (1 - u) + hash2(i + 1, j + 1) * u) * w
     );
   };
-/** the design to use for a sign at p: the one asked for if no copy of it is in sight, or else the next such, or else the one whose nearest copy is furthest off */
-export function unlike(o, kind, i, p) {
-  const l = SETS.akl[kind].length,
-    S = (o.signed ||= []),
-    d = Array(l).fill(SIGHT);
-  for (const q of S) if (q.kind === kind) d[q.i] = Math.min(d[q.i], Math.hypot(q.x - p[0], q.z - p[2]));
-  i = ((i % l) + l) % l;
-  let b = i;
-  for (let k = 1; k < l; k++) if (d[(i + k) % l] > d[b]) b = (i + k) % l;
-  S.push({ kind, i: b, x: p[0], z: p[2] });
-  return b;
-}
 export function kit(o, O, U, N, w, d, k = 0, far = 0) {
   // k = how far the side walls lean along the street per metre of depth, where a side street is not square
   const D = [-N[0] + U[0] * k, -N[1] + U[1] * k],

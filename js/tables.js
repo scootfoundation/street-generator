@@ -141,10 +141,14 @@ export function crowded(o, R, list) {
     for (const p of o.people) {
       if (!close(A, p, 1.5)) continue;
       if (!p.seat && overlap(A, person(p))) note('someone standing in a café table', p.x, p.z);
-      if (p.seat !== 2) continue;
-      const off = Math.min(...SEATS.map(([x, z]) => Math.hypot(A.x + (A.u[0] * x + A.w[0] * z) * A.sc - p.x, A.z + (A.u[1] * x + A.w[1] * z) * A.sc - p.z)));
-      if (off > 0.08 && off < 0.7) note('someone beside their chair', p.x, p.z);
     }
+  }
+  const toSeat = (A, p) => Math.min(...SEATS.map(([x, z]) => Math.hypot(A.x + (A.u[0] * x + A.w[0] * z) * A.sc - p.x, A.z + (A.u[1] * x + A.w[1] * z) * A.sc - p.z)));
+  for (const p of o.people) {
+    if (p.seat !== 2) continue;
+    // their own chair is the nearest one: the next table's may be within reach too
+    const off = Math.min(...sets.filter(A => close(A, p, 1.5)).map(A => toSeat(A, p)));
+    if (off > 0.08 && off < 0.7) note('someone beside their chair', p.x, p.z);
   }
   return T;
 }

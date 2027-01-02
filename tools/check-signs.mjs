@@ -3,8 +3,10 @@ import { generate } from '../js/generate.js';
 import { resolve, sample } from '../js/model.js';
 import { SETS, lettersOf } from '../js/signs.js';
 import { nameLetters } from '../js/wallname.js';
-import { TRADES, tradeOf } from '../js/shops.js';
+import { TRADES, roomOf, tradeOf } from '../js/shops.js';
 import { hasLanterns } from '../js/places/auckland-lanterns.js';
+import { nameOn } from '../js/places/auckland-shopnames.js';
+import { signLight } from '../js/signlight.js';
 import { CHALK, chalkFor } from '../js/chalk.js';
 
 const APART = { long: 24, hang: 12 }; // metres between two copies of a design, at least
@@ -25,10 +27,45 @@ for (const version of ['before', 'after']) {
     count[a.kind]++;
     for (const b of o.boards.slice(0, n)) {
       const d = Math.hypot(a.x - b.x, a.z - b.z);
-      if (a.kind === b.kind && a.i === b.i && d < APART[a.kind]) close[a.kind]++;
+      if (a.kind === b.kind && a.i === b.i && a.shop !== b.shop && d < APART[a.kind]) close[a.kind]++;
       if (a.hung && b.hung && d < 2.5) hidden++;
     }
   }
+  // every sign once glowed after dark, when in Auckland it is mostly the ones under the verandahs
+  const under = o.boards.filter(b => b.hung),
+    edge = o.boards.filter(b => b.place === 'akl' && b.kind === 'long');
+  if (!under.length || under.some(b => !signLight(b))) fail(`${version}: a sign under a verandah is dark at night`);
+  const glow = edge.filter(signLight).length / edge.length;
+  if (glow < 0.04 || glow > 0.3) fail(`${version}: ${Math.round(glow * 100)}% of the boards along the verandahs glow at night`);
+  // every sign on a shop once had a business name of its own, 572 of them on 275 fronts
+  const names = new Map();
+  for (const b of o.boards) {
+    const name = nameOn(b.kind, b.i);
+    if (b.shop === undefined) fail(`${version}: a ${b.kind} sign belongs to no shop`);
+    else if (name && (names.get(b.shop) ?? name) !== name) fail(`${version}: a shop with two names, ${name} and ${names.get(b.shop)}`);
+    else if (name) names.set(b.shop, name);
+  }
+  // and some had it twice, on the verandah and on the wall above
+  const fronts = o.boards.filter(b => !b.hung && nameOn(b.kind, b.i));
+  for (const [n, a] of fronts.entries())
+    if (fronts.slice(0, n).some(b => b.shop === a.shop && b.nx * a.nx + b.nz * a.nz > 0.9)) fail(`${version}: a shop has its name twice on one front`);
+  // a record shop had the next shop's laundry sign at its window, or so it looked: each room has to match its own shop's name
+  const S = o.inst.shop;
+  for (const q of o.shopNames)
+    for (const [x, , z] of q.rooms || []) {
+      const i = S.cell.findIndex((_, k) => Math.hypot(S.m[k * 16 + 12] - x, S.m[k * 16 + 14] - z) < 0.1);
+      const sells = tradeOf('akl', q.kind, q.i);
+      const inside = roomOf(S.cell[i]).t;
+      if (sells >= 0 && inside !== sells && TRADES[inside][0] !== 'closed') fail(`${version}: ${SETS.akl[q.kind][q.i][1][0]} has the inside of another shop, ${TRADES[inside][0]}`);
+    }
+  // Dominion Road is known for its Chinese food
+  const cn = o.shopNames.filter(q => /[\u4e00-\u9fff]/.test(SETS.akl[q.kind][q.i][1].join(''))).length / o.shopNames.length;
+  if (cn < 0.38 || cn > 0.55) fail(`${version}: ${Math.round(cn * 100)}% of the names are Chinese, not about 45%`);
+  const each = o.boards.length / o.shopNames.length;
+  const wide = new Set(o.boards.filter(b => b.kind === 'long').map(b => b.shop)).size / o.shopNames.length;
+  if (each < 1 || each > 1.7) fail(`${version}: ${each.toFixed(2)} signs to a shop`);
+  if (wide < 0.5 || wide > 0.85) fail(`${version}: ${Math.round(wide * 100)}% of shops have a long board`);
+  console.log(version, 'shops', o.shopNames.length, 'signs to a shop', each.toFixed(2));
   // lanterns once hung in front of a bicycle shop, across its sign
   const L = o.inst.lantern.m;
   let wrong = 0;
