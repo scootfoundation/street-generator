@@ -3,7 +3,9 @@
 <meta name="claude:search" content="A street design tool. Draw a street from above, set its cross section in metres at points along it, and see it as a 3D New York street with generated buildings, trees, traffic and people. Compare today with a proposal and render high-quality stills. Similar to Streetmix, but in 3D.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700;800&display=swap">
+<script>if (/[?&]new\b/.test(location.search)) document.documentElement.dataset.flow = 'new'</script>
 <style>
+html[data-flow] body:not([data-screen]){visibility:hidden}
 :root{color-scheme:light dark;--panel:light-dark(#ffffff,#232628);--ink:light-dark(#1d2022,#eceeed);--mut:light-dark(#5b6165,#a9b0b3);--line:light-dark(#d5d8d8,#3c4144);--plan:light-dark(#eceeea,#2c3032);--block:light-dark(#c9cdc9,#454b4e);--acc:light-dark(#b02a33,#e5626a);--accsoft:light-dark(rgba(176,42,51,.11),rgba(229,98,106,.2));--btn:light-dark(#eff1f0,#32373a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}body{margin:0;background:var(--panel);color:var(--ink);font:500 15px/1.35 Overpass,"Highway Gothic",Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden;height:100dvh}
