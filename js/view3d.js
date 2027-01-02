@@ -1367,8 +1367,7 @@ export class View {
       this.R.setPixelRatio(r);
       this.R.setSize(w, h, false);
       this.cam.aspect = w / h;
-      this.cam.fov = w < h ? 60 : 45;
-      this.cam.updateProjectionMatrix();
+      this.lens();
       this.moved = true;
     }
   }
@@ -1500,7 +1499,12 @@ export class View {
     this.hemi.intensity = 0.06;
     this.gi.giK.value = 0.85;
   }
-  /** camera positions: 'balcony' | 'eye' | 'bird'; s = metres along the street */
+  /** the lens: wider on a tall screen, and for the view from the road */
+  lens() {
+    this.cam.fov = this.w < this.h ? 60 : this.wide || 45;
+    this.cam.updateProjectionMatrix();
+  }
+  /** camera positions: 'road' | 'balcony' | 'eye' | 'bird'; s = metres along the street */
   look(kind, s) {
     const S = this.S,
       d = s > S.L * 0.62 ? -1 : 1,
@@ -1521,6 +1525,10 @@ export class View {
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       p = W(n - d * k.back, -d * (S.bl - k.out), k.y);
       t = W(n + d * k.to, d * k.x, k.ty);
+    } else if (kind === 'road') {
+      const k = AKL.road;
+      p = W(n - d * k.back, d * k.x, k.y);
+      t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye' && !S.geo && S.st.place === 'auckland' && Math.abs(n - s) < 60) {
       const k = AKL.eye;
       p = W(n - d * k.back, d * k.x, k.y);
@@ -1534,6 +1542,8 @@ export class View {
     }
     this.cam.position.copy(p);
     this.ctl.target.copy(t);
+    this.wide = kind === 'road' ? AKL.road.fov : 0;
+    this.lens();
     if (this.sim) roomFor(this);
     this.ctl.home = () => this.look(kind, s);
     this.ctl.update();
