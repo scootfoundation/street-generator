@@ -7,14 +7,17 @@ use libloading::Library;
 use naga::{back::msl, valid};
 use rayon::prelude::*;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ffi::c_void;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::time::Instant;
 
 /// a shape of no more triangles than this goes into one tree with all others, as often as it is there
 const SMALL: u32 = 5000;
+/// a light that adds less than this much of what is usual in the picture is not always looked for
+const FAINT: f32 = 2.0;
 const KINDS: [&str; 12] = ["RGBA8", "RGBA8S", "RGBA32F", "RGBA32U", "RG32U", "RGBA16F", "R32F", "R32U", "R16F", "R8", "RG16F", "RG32F"];
 
 /// vectors from their parts, and numbers with a point, which C++ would take for the larger kind
@@ -67,7 +70,7 @@ pub fn words(s: &str) -> String {
 
 /// the program as C++: naga writes it in Apple's dialect, and cpu.h says what the words of that dialect mean here
 pub fn program(wgsl: &str) -> String {
-    let source = shader::with_notes(&shader::with_distance(&shader::with_walks(wgsl)));
+    let source = shader::with_notes(&shader::with_distance(&shader::with_walks(&shader::with_thrift(wgsl))));
     let m = naga::front::wgsl::parse_str(&source).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let info = valid::Validator::new(valid::ValidationFlags::all(), valid::Capabilities::all()).validate(&m).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let options = msl::Options { lang_version: (2, 4), fake_missing_bindings: true, zero_initialize_workgroup_memory: false, force_loop_bounding: false, ..Default::default() };
@@ -101,6 +104,18 @@ pub fn program(wgsl: &str) -> String {
             from += 15;
         }
     }
+    // the program's own way from a picture's colours to light is asked only of whole numbers out of 255, and the sky's table is a plain list
+    let body = |text: &mut String, name: &str, first: &str| {
+        let at = text.find(&format!(" {name}(\n")).unwrap_or_else(|| panic!("no {name} in the program"));
+        let open = at + text[at..].find(") {\n").unwrap() + 4;
+        text.insert_str(open, first);
+    };
+    let at = wgsl.find("0.9478672986").expect("no way from a picture's colours to light in the program");
+    let name = wgsl[..at].rfind("fn ").map(|i| wgsl[i + 3..].split([' ', '(']).next().unwrap()).unwrap();
+    let name = if name.ends_with(|c: char| c.is_ascii_digit()) { format!("{name}_") } else { name.into() };
+    body(&mut text, &name, "    return metal::as_light(color);\n");
+    body(&mut text, "readCdf", "    if (cdf.kind == metal::R32F) return i_6 < cdf.w * cdf.h ? ((const float*)cdf.at)[i_6] : 0.f;\n");
+    body(&mut text, "faintest", "    return ::faint;\n");
     let text = text.replace("[[max_total_threads_per_threadgroup(64)]]", "");
     let mut main = String::new();
     let mut given = vec![];
@@ -125,7 +140,7 @@ pub fn program(wgsl: &str) -> String {
         }
     }
     format!(
-        "#include \"cpu.h\"\n{text}{main}
+        "#include \"cpu.h\"\nextern \"C\" float faint;\nfloat faint = 1e-9f;\n{text}{main}
 static thread_local metal::float4 notes[2];
 /// all: the street at each moment. Every pixel starts at one of its own, and has the next one with every sample.
 /// want: how many samples each pixel is to have. seen: what they showed so far, see Seen
@@ -150,7 +165,7 @@ extern \"C\" void street_row(World* const* all, uint n, Seen* seen, const uint8_
 const FLAGS: &[&str] = &["-std=c++17", "-O2", "-march=native", "-ffp-contract=fast", "-fno-math-errno", "-fno-trapping-math", "-fno-signed-zeros", "-fPIC", "-shared", "-w"];
 
 /// C++ made ready to run. Kept for next time, as making it takes a while
-pub fn made(name: &str, text: &str) -> Library {
+pub fn made(name: &str, text: &str) -> &'static Library {
     let head = include_str!("cpu.h");
     let mut h = DefaultHasher::new();
     (text, head, FLAGS, std::env::consts::ARCH, std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines().find(|l| l.starts_with("flags")).map(String::from))).hash(&mut h);
@@ -168,8 +183,10 @@ pub fn made(name: &str, text: &str) -> Library {
         assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr).lines().take(60).collect::<Vec<_>>().join("\n"));
         std::fs::rename(&part, &to).unwrap();
     }
+    // never let go of: Embree would go with it, while its threads are still at work
+    static OPEN: Mutex<BTreeMap<PathBuf, &Library>> = Mutex::new(BTreeMap::new());
     // Safety: made by this program from text of its own
-    unsafe { Library::new(to).unwrap() }
+    OPEN.lock().unwrap().entry(to).or_insert_with_key(|to| Box::leak(Box::new(unsafe { Library::new(to).unwrap() })))
 }
 
 #[repr(C)]
@@ -184,7 +201,7 @@ struct Sheet {
 type World = *mut c_void;
 
 pub struct Street {
-    lib: Library,
+    lib: &'static Library,
     worlds: Vec<World>, // the street at each moment: people move while the shutter is open
     pub scene: Value,
     pub parts: Parts,
@@ -212,6 +229,13 @@ struct Seen {
 // Safety: the pointers are into what it holds itself
 unsafe impl Sync for Street {}
 unsafe impl Send for Street {}
+
+impl Drop for Street {
+    fn drop(&mut self) {
+        // Safety: made by street_open and street_moment, and nothing else holds them
+        unsafe { self.lib.get::<unsafe extern "C" fn(*const World, u32)>(b"street_close").unwrap()(self.worlds.as_ptr(), self.worlds.len() as u32) };
+    }
+}
 
 impl Street {
     pub fn open(mut parts: Parts, w: u32, h: u32, still: bool) -> Self {
@@ -347,6 +371,19 @@ impl Street {
         let all = (self.w * self.h) as usize;
         let first = (n as f32 / 2.0).round().max(1.0);
         let most = (n as f32 * 8.0).min(250.0);
+        // one pixel in 64 says how bright the picture is, and so which light would hardly show
+        let w = self.w as usize;
+        self.trace(&(0..all).map(|i| (i % w % 8 == 4 && i / w % 8 == 4) as u8).collect::<Vec<_>>());
+        let mut light: Vec<f32> = {
+            let l = self.sheet(1);
+            let c = |i: usize, k: usize| f32::from_bits(l[k * all + i]);
+            (0..all).filter(|&i| c(i, 3) > 0.0).map(|i| c(i, 0).max(c(i, 1)).max(c(i, 2))).collect()
+        };
+        light.sort_by(f32::total_cmp);
+        let usual = light.get(light.len() / 2).copied().unwrap_or(0.0).max(1e-9);
+        say!("         light that is usual {usual:.4}");
+        // Safety: nothing is being traced
+        unsafe { **self.lib.get::<*mut f32>(b"faint").unwrap() = FAINT * usual };
         self.trace(&vec![first as u8; all]);
         for part in [0.5, 1.0] {
             let goal = first + (n as f32 - first) * part;

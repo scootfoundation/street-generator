@@ -1,5 +1,5 @@
 // A finished picture of a street on a computer without a graphics card.
-//   node native/picture.mjs "st=dominion&v=after&cam=207.6,9,1.7,215,3,1.9&fov=40&people=soft" out.png [--w 1500] [--h 1000] [--n 8] [--keep <folder>] [--say] [--profile]
+//   node native/picture.mjs "st=dominion&v=after&cam=207.6,9,1.7,215,3,1.9&fov=40&people=soft" out.png [--w 1500] [--h 1000] [--n 16] [--keep <folder>] [--say] [--profile]
 //   node native/picture.mjs <folder> out.png ...   a street that --keep wrote down: no building, for work on the renderer alone
 // --profile: what the page spent its time on, second by second, and by function.
 // The options are those of dev.html. First: native/setup.sh, then cargo build --release in native/. What it took to make quick is in FASTER.md.
@@ -15,7 +15,7 @@ const take = (k, or) => {
 };
 const w = +take('--w', 1500);
 const h = +take('--h', Math.round((w * 2) / 3));
-const n = +take('--n', 8);
+const n = +take('--n', 16);
 const keep = take('--keep');
 const loud = args.includes('--say');
 const profile = args.includes('--profile');

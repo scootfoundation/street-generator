@@ -1,6 +1,7 @@
 // Seats by the kerb on Auckland's shopping streets, and the mix of tubs that shopkeepers plant up. No renderer in here.
 // Seats follow the Auckland Transport code of practice, 6.4.1.15: 450 mm high, armrests, timber to sit on, at least 600 mm from the kerb.
 import { chance } from '../strewn.js';
+import { outside } from '../street-life.js';
 import { kerbAt, taken } from './auckland-signage.js';
 
 const EVERY = 27; // metres between seats on one side
@@ -13,7 +14,7 @@ function seats(o, R) {
       if (chance(s, side, 311) < 0.25) continue;
       for (const more of [0, 2, -2, 4, -4, 6]) {
         const at = s + more + chance(s, side, 312) * 3;
-        if (R.cross.some(c => Math.abs(at - c.s) < c.hw + 6)) continue;
+        if (R.cross.some(c => Math.abs(at - c.s) < c.hw + 6) || R.area.beside(at, side) === 'suburb') continue;
         const e = kerbAt(R, at, side);
         if (!e || e.w < BACK + KEEP - 0.3) continue;
         const p = R.path.pos(at, e.x + side * BACK);
@@ -57,6 +58,6 @@ export function furnish(o, R) {
     o.inst.benchnz = o.inst.bench; // New York's, on platforms and in the middle of the road
     delete o.inst.bench;
   }
-  seats(o, R);
+  if (outside(R)) seats(o, R);
   tubs(o);
 }

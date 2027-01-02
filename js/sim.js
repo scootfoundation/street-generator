@@ -4,8 +4,10 @@ import { mixed } from './fleet.js';
 import { TRUCKS } from './truck-sizes.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
+import { roundX } from './street/roundabouts.js';
 import { slips } from './street/slip-lanes.js';
 import { waitingToTurn } from './places/auckland-arterial.js';
+import { crowd, traffic } from './street-life.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { bikeLine } from './bike-line.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
@@ -34,11 +36,14 @@ export class Sim {
         ['van', 0.94],
         ['truck', 1],
       ],
-      akl = R.where.nzKit;
+      akl = R.where.nzKit,
+      homes = R.area.kind === 'suburb', // people drive there, and few walk
+      quiet = R.area.quiet;
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
-    if (akl && R.geo && carriageway < 6) kinds[0][0] = 'van';
+    if (akl && R.geo && (carriageway < 6 || quiet)) kinds[0][0] = 'van';
+    const mix = traffic(R, kinds);
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
       for (const q of R.layout(s)) {
@@ -46,14 +51,23 @@ export class Sim {
           k = q.t === 'track' ? 'track' + q.d : q.t + Math.round(x / 2.2) + q.d;
         if (!/lane|^bus|bike|track/.test(q.t) || q.w < 1.2 || seen.has(k)) continue;
         seen.add(k);
-        const gap = q.t === 'lane' ? 26 - busy * 13 : q.t === 'bus' || q.t === 'track' ? 150 : 17 - busy * 9;
+        const gap =
+          q.t === 'lane'
+            ? quiet
+              ? 190
+              : homes
+                ? 48
+                : 26 - busy * 13
+            : q.t === 'bus' || q.t === 'track'
+              ? 150
+              : 17 - busy * 9;
         for (
           let p = lo + r() * gap;
           p < hi;
           p += gap * (q.t === 'bike' ? 0.25 + r() * r() * 2.4 : 0.55 + r() * 0.9) + (q.t === 'bus' ? 15 : 3)
         ) {
           const z = r();
-          const K = kinds.find(a => z < a[1])[0];
+          const K = mix.find(a => z < a[1])[0];
           this.veh.push({
             k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K,
             t: q.t,
@@ -99,7 +113,7 @@ export class Sim {
             });
           }
     mixed(R, this.veh);
-    const n = Math.round((hi - lo) * (0.2 + busy * 0.62));
+    const n = Math.round((hi - lo) * (quiet ? 0.02 : homes ? 0.05 : (0.2 + busy * 0.62) * crowd(R)));
     for (let i = 0; i < n; i++)
       this.walk.push({
         side: r() < 0.5 ? -1 : 1,
@@ -117,7 +131,7 @@ export class Sim {
     for (const c of R.cross)
       if (!c.ghost && !c.minor)
         for (const e of [-1, 1])
-          for (let i = 0; i < 4 + busy * 8; i++)
+          for (let i = 0; i < (4 + busy * 8) * crowd(R); i++)
             this.cross.push({
               c,
               e,
@@ -367,14 +381,14 @@ export class Sim {
     let l = B.find(a => a.t === 'foot') || B[0];
     const w = l.x1 - l.x0,
       m = Math.min(0.45, w * 0.2);
-    const f = q.f + (q.ox || 0) / Math.max(1, w - 2 * m),
-      x = Math.max(
-        l.x0 + 0.3,
-        Math.min(
-          l.x1 - 0.3,
-          l.x0 + (this.ways ? this.ways(q.side, q.s, f) : m + (w - 2 * m) * f) + (q.dodge || 0),
-        ),
-      );
+    const f = q.f + (q.ox || 0) / Math.max(1, w - 2 * m);
+    let x = Math.max(
+      l.x0 + 0.3,
+      Math.min(
+        l.x1 - 0.3,
+        l.x0 + (this.ways ? this.ways(q.side, q.s, f) : m + (w - 2 * m) * f) + (q.dodge || 0),
+      ),
+    );
     const c = this.R.cross.find(c => {
       const a = armOf(c, q.side);
       return a && Math.abs(q.s - c.s - a.o) < a.hw + 0.5;
@@ -385,6 +399,7 @@ export class Sim {
         d = a.hw + 0.1 - Math.abs(q.s - c.s - a.o);
       y = d > 0 ? Math.max(0, 0.15 - d * 0.5) : 0.15;
     }
+    x = roundX(this.R, q.s, x, 0).x;
     if (slips(this.R)?.at(...this.R.path.pos(q.s, x))) y = 0;
     return [x, y];
   }

@@ -18,9 +18,10 @@ const ins = ([a, b]) => [a + IN, b - IN], W1 = [1, 1, 1];
 /**
  * A kerb between road and footway. P: points along its face, N: normals towards the footway, y1: its height. channel: a concrete channel
  * 0.3 m wide runs beside it, as in New Zealand; without one the asphalt runs up to the kerb. narrow: what it edges is a thin separator.
+ * grass: that is what lies behind it, which hides the joint and the dirt.
  * built: new in a proposal, so only the joints show, with no damage or dirt yet.
  */
-export function gutter(o, P, N, y1, { channel, narrow, built } = {}) {
+export function gutter(o, P, N, y1, { channel, narrow, built, grass } = {}) {
   const L = fine(P, N, 1.2), { Q, M, D } = L; if (Q.length < 2 || !WEAR) return; const h = (q, k) => hash(Math.round(q[0] * .8) + k * 17, Math.round(q[1] * .8)), w = channel ? .3 : 0;
   if (channel) strip(o, 'kerb', L, -w, 0, .003, [0, w], NZ, 1);
   if (built) { strip(o, 'edge', L, .02 - w, q => -.06 - w - .05 * h(q, 1), .006, ins(EDGE.seam), W1); if (y1 > .1) strip(o, 'edge', L, .165, .23, y1 + .006, ins(EDGE.seam), W1); return }
@@ -28,7 +29,7 @@ export function gutter(o, P, N, y1, { channel, narrow, built } = {}) {
   else strip(o, 'edge', L, 0, q => -.14 - .34 * h(q, 2) * WEAR, .0055, ins(EDGE.broken), W1);
   if (channel) strip(o, 'edge', L, 0, q => -.24 - .16 * h(q, 3), .0065, ins(EDGE.grime), W1);
   strip(o, 'edge', L, channel ? -.29 : 0, q => -(channel ? .5 : .55) - .5 * h(q, 3) * WEAR, .007, ins(EDGE.dust), W1);
-  if (y1 > .1) { strip(o, 'edge', L, .165, .26, y1 + .006, ins(EDGE.seam), W1); strip(o, 'edge', L, .17, q => narrow ? .32 : .3 + .4 * h(q, 5) * WEAR, y1 + .005, ins(EDGE.grime), W1) } // the joint behind the kerbstone
+  if (y1 > .1 && !grass) { strip(o, 'edge', L, .165, .26, y1 + .006, ins(EDGE.seam), W1); strip(o, 'edge', L, .17, q => narrow ? .32 : .3 + .4 * h(q, 5) * WEAR, y1 + .005, ins(EDGE.grime), W1) } // the joint behind the kerbstone
   // the face: soot low down, rubber where tyres scrape, chips along the top edge, which carry on over onto the top
   const m = o.m('edge'), [u0, u1] = ins(EDGE.face), um = u0 + (u1 - u0) * .72, ph = hash(Math.round(Q[0][0]), Math.round(Q[0][1])), t = y1 + .004;
   for (let i = 1; i < Q.length; i++) { const a = Q[i - 1], b = Q[i], n = M[i - 1], r = M[i], e = -.002, p = (q, n, d, y) => [q[0] + n[0] * d, y, q[1] + n[1] * d], v = D[i - 1] / 3 + ph, z = D[i] / 3 + ph;

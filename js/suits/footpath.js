@@ -16,6 +16,11 @@ export default {
 
   bin: ['nyc', 'bins', 'a pair of solar compacting bins'],
   binnz: ['auckland nz?', 'bins', 'steel slats and a hood with a green band'],
+  letterbox: ['nz @suburb', null, 'on a post by the driveway'],
+  palings: ['nz @suburb', null, 'close-boarded timber fence'],
+  pickets: 'anywhere',
+  rails: 'anywhere', // flat-topped metal fence
+  hedge: 'anywhere',
   wheelie: ['nz', null, 'red lid for rubbish and yellow for recycling, the national colours'],
   cabinetnz: ['nz', null, 'telecom cabinet; cabinetnz1 to 3 are painted by artists, as many are in Auckland'],
   cabinetnz1: 'auckland nz?',

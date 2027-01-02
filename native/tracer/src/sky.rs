@@ -146,13 +146,13 @@ fn grown(glsl: &str, n: usize) -> [Vec<u8>; 2] {
     let lib = cpu::made("noise", &program(glsl));
     let slices: Vec<Vec<f32>> = (0..n).into_par_iter().map(|z| {
         let z = (z as f32 + 0.5) / n as f32;
-        rows(&lib, &Told { v: &z, g: std::ptr::null(), b: std::ptr::null(), air: std::ptr::null(), n: 1, w: 1, h: 1 }, n, n, 1)
+        rows(lib, &Told { v: &z, g: std::ptr::null(), b: std::ptr::null(), air: std::ptr::null(), n: 1, w: 1, h: 1 }, n, n, 1)
     }).collect();
     [1, 2].map(|k| slices.iter().flat_map(|s| s.iter().skip(k).step_by(4)).map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8).collect())
 }
 
 pub struct Sky {
-    lib: Library,
+    lib: &'static Library,
     values: Vec<f32>,
     noise: [Vec<u8>; 2],
     air: Vec<f32>,
@@ -179,7 +179,7 @@ impl Sky {
 
     /// four numbers a dot, lowest row first
     pub fn draw(&self, w: usize, h: usize, passes: u32) -> Vec<f32> {
-        rows(&self.lib, &self.told(), w, h, passes)
+        rows(self.lib, &self.told(), w, h, passes)
     }
 
     /// what the camera sees of it, highest row first, as far as it gets before it is told to stop. The rest is NaN

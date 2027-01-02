@@ -3,6 +3,7 @@
 import { chance } from './strewn.js';
 import { kindOf } from './shops.js';
 import { objectOf } from './objects.js';
+import { crowd } from './street-life.js';
 
 // How much room things on a footway take is in objects.js. o.room holds other things to keep clear of, such as steps, as [x, z, radius].
 const BUYS = /^(cafe|food|market|dairy)$/, LOOK = /^(?!closed|lobby|office)/;
@@ -10,7 +11,7 @@ const BUYS = /^(cafe|food|market|dairy)$/, LOOK = /^(?!closed|lobby|office)/;
 export const carries = r => r < .13 ? 'tote' : r < .24 ? 'paper' : r < .38 ? 'pack' : '';
 
 export function company(o, R) {
-  const { path, layout, cross } = R, busy = R.st.busy, H = (x, z) => o.G ? o.G.H(x, z) : 0; o.people = o.people.filter(p => !p.loose); const grid = new Map(), key = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3), add = (x, z, r) => { const k = key(x, z); (grid.get(k) || grid.set(k, []).get(k)).push([x, z, r]) };
+  const { path, layout, cross } = R, busy = R.st.busy * crowd(R), H = (x, z) => o.G ? o.G.H(x, z) : 0; o.people = o.people.filter(p => !p.loose); const grid = new Map(), key = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3), add = (x, z, r) => { const k = key(x, z); (grid.get(k) || grid.set(k, []).get(k)).push([x, z, r]) };
   for (const k in o.inst) { const r = objectOf(k).room; if (r) for (let M = o.inst[k].m, i = 0; i < M.length; i += 16) if (M[i + 13] < .6) add(M[i + 12], M[i + 14], r) } for (const q of o.room || []) add(...q); for (const p of o.people) add(p.x, p.z, .6);
   const clear = (x, z, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of grid.get(key(x + i * 3, z + j * 3)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r) return false; return true };
   /** the footway at a point: how far it is to the building side and to the kerb, or nothing if nobody should stand here */
@@ -27,7 +28,7 @@ export function company(o, R) {
     if (c(14) < .05 + .12 * busy) { const a = (c(15) < .5 ? -1 : 1) * (w / 2 - .1), p = at(a, .34); if (free(...p)) { put(...p, face + Math.PI + (c(16) - .5) * .7, c(17) < .6 ? 'phone' : 'cup'); continue } } // back to the wall
     if (LOOK.test(trade) && trade !== 'bar' && c(18) < .1 * busy + .03) { const p = at((c(19) - .5) * 2, 1.3); if (free(...p)) put(...p, face + Math.PI + (c(20) - .5) * 1.6, c(21) < .4 ? 'phone' : 'idle', { with: 'paper' }) } } // just out of the shop
   // talking, out of the way of people walking: by the kerb where the footway is wide
-  for (const side of [-1, 1]) for (let i = -4; i * 1.9 < R.L + 8; i++) { const c = k => chance(i, side, 50 + k); if (c(0) > .07 + .3 * busy) continue; const s = i * 1.9 + c(1) * 1.4, A = layout(s), F = (side < 0 ? A : A.slice().reverse()).find(l => l.t === 'foot'); if (!F) continue; const w = F.x1 - F.x0, kerb = side < 0 ? F.x1 : F.x0, n = w < 2.6 ? 1 : c(2) < .3 ? 1 : c(2) < .68 ? 2 : c(2) < .9 ? 3 : 4, r = n < 2 ? 0 : .36 + n * .05 + c(3) * .1, x = kerb + side * (.55 + r + c(4) * Math.max(.05, Math.min(.9, w - 3.2 - r))), [X, Z] = path.pos(s, x), a0 = c(5) * 6.283, list = [];
+  for (const side of [-1, 1]) for (let i = -4; i * 1.9 < R.L + 8; i++) { const c = k => chance(i, side, 50 + k); if (c(0) > (.07 + .3 * busy) * crowd(R)) continue; const s = i * 1.9 + c(1) * 1.4; if (c(0) > .008 && R.area.beside(s, side) === 'suburb') continue; const A = layout(s), F = (side < 0 ? A : A.slice().reverse()).find(l => l.t === 'foot'); if (!F) continue; const w = F.x1 - F.x0, kerb = side < 0 ? F.x1 : F.x0, n = w < 2.6 ? 1 : c(2) < .3 ? 1 : c(2) < .68 ? 2 : c(2) < .9 ? 3 : 4, r = n < 2 ? 0 : .36 + n * .05 + c(3) * .1, x = kerb + side * (.55 + r + c(4) * Math.max(.05, Math.min(.9, w - 3.2 - r))), [X, Z] = path.pos(s, x), a0 = c(5) * 6.283, list = [];
     for (let j = 0; j < n; j++) { const a = a0 + (j + (chance(i, j, 61) - .5) * .35) / n * 6.283, q = r * (.9 + chance(i, j, 62) * .3); list.push([X + Math.sin(a) * q, Z + Math.cos(a) * q, a + Math.PI + (chance(i, j, 63) - .5) * .6]) } if (!far(X, Z, r + 1.3) || !list.every(p => free(p[0], p[1], .05))) continue;
     list.forEach(([x, z, a], j) => { const r = chance(i, j, 64); put(x, z, n < 2 ? r * 20 : a, n < 2 ? r < .45 ? 'phone' : r < .6 ? 'text' : r < .78 ? 'cup' : 'look' : j === 0 ? 'talk' : r < .25 ? 'cup' : r < .5 ? 'talk' : r < .62 ? 'look' : 'idle', n > 2 && j === n - 1 && c(6) < .3 ? { child: 1, with: '' } : {}) }) }
 }

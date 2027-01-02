@@ -13,6 +13,7 @@ import { seatProps } from './auckland-seat-props.js';
 import { upperProps } from './auckland-upper-props.js';
 import { flaxProps } from './auckland-flax-props.js';
 import { paperLantern } from './auckland-lantern-props.js';
+import { homeProps } from './homes/props.js';
 import { islandProps } from './auckland-island-props.js';
 import { carparkProps } from '../carpark/props.js';
 import { retailProps } from '../retail/props.js';
@@ -38,6 +39,7 @@ export function aklProps(P) {
   seatProps(P);
   upperProps(P);
   islandProps(P);
+  homeProps(P);
   flaxProps(P);
   clutterProps(P);
   carparkProps(P);

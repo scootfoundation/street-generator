@@ -31,6 +31,7 @@ const KINDS = {
   // lies: 1 is for surfaces that rain falls on: they weather in patches, not in streaks
   iron: { draw: 'iron', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },           // corrugated iron on a flat surface, ribs 76 mm apart, running up the picture
   sheet: { draw: 'sheet', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },         // the same metal where the ribs are real (corrugated() in solids.js)
+  pantile: { draw: 'pantile', size: 3.3, gain: 1, relief: 1, rough: 1, lies: 1 },     // concrete, clay or pressed steel roof tiles, 330 mm courses
   // ground. tint: multiplies the picture
   asphalt: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1 },
   repair: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1, over: 1 },  // patches; coloured darker when new, lighter when old
@@ -38,6 +39,8 @@ const KINDS = {
   // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
   bike: { draw: 'coated', size: 8, coat: [99, 124, 93], gone: .26, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [126, 60, 55], gone: .1, relief: .8, rough: 1, lies: 1 },
   white: { draw: 'coated', size: 8, coat: [216, 215, 208], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [208, 158, 64], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
+  turf: { draw: 'turf', size: 3, relief: .9, rough: 1, lies: 1 }, // mown grass that is walked and parked on: uneven, with clover and dry patches
+  drive: { draw: 'precast', size: 4.8, tint: [.6, .59, .56], relief: .5, rough: 1, lies: 1, over: 1 }, // concrete of a driveway
   flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, slab: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1, over: 1 }, // slab: single ones laid over, see footway.js
   pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
   // sawn stone laid in courses. stone: metres along and across one. coat: its colour. spread: how much one stone differs from the next

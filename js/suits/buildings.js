@@ -37,6 +37,11 @@ export default {
   plaque: 'auckland', // names and dates of real buildings
   casement: 'nz', // with leaded lights above
   leadlight: 'nz',
+  barswin: ['nz @suburb', null, 'small-paned timber casements, as on state houses'],
+  aluwin: 'anywhere', // aluminium sliding windows
+  aluwin1: 'anywhere',
+  garagedoor: 'anywhere',
+  balusters: 'nz', // of a verandah
   sashbars: 'nz', // small panes in the top half of a sash
   steelwin: 'nz', // 1930s
   urn: 'nz', // on a parapet
@@ -86,6 +91,7 @@ export default {
   'surface:tile': 'anywhere',
   'surface:lining': 'anywhere',
   'surface:iron': 'anywhere',
+  'surface:pantile': 'anywhere',
   'surface:sheet': 'anywhere',
   'surface:roof': 'anywhere',
   'surface:metal': 'anywhere',

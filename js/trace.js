@@ -413,7 +413,7 @@ export function traceScene(v, tod = 'day', lite = false) {
             geo(m.geometry),
             k,
             v.cam.position,
-            /^(flags|footseal|bluestone|granite|slab|pavers|plaza|kerb|edge|tactile|service|repair|decal|aklpaint)/.test(
+            /^(flags|footseal|bluestone|granite|slab|pavers|plaza|kerb|edge|tactile|service|repair|turf|drive|decal|aklpaint)/.test(
               k,
             ) && v.S.dip
               ? (x, z, y) => onRamp(v.H(x, z), v.S.dip(x, z), y)
@@ -1084,7 +1084,7 @@ async function draw(
     follow(S, 1e9);
     native ? native.placed(P, S) : P.updateTransforms();
   };
-  if (native) return native.take(R, P, { air, cam, N, moment });
+  if (native) return native.take(R, P, { air, cam, N, moment, tod });
   const carry = await handOver(R, P);
   // in a long exposure only people move, and nobody carries a light, so the list of lights need not be made again at every moment
   if (v.lapse) P._updateEmissiveTriangles = () => {};
