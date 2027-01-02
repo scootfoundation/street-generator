@@ -685,7 +685,7 @@ export class View {
       }
       const cells = /^(glass|shop|plaque|blade)$/.test(k);
       if (
-        /sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(
+        /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(
           k,
         )
       )

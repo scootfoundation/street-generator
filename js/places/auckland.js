@@ -8,6 +8,7 @@ import { parked } from '../strewn.js';
 import { kin } from '../shops.js';
 import { rod } from '../lightrail.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
+import { gardenTree } from './auckland-planting.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => {
@@ -237,13 +238,7 @@ export const AKL_STRIPS = {
     }
   },
 };
-export const aklTree = (o, rnd, p, y, big) => {
-  if (rnd() > 0.34) return false;
-  const a = rnd() * 6.3,
-    s = (0.85 + rnd() * 0.3) * big;
-  o.at('nikau', p[0], y, p[2], Math.sin(a), Math.cos(a), s, [1, 1, 1]);
-  return true;
-};
+export { aklTree, sideTree } from './auckland-planting.js';
 
 /* ---- buildings ---- */
 // The shops either side of Valley Road and Walters Road, from building outlines in OpenStreetMap: start and end in metres north (+) or south (-)
@@ -669,7 +664,7 @@ function yard(o, { O, U, N, w, d, rnd }) {
   if (w > 6)
     for (const u of [w * 0.2, w * 0.75]) {
       const p = P(F, u, 0, -16);
-      o.at('oakA', p[0], 0, p[2], 1, 0, 0.6, [0.9, 1, 0.8]);
+      o.at('titoki', p[0], 0, p[2], 1, 0, 0.8, [1, 1, 1]);
     }
 }
 
@@ -1950,16 +1945,7 @@ function aklMap(o, R, r) {
         !BUILDINGS.some(b => Math.hypot(b[0] - tx, b[1] - tz) < Math.max(b[2], b[3]) * 0.6 + 1)
       ) {
         if (dist < 140)
-          o.at(
-            r() < 0.5 ? 'oakA' : r() < 0.6 ? 'locustA' : 'nikau',
-            tx,
-            0,
-            tz,
-            Math.sin(a),
-            Math.cos(a),
-            0.7 + r() * 0.4,
-            [0.8, 0.95, 0.75],
-          );
+          o.at(gardenTree(r()), tx, 0, tz, Math.sin(a), Math.cos(a), 0.8 + r() * 0.5, [1, 1, 1]);
         else {
           const k = 2 + r() * 2.2;
           o.at(
@@ -2030,8 +2016,7 @@ function aklMap(o, R, r) {
         }
   }
   for (const [x, z] of TREES)
-    if (Math.abs(lat(x, z)[1]) > bl + 2)
-      o.at(r() < 0.6 ? 'oakA' : 'locustA', x, 0, z, 0, 1, 0.8 + r() * 0.3, [0.85, 0.95, 0.8]);
+    if (Math.abs(lat(x, z)[1]) > bl + 2) o.at(gardenTree(r()), x, 0, z, 0, 1, 0.9 + r() * 0.5, [1, 1, 1]);
 }
 
 /** Low roofs and trees around, and two of the volcanic cones. The Sky Tower and the city centre come from real/landmarks.js. */
@@ -2070,16 +2055,11 @@ export function aklBackdrop(o, R, r) {
           if (r() < 0.8) {
             const q = path.pos(s + 8, side * (x + 9)),
               z = 0.8 + r() * 0.5;
-            o.at(
-              r() < 0.5 ? 'oakA' : r() < 0.5 ? 'locustA' : 'nikau',
-              q[0],
-              0,
-              q[1],
-              Math.sin(k * 9),
-              Math.cos(k * 9),
-              z,
-              [0.7 + r() * 0.3, 0.9, 0.7],
-            );
+            o.at(gardenTree(r()), q[0], 0, q[1], Math.sin(k * 9), Math.cos(k * 9), z, [
+              0.85 + r() * 0.3,
+              1,
+              0.9,
+            ]);
           }
           continue;
         }
