@@ -196,17 +196,21 @@ pub fn with_walks(wgsl: &str) -> String {
         let end = b2 + q[b2..].find("\n\t}").unwrap();
         format!("{}walk_begin( &c ); {{{}\n\t}} walk_end( &c );{}", &q[..a], &q[b2..end], &q[end + 3..])
     };
-    let first = turn(FIRST, "0u").replace("let hit = rayQueryGetCommittedIntersection( &rq );", "").replace("hit.kind == RAY_QUERY_INTERSECTION_NONE", "c.hit == 0u").replace("hit.instance_custom_data", "c.id").replace("hit.primitive_index", "c.face").replace("hit.t", "c.most").replace("hit.bary", "c.bary");
+    let first = turn(FIRST, "select( 0u, 2u, goes_on )").replace("let hit = rayQueryGetCommittedIntersection( &rq );", "").replace("hit.kind == RAY_QUERY_INTERSECTION_NONE", "c.hit == 0u").replace("hit.instance_custom_data", "c.id").replace("hit.primitive_index", "c.face").replace("hit.t", "c.most").replace("hit.bary", "c.bary");
     let shadow = turn(SHADOW, "1u").replace("rayQueryGetCommittedIntersection( &rq ).kind != RAY_QUERY_INTERSECTION_NONE", "c.hit != 0u");
     let s = swap(&s, "raycastFirstHit", &first);
     let s = swap(&s, "raycastShadow", &shadow);
     let s = swap(&s, "raycastVolumeHit", "fn raycastVolumeHit( shape: Ray, result: ptr<function, VolumeHit> ) -> bool { return false; }");
+    let ask = "didHitSurface = raycastFirstHit( traceRay, &hitResult );";
+    assert!(s.contains(ask), "no first ray in the program");
+    let s = s.replacen(ask, &format!("goes_on = rayStart > 0.0;\n{ask}\ngoes_on = false;"), 1);
     let at = s.find("struct bvh_nodesStruct").unwrap();
     let end = at + s[at..].find("bvh_nodes : bvh_nodesStruct;").unwrap() + 28;
     format!("{}{MET}{}", &s[..at], &s[end..])
 }
 const MET: &str = "
 struct Met { at: vec3f, most: f32, way: vec3f, flags: u32, barycentrics: vec2f, id: u32, face: u32, hit: u32, take: u32 }
+var<private> goes_on : bool; // the ray went through something, and carries on as it was
 fn walk_begin( c: ptr<function, Met> ) { ( *c ).hit = 0u; }
 fn walk_end( c: ptr<function, Met> ) { ( *c ).hit = 0u; }
 fn return_from_walk() { }

@@ -49,6 +49,7 @@ const ALL = [
   ['where'],
   ['area'],
   ['homes'],
+  ['local-shops'],
   ['names'],
   ['cameras'],
   ['carparks'],
