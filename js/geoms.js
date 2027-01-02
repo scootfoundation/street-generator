@@ -4,6 +4,7 @@ import * as T from 'three';
 import { cars } from './cars.js';
 import { ironwork } from './ironwork.js';
 import { facade } from './facade.js';
+import { shopDoor } from './doorway.js';
 import { furniture } from './furniture.js';
 import { planting } from './planting.js';
 import { grit } from './grit.js';
@@ -42,6 +43,7 @@ export function makeProps() {
   const one = (g, m = 'plain') => [{ g, m }], P = {};
   { const g = new T.BoxGeometry(1, 1, 1); g.translate(0, .5, .5); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(72).fill(1), 3)); P.box = one(g, 'tint') }
   P.glass = one(plane(), 'winglass'); P.shop = one(plane(), 'shopglass'); P.sign = [{ g: plane().translate(0, 0, .09), m: 'sign' }, { g: b().box(0, .5, .04, 1, 1, .09, '#bbb').geo(), m: 'tint' }];
+  P.shopdoor = shopDoor(b);
   P.door = [{ g: b().box(0, 2.25, .04, 1.1, .1, .1, '#fff').box(-.5, 1.1, .04, .1, 2.2, .1, '#fff').box(.5, 1.1, .04, .1, 2.2, .1, '#fff').box(0, .15, .04, .95, .3, .07, '#fff').geo(), m: 'tint' }, { g: b().box(0, 1.25, .03, .92, 1.95, .03, '#fff').box(.33, 1.1, .08, .03, .5, .04, '#fff').geo(), m: 'vglass' }];
 
   { const B = b(), w = '#7b5b40'; for (const [x, z] of [[-1.1, -1.1], [1.1, -1.1], [1.1, 1.1], [-1.1, 1.1]]) B.tube([x, 0, z], [x * .9, 3.4, z * .9], .07, '#33373a', 5); B.box(0, 3.4, 0, 3, .15, 3, '#4a4036'); for (const y of [1.2, 2.3]) for (const s of [-1, 1]) { B.box(0, y, s, 2.1, .05, .05, '#33373a').box(s, y, 0, .05, .05, 2.1, '#33373a') } B.add(new T.CylinderGeometry(1.62, 1.7, 3.1, 20), w, new T.Matrix4().makeTranslation(0, 5, 0)); for (let y = 3.8; y < 6.5; y += .5) B.add(new T.CylinderGeometry(1.72, 1.72, .04, 20, 1, true), '#3a3f42', new T.Matrix4().makeTranslation(0, y, 0)); B.add(new T.ConeGeometry(1.85, 1.1, 20), '#5b4a3c', new T.Matrix4().makeTranslation(0, 7.1, 0)); P.tank = one(B.geo()) }

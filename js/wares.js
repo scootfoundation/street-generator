@@ -4,6 +4,7 @@ import { basket } from './basket.js';
 import { Bld } from './geoms.js';
 import { canvas } from './textures.js';
 import { CHALK, drawChalk } from './chalk.js';
+import { CARD_COUNT, drawCard } from './doorway.js';
 import { BILLS } from './inuse.js';
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, at = (x, y, z, sx = 1, sy = sx, sz = sx) => new T.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z), one = B => [{ g: B.geo(), m: 'plain' }], ball = new T.SphereGeometry(1, 8, 6);
 /** everything stands on y = 0 with its back to the shop (-z) and its front to the street (+z) */
@@ -37,6 +38,7 @@ export function billMats({ M }) {
     const cell = (k, i, f) => { const [x0, y0, w, h, , row] = BILLS[k]; x.save(); x.translate(x0 + i % row * w, y0 + (i / row | 0) * h); x.beginPath(); x.rect(1, 1, w - 2, h - 2); x.clip(); f(w, h); x.restore() }, worn = (w, h, a) => { for (let i = 0; i < 5; i++) { const q = r() * w, g = x.createLinearGradient(q, 0, q + 14, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, `rgba(${i % 2 ? '255,255,255' : '40,36,30'},${.1 * a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(q, 0, 14, h) } R(0, 0, w, h, `rgba(205,196,178,${.14 * a})`) };
     art.forEach((f, i) => cell('poster', i, (w, h) => { f(w, h); worn(w, h, .25 + r() * .4); x.globalCompositeOperation = 'destination-out'; for (const [a, y] of [[0, 0], [w, 0], [0, h], [w, h]]) if (r() < .06) { const q = 8 + r() * 10; x.fillStyle = '#000'; x.beginPath(); x.moveTo(a, y); x.lineTo(a + (a ? -q : q), y); x.lineTo(a + (a ? -q : q) * .5, y + (y ? -q : q) * (.4 + r() * .4)); x.lineTo(a, y + (y ? -q : q)); x.fill() } x.globalCompositeOperation = 'source-over' }));
     const st = [['#111', '#f2c230', 'OK'], ['#e4572e', '#fff', 'HI!'], ['#2f5fa8', '#fff', '★'], ['#f4f2ea', '#111', 'NO.7'], ['#7a3b8c', '#f6e9d8', '♥'], ['#1e6f6a', '#f2c230', 'EAT'], ['#f2c230', '#111', '☻'], ['#111', '#e0407a', 'zzz']]; st.forEach(([a, b, s], i) => cell('sticker', i, w => { if (i % 2) { C(64, 64, 60, '#f4f2ea'); C(64, 64, 53, a) } else { R(6, 24, 116, 80, '#f4f2ea'); R(11, 29, 106, 70, a) } Tx(s, 64, 64 + (s.length > 2 ? 15 : 21), s.length > 2 ? 40 : 58, b, '900', 'center', 88) }));
+    for (let i = 0; i < CARD_COUNT; i++) cell('card', i, (w, h) => drawCard(x, i, w, h, F));
     CHALK.forEach((_, i) => cell('chalk', i, (w, h) => drawChalk(x, i, w, h, r, F)));
   });
   const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; M.bills = new T.MeshStandardMaterial({ map, roughness: .82, alphaTest: .5, vertexColors: true });

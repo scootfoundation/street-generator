@@ -2,7 +2,8 @@
 import { generate } from '../js/generate.js';
 import { resolve, sample } from '../js/model.js';
 import { SETS } from '../js/signs.js';
-import { tradeOf } from '../js/shops.js';
+import { TRADES, tradeOf } from '../js/shops.js';
+import { CHALK, chalkFor } from '../js/chalk.js';
 
 const APART = { long: 24, hang: 12 }; // metres between two copies of a design, at least
 let bad = 0;
@@ -34,4 +35,6 @@ for (const kind of ['long', 'hang'])
   SETS.akl[kind].forEach((s, i) => {
     if (tradeOf('akl', kind, i) < 0) fail(`no kind of shop in js/shops.js knows the sign "${s[1].join(' ')}"`);
   });
+// a chalk board with no shop near it once came out blank
+for (const kind of ['', ...TRADES.map(t => t[0])]) if (!CHALK[chalkFor(kind, 0.99)]) fail(`nothing to chalk on a board beside "${kind || 'no shop'}"`);
 process.exit(bad ? 1 : 0);
