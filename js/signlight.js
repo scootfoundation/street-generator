@@ -15,5 +15,5 @@ export function signLight(b) {
   if (b.hung) return 2; // a light box close overhead
   if (SETS.akl[b.kind]?.[b.i]?.[0] === 'glow') return 1; // neon
   const eats = b.kind === 'long' && PLACES.includes(TRADES[tradeOf('akl', 'long', b.i)]?.[0]);
-  return hash(b.x * 1.7, b.z * 2.3) < (eats || b.kind === 'tall' ? 0.3 : 0) ? 1 : 0;
+  return hash(b.x * 1.7, b.z * 2.3) < (eats || b.kind === 'tall' ? 0.4 : 0) ? 1 : 0;
 }

@@ -2,7 +2,7 @@
 // From looking along Dominion Road: most shops have one board from wall to wall on the edge of the verandah, fewer than half hang a
 // sign under it, a second sign says the same name again, and here and there an edge is only painted.
 import { addSign, boardColour, SETS } from '../signs.js';
-import { SIGHT, tradeOf } from '../shops.js';
+import { SIGHT, kindOf, tradeOf } from '../shops.js';
 import { hash } from '../noise.js';
 
 const REACH = 6.5; // metres from a shop's middle to a sign that is still its own
@@ -16,13 +16,20 @@ export function nameOn(kind, i) {
 }
 const OWN = SETS.akl.hang.findIndex(d => d[5]?.same !== undefined); // the hanging signs before this one are shops of their own
 
-/** the design out of n, starting from the i-th, whose nearest shop of that name is out of sight or else furthest off */
-function freshest(o, kind, n, i, p) {
+const isFood = (kind, i) => kindOf(Math.max(0, tradeOf('akl', kind, i))) === 'food';
+/** a Chinese place to eat */
+const chinese = (kind, i) => /[\u4e00-\u9fff]/.test(SETS.akl[kind][i][1].join('')) && isFood(kind, i);
+
+/** the design out of n, starting from the i-th, whose nearest shop of that name is out of sight or else furthest off. only: a test it has to pass */
+function freshest(o, kind, n, i, p, only = () => true) {
   const near = Array(n).fill(SIGHT);
-  for (const q of (o.shopNames ||= [])) if (q.kind === kind && q.i < n) near[q.i] = Math.min(near[q.i], Math.hypot(q.x - p[0], q.z - p[2]));
+  for (const q of o.shopNames) if (q.kind === kind && q.i < n) near[q.i] = Math.min(near[q.i], Math.hypot(q.x - p[0], q.z - p[2]));
   i = ((i % n) + n) % n;
-  let best = i;
-  for (let k = 1; k < n; k++) if (near[(i + k) % n] > near[best]) best = (i + k) % n;
+  let best;
+  for (let k = 0; k < n; k++) {
+    const j = (i + k) % n;
+    if (only(j) && (best === undefined || near[j] > near[best])) best = j;
+  }
   return best;
 }
 
@@ -30,7 +37,10 @@ function freshest(o, kind, n, i, p) {
 export function nameShop(o, p, i) {
   const r = hash(p[0] * 1.3 + 5, p[2] * 1.7);
   const kind = r < 0.8 ? 'long' : 'hang';
-  const shop = { kind, i: freshest(o, kind, kind === 'long' ? SETS.akl.long.length : OWN, i, p), x: p[0], z: p[2] };
+  // Dominion Road is known for its Chinese food: wherever one stands there is some within a door or two
+  const beside = (o.shopNames ||= []).some(q => chinese(q.kind, q.i) && Math.hypot(q.x - p[0], q.z - p[2]) < 8);
+  const only = beside ? undefined : j => chinese(kind, j);
+  const shop = { kind, i: freshest(o, kind, kind === 'long' ? SETS.akl.long.length : OWN, i, p, only), x: p[0], z: p[2] };
   o.shopNames.push(shop);
   return shop;
 }
@@ -62,7 +72,8 @@ export function signsFor(shop) {
   const r = hash(shop.x * 2.1, shop.z * 1.9 + 3);
   const edge = shop.wide && shop.kind === 'long' ? 'wide' : shop.kind === 'hang' ? (r < 0.5 ? 'small' : 'plain') : r < 0.86 ? 'wide' : r < 0.93 ? 'small' : 'plain';
   const h = hash(shop.x * 3.3 + 1, shop.z * 2.3);
-  return { edge, hung: h < (edge === 'plain' ? 0.8 : 0.36) };
+  // places to eat want to be found after dark, when a hanging sign is what shows
+  return { edge, hung: h < (edge === 'plain' ? 0.8 : isFood(shop.kind, shop.i) ? 0.48 : 0.26) };
 }
 
 /** the board on the edge of the verandah. at(u, v): a point u metres from the shop's middle and v above the verandah's ceiling; box: a flat
@@ -87,9 +98,11 @@ export function edgeBoard(o, shop, { at, box, r, n, w }) {
   if (full) box(W, H + 0.03, boardColour('akl', 'long', shop.i));
   put('long', shop.i, at(off, H / 2 - 0.07), Math.min(W, H * 7.4), H);
 }
-/** the shop's name on a wall, at most w by h metres, its middle at p. Few shops with a board on the verandah want another above it */
+/** the shop's name on a wall, at most w by h metres, its middle at p. Only for a shop with no board on its verandah: the same
+    name twice, one above the other, looks like a mistake */
 export function wallBoard(o, shop, p, r, n, w, h, d) {
-  if (signsFor(shop).edge === 'wide' && hash(p[0] * 1.9, p[2] * 2.7 + 2) > 0.3) return;
+  if (shop.corner || shop.onWall || signsFor(shop).edge !== 'plain') return;
+  shop.onWall = true;
   if (shop.kind === 'long') addSign(o, 'akl', 'long', shop.i, p, r, n, w, h, d);
   else addSign(o, 'akl', 'hang', shop.i, p, r, n, Math.min(w, h * 2.78), Math.min(h, w / 2.78), d);
   owns(o, shop);

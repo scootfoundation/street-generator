@@ -181,6 +181,7 @@ export function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far
       (o.corners ||= []).find(q => Math.hypot(q.x - c[0], q.z - c[2]) < 9) ||
       nameShop(o, c, (hash2(uo, u + W) * 40) | 0);
     if (!o.corners.includes(shop)) o.corners.push(shop);
+    shop.corner = true;
     // once on each side: the piece over the cut corner and the one beside it lie in one line
     const shown = (shop.faces ||= []);
     if (shown.some(n => n[0] * f.nx + n[1] * f.nz > 0.9)) return;

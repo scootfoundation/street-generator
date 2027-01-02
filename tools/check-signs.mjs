@@ -45,6 +45,13 @@ for (const version of ['before', 'after']) {
     else if (name && (names.get(b.shop) ?? name) !== name) fail(`${version}: a shop with two names, ${name} and ${names.get(b.shop)}`);
     else if (name) names.set(b.shop, name);
   }
+  // and some had it twice, on the verandah and on the wall above
+  const fronts = o.boards.filter(b => !b.hung && nameOn(b.kind, b.i));
+  for (const [n, a] of fronts.entries())
+    if (fronts.slice(0, n).some(b => b.shop === a.shop && b.nx * a.nx + b.nz * a.nz > 0.9)) fail(`${version}: a shop has its name twice on one front`);
+  // Dominion Road is known for its Chinese food
+  const cn = o.shopNames.filter(q => /[\u4e00-\u9fff]/.test(SETS.akl[q.kind][q.i][1].join(''))).length / o.shopNames.length;
+  if (cn < 0.45) fail(`${version}: only ${Math.round(cn * 100)}% of the names are Chinese`);
   const each = o.boards.length / o.shopNames.length;
   const wide = new Set(o.boards.filter(b => b.kind === 'long').map(b => b.shop)).size / o.shopNames.length;
   if (each < 1 || each > 1.7) fail(`${version}: ${each.toFixed(2)} signs to a shop`);
