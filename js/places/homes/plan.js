@@ -1,6 +1,7 @@
 // Which house stands on which outline in an Auckland suburb, and how its section is laid out: where the front boundary, the
 // driveway and the garage are. yard.js puts the grass, fences and cars there. Made-up streets, and real ones outside New Zealand,
 // have no such houses. No renderer in here.
+import { isMotorway } from '../auckland-motorway-types.js';
 import { wings } from '../../around/wings.js';
 import { styleAt } from './eras.js';
 import { STYLES } from './styles.js';
@@ -23,7 +24,7 @@ function know(R, w) {
     slim = w.area > (w.known ? HUT : 62) && w.area < 95 && (!w.known || w.lv > 1) && wide < (w.known ? 7.5 : 6.3) && w.parts.length < 3,
     q = choose(w, STYLES[styleAt(geo.lat - w.z / 110540, geo.lon + w.x / kx, w.x, w.z, { area: w.area, slim, lv: w.lv })]),
     n = path.nearest(w.x, w.z);
-  let best = n.s > -ext[0] && n.s < L + ext[1] ? { d: n.d, p: path.pos(n.s, 0) } : { d: 1e9 };
+  let best = !isMotorway(R) && n.s > -ext[0] && n.s < L + ext[1] ? { d: n.d, p: path.pos(n.s, 0) } : { d: 1e9 };
   for (const r of geo.roads)
     if (r.k === 'car' || (r.k === 'svc' && best.d > 45))
       for (let i = 1; i < r.p.length; i++) {
@@ -58,7 +59,7 @@ const NONE = { lots: [] };
  *   drives     to: how far back each goes
  */
 export function planHomes(R) {
-  if (!R.geo || !R.where.nz) return NONE;
+  if (!R.geo || !R.where.nz || isMotorway(R)) return NONE; // homes beside a motorway face a street of their own
   if (made.has(R)) return made.get(R);
   const plan = { lots: [] };
   made.set(R, plan);

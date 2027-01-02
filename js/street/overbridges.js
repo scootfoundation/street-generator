@@ -117,6 +117,14 @@ export function risen(R, land, off, line) {
     const own = line(b.s);
     b.y = own + Math.max(TOP, (ends[0] + ends[1]) / 2 - own);
   }
+  // a stream or a pond stays down where it is, in a dip that stops short of the ends of the bridge
+  const wet = (R.geo?.water || []).filter(w => B.some(b => b.ends.some(e => gap(w.p, ...e) < FLAT + FADE)));
+  const dry = (x, z) => {
+    if (!wet.length) return 1;
+    const d = Math.min(...wet.map(w => (inside(w.p, x, z) ? 0 : gap([...w.p, w.p[0]], x, z)))),
+      end = Math.min(1e9, ...B.flatMap(b => b.ends.map(e => Math.hypot(e[0] - x, e[1] - z) - b.r.w / 2)));
+    return Math.max(smooth(1, 14, d), 1 - smooth(1, 10, end));
+  };
   for (const b of B) b.y = Math.max(...B.filter(q => Math.abs(q.s - b.s) < 40).map(q => q.y)); // side by side, they are level
   const up = (x, z) => {
     let k = 0,
@@ -132,7 +140,7 @@ export function risen(R, land, off, line) {
       if (v > k) [k, y] = [v, b.y];
     }
     const h = land(x, z);
-    return k ? h + (y - h) * k * smooth(R.bl, R.bl + BANK, off(x, z)) : h;
+    return k ? h + (y - h) * k * smooth(R.bl, R.bl + BANK, off(x, z)) * dry(x, z) : h;
   };
   return ramped(R, B, up, land, off);
 }

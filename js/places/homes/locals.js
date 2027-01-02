@@ -1,5 +1,6 @@
 // The few shops on a corner of an Auckland suburb: a low row of five metre fronts under one verandah, set back behind a strip of
 // parking. The shops themselves are in local-shops.js. No renderer in here.
+import { isMotorway } from '../auckland-motorway-types.js';
 import { sitesFor } from '../../retail/sites.js';
 import { shopRow } from './local-shops.js';
 
@@ -28,7 +29,7 @@ export function localShops(o, a, known, clear = 3) {
 
 /** the fronts of local shops that stand back from the street, as stretches of it: [{ s0, s1, side, near }] */
 export function forecourts(R) {
-  if (!R.geo || !R.where.nz) return [];
+  if (!R.geo || !R.where.nz || isMotorway(R)) return [];
   const out = [];
   for (const b of R.geo.bld) {
     if (!b.shop || R.path.nearest(...b.p[0]).d > R.bl + 70) continue;

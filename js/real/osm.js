@@ -2,7 +2,7 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
-import { LANE, motorwayStrips, onMotorway } from './motorway.js';
+import { LANE, motorwayAlong, motorwayStrips, onMotorway } from './motorway.js';
 import { isShared, sharedLanes } from '../street/shared.js';
 import { markRounds, throughRounds } from './roundabouts.js';
 import { SLIP, isSlip, joinArms } from './side-roads.js';
@@ -191,7 +191,14 @@ function plainCarriageway(m, left) {
   const side = (n, d, outerFirst) => {
     const b = Math.min(bus[d], n),
       a = [];
-    for (let i = 0; i < n; i++) a.push(i < b ? { t: 'bus', w: 3.3, d } : { t: 'lane', w: 3.1, d });
+    for (let i = 0; i < n; i++)
+      a.push(
+        t.highway === 'busway'
+          ? { t: 'busway', w: 3.5, d }
+          : i < b
+            ? { t: 'bus', w: 3.3, d }
+            : { t: 'lane', w: 3.1, d },
+      );
     return outerFirst ? a : a.reverse();
   };
   const flow = nf ? 1 : -1,
@@ -352,7 +359,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     for (let i = 1; i < p.length; i++) m = Math.min(m, seg(p[i - 1], p[i], x, z));
     return m;
   };
-  const street = w => rank(w.t) && !hidden(w.t) && !/^motorway/.test(w.t.highway),
+  const street = w =>
+      rank(w.t) &&
+      !hidden(w.t) &&
+      !/^motorway/.test(w.t.highway) &&
+      // a busway beside a motorway is part of it
+      !(w.t.highway === 'busway' && ways.some(m => m.t.highway === 'motorway' && dist(m.p, 0, 0) < 40)),
     fast =
       (cc === 'nz' || cc === 'au') &&
       !ways.some(w => street(w) && w.t.bridge && w.t.bridge !== 'no' && dist(w.p, 0, 0) < 5) && // on a bridge over it
@@ -586,7 +598,17 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       gap[k].push(m);
     }
   }
-  const mway = fast && motorwayStrips(cars);
+  const run = fast
+      ? motorwayAlong({
+          P0,
+          lo,
+          hi,
+          ways: ways.filter(w => !hidden(w.t)),
+          platforms: ways.filter(w => w.t.highway === 'platform' && w.p.length > 3).map(w => w.p),
+          read: { lanes, oneway },
+        })
+      : null,
+    mway = fast && (run ? { strips: run.list[0].strips, x0: run.x0, x1: run.x1 } : motorwayStrips(cars));
   if (mway) [edge0, edge1] = [mway.x0, mway.x1];
   const kerb = [-edge0, edge1];
   const wallAt = k => {
@@ -612,7 +634,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   let half = (face[0].e + face[1].e) / 2;
   const shift = (face[1].e - face[0].e) / 2;
   if (half < 3) half = 3;
-  half = Math.min(half, mway ? 48 : 34);
+  half = Math.min(half, mway ? 60 : 34);
   const W = r2(half * 2);
 
   /* ---- today's cross section, made to fit ---- */
@@ -1108,6 +1130,14 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (i) put(edge(r.a - lo0, 1));
       if (i < runs.length - 1) put(edge(r.b - lo0, -1));
     });
+  else if (run?.list.length > 1)
+    for (const q of run.list)
+      secs.push({
+        id: id(),
+        u: Math.min(1, Math.max(0, (q.s - lo0) / L)),
+        strips: plainS(q.strips),
+        even: 1,
+      });
   else if (!turns) secs.push({ id: id(), u: 0.5, strips: plainS(usual(0)) });
   for (const q of turns || []) {
     const u = Math.min(0.999, Math.max(0.001, q.s / L));

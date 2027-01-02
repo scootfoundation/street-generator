@@ -53,7 +53,7 @@ export class Sim {
       homes = R.area.kind === 'suburb', // people drive there, and few walk
       quiet = R.area.quiet,
       fast = isMotorway(R),
-      busway = A.some((q, i) => q.t === 'bus' && (fast || A[i + 1]?.t === 'bus')); // buses keep to their own lanes
+      busway = A.some((q, i) => /^bus/.test(q.t) && (fast || /^bus/.test(A[i + 1]?.t))); // buses keep to their own lanes
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
@@ -62,11 +62,15 @@ export class Sim {
     const mix = traffic(R, kinds),
       thin = spacing(R);
     const seen = new Set();
+    // on a motorway lanes come, go and shift along the way, so each is known by its place from the left
+    const nth = (L, q) => L.filter(v => v.t === q.t && v.d === q.d && v.x1 - v.x0 > 2).indexOf(q);
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
-      for (const q of R.layout(s)) {
+      for (const [q, L] of R.layout(s).map((q, i, L) => [q, L])) {
         const x = (q.x0 + q.x1) / 2,
-          k = q.t === 'track' ? 'track' + q.d : q.t + Math.round(x / 2.2) + q.d;
-        if (!/lane|^bus|bike|track/.test(q.t) || q.w < 1.2 || seen.has(k)) continue;
+          no = fast ? nth(L, q) : 0,
+          k =
+            q.t === 'track' ? 'track' + q.d : fast ? [q.t, q.d, no].join() : q.t + Math.round(x / 2.2) + q.d;
+        if (!/lane|^bus|bike|track/.test(q.t) || q.w < 1.2 || no < 0 || seen.has(k)) continue;
         seen.add(k);
         const shared = q.t === 'slane';
         const gap = shared
@@ -79,29 +83,36 @@ export class Sim {
                 : homes
                   ? 48
                   : (26 - busy * 13) * thin
-            : q.t === 'bus' || q.t === 'track'
+            : /^bus/.test(q.t) || q.t === 'track'
               ? 150
               : 17 - busy * 9;
         for (
           let p = lo + r() * gap;
           p < hi;
-          p += gap * (q.t === 'bike' ? 0.25 + r() * r() * 2.4 : 0.55 + r() * 0.9) + (q.t === 'bus' ? 15 : 3)
+          p +=
+            gap * (q.t === 'bike' ? 0.25 + r() * r() * 2.4 : 0.55 + r() * 0.9) + (/^bus/.test(q.t) ? 15 : 3)
         ) {
           const z = r();
+          const here =
+            fast &&
+            R.layout(Math.min(R.L, Math.max(0, p))).filter(
+              v => v.t === q.t && v.d === q.d && v.x1 - v.x0 > 2,
+            )[no];
+          if (fast && !here) continue;
           const K = mix.find(a => z < a[1] && !((shared || busway) && a[0] === 'bus'))[0];
           this.veh.push({
-            k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K,
+            k: q.t === 'track' ? 'tram' : /^bus/.test(q.t) ? 'bus' : q.t === 'bike' ? 'rider' : K,
             t: q.t,
             d: q.d,
             s: p,
             s0: p,
-            x,
+            x: here ? (here.x0 + here.x1) / 2 : x,
             v: q.t === 'bike' ? 4 + r() * 1.5 : (7.5 + r() * 1.5) * (shared ? 0.4 : 1),
             vm: q.t === 'bike' ? 4 + r() * 2 : (7.5 + r() * 2) * (shared ? 0.4 : 1),
             len:
               q.t === 'track'
                 ? TRAM.len
-                : q.t === 'bus' || (q.t === 'lane' && K === 'bus')
+                : /^bus/.test(q.t) || (q.t === 'lane' && K === 'bus')
                   ? 12.6
                   : q.t === 'bike'
                     ? 2

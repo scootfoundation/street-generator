@@ -327,8 +327,9 @@ export function resolve(st, ver = st.active) {
       b = secs[i + 1],
       cr = cross.find(c => c.s > a.s && c.s < b.s),
       m = cr ? cr.s : (a.s + b.s) / 2,
-      h = cr ? cr.hw : Math.min(12, (b.s - a.s) * 0.35);
-    const z = { m, h: Math.max(0.5, h), pairs: align(a.strips, b.strips) },
+      even = !cr && a.even && b.even, // one runs evenly into the other all the way, as along a motorway
+      h = cr ? cr.hw : even ? (b.s - a.s) / 2 : Math.min(12, (b.s - a.s) * 0.35);
+    const z = { m, h: Math.max(0.5, h), even, pairs: align(a.strips, b.strips) },
       st = [a, b].map(q => q.strips.some(t => t.t === 'plat'));
     zones.push(z);
     if (cr && st[0] !== st[1] && [a, b].every(q => q.strips.some(t => t.t === 'track'))) {
@@ -368,7 +369,8 @@ export function resolve(st, ver = st.active) {
     if (zi < 0 && same[k]) return same[k];
     if (zi >= 0) {
       const z = zones[zi],
-        f = smooth((s - z.m + z.h) / (2 * z.h)),
+        part = (s - z.m + z.h) / (2 * z.h),
+        f = z.even ? part : smooth(part),
         late = s >= z.m;
       list = z.pairs.map(([a, b], i) => {
         const q = late ? b || a : a || b;
