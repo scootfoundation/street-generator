@@ -23,7 +23,7 @@ export function clear(d, s, haze, o) {
 function dim(d, s, dusk, o) {
   const y = Math.max(0, d[1]), c = (d[0] * s[0] + d[2] * s[2]) / (Math.hypot(d[0], d[2]) * Math.hypot(s[0], s[2]) || 1);
   if (dusk) { const e = Math.exp(-y * 2.6), g = Math.exp(-y / .085) * (.12 + .88 * ((1 + c) / 2) ** 2), m = Math.exp(-y / .15) * ((1 + c) / 2) ** 2, b = Math.exp(-(((y - .1) / .07) ** 2)) * ((1 - c) / 2) ** 2; for (let k = 0; k < 3; k++) o[k] = [.034, .07, .175][k] * (1 - e) + [.055, .085, .165][k] * e + [.85, .29, .055][k] * g + [.2, .085, .05][k] * m + [.07, .03, .03][k] * b }
-  else { const e = Math.exp(-y * 5.5); for (let k = 0; k < 3; k++) o[k] = [.0009, .0013, .0027][k] * (1 - e) + [.021, .0155, .0115][k] * e } }
+  else { const e = Math.exp(-y * 5.5); for (let k = 0; k < 3; k++) o[k] = [.0011, .0017, .0034][k] * (1 - e) + [.0172, .0162, .0165][k] * e } }
 
 const VS = 'out vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const NOISE = `in vec2 u;out vec4 o;uniform float z;precision highp float;
@@ -79,7 +79,7 @@ export class Sky {
     u.C.value?.dispose(); const t = u.C.value = new T.DataTexture(D, W, H, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; this.R.extensions.has('OES_texture_float_linear');
     const sunT = this.sunT = pass(depth(1500, Math.max(.01, s.y)), haze), set = (q, f) => q.value.set(f(0), f(1), f(2)); this.sun = s; this.tod = tod; this.haze = haze; this.strength = strength;
     if (day) { set(u.sunE, k => E * strength * sunT[k]); set(u.ambT, k => zen[k] * 1.1 + .25 * E * strength * sunT[k] * .2); set(u.ambB, k => (zen[k] * .5 + E * strength * sunT[k] * Math.max(.1, s.y) * .16 / Math.PI) * .9); u.S.value.copy(s) }
-    else { const k = tod === 'dusk'; u.S.value.set(s.x, 0, s.z).normalize().setY(k ? .05 : .3).normalize(); set(u.sunE, i => k ? [.95, .31, .13][i] : 0); set(u.ambT, i => zen[i] * (k ? .95 : 1.1)); set(u.ambB, i => k ? zen[i] * .55 + [.012, .008, .006][i] : [.024, .0178, .0132][i]) }
+    else { const k = tod === 'dusk'; u.S.value.set(s.x, 0, s.z).normalize().setY(k ? .05 : .3).normalize(); set(u.sunE, i => k ? [.95, .31, .13][i] : 0); set(u.ambT, i => zen[i] * (k ? .95 : 1.1)); set(u.ambB, i => k ? zen[i] * .55 + [.012, .008, .006][i] : [.0196, .0182, .0178][i]) }
     u.cover.value = cover; u.seed.value = seed; u.under.value = day ? .65 : .85; u.amb0.value = day ? .52 : .3; return this;
   }
   draw(rt, mode, n, cam, rows) { // n passes, each a fraction of a pixel apart; rows = only this band
