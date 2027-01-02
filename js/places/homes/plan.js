@@ -15,12 +15,12 @@ const hash = (x, z, k = 0) => {
 /** is this outline on the map a house in a New Zealand suburb? b: one of geo.bld. x, z: its middle. A: m² */
 export const isHome = (R, b, x, z, A) => !!R.geo && R.where.nz && A > 13 && A <= 420 && !b.shop && !/mall|industrial|office/.test(b.use || '') && b.lv <= 3 && R.area.at(x, z) === 'suburb';
 
-/** the house on an outline: { q: what it is made of, to: where its street is }. w: as wings.js or the record gives it, with lv */
+/** the house on an outline: { q: what it is made of, to: where its street is }. w: as wings.js or the record gives it, with lv, and known if the map itself says so */
 function know(R, w) {
   const { geo, path, bl, L, ext } = R,
     kx = 111320 * Math.cos((geo.lat * Math.PI) / 180),
     wide = Math.min(...w.parts.map(p => Math.min(p[2], p[3]))),
-    slim = w.area > HUT && w.area < 95 && w.lv > 1 && Math.min(wide, w.parts[0][2], w.parts[0][3]) < 7.5,
+    slim = w.area > HUT && w.area < 95 && (!w.known || w.lv > 1) && wide < (w.known ? 7.5 : 6.3) && w.parts.length < 3,
     q = choose(w, STYLES[styleAt(geo.lat - w.z / 110540, geo.lon + w.x / kx, w.x, w.z, { area: w.area, slim, lv: w.lv })]),
     n = path.nearest(w.x, w.z);
   let best = n.s > -ext[0] && n.s < L + ext[1] ? { d: n.d, p: path.pos(n.s, 0) } : { d: 1e9 };
@@ -75,7 +75,7 @@ export function planHomes(R) {
       xs = ps.map(p => p.x * side),
       ss = ps.map(p => p.s);
     all.push({
-      b: { ...w, lv: b.lv },
+      b: { ...w, lv: b.lv, known: b.k },
       side,
       s0: Math.min(...ss),
       s1: Math.max(...ss),

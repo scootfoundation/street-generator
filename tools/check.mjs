@@ -43,6 +43,7 @@ const ALL = [
   ['credits'],
   ['where'],
   ['area'],
+  ['homes'],
   ['names'],
   ['carparks'],
 ];
