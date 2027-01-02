@@ -1258,7 +1258,8 @@ export class View {
         };
         const d = this.lapse ? this.lapse.once(a, look) : look();
         if (d < 0) continue;
-        if (this.lapse) [x, y, z, fx, fz] = this.lapse.stir(a, !a.v && f0 > 11 && f0 < 30, x, y, z, fx, fz);
+        if (this.lapse)
+          [x, y, z, fx, fz] = this.lapse.stir(a, !a.v && f0 > 11 && f0 < 30, d, x, y, z, fx, fz);
         if (q.p.m.child && f0 > 17) continue;
         const far = this.fine <= 1 && Math.hypot(d, y - c.y) > (a.in ? 12 : 38) * this.fine,
           go = () => {

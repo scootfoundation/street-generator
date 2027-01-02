@@ -7,12 +7,13 @@
  * secs: how long the shutter is open. moments: how many times people are caught in it. frames: how finely a stride is followed (steps
  * between two of its twelve frames). bikes: share of their true speed, as they would otherwise vanish.
  * sway, turn: how far people shift about while it is open, in metres and radians. away: share of it that somebody standing or sitting is
- * not there, so that the street shows through them. soft: fades out towards both ends instead of stopping short.
+ * not there, so that the street shows through them. near: full blur up to this many metres from the camera, then less and less, so that
+ * small figures stay solid. fast: nobody smears as if quicker than this, in metres a second. soft: fades out towards both ends instead of stopping short.
  */
 export const LAPSES = {
   light: { secs: 0.25, moments: 16, frames: 4, bikes: 0.5, sway: 0, turn: 0, away: 0 },
   strong: { secs: 0.9, moments: 64, frames: 1, bikes: 0.35, sway: 0.008, turn: 0.03, away: 0, soft: 1 },
-  soft: { secs: 0.45, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, away: 0.2, soft: 1 },
+  soft: { secs: 0.45, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, away: 0.2, near: 10, fast: 1.5, soft: 1 },
 };
 
 const fract = v => v - Math.floor(v);
@@ -33,8 +34,21 @@ export class Lapse {
     const { sim } = view;
     this.sim = sim;
     this.n = Math.max(1, Math.min(this.o.moments, most));
-    this.walk = sim.walk.map(w => [w, w.s, w.ph]);
-    this.bikes = sim.veh.filter(v => v.k === 'rider' && !v.hid).map(v => [v, v.s]);
+    const { cam, S } = view,
+      { near, fast = 1e9 } = this.o,
+      size = (s, x) => {
+        if (!near) return 1;
+        const [X, Z] = S.path.pos(s, x);
+        return this.size(Math.hypot(X - cam.position.x, cam.position.y - view.H(X, Z) - 1, Z - cam.position.z));
+      };
+    this.walk = sim.walk.map(w => [w, w.s, w.ph, near ? size(w.s, sim.foot(w)[0]) * Math.min(1, fast / w.v) : 1]);
+    // how fast each person crossing really goes depends on how wide the street is
+    this.cross = sim.cross.map(c => {
+      const a = sim.crosser(c),
+        b = sim.crosser(c, sim.t + 0.05);
+      return [c, near ? size(a.s, a.x) * Math.min(1, fast / (Math.abs(b.x - a.x) / 0.05 || fast)) : 1];
+    });
+    this.bikes = sim.veh.filter(v => v.k === 'rider' && !v.hid).map(v => [v, v.s, size(v.s, v.x)]);
     this.memo = new Map();
     this.k = -1; // now, before anybody has moved
   }
@@ -45,25 +59,29 @@ export class Lapse {
     let u = fract((k + 0.5) * GOLD);
     if (o.soft) u = u < 0.5 ? Math.sqrt(u / 2) : 1 - Math.sqrt((1 - u) / 2);
     const t = (u - 0.5) * o.secs;
-    for (const [w, s, ph] of this.walk) {
-      const d = w.go === false ? 0 : w.v * (w.pace ?? 1) * t;
+    for (const [w, s, ph, f] of this.walk) {
+      const d = w.go === false ? 0 : w.v * (w.pace ?? 1) * t * f;
       w.s = s + d * w.d;
       w.ph = ph + d / 1.45;
     }
-    for (const [v, s] of this.bikes) v.s = s + v.v * v.d * t * o.bikes;
-    sim.ahead = sim.within(t);
+    for (const [v, s, f] of this.bikes) v.s = s + v.v * v.d * t * o.bikes * f;
+    for (const [c, f] of this.cross) c.ahead = sim.within(t * f);
+  }
+  /** share of the full blur for somebody d metres from the camera */
+  size(d) {
+    return this.o.near ? Math.min(1, this.o.near / d) : 1;
   }
   /** what f() says about somebody the first time, for the whole picture: who is drawn must not change while the shutter is open */
   once(a, f) {
     if (!this.memo.has(a)) this.memo.set(a, f());
     return this.memo.get(a);
   }
-  /** the small movements of somebody: a is one of the crowd, still is true for anyone not walking or riding. Returns [x, y, z, fx, fz] */
-  stir(a, still, x, y, z, fx, fz) {
+  /** the small movements of somebody d metres away: a is one of the crowd, still is true for anyone not walking or riding. Returns [x, y, z, fx, fz] */
+  stir(a, still, d, x, y, z, fx, fz) {
     const { o, k } = this;
     if (k < 0 || a.in) return [x, y, z, fx, fz];
     const r = j => fract(a.r * (91.7 + j * 37.3) + x0(a) + (k + 1) * [0.7548777, 0.5698403, 0.8191725, 0.4142136][j]),
-      size = a.st?.seat ? 0.5 : 1,
+      size = (a.st?.seat ? 0.5 : 1) * this.size(d),
       th = bell(r(2)) * o.turn * 0.5 * size * (still ? 1 : 0.3),
       c = Math.cos(th),
       s = Math.sin(th);
@@ -81,7 +99,7 @@ export class Lapse {
       w.ph = ph;
     }
     for (const [v, s] of this.bikes) v.s = s;
-    this.sim.ahead = 0;
+    for (const [c] of this.cross) c.ahead = 0;
   }
 }
 /** two people with the same number still move differently */

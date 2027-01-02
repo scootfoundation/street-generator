@@ -376,7 +376,7 @@ export class Sim {
     const p = this.t % CYC;
     return Math.max(-p, Math.min(CYC - 0.001 - p, dt));
   }
-  crosser(q, t = this.t + (this.ahead || 0)) {
+  crosser(q, t = this.t + (q.ahead || 0)) {
     const A = this.R.layout(q.c.s + q.e * (q.c.hw + 0.1));
     let i = 0,
       a = -this.R.bl,

@@ -13,7 +13,7 @@ for (const n of ['', 'dominion'])
       const all = [...sim.walk, ...sim.cross, ...sim.veh];
       const where = q => q.c ? (c => [c.s, c.x])(sim.crosser(q)) : [q.s, q.side ? sim.foot(q)[0] : q.x];
       const was = all.map(where), state = JSON.stringify([sim.t, sim.walk, sim.veh]);
-      const L = new Lapse({ sim }, look);
+      const L = new Lapse({ sim, S: R, H: () => 0, cam: { position: { x: 0, y: 2, z: 0 } } }, look);
       const most = all.map(() => 0);
       for (let k = 0; k < L.n; k++) {
         L.at(k);
