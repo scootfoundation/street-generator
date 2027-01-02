@@ -7,7 +7,6 @@ use street_render::finish::{self, Denoiser, For, How};
 
 const AIM: f32 = 0.055; // seconds for each picture while moving
 const STEPS: [u32; 5] = [2, 4, 16, 64, 160]; // when a picture that stands still is shown again
-const SKY: usize = 4096; // dots across in the sky all round
 
 #[derive(Clone, PartialEq)]
 pub struct Camera {
@@ -216,7 +215,7 @@ impl View {
             self.engine.size(w, h);
         }
         self.engine.look(&c.world, c.fov);
-        self.sky = finish::sky_seen(&self.round, SKY, &c.world, c.fov, w as usize, h as usize);
+        self.sky = finish::sky_seen(&self.round, (self.round.len() as f32 / 2.0).sqrt() as usize, &c.world, c.fov, w as usize, h as usize);
         self.halfway = None;
         self.camera = Some(c.clone());
     }

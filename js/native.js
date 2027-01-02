@@ -65,6 +65,7 @@ export function handOver(to) {
         return Object.assign(was.call(this, d), { entries });
       });
       wrap(GPUDevice, 'createShaderModule', function (was, d) {
+        if (globalThis.nativeSay) console.log('module', d.code.length, MINE.test(d.code), ALSO.test(d.code));
         if (!MINE.test(d.code) || !ALSO.test(d.code)) return was.call(this, d);
         program = d.code;
         // never run here, so the browser is spared compiling it
@@ -72,13 +73,19 @@ export function handOver(to) {
         blank.ours = true;
         return blank;
       });
-      for (const k of ['createComputePipeline', 'createComputePipelineAsync'])
-        wrap(GPUDevice, k, function (was, d) {
-          const ours = d.compute.module.ours;
+      // the device has its own way of making programs by now, see takeTurns() in spare.js
+      const device = P._renderer.backend.device;
+      for (const k of ['createComputePipeline', 'createComputePipelineAsync']) {
+        const own = Object.hasOwn(device, k);
+        const was = device[k];
+        device[k] = d => {
+          const { ours } = d.compute.module; // three.js clears its list as soon as it has asked
+          const r = was.call(device, ours ? { layout: d.layout, compute: { module: d.compute.module, entryPoint: 'main' } } : d);
           const note = p => Object.assign(p, { ours });
-          const r = was.call(this, ours ? { layout: d.layout, compute: { module: d.compute.module, entryPoint: 'main' } } : d);
           return r.then ? r.then(note) : note(r);
-        });
+        };
+        undo.push(() => (own ? (device[k] = was) : delete device[k]));
+      }
       let now = null;
       wrap(GPUCommandEncoder, 'beginComputePass', function (was, ...a) {
         groups = [];
@@ -117,7 +124,7 @@ export function handOver(to) {
       lap('shapes');
 
       { // the sky all round, lowest row first
-        const w = 4096;
+        const w = globalThis.nativeSky || 4096;
         const rt = air.target(w, w / 2);
         air.draw(rt, 1, 2);
         const a = air.read(rt);
@@ -160,7 +167,7 @@ export function handOver(to) {
         } else if (r.of || r instanceof GPUTexture) {
           const t = r.of || r;
           Object.assign(it, { kind: 'texture', format: t.format, w: t.width, h: t.height, layers: t.depthOrArrayLayers, volume: t.dimension === '3d' });
-          if (t.usage & GPUTextureUsage.STORAGE_BINDING && /^r32/.test(t.format)) continue; // a sheet of the picture itself
+          if (new RegExp(`@binding\\( ${binding} \\)[^;]*texture_storage`).test(program)) continue; // a sheet of the picture itself
           it.file = `t${binding}`;
           const wide = t.width * BYTES[t.format];
           const row = Math.ceil(wide / 256) * 256;
