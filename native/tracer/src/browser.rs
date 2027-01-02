@@ -1,6 +1,7 @@
 //! Waits for a browser on this computer to build a street and hand it over: everything a picture needs, and nothing of a window.
 use crate::{engine::Parts, hand, hand::Hands, sky::Sky};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 
 /// one thing the page asks for: where, and what it sends with it
@@ -51,10 +52,11 @@ pub fn street(web: &Path, w: u32, h: u32) -> Parts {
     say!("http://{own}/");
     let hands = Arc::new(Mutex::new(Hands::default()));
     let web: Arc<Path> = web.into();
+    let sky = Arc::new(Mutex::new(None));
     let (told, over) = mpsc::channel::<Result<(), String>>();
         // a browser opens up to six lines to one place, and keeps them open
         for _ in 0..12 {
-            let (server, own, hands, told, web) = (server.try_clone().unwrap(), own.clone(), hands.clone(), told.clone(), web.clone());
+            let (server, own, hands, sky, told, web) = (server.try_clone().unwrap(), own.clone(), hands.clone(), sky.clone(), told.clone(), web.clone());
             std::thread::spawn(move || loop {
                 let Ok((line, _)) = server.accept() else { return };
                 let _ = line.set_nodelay(true);
@@ -95,9 +97,12 @@ pub fn street(web: &Path, w: u32, h: u32) -> Parts {
                     };
                     answer(&mut line, "200 OK", kind, &b);
                     if path == "/hand/sky.about" {
-                        // while the browser makes the rest ready, most of the processor has nothing to do
-                        let seen = bytemuck::cast_slice(&Sky::read(&body).0.seen(w as usize, h as usize)).to_vec();
-                        hands.lock().unwrap().give("sky.seen", false, &seen);
+                        // while the browser makes the rest ready, most of the processor has nothing to do. Not here: the browser
+                        // may send its next piece down this same line, and would wait
+                        let stop = Arc::new(AtomicBool::new(false));
+                        let told = stop.clone();
+                        let draw = std::thread::spawn(move || bytemuck::cast_slice(&Sky::read(&body).0.begin(w as usize, h as usize, &told)).to_vec());
+                        *sky.lock().unwrap() = Some((draw, stop));
                     }
                     if whole {
                         let _ = told.send(Ok(()));
@@ -108,6 +113,10 @@ pub fn street(web: &Path, w: u32, h: u32) -> Parts {
     if let Err(e) = over.recv().unwrap() {
         say!("FAILED {e}");
         std::process::exit(1)
+    }
+    if let Some((seen, stop)) = sky.lock().unwrap().take() {
+        stop.store(true, Ordering::Relaxed);
+        hands.lock().unwrap().give("sky.seen", false, &seen.join().unwrap());
     }
     let street = hands.lock().unwrap().take();
     street
