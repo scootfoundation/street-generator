@@ -14,7 +14,15 @@ function standing(view) {
     posts = []; // with how much each one spoils: a street light's arm is as high as the camera and crosses the whole picture
   for (const k in inst) {
     const M = inst[k].m;
-    if (/^(lamp|sig(nal|lamp))/.test(k)) for (let i = 0; i < M.length; i += 16) posts.push([M[i + 12], M[i + 14], k === 'lamp' ? 0.5 : 0.2]);
+    if (/^(lamp|sig(nal|lamp))/.test(k)) for (let i = 0; i < M.length; i += 16) posts.push([M[i + 12], M[i + 14], /^(sig)?lamp/.test(k) ? 0.5 : 0.2]);
+    if (k === 'nikau') {
+      const top = palm(view.props.nikau);
+      for (let i = 0; i < M.length; i += 16) {
+        const s = M[i + 5];
+        crowns.push([M[i + 12], M[i + 13] + (top - 1.1) * s, M[i + 14], 2 * s, 1.3 * s]);
+      }
+      continue;
+    }
     const tree = !/bush/.test(k) && view.as.trees[k]?.lo.filter(([, m]) => /^leaf/.test(m));
     if (!tree?.length) continue;
     const b = new T.Box3();
@@ -35,6 +43,16 @@ function standing(view) {
       ]);
   }
   return { crowns, posts };
+}
+
+/** how tall a palm is */
+function palm(parts) {
+  let y = 0;
+  for (const { g } of parts) {
+    g.computeBoundingBox();
+    y = Math.max(y, g.boundingBox.max.y);
+  }
+  return y;
 }
 
 /** does the ray from p along unit vector d meet the crown within `far` metres? */
