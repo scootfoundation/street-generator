@@ -1,7 +1,21 @@
 // Shop signs. Each place has one sheet of designed signs: long boards for the front of a shop, short ones that hang or
 // stick out, round ones and tall ones. Every sign has its own colours, lettering and layout, and some are older than others.
 // The shops are invented. Fonts are in assets/fonts, cut down to the letters used here (tools/sign-fonts.py).
-export const SHEET = 2048, KINDS = { long: [1024, 144, 2, 12, 0], hang: [400, 144, 5, 20, 864], tall: [126, 340, 16, 16, 1440], round: [204, 204, 10, 10, 1784], street: [256, 60, 8, 8, 1988] }; // cell width, height, how many in a row, how many in all, where the rows start
+import { MORE } from './places/auckland-signs.js';
+export const SHEET = 2048;
+export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8] }; // cell width, height, how many in a row
+const laid = {};
+/** how a place's sheet is laid out: { where each kind's rows start, tall: how high the sheet is } */
+export function layoutOf(place) {
+  if (laid[place]) return laid[place];
+  const L = { at: {}, tall: 0 };
+  for (const kind in KINDS) {
+    const [, h, row] = KINDS[kind];
+    L.at[kind] = L.tall;
+    L.tall += Math.ceil((SETS[place][kind] || []).length / row) * h;
+  }
+  return (laid[place] = L);
+}
 export const FONTS = { script: 'Pacifico', script2: 'Yellowtail', fat: 'Lobster', slab: 'Abril Fatface', serif: 'Playfair Display', tight: 'Anton', caps: 'Bebas Neue', thin: 'Josefin Sans', deco: 'Righteous', soft: 'Fredoka', west: 'Rye', type: 'Special Elite', neon: 'Monoton', pen: 'Permanent Marker', brush: 'Ma Shan Zheng', grass: 'Liu Jian Mao Cao', fun: 'ZCOOL KuaiLe', song: 'Noto Serif TC', hei: 'Noto Sans TC', han: 'Black Han Sans' };
 export async function loadSignFonts() { const q = Object.entries(FONTS).map(async ([k, n]) => { const f = new FontFace('sg-' + k, `url(${new URL(`../assets/fonts/${n.replace(/ /g, '')}.woff2`, import.meta.url)})`); document.fonts.add(await f.load()) }); await Promise.allSettled(q) } // a missing font falls back to the browser's own
 
@@ -145,6 +159,7 @@ const NY = {
   ],
   street: ['1 AV', 'E 6 ST', 'E 7 ST', 'E 9 ST', 'E 10 ST', 'E 12 ST', 'E 13 ST', 'E 4 ST'].map(n => ['street', [n], ['caps'], ['#14603c', '#f1f4f0'], .12])
 };
+for (const kind in MORE) AKL[kind].push(...MORE[kind]);
 export const SETS = { akl: AKL, ny: NY };
 /** every character drawn with font k, for cutting the fonts down */
 export const lettersOf = k => [...new Set(Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : []))].sort().join('');
@@ -154,8 +169,8 @@ const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 function age(c, w, h, a, r) { if (a > 0) { rect(c, 0, 0, w, h, `rgba(206,200,186,${a * .2})`); for (let i = 0; i < w / 7 * a; i++) { const x = r() * w, l = h * (.2 + r() * .8), b = 1 + r() * 5, q = c.createLinearGradient(0, 0, 0, l); q.addColorStop(0, `rgba(62,54,42,${.3 * a})`); q.addColorStop(1, 'rgba(62,54,42,0)'); rect(c, x, 0, b, l, q) } for (let i = 0; i < w * h / 900 * a; i++) { const e = r(), x = r() * w, y = e < .5 ? h - r() * r() * h * .25 : r() * h; rect(c, x, y, 1 + r() * 3, 1 + r() * 2, `rgba(${r() < .5 ? '230,226,214' : '70,58,44'},${.25 + r() * .3})`) } } const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, `rgba(40,34,26,${.1 + a * .16})`); q.addColorStop(.12, 'rgba(0,0,0,0)'); q.addColorStop(.8, 'rgba(0,0,0,0)'); q.addColorStop(1, `rgba(40,34,26,${.08 + a * .22})`); rect(c, 0, 0, w, h, q) }
 /** the finished sheet as a texture; wrap turns a canvas into one */
 export function sheet(place, wrap) {
-  const e = document.createElement('canvas'), S = SETS[place]; e.width = e.height = SHEET; const c = e.getContext('2d'); rect(c, 0, 0, SHEET, SHEET, '#777'); let seed = 11;
-  for (const kind in KINDS) { const [w, h, row, , y0] = KINDS[kind]; (S[kind] || []).forEach(([look, t, k, p, a, x = {}], i) => { const r = rng(seed += 7919); c.save(); c.translate(i % row * w, y0 + Math.floor(i / row) * h); c.beginPath(); c.rect(0, 0, w, h); c.clip(); LOOK[look](c, w, h, { t, k, p, r, ...x }); age(c, w, h, a, r); c.restore() }) }
+  const e = document.createElement('canvas'), S = SETS[place], { at, tall } = layoutOf(place); e.width = SHEET; e.height = tall; const c = e.getContext('2d'); rect(c, 0, 0, SHEET, tall, '#777'); let seed = 11;
+  for (const kind in KINDS) { const [w, h, row] = KINDS[kind], y0 = at[kind]; (S[kind] || []).forEach(([look, t, k, p, a, x = {}], i) => { const r = rng(seed += 7919); c.save(); c.translate(i % row * w, y0 + Math.floor(i / row) * h); c.beginPath(); c.rect(0, 0, w, h); c.clip(); LOOK[look](c, w, h, { t, k, p, r, ...x }); age(c, w, h, a, r); c.restore() }) }
   const m = wrap(e); m.anisotropy = 8; return m;
 }
 
@@ -167,7 +182,7 @@ export const boardColour = (place, kind, i) => { const l = SETS[place][kind], h 
 /** Add one board to the scene's fixed shapes. at = middle of its face, r = unit vector to the reader's right, n = unit vector out of the face,
     w, h = size in metres, d = thickness; both = readable from behind too. i counts round the kind's designs. */
 export function addSign(o, place, kind, i, at, r, n, w, h, d = .07, both = false) {
-  const [cw, ch, row, count, y0] = KINDS[kind], m = o.m('signs_' + place); i = (i % count + count) % count; (o.boards ||= []).push({ place, kind, i, x: at[0], z: at[2] }); const px = 1.5, u0 = (i % row * cw + px) / SHEET, u1 = ((i % row + 1) * cw - px) / SHEET, v1 = 1 - (y0 + Math.floor(i / row) * ch + px) / SHEET, v0 = 1 - (y0 + (Math.floor(i / row) + 1) * ch - px) / SHEET;
+  const [cw, ch, row] = KINDS[kind], { at: start, tall } = layoutOf(place), count = SETS[place][kind].length, y0 = start[kind], m = o.m('signs_' + place); i = (i % count + count) % count; (o.boards ||= []).push({ place, kind, i, x: at[0], z: at[2] }); const px = 1.5, u0 = (i % row * cw + px) / SHEET, u1 = ((i % row + 1) * cw - px) / SHEET, v1 = 1 - (y0 + Math.floor(i / row) * ch + px) / tall, v0 = 1 - (y0 + (Math.floor(i / row) + 1) * ch - px) / tall;
   const P = (x, y, z) => [at[0] + r[0] * x + n[0] * z, at[1] + y, at[2] + r[2] * x + n[2] * z], uv = (x, y) => [u0 + (x + .5) * (u1 - u0), v0 + (y + .5) * (v1 - v0)], face = (pts, N, tx) => { const q = m.p.length / 3; for (let k = 0; k < pts.length; k++) { m.p.push(...pts[k]); m.n.push(...N); m.c.push(1, 1, 1); m.uv.push(...tx[k]) } for (let k = 1; k < pts.length - 1; k++) m.i.push(q, q + k, q + k + 1) };
   const ring = kind === 'round' ? Array.from({ length: 28 }, (_, k) => [Math.cos(k / 28 * 2 * Math.PI) / 2, Math.sin(k / 28 * 2 * Math.PI) / 2]) : [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]], N = n, B = n.map(v => -v);
   face(ring.map(([x, y]) => P(x * w, y * h, 0)), N, ring.map(q => uv(...q))); const back = ring.slice().reverse(); face(back.map(([x, y]) => P(x * w, y * h, -d)), B, back.map(([x, y]) => both ? uv(-x, y) : uv(-.47, -.45)));

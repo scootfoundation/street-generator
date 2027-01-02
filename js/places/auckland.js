@@ -5,7 +5,7 @@ import { lean, LEAN } from '../offtrue.js';
 import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
-import { kin } from '../shops.js';
+import { kin, SIGHT } from '../shops.js';
 import { shopBase } from '../shopbase.js';
 import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
@@ -493,11 +493,11 @@ const RUST = [0.2, 0.088, 0.038],
       (hash2(i, j + 1) * (1 - u) + hash2(i + 1, j + 1) * u) * w
     );
   };
-/** the design to use for a sign at p: the one asked for if no copy of it is within 32 m, or else the next such, or else the one whose nearest copy is furthest off */
+/** the design to use for a sign at p: the one asked for if no copy of it is in sight, or else the next such, or else the one whose nearest copy is furthest off */
 function unlike(o, kind, i, p) {
   const l = SETS.akl[kind].length,
     S = (o.signed ||= []),
-    d = Array(l).fill(32);
+    d = Array(l).fill(SIGHT);
   for (const q of S) if (q.kind === kind) d[q.i] = Math.min(d[q.i], Math.hypot(q.x - p[0], q.z - p[2]));
   i = ((i % l) + l) % l;
   let b = i;
@@ -880,7 +880,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
           const w = Math.min(uw * 0.5, 2.1);
           sign(
             'hang',
-            cell * 3 + 1,
+            kin(o, 'akl', 'hang', cell * 3 + 1, P(f, mid, 0, dep)),
             P(f, mid + (rnd() - 0.5) * uw * 0.4, Y + VY + 0.3, dep + 0.07),
             R3,
             N3,
@@ -906,6 +906,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
             w = two && !disc ? Math.min(W1, 1.4) : W1,
             h = disc ? w : w / 2.78;
           c[1] = top - h / 2;
+          // two shops that both hang one at the wall between them: the second would hide the first
+          if ((o.boards || []).some(b => b.hung && Math.hypot(b.x - c[0], b.z - c[2]) < 2.6)) continue;
           sign(
             disc ? 'round' : 'hang',
             kin(o, 'akl', disc ? 'round' : 'hang', n + e * 7, P(f, mid, 0, dep)),
@@ -917,6 +919,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
             0.06,
             true,
           );
+          o.boards.at(-1).hung = 1;
           for (const g of disc ? [0] : [-0.38, 0.38])
             box(f, uu, top - 0.02, out + g * w - 0.01, 0.018, drop + 0.02, 0.018, [0.06, 0.06, 0.06]);
         }
@@ -1489,7 +1492,18 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         if (z(8) < 0.5 && q.fl > 1) {
           const W = Math.min(dr * 0.55, 6.5),
             c = P(f, X(dr * 0.34), pv - 0.95, 0.02);
-          addSign(o, 'akl', 'long', (uo * 13) | 0, c, [f.ux, 0, f.uz], [f.nx, 0, f.nz], W, W / 7.3, 0.02);
+          addSign(
+            o,
+            'akl',
+            'long',
+            unlike(o, 'long', (uo * 13) | 0, c),
+            c,
+            [f.ux, 0, f.uz],
+            [f.nx, 0, f.nz],
+            W,
+            W / 7.3,
+            0.02,
+          );
         }
       }
   const rf = top + 0.75,
