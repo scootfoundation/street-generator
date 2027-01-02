@@ -1,6 +1,8 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { AKL, AKL_STRIPS, aklBed } from './places/auckland.js';
+import { MWAY_STRIPS } from './places/auckland-motorway.js';
+import { isMotorway } from './places/auckland-motorway-types.js';
 import { ART_STRIPS, carryOver } from './places/auckland-arterial.js';
 import { aklBackdrop } from './places/auckland-around.js';
 import { CARS, Out, hex } from './street/out.js';
@@ -35,6 +37,7 @@ import { restock } from './fleet.js';
 import { rng } from './model.js';
 import { roadWear } from './roadwear.js';
 import { services, slabs } from './footway.js';
+import { drawOverbridges } from './street/overbridges.js';
 import { roundabouts } from './street/roundabouts.js';
 import { slipLanes } from './street/slip-lanes.js';
 import { skyline } from './real/landmarks.js';
@@ -43,7 +46,7 @@ import { streetSigns } from './places/auckland-signage.js';
 import { through } from './places/auckland-road.js';
 
 // what stands on each type of strip. A new type's function goes in the file it belongs to
-const STRIPS = { ...STREET_STRIPS, ...RAIL_STRIPS, ...AKL_STRIPS, ...ART_STRIPS };
+const STRIPS = { ...STREET_STRIPS, ...RAIL_STRIPS, ...AKL_STRIPS, ...ART_STRIPS, ...MWAY_STRIPS };
 
 export function generate(R) {
   const o = new Out();
@@ -366,9 +369,10 @@ export function generate(R) {
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
-  if (nz) streetSigns(o, R);
-  if (nz) clutter(o, R);
-  if (nz) furnish(o, R);
+  const walked = nz && !isMotorway(R); // nobody walks or shops beside a motorway
+  if (walked) streetSigns(o, R);
+  if (walked) clutter(o, R);
+  if (walked) furnish(o, R);
   inUse(o, R);
   atTables(o);
   company(o, R);
@@ -393,6 +397,7 @@ export function generate(R) {
     cityStreet(o, R);
   }
   dropKerbs(dip, o);
+  drawOverbridges(o, R);
   if (o.G) liftAll(o.G, o);
   restock(o, R);
   cutAtRails(o);

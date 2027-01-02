@@ -21,6 +21,7 @@ export function slips(R) {
     lanes = near
       .map(r => ({
         p: r.p,
+        ramp: r.slip > 1,
         cut: rings(minus(ribbons([{ p: r.p, w: WIDE }]), road)).filter(q => q.length > 2),
       }))
       .filter(l => l.cut.length);
@@ -77,7 +78,7 @@ export function slipLanes(o, R) {
   if (!S) return;
   for (const l of S.lanes) for (const k in o.mesh) if (RAISED.test(k)) cut(o.mesh[k], l);
   for (const l of S.lanes) {
-    const mid = crossing(R, l, S),
+    const mid = !l.ramp && crossing(R, l, S),
       ways = mid ? [1, -1].map(e => way(o, R, S, mid, e)).filter(Boolean) : [];
     for (const w of ways) {
       for (const k in o.mesh) if (RAISED.test(k)) cut(o.mesh[k], w);

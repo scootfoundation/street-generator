@@ -209,8 +209,8 @@ export function city(o, R) {
   const own = poly([edge]);
 
   /* ---- streets around it ---- */
-  const car = geo.roads.filter(r => r.k === 'car'),
-    svc = geo.roads.filter(r => r.k === 'svc'),
+  const car = geo.roads.filter(r => r.k === 'car' && !r.over),
+    svc = geo.roads.filter(r => r.k === 'svc' && !r.over),
     ped = geo.roads.filter(r => r.k === 'ped'),
     cut = a => minus(a, own);
   const all = grow(grow(ribbons(car), 4), -4);
@@ -219,9 +219,10 @@ export function city(o, R) {
   const wide = plus(C, own);
   const K = R.where.nzKit ? plus(carparkLand(geo, R), forecourts(geo)) : carparkLand(geo, R);
   const S = whole(minus(ribbons(svc), own, wide, K));
-  const F = minus(grow(all, 2.8), wide, own);
+  const slow = car.some(r => r.fast) ? grow(grow(ribbons(car.filter(r => !r.fast)), 4), -4) : all;
+  const F = minus(grow(slow, 2.8), wide, own);
   const P = minus(ribbons(ped), wide, own);
-  const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
+  const T = minus(ribbons(geo.roads.filter(r => r.k === 'path' && !r.over)), wide, own, F, P);
   sheet(o, 'asphalt', C, -0.012);
   sheet(o, 'asphalt', S, 0.01);
   sheet(o, 'flags', whole(grow(grow(minus(F, S), -0.45), 0.45)), 0.15); // without the splinters that lanes running close by cut off it
@@ -530,7 +531,14 @@ export function city(o, R) {
         ) / c.A;
     const sort = storeKind(b, R);
     if (sort) {
-      const made = (sort === 'park' ? parkingBuilding : store)(o, { b, kind: sort, ring, faces, geo, near: dist < L / 2 + 170 });
+      const made = (sort === 'park' ? parkingBuilding : store)(o, {
+        b,
+        kind: sort,
+        ring,
+        faces,
+        geo,
+        near: dist < L / 2 + 170,
+      });
       if (fill > 0.8)
         o.boxes.push({
           x: c.x - (c.c * c.w) / 2 - (c.s * c.d) / 2,
