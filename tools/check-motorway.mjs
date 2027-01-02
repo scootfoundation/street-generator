@@ -5,6 +5,8 @@ import { addPlace } from '../js/real/store.js';
 import { readPlace } from '../js/real/osm.js';
 import { PACKS, apply, fit } from '../js/real/packages.js';
 import { resolve } from '../js/model.js';
+import { objectOf } from '../js/objects.js';
+import { underneath } from '../js/street/on-bridge.js';
 import { overbridges } from '../js/street/overbridges.js';
 import { slips } from '../js/street/slip-lanes.js';
 
@@ -115,6 +117,34 @@ for (const k of ['precast', 'asphalt'])
     if (lane && Math.abs(q.s - b.s) < 9 && m.p[i + 1] > 0.5) low = Math.min(low, m.p[i + 1]);
   }
 ok(low > 4.3 && low < 9, `something hangs ${low.toFixed(1)} m over the lanes`);
+// a street that is the bridge: a pin on it opens it, the motorway passes well below, and nothing grows or hangs on the way
+const hung = [];
+els.splice(0);
+way({ ...M, lanes: '3' }, [-9, 400], [-9, -400]);
+way({ ...M, lanes: '3' }, [8, -400], [8, 400]);
+const H3 = { highway: 'secondary', name: 'High Road', lanes: '4' };
+way(H3, [-300, 0], [-32, 0]);
+way({ ...H3, bridge: 'yes', layer: '1' }, [-32, 0], [32, 0]);
+way(H3, [32, 0], [300, 0]);
+const three = readPlace(els, { lat, lon, cc: 'nz' });
+ok(three.st?.name === 'High Road', `a pin on the bridge opens ${three.st?.name}`);
+three.st.real = addPlace('check-motorway-high', three.geo);
+const R3 = resolve(three.st),
+  o3 = generate(R3),
+  U3 = underneath(R3);
+ok(U3?.at.length === 2, `${U3?.at.length} carriageways pass under it, not 2`);
+for (const q of U3?.at || []) {
+  ok(Math.abs(o3.G.H(...q.p)) < 0.3, 'the street drops where it is a bridge');
+  for (const z of [0, 20, -50]) ok(o3.G.low(q.p[0], z) < -6, `the motorway is only ${o3.G.low(q.p[0], z).toFixed(1)} m down at ${z}`);
+}
+for (const k in o3.mesh)
+  for (let i = 0, m = o3.mesh[k]; i < m.p.length; i += 3) {
+    const [x, y, z] = m.p.slice(i, i + 3);
+    if (Math.abs(x) < 120 && Math.abs(z) < 80 && y > -5.7 && y < -1.2 && Math.min(Math.abs(x + 9), Math.abs(x - 8)) < 4.5) hung.push(k);
+  }
+ok(!hung.length, `${hung.length} corners hang over the motorway: ${[...new Set(hung)]}`);
+for (const k in o3.inst)
+  if (objectOf(k).rooted) for (let i = 0, m = o3.inst[k].m; i < m.length; i += 16) ok(Math.abs(m[i + 12]) > 15 || Math.abs(m[i + 14]) > R3.bl, `a ${k} grows on the bridge`);
 // proposals: a motorway keeps its lanes and gets no footpaths, and a wide road keeps two lanes each way beside a busway
 for (const k in PACKS) {
   const t = structuredClone(st);

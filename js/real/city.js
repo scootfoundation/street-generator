@@ -1,5 +1,6 @@
 // Everything around a street in a real place: the surrounding streets, the buildings on their real outlines,
 // parks, water and trees, from data read by osm.js. Draws into the same scene lists as generate.js. No renderer.
+import { underneath } from '../street/on-bridge.js';
 import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland-buildings.js';
@@ -197,15 +198,16 @@ export function city(o, R) {
     return { s: q.s, x: q.x, d: q.d, in: q.s > lo && q.s < hi };
   };
   // the strip of land the designed street stands on
-  const edge = [];
+  const edge = [],
+    beside = bl + (underneath(R) ? 0.06 : 0); // where the street is a bridge, what is beside it must not hang from its edge
   {
     const n = Math.ceil((hi - lo) / 3),
       a = [],
       b = [];
     for (let i = 0; i <= n; i++) {
       const s = lo + ((hi - lo) * i) / n;
-      a.push(path.pos(s, -bl));
-      b.push(path.pos(s, bl));
+      a.push(path.pos(s, -beside));
+      b.push(path.pos(s, beside));
     }
     edge.push(...a, ...b.reverse());
   }
