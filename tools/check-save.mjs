@@ -9,7 +9,7 @@ const VIEW = `const v = () => ({ x: 0, y: 2, z: 0, clone() { return { ...this } 
 export const loadAssets = async () => ({});
 export class View { constructor() { this.cam = { position: v() }; this.ctl = { target: v() }; this.R = { capabilities: { maxTextureSize: 4096 } } } build() { this.S = {} } look() {} resize() {} setSun() {} frame() {}
   async render({ on }) { on(1, 1); const c = document.createElement('canvas'); c.width = 30; c.height = 20; c.getContext('2d').fillRect(0, 0, 9, 9); return { W: 30, H: 20, blob: await new Promise(r => c.toBlob(r)) } } traced(o) { return this.render(o) } }
-`, REAL = fs.readFileSync(path.join(ROOT, 'js/view3d.js'), 'utf8'), REST = `for (const k of ${JSON.stringify([...REAL.matchAll(/^  (?:async )?(\w+)\(/gm)].map(m => m[1]))}) if (!(k in View.prototype)) View.prototype[k] = () => {};`; // whatever else the real view can do, this one does nothing
+`, REAL = ['js/view3d.js', ...fs.readdirSync(path.join(ROOT, 'js/view')).map(f => 'js/view/' + f)].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n'), REST = `for (const k of ${JSON.stringify([...REAL.matchAll(/^  (?:async )?(\w+)\(/gm)].map(m => m[1]))}) if (!(k in View.prototype)) View.prototype[k] = () => {};`; // whatever else the real view can do, this one does nothing
 const js = body => r => r.fulfill({ contentType: 'text/javascript', body });
 const b = await launch(); let bad = 0, n = 0;
 try {

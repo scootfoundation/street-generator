@@ -8,8 +8,8 @@ Several threads change this app at once. README.md says what each file does; thi
 3. Wait for the pull request's own checks to go green. They run on your change combined with everyone else's, which is where breakages between threads show.
 
 ## Where to put things
-- Something new gets its own file. Call it with one line from the shared file (`generate.js`, `view3d.js`, `materials.js`, `places/auckland.js`). Those four cause most merge conflicts. What stands on a footpath, a junction or a kerb is in `js/street/`.
-- The busiest files and everything in `js/street/` are laid out one step per line: run `node tools/tidy.mjs` before you commit to one. A branch started before that was done catches up with `node tools/tidy.mjs catch-up`.
+- Something new gets its own file. Call it with one line from the shared file (`generate.js`, `view3d.js`, `materials.js`, `places/auckland.js`). Those four cause most merge conflicts. What stands on a footpath, a junction or a kerb is in `js/street/`. What the 3D view does with it is in `js/view/`, and Auckland's shops and houses are in `js/places/auckland-*.js`.
+- The busiest files and everything in `js/street/` and `js/view/` are laid out one step per line: run `node tools/tidy.mjs` before you commit to one. A branch started before that was done catches up with `node tools/tidy.mjs catch-up`.
 - Every new model, surface, strip, building type or sign set gets one line in `js/suits/` saying where in the world it is right. `js/suits.js` explains the form.
 - Every new model also gets one line in `js/objects.js`: from how far off it is drawn, and how much room it takes. Don't pick objects out by a pattern in their name.
 - Anything that is only right in some places asks `R.where` (`js/where.js`: `nz`, `auckland`, `newYork`, `nzKit`). Never work out the place from `st.place`, a country code or the side people drive on.

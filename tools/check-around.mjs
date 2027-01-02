@@ -67,8 +67,20 @@ for (const kind of ['round', 'broad', 'airy'])
       { cam: { fov: 50, position: { x: 0, y: 2, z: 0 } }, out: { rec: { reg: 'nz' } } },
       into,
     );
-  ok(far.n === 1 && far.A[12] === 900 && into.pohutukawa.m.length >= 48, 'a finished picture gives the near tree leaves and leaves the far one plain');
+  ok(far.n === 1 && far.A[12] === 900 && Object.values(into).some(q => q.m.length >= 48), 'a finished picture gives the near tree leaves and leaves the far one plain');
   ok(reach(30) > 500 && reach(30) < 600 && reach(5) < 900, 'a longer lens gives trees leaves further off, within reason');
+  // leaves of a plain shape are as large for its size, so a huge tree needs real ones from further off
+  const huge = [18, 0, 0, 0, 0, 9, 0, 0, 0, 0, 18, 0, 700, 0, 0, 1];
+  const { n } = regrow(
+    { count: 1, userData: { around: 'tree_round' }, instanceMatrix: { array: Float32Array.from(huge) }, instanceColor: { array: new Float32Array(3).fill(1) } },
+    { cam: { fov: 50, position: { x: 0, y: 2, z: 0 } }, out: { rec: { reg: 'nz' } } },
+    {},
+  );
+  ok(n === 0, 'a huge tree 700 m off has leaves');
+  // the pohutukawa model is in full flower: some of them in every suburb, not a red one in three
+  let red = 0;
+  for (let i = 0; i < 1000; i++) red += grove('nz', 'broad', { x: i * 7.3, z: i * 3.1, r: 3, h: 7, a: 0 }, [1, 1, 1])[0].name === 'pohutukawa';
+  ok(red > 120 && red < 280, `${red} of 1000 broad trees are in flower`);
 }
 putSurvey('valley-road', JSON.parse(fs.readFileSync(new URL('../assets/around/valley-road.json', import.meta.url))));
 const d = M.sample('dominion');
