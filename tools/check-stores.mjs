@@ -1,6 +1,7 @@
 // Big stores, malls and rows of shops on made-up land: each turns its front to the car park, every board is in the open in front of
 // its wall, no name is used twice while others are free, and nothing is drawn far outside the outline.
 import { Out } from '../js/street/out.js';
+import { parkingBuilding } from '../js/carpark/tower.js';
 import { store, storeKind } from '../js/retail/store.js';
 import { RETAIL, SELLS, designs } from '../js/retail/signs.js';
 import { roadside, sitesFor } from '../js/retail/sites.js';
@@ -77,6 +78,27 @@ for (const s of SELLS) if (!TRADES.some(t => t[0] === s.trade)) bad.push(`no roo
     if (!at) bad.push('there is no room for a price sign');
     else if (Math.abs(at.z) < 9 || Math.abs(at.z) > 20 || Math.abs(at.x + 80) < 3) bad.push(`a price sign stands at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
   }
+}
+// a parking building on a slope: cars on every floor, none of them in the ground or outside the walls
+{
+  const q = new Out(),
+    ring = rect(0, 0, 60, 34).reverse(),
+    slope = (x, z) => (34 - z) * -0.2; // it falls away from the road, which is at z = 40
+  q.G = { H: slope };
+  const b = { p: ring, lv: 4, k: 1, sells: 'park', c: box(ring) },
+    geo = { lat: -36.9, lon: 174.8, bld: [b], roads: [{ k: 'car', rank: 3, w: 9, p: [[-50, 42], [110, 42]] }], lots: [] };
+  const made = parkingBuilding(q, { b, ring, faces: facesOf(ring), geo });
+  if (made.h < 12 || made.h > 15) bad.push(`a parking building of four floors is ${made.h} m high`);
+  const floors = new Set();
+  for (const k of ['hybrid', 'suv', 'sedan', 'pickup'])
+    for (let i = 0; i < (q.inst[k]?.cell.length || 0); i++) {
+      const [x, , z] = q.inst[k].m.slice(i * 16 + 12, i * 16 + 15),
+        y = q.inst[k].fix.get(i) + q.inst[k].m[i * 16 + 13];
+      floors.add(Math.round(y / 3));
+      if (x < 2 || x > 58 || z < 2 || z > 32) bad.push('a car sticks out of a parking building');
+      if (y < slope(x, z) - 0.7) bad.push('a car on a floor of a parking building is in the ground');
+    }
+  if (floors.size < 6) bad.push(`there are cars on ${floors.size} floors of a parking building, and it has 4, a roof and one or two below the road`);
 }
 // letters the cut-down fonts do not have
 for (const [, t, [font]] of RETAIL.long) if (/[^A-Z&7 ]|[JX]/.test(t.join(' ')) || (font === 'soft' && /Q/.test(t[0])) ) bad.push(`"${t.join(', ')}" has letters that are not in assets/fonts: see tools/sign-fonts.py`);

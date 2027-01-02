@@ -226,7 +226,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     shops = [],
     signals = [],
     fuel = [],
-    roofs = [];
+    roofs = [],
+    decks = [],
+    towers = [];
   for (const e of els) {
     const t = e.tags || {};
     if (e.type === 'node') {
@@ -251,6 +253,10 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     if (!g || g.length < 2) continue;
     const p = g.map(xz);
     if (t.amenity === 'fuel' && p.length > 3) fuel.push({ at: middle(p.slice(0, -1)), ...(t.building ? {} : { p: p.slice(0, -1) }) });
+    if (t.amenity === 'parking' && p.length > 3 && !t.building) {
+      if (t.parking === 'rooftop') decks.push(p.slice(0, -1));
+      else if (t.parking === 'multi-storey' && !(+t.layer < 0)) towers.push({ r: p.slice(0, -1), t });
+    }
     if (t.building === 'roof' && p.length > 3 && !(+t.layer < 0)) roofs.push(p.slice(0, -1));
     if (t.building) {
       if (p.length > 3) bld.push({ r: p.slice(0, -1), t });
@@ -274,6 +280,14 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         wood: /wood|forest/.test(t.natural || t.landuse || ''),
       });
   }
+
+  const stands = b => b.t.building !== 'roof' && !(+b.t.layer < 0); // others are left out below
+  // a parking building that is only mapped as parking, unless what it covers is mapped as a building too
+  // and roof parking with no building under it is a deck of its own
+  for (const p of decks.splice(0))
+    if (bld.some(b => stands(b) && inside(b.r, ...middle(p)))) decks.push(p);
+    else towers.push({ r: p, t: { amenity: 'parking', parking: 'multi-storey', 'building:levels': '1' } });
+  for (const q of towers) if (!bld.some(b => stands(b) && (inside(q.r, ...middle(b.r)) || inside(b.r, ...middle(q.r))))) bld.push(q);
 
   /* ---- which street is the pin on? ---- */
   const seg = (a, b, x, z) => {
@@ -859,6 +873,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         p: rd(thin(g.p, 0.5)),
       })),
       ...(fuel.length ? { fuel: fuel.map(g => ({ at: rd([g.at])[0], ...(g.p ? { p: rd(thin(g.p, 0.3)) } : {}) })) } : {}), // petrol stations
+      ...(decks.length ? { decks: decks.map(p => rd(thin(p, 0.5))) } : {}), // where cars park on a roof
       ...(roofs.length ? { roofs: roofs.map(p => rd(p)) } : {}), // on posts, with nothing under them
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js
       heights: null,
@@ -965,6 +980,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       b.t.shop === 'supermarket' ||
       (b.A > 500 && shops.some(p => p.sells === 'supermarket' && inside(b.r, ...p)))
         ? { sells: 'food' }
+        : b.t.building === 'parking' || (b.t.amenity === 'parking' && /multi-storey/.test(b.t.parking || ''))
+          ? { sells: 'park' }
         : b.A < 900 && (b.t.amenity === 'fast_food' || b.t.drive_through === 'yes' || (b.A > 130 && byLane(b)))
           ? { sells: 'fast' }
           : {}),
