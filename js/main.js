@@ -660,6 +660,7 @@ async function run(o, both) {
       if (o.traced)
         try {
           r = await view.traced({ ...o, on });
+          o.exposure = r.exposure; // both pictures of a pair are exposed alike
         } catch (e) {
           console.error(e);
           o.traced = false;
