@@ -21,6 +21,9 @@ const ALL = [
   ['room'],
   ['landmarks'],
   ['cars'],
+  ['models'],
+  ['people'],
+  ['mapdata'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
