@@ -9,7 +9,7 @@ const roll = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x -
 /** everyone riding in this street. at(): [x, z, forward x, forward z] of the vehicle part, or nothing while it is out of sight */
 export function riders(view) {
   const out = [], fill = (P, v, k, at) => placesIn(P).forEach((q, i) => { const r = roll(i * 7.3 + k * 31.7); if (r < q.often) out.push({ in: q, at, v, r: roll(r * 91 + i) }) }); let k = 0;
-  for (const n in view.dyn) if (n !== 'rider') for (const v of view.dyn[n].l) fill(view.props[n === 'bus' && view.S.st.drive === 'left' ? 'busL' : n], v, ++k, () => v.hid || v.far ? null : v.at); // from far off the windows are dark
-  for (const T of view.trams || []) for (const m of T.im) T.l.forEach((v, i) => fill(m.P, v, ++k, () => v.hid ? null : m.at[i]));
+  for (const n in view.dyn) if (n !== 'rider') for (const v of view.dyn[n].l) fill(view.props[n === 'bus' && view.S.st.drive === 'left' ? 'busL' : n], v, ++k, () => v.off || v.far ? null : v.at); // from far off the windows are dark
+  for (const T of view.trams || []) for (const m of T.im) T.l.forEach((v, i) => fill(m.P, v, ++k, () => v.off ? null : m.at[i]));
   return out;
 }
