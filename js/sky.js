@@ -97,6 +97,18 @@ export class Sky {
     if (this.tod === 'day') { const s = this.sun, sunT = pass(depth(10, Math.max(.01, s.y)), this.haze), r = Math.max(size * Math.PI / 360, 5 / w), cr = Math.cos(r), J = (Math.asin(s.y) / Math.PI + .5) * h, hit = []; let om = 0; for (let j = Math.max(0, J - r * h | 0); j < Math.min(h, J + r * h + 2); j++) { const t = ((j + .5) / h - .5) * Math.PI; for (let i = 0; i < w; i++) { const p = ((i + .5) / w - .5) * 2 * Math.PI; if (Math.cos(p) * Math.cos(t) * s.x + Math.sin(t) * s.y + Math.sin(p) * Math.cos(t) * s.z > cr) { hit.push((j * w + i) * 4); om += Math.cos(t) * (2 * Math.PI / w) * (Math.PI / h) } } } for (const q of hit) for (let k = 0; k < 3; k++) D[q + k] += E * sunT[k] * this.strength / om }
     const t = new T.DataTexture(D, w, h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
   }
+  /** what a camera sees of the sky, handed over row by row: each(y, rgba), y counted from the top */
+  rows(cam, W, H, each, n = 4) {
+    const rt = this.target(W, H), float = rt.texture.type === T.FloatType, some = 64, raw = new (float ? Float32Array : Uint16Array)(W * some * 4);
+    this.draw(rt, 2, n, cam);
+    for (let b = 0; b < H; b += some) {
+      const h = Math.min(some, H - b);
+      this.R.readRenderTargetPixels(rt, 0, b, W, h, raw);
+      const a = float ? raw : Float32Array.from(raw, T.DataUtils.fromHalfFloat);
+      for (let y = 0; y < h; y++) each(H - 1 - b - y, a.subarray(y * W * 4, (y + 1) * W * 4));
+    }
+    rt.dispose();
+  }
   /** what a camera sees of the sky: W x H x rgba, top row first */
   seen(cam, W, H, n = 4) { const rt = this.target(W, H); this.draw(rt, 2, n, cam); const a = this.read(rt), o = new Float32Array(a.length), l = W * 4; rt.dispose(); for (let y = 0; y < H; y++) o.set(a.subarray((H - 1 - y) * l, (H - y) * l), y * l); return o }
 }

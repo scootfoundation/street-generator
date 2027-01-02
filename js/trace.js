@@ -8,12 +8,12 @@ import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { keep } from './keep.js';
 import { stage, watch } from './ledger.js';
-import { whole } from './whole.js';
 import { vivid } from './vivid.js';
 import { glint } from './glint.js';
 import { dropLive, shrink } from './last-picture.js';
 import { BY_DAY, shopPane, wavy } from './window-glass.js';
-import { note, steady } from './guides.js';
+import { Gathered } from './finish.js';
+import { leanTangents } from './tangents.js';
 import { park, shed, fell, handOver, half, release, inBatches, takeTurns, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
 import { beams } from './beams.js';
@@ -23,12 +23,7 @@ import { SPECIES } from './trees.js';
 import { regrow } from './around/grove.js';
 import { sortLit } from './landmarks/floodlit.js';
 import { litWindows, TONES } from './landmarks/windows.js';
-import {
-  WebGPURenderer,
-  WebGPUPathTracer,
-  loadDenoiser,
-  GenerateMeshBVHWorker,
-} from '../vendor/pathtracer.js';
+import { WebGPURenderer, WebGPUPathTracer, GenerateMeshBVHWorker } from '../vendor/pathtracer.js';
 
 /** share of the air's own light in something d metres away */
 const airy = d => 1 - Math.exp(-((d * 0.00004) ** 1.25));
@@ -772,7 +767,7 @@ function even(px, W, H, amount) {
     }
   return E;
 }
-/** film response: AgX-like shoulder in scene light, then a little contrast and colour */
+/** uses up px. film response: AgX-like shoulder in scene light, then a little contrast and colour */
 function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.2, punch = 0.65 } = {}) {
   if (glare) {
     const top = tod === 'day' ? 400 : 90; // light scattered in the lens: each pixel shares a little with its surroundings, more widely from brighter sources
@@ -820,14 +815,13 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
           }
       up = [o, w, h];
     }
-    const q = new Float32Array(px.length);
+    // in place, as what is added has all been worked out by now
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++)
         for (let k = 0; k < 3; k++) {
           const i = (y * W + x) * 4 + k;
-          q[i] = px[i] * (1 - glare) + tap(up, (x + 0.5) / W, (y + 0.5) / H, k) * glare;
+          px[i] = px[i] * (1 - glare) + tap(up, (x + 0.5) / W, (y + 0.5) / H, k) * glare;
         }
-    px = q;
   }
   const o = new ImageData(W, H),
     d = o.data,
@@ -1036,9 +1030,7 @@ async function draw(
     N = v.lapse ? Math.ceil(samples / per) : few,
     P = new WebGPUPathTracer(R),
     rt = new T.RenderTarget(W, H, { type: T.FloatType, depthBuffer: false }),
-    F = W * H * 4,
-    sum = [0, 1, 2].map(() => new Float32Array(F)),
-    half = [1, 2].map(() => new Float32Array(W * H));
+    got = new Gathered(W, H);
   Object.assign(P, {
     maxBounces: 5,
     clampIndirect: 6,
@@ -1070,6 +1062,7 @@ async function draw(
   P.transmissiveBackground = 0;
   P.setBVHWorker(BvhWorker);
   const still = N === 1 && !v.lapse;
+  leanTangents(S);
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
   const pictures = inBatches(R, P, once ? shrink : null);
@@ -1085,10 +1078,8 @@ async function draw(
   stage('shapes on the card, compiling next');
   const t2 = performance.now(),
     read = async (i, k, mark) => {
-      const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
-        s = sum[i];
-      if (k) for (let j = 0; j < F; j++) s[j] += p[j] * k;
-      if (mark) note(half[i - 1], p, mark);
+      const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H);
+      got.add(i, p, k, mark);
       release(p.buffer);
     };
   /** the colour and direction of what each pixel shows. mark: how much of it goes into the halfway mark, see guides.js */
@@ -1167,57 +1158,22 @@ async function draw(
     done++;
     if (N > 1 && f % 2 === 0) marked++;
   }
-  for (const s of sum) for (let j = 0; j < F; j++) s[j] /= done;
-  const bad = whole(sum, W, H);
+  const bad = got.settle(done, N > 1 && marked);
   if (bad)
     console.warn(`${bad} pixels came out as no number at all, and were filled in from those beside them`);
-  let share = 0;
-  if (N === 1) share = marked / last;
-  else if (marked) {
-    share = marked / done;
-    for (const h of half) for (let i = 0; i < h.length; i++) h[i] /= marked;
-  }
+  const share = N === 1 ? marked / last : marked / done;
   const t3 = performance.now();
   stage('traced');
   if (lost) throw Error('graphics card stopped: ' + lost);
-  const sky = air.seen(cam, W, H);
   // cleaning up needs a good deal of the card itself, so the street goes first
   card.free();
   stage('card cleared');
-  let px = sum[0];
-  if (denoise) {
-    const d = await loadDenoiser(new URL('../vendor/denoise.tza', import.meta.url), { hdr: true }),
-      im = data => ({ data, width: W, height: H });
-    px = (
-      await d.denoise({
-        color: im(sum[0]),
-        albedo: im(steady(sum[1], half[0], W, H, share)),
-        normal: im(steady(sum[2], half[1], W, H, share)),
-      })
-    ).output.data;
-    d.dispose();
-    // the denoiser shifts the colour of very bright lamps and dims the sun's reflections to a fifth. Neither is grainy: take those as traced, but
-    // not stray bright specks, which it has removed
-    for (let i = 0; i < F; i += 4) {
-      const a = sum[0];
-      if (
-        (tod === 'day' ? a[i + 1] : Math.min(a[i], a[i + 1], a[i + 2])) > 60 &&
-        Math.max(px[i], px[i + 1], px[i + 2]) > 30
-      )
-        for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
-    }
-  }
+  const px = await got.picture({ denoise, share, day: tod === 'day' });
+  stage('cleaned up');
   if (tod === 'day') glint(px, W, H, cam.view?.enabled ? cam.view.fullWidth : W);
-  let street = 0; // how much of the picture is street, not sky, from 0 to 1
-  {
-    const a = sum[0],
-      b = sky;
-    for (let i = 3; i < F; i += 4) street += Math.min(1, a[i]) / (W * H);
-    for (let i = 0; i < F; i += 4) {
-      const k = 1 - Math.min(1, a[i + 3]);
-      if (k > 0) for (let c = 0; c < 3; c++) px[i + c] += b[i + c] * k;
-    }
-  } // the sky behind the street, drawn sharp instead of traced
+  const street = got.street();
+  got.behind(px, air, cam);
+  stage('sky behind it');
   return {
     px,
     bad,
