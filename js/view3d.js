@@ -29,6 +29,8 @@ import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
 import { sunOver, sunsetOver } from './sun.js';
+import { lowness } from './golden.js';
+import { HOLD } from './vivid.js';
 import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Flock } from './around/flock.js';
@@ -53,7 +55,7 @@ T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(
   'vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) { vec3 x=max(color,0.)*toneMappingExposure; float m=max(x.r,max(x.g,x.b)); x=mix(x,vec3(dot(x,vec3(.3,.6,.1))),smoothstep(1.2,7.,m)*.6);
-  vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.012,.001,.009)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); return pow(clamp(g,0.,1.),vec3(2.2)); }`,
+  vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.012,.001,.009)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); ${HOLD} return pow(clamp(g,0.,1.),vec3(2.2)); }`,
 );
 soundPixels(T);
 // Street-scale light volumes (gi.js): sky seen from each place, and sunlight bounced off walls and ground.
@@ -825,7 +827,7 @@ export class View {
     this.sim.veh.forEach((v, i) => (v.plate = i));
     this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.under = new Undercar(this, this.sim.veh.length + this.parked.length);
-    this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
+    this.exposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
     tramBuild(this);
     this.ext = {};
     for (const k of ['chair', 'pram', 'dog']) {
@@ -950,6 +952,8 @@ export class View {
     const d = (this.sunDir = new T.Vector3(...sunOver(this.S, u)));
     const el = Math.asin(d.y);
     this.skyU.sunDir.value.copy(d);
+    this.R.toneMappingExposure = this.exposure * (1 + 0.4 * lowness(d.y)); // as a camera opens up when the light goes
+    this.skyU.k.value = 0.5 * (1 + 0.5 * lowness(d.y)); // the sky darkens less than the street does
     const w = (this.warm = clampI((0.62 - el) / 0.34, 0, 1));
     this.sun.color.setRGB(1, 0.9 - w * 0.16, 0.74 - w * 0.3);
     this.sunAt = u;

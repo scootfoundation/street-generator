@@ -1,6 +1,7 @@
 // The app as separate screens: Start, Place (the globe), Design and Preview. With ?old in the address this is not loaded and main.js runs the earlier one-screen app.
 // There is still one street and one 3D view. Design shows that view small, in a corner; Preview gives it the whole window.
 import { sample } from './model.js';
+import { goldenButton } from './golden.js';
 import { placeOf, addPlace, recallPlace, good } from './real/store.js';
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
 const SAMPLES = {
@@ -86,7 +87,7 @@ function build() {
   const pick = v => { $('file').value = v; $('file').onchange({ target: $('file') }) }; $('of').onclick = () => pick('open'); for (const v of ['dominion', 'reset']) $('file').querySelector(`[value=${v}]`).remove();
   const H = document.querySelector('header'), bt = (id, t, f, c) => { const b = el('button', c, t); b.id = id; b.type = 'button'; b.onclick = f; return b }; H.prepend(bt('back', 'Start', () => go(screen === 'preview' ? 'design' : 'start'))); H.append(bt('shr', 'Share', share), bt('see', 'Preview', () => go('preview'), 'go'));
   const side = el('aside'); side.id = 'side'; side.append(el('h2', '', 'Surroundings')); document.querySelector('main').append(side); $('V').append(bt('big', 'Open preview', () => go('preview'))); $('opt').textContent = 'Surroundings';
-  const d = el('label', '', 'Time of day'), r = el('input'); d.id = 'dayl'; r.id = 'day'; r.type = 'range'; r.min = 0; r.max = 1; r.step = .01; r.setAttribute('aria-label', 'Time of day, morning to evening'); r.oninput = () => { C.app.st.sun = +r.value; if (C.app.view?.S) C.app.view.setSun(+r.value) }; r.onchange = () => C.app.changed(); d.append(r); $('cams').append(d);
+  const d = el('label', '', 'Time of day'), r = el('input'); d.id = 'dayl'; r.id = 'day'; r.type = 'range'; r.min = 0; r.max = 1; r.step = .01; r.setAttribute('aria-label', 'Time of day, morning to evening'); r.oninput = () => { C.app.st.sun = +r.value; if (C.app.view?.S) C.app.view.setSun(+r.value) }; r.onchange = () => C.app.changed(); d.append(r); $('cams').append(d, goldenButton(r));
 }
 /** Share starts with a picture of both versions, so ask for that render and go straight to the share panel afterwards */
 async function share() { if (C.busy() || !C.app.view?.S) return; await $('go').onclick(); if (!$('rb')) return; ask = true; $('rb').checked = true; $('set').querySelector('b').textContent = 'Make a picture to share'; $('rg').textContent = 'Make it'; $('rb').closest('label').hidden = true; $('go').addEventListener('click', () => { ask = false }, { once: true }) }
