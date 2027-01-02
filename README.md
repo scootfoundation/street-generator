@@ -140,6 +140,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - `js/places/auckland-city-paving.js` the basalt and granite paving of the city centre: which streets have it. The stone itself is `sawn` in `js/skinwork.js`.
 - `js/places/auckland-city-street.js` what stands on that paving: lights, stone benches and bollards, modelled in `auckland-city-props.js`.
 - `js/street/shared.js` streets that cars and people share on one level, such as Fort Street: a strip type of their own (`slane`), read from the map's paved living streets. Anything that moves asks `R.rise` how high the stone is.
+- `js/street/bus-stops.js` bus stops where the map has them, in New Zealand: the yellow box with nobody parked in it, the sign, a shelter (`js/places/auckland-shelter.js`) where there is one and room for it, and people waiting. Streets saved before this have none until they are fetched again.
 - `js/street/roundabouts.js` roundabouts on the street: the round road, its kerbs, the island, and how traffic and people go round. `js/real/roundabouts.js` reads them from the map, where a road is split in two at the ring.
 - `js/places/auckland-motorway.js` motorways: shoulders, the concrete barrier in the middle, guardrails, and noise walls where there are houses. `js/real/motorway.js` reads them from the map. A pin opens one when it is on the motorway itself.
 - `js/street/overbridges.js` bridges that carry other roads and paths over the street: deck, parapets and columns. `js/ground.js` raises the land beside the street to meet them.

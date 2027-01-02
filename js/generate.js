@@ -22,6 +22,7 @@ import { furnish } from './places/auckland-seats.js';
 import { inUse } from './inuse.js';
 import { join } from './edges.js';
 import { inStone, layStone } from './places/auckland-city-paving.js';
+import { busStops, markStops, planStops } from './street/bus-stops.js';
 import { cityStreet } from './places/auckland-city-street.js';
 import { junctions } from './street/junctions.js';
 import { shareStreet } from './street/shared.js';
@@ -77,6 +78,7 @@ export function generate(R) {
   } = tools;
 
   /* ---- base ground ---- */
+  R.stops = planStops(R);
   const S0 = -R.ext[0],
     S1 = L + R.ext[1],
     allRows = [];
@@ -85,6 +87,7 @@ export function generate(R) {
   grid('asphalt', allRows, () => Array.from({ length: 9 }, (_, i) => bl * (i / 4 - 1)), -0.015);
 
   if (akl) localMarks(o, R, W, line);
+  markStops(o, R, W, line);
 
   /* ---- strips between junctions ---- */
   roadWear(o, {
@@ -372,6 +375,7 @@ export function generate(R) {
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
   const walked = nz && !isMotorway(R); // nobody walks or shops beside a motorway
+  busStops(o, R);
   if (walked) streetSigns(o, R);
   if (walked) clutter(o, R);
   if (walked) furnish(o, R);
