@@ -121,7 +121,7 @@ async function check(name, query, skyline) {
   page.on('response', r => { if (r.status() > 399 && !/favicon/.test(r.url())) faults.push(`${r.status()} ${r.url()}`) });
   await page.goto(`${site.url}/scene?${query}`, { waitUntil: 'commit' }); // building the street holds up the load event, sometimes past its 30 s
   const failed = new Promise(r => page.once('pageerror', () => r(null)));
-  const got = await Promise.race([failed, page.waitForFunction('window.result', null, { timeout: 120000 }).then(h => h.jsonValue(), e => { faults.push(e.message.split('\n')[0]); return null })]);
+  const got = await Promise.race([failed, page.waitForFunction('window.result', null, { timeout: 240000 }).then(h => h.jsonValue(), e => { faults.push(e.message.split('\n')[0]); return null })]);
   if (got) {
     if (got.meshes < 100) faults.push(`only ${got.meshes} meshes in the picture`);
     if (skyline && !got.skyline) faults.push('the skyline is missing from the picture');

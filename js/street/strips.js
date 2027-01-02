@@ -9,7 +9,7 @@
 import { CARS, SHED, hex } from './out.js';
 import { chance } from '../strewn.js';
 import { drift } from '../drift.js';
-import { nativeBed } from '../places/auckland-flax.js';
+import { nativeBed, IN_POT } from '../places/auckland-flax.js';
 
 export const STREET_STRIPS = {
   furn(c) {
@@ -138,9 +138,9 @@ export const STREET_STRIPS = {
               rnd() < 0.6 ? (nz ? 'plant_flaxlow' : 'plant_shrub') : nz ? 'plant_rengarenga' : 'plant_grass',
               s,
               B(0.1),
-              0.58,
+              nz ? IN_POT : 0.58,
               1.05,
-              1.3,
+              nz ? 1.1 : 1.3,
             );
           } else if (z < 0.46) placeSide('board', s, B(0.2), 0.15, 1);
           else if (z < 0.6) {
