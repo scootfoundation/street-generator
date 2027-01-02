@@ -2,6 +2,7 @@
 export default {
   'building:aklshops': ['auckland nz?', 'shops', 'one and two storeys with a verandah over the footpath'],
   'building:aklvilla': ['auckland nz?', 'houses', 'weatherboard villas'],
+  'building:aklold': ['auckland nz?', 'shops', 'plastered and brick commercial blocks of two to nine storeys, 1900s to 1930s @centre'],
   'building:tenement': ['nyc', 'shops'],
   'building:corner': ['nyc', 'shops'],
   'building:loft': ['nyc', 'shops'],
