@@ -6,7 +6,7 @@ import { TRADES, DEPTH, SHOP, shopCell, repaint } from './shops.js';
 // From measured streets: lamp heads 20,000 cd/m2, lit shops 60, illuminated signs 100, curtained rooms 10 to 40. Daylight has its own scale.
 // [day, dusk, night]
 const K = {
-  lamp: [[1, .72, .44], [0, 1000, 1000]], head: [[1, .93, .8], [0, 220, 220]], tail: [[1, .03, .015], [0, 14, 14]], red: [[1, .05, .02], [2.2, 20, 20]], green: [[.03, 1, .17], [1.4, 16, 16]], amber: [[1, .5, .08], [4, 10, 10]],
+  lamp: [[1, .72, .44], [0, 1000, 1000]], head: [[1, .93, .8], [0, 220, 220]], tail: [[1, .03, .015], [0, 14, 14]], red: [[1, .05, .02], [2.2, 3.2, 2.6]], green: [[.03, 1, .17], [1.4, 2.8, 2.2]], amber: [[1, .5, .08], [4, 3.4, 2.8]],
   lantern: [[1, .09, .03], [0, 5, 5]], screen: [[.5, .8, 1], [1, 7, 7]], cab: [[1, .8, .45], [0, 9, 9]]
 };
 /** brightness of other lit things after dark: ceiling lights in shops, signs, the picture of a room behind a window */
