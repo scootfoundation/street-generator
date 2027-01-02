@@ -65,6 +65,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/places/auckland-shopnames.js` the name each Auckland shop trades under, and which signs carry it; `auckland-hung.js` sets a front board's name on a hanging sign.
 - `js/signlight.js` which shop signs glow after dark, and how strongly.
 - `js/relief.js` bumps that shade themselves: the relief pictures hold height as well as direction, so joints and laps fall into shadow under a low sun, in the live view and in path-traced pictures. `tools/bake-relief.py` works out the relief of the scanned bricks.
+- `js/waves.js` the surface of the sea: one tiling picture of waves, worked out in code.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
 - `js/furniture.js` bins, market tents, kiosks, planters, umbrellas and mail boxes.
 - `js/signs.js` shop signs: every design, how it is drawn and how a board is mounted. After changing the words, run `tools/sign-fonts.py`.
@@ -120,6 +121,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 "Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
 - `regions.js` where a pin may be dropped: New York City and Auckland, and the rest of New Zealand with a note about what is borrowed. To open a new place, add its name and outline there, and some of its streets to `tools/check-regions.mjs`. Anywhere else is greyed out and a pin or link there says it is not ready. Add `&anywhere` to the address to try out a place before opening it. `open-places.js` draws the list on the globe.
 - `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
+- `coast.js` the sea and the wharves: the map draws the coast as a line with water on its right, and this turns it into outlines. `js/around/harbour.js` lowers the ground under them and builds the water, the sea walls and the wharf decks.
 - `packages.js` fits a package to the width there is, and reports what had to be left out.
 - `city.js` close to the street: street grid, buildings on their outlines, parks. Houses, trees and everything further out come from `js/around/`. `geom.js` polygon helpers.
 - `fetch.js` and `mapdata.js` the only files that go online. Map data (`mapdata.js`): ovp.dresel.systems, and overpass.private.coffee as soon as that fails or takes over 7 seconds; answers are kept for a week. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.

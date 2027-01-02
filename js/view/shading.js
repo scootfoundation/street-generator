@@ -22,7 +22,7 @@ reliefShading();
 T.ShaderChunk.lights_pars_begin =
   `uniform highp sampler3D giSky,giSun;uniform vec3 giO,giN,giOut;uniform float giC,giK;uniform vec3 giS;uniform mat4 giCam;uniform sampler2D giH;uniform vec4 giHr;
 ${LAMPS}vec3 giVol(highp sampler3D t,vec3 g,vec3 n){vec3 w=n*n;vec2 c=g.xy/giN.xy;float z=clamp(g.z,.5,giN.z-.5)/giN.z;vec3 s=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);return texture(t,vec3(c,(s.x+z)/6.)).rgb*w.x+texture(t,vec3(c,(s.y+z)/6.)).rgb*w.y+texture(t,vec3(c,(s.z+z)/6.)).rgb*w.z;}
-vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y),b=giTube(p,n);if(e<=0.)return a*giK+a*.3+b;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e)+b;}
+vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;if(p.y<-.5)p.y=1.5;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y),b=giTube(p,n);if(e<=0.)return a*giK+a*.3+b;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e)+b;}
 ` + T.ShaderChunk.lights_pars_begin;
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(
   'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',

@@ -1,6 +1,7 @@
 // Turns what generate() made into things on screen. The land, the surfaces, the objects, the traffic and the people each have a method.
 import * as T from 'three';
 import { Flock } from '../around/flock.js';
+import { sink } from '../around/harbour.js';
 import { groundPictures, level, plainLand, spread } from '../around/ground-paint.js';
 import { otherSide } from '../carmodels.js';
 import { heldBy } from '../carried.js';
@@ -104,7 +105,7 @@ export const building = {
   land(o) {
     const S = this.S,
       G = this.G,
-      q = G ? G.sheet() : level();
+      q = sink(G ? G.sheet() : level(), S);
     const parts = o.rec ? spread(q) : [plainLand(q)];
     for (const t of this.pictures || []) t.dispose();
     this.pictures = o.rec ? groundPictures(o.rec) : [];
@@ -147,7 +148,7 @@ export const building = {
       const m = new T.Mesh(g, this.M[k]);
       m.receiveShadow = true;
       m.castShadow =
-        !/white|yellow|repair|footseal|aklpaint|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
+        !/white|yellow|repair|footseal|aklpaint|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water|sea$/.test(
           k,
         );
       this.world.add(m);

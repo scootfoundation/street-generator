@@ -9,6 +9,7 @@ import { yards } from '../places/auckland-yards.js';
 import { inCentre } from '../places/auckland-city.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
+import { harbour } from '../around/harbour.js';
 import { neighbourhood } from '../around/around.js';
 import { isHome, yardTree } from '../places/homes/plan.js';
 import { carparkLand, carparks } from '../carpark/places.js';
@@ -252,6 +253,7 @@ export function city(o, R) {
   } // paving up to buildings that stand back a little
   if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S, K), 0.02, { max: 20 });
   if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: 30 });
+  harbour(o, R, { sheet, poly, paved: R.area.kind === 'centre' });
   const arm = q =>
       R.cross.some(c => {
         const a = armOf(c, q.x < 0 ? -1 : 1);
