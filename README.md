@@ -21,7 +21,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/built.js` what a proposal builds new, compared with today: those surfaces and kerbs look a few years old. `DIRT` in `matter.js` sets how dirty everything is, apart from `WEAR`.
 - `js/shopbase.js` how the lower part of an old shop is finished: glazed tiles or paint, and the boards under its verandah. The `tile` and `lining` materials it uses are in `matter.js`, for any building.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
-- `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
+- `js/carmodels.js` cars, taxis, utes, vans and trucks: models by other people, packed into `assets/cars.bin`. `tools/cars-list.mjs` says which model each is and what its parts are made of; after changing it run `tools/make-cars.mjs`. Look at one on its own with `tools/model.html?k=taxi`.
+- `js/bus.js` the bus: one smooth body with windows, lights, trim and lettering (`js/glyphs.js`) laid on as outlines.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
 - `js/shops.js`: what is inside each kind of shop, drawn in four layers and chosen from the words on its sign.
@@ -29,7 +30,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/fleet.js`, `js/plates.js`: which model and colour each car is, so that no two beside each other match, and their number plates.
 - `js/eats.js`: what is behind the glass of restaurants, tea shops and bakeries; the other shops are in `js/shops.js`.
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
-- `js/pickup.js`, `js/basket.js`: the back half of the pickup in `js/cars.js`, and hanging flower baskets.
+- `js/basket.js`: hanging flower baskets.
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
@@ -78,13 +79,14 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
 - `fetch.js` and `mapdata.js` the only files that go online. Map data (`mapdata.js`): ovp.dresel.systems, and overpass.private.coffee as soon as that fails or takes over 7 seconds; answers are kept for a week. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
 - `landmarks.js` the skyline: some 1,200 well-known tall buildings worldwide in their mapped shapes, at their true position, height and bearing, up to 20 km off. A place draws those that would stand out most from the street; one that is close by replaces the plain building on its spot. Dominion Road gets the Sky Tower and central Auckland this way. The shapes are in `assets/landmarks`, made by `tools/make-landmarks.py`, so nothing is fetched from elsewhere. Bridges are left out, as are landmarks whose shape the map does not hold (the script lists them).
+- `horizon.js` the other tall buildings out to 4.5 km, in any city, from a second map request made once the street is on screen. Closer than 900 m, the street's own map data has them.
 - `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
 - `st.tails` holds the real street past each end of the part being designed; `R.ext` is how far the scene runs there.
 - Known limits: bridges lie on the ground, tunnels are left out, roundabouts end the street, and courtyards are roofed over.
 
 ## Places and light rail
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials. `js/places/auckland-road.js` is the paint on the road: the painted median, right-turn bays, where bus lanes stop and start, no-stopping lines, and the cars waiting to turn.
-- `js/places/auckland-trees.js` Auckland's street trees: tītoki, pōhutukawa, London plane and nīkau, grown in code for the live view and, leaf by leaf, for path-traced pictures. `js/places/auckland-planting.js` decides which one stands where: one kind between side streets, with nīkau among them. Real streets in New Zealand use them too. `js/places/auckland-far.js` has the same species for the distance, a few hundred triangles each.
+- `js/places/auckland-trees.js` Auckland's street trees: tītoki, pōhutukawa, London plane and nīkau, grown in code for the live view and, leaf by leaf, for path-traced pictures. Their proportions, leaves and bark were checked against street trees on Google Street View: tītoki on Wallace Street, pōhutukawa on Gwilliam Place, Quay Street and Halsey Street, planes on Franklin Road and nīkau on Queen Street. `js/places/auckland-planting.js` decides which one stands where: one kind between side streets, with nīkau among them. Real streets in New Zealand use them too. `js/places/auckland-far.js` has the same species for the distance, a few hundred triangles each.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).
 - `tools/stops.mjs` checks that everything at a tram stop fits on its platform; the placement and real-place checks both run it.
 - `tools/clashes.mjs` checks that no pole or standing person passes through a building or verandah. `node tools/check-clashes.mjs list` says where. Faults still being fixed are counted in `KNOWN`; lower the number when a fix lands.

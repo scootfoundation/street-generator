@@ -96,7 +96,9 @@ def step_shapes():
     print({r:len(l) for r,l in B.items()})
 
 def step_auckland():
-    q='[out:json][timeout:100];(way(around:4200,-36.8485,174.7622)[building][height~"^([6-9][0-9]|[1-9][0-9][0-9])"];relation(around:4200,-36.8485,174.7622)[building][height~"^([6-9][0-9]|[1-9][0-9][0-9])"];way(around:4200,-36.8485,174.7622)[building]["building:levels"~"^(1[89]|[2-9][0-9])"];relation(around:4200,-36.8485,174.7622)[building]["building:levels"~"^(1[89]|[2-9][0-9])"];)->.a;(.a;way(around.a:1)["building:part"];);out body geom;'
+    # six floors and up: these fill in the horizon between the towers
+    around='(around:6000,-36.8585,174.7600)[building]';tall='[height~"^([2-9][0-9]|[1-9][0-9][0-9])([.]|$| )"]';floors='["building:levels"~"^([6-9]|[1-9][0-9])$"]'
+    q='[out:json][timeout:100];('+''.join(f'{k}{around}{w};' for k in('way','relation') for w in(tall,floors))+')->.a;(.a;way(around.a:1)["building:part"];);out body geom;'
     p=subprocess.run(['curl','-s','-m','110','-A','street-generator-dev','https://ovp.dresel.systems/api-oc/interpreter','--data-urlencode','data='+q],capture_output=True,text=True).stdout
     open('akl.json','w').write(p);
     E=json.load(open('akl.json'))['elements'];K=json.load(open('cand.json'));n=0
@@ -258,10 +260,12 @@ def bake(k):
         if outl:
             b=max(outl,key=lambda b:(hk(b),abs(area(b[1][0])))); A=abs(area(b[1][0])); h=num(b[0].get('height')) or d['h']; h=h if .6*d['h']<h<1.15*d['h'] else d['h']; R=math.sqrt(A/math.pi)
             if re.search('pyramid',t,re.I) and 'skyscraper' not in t: out=[]; put(b[0],b[1],0,h,'p',h,'#c8ad7c'); how='pyramid'
-            elif win and A<9000 and h/R>1.6: out=[p for p in out if 0]; sh=SHAPE.get((b[0].get('roof:shape') or '').lower(),''); rh=num(b[0].get('roof:height')) or 0; put(b[0],b[1],0,h,sh if rh else '',rh); how='outline'
+            elif win and (A<9000 and h/R>1.6 or k.startswith('osm-')): out=[p for p in out if 0]; sh=SHAPE.get((b[0].get('roof:shape') or '').lower(),''); rh=num(b[0].get('roof:height')) or 0; put(b[0],b[1],0,h,sh if rh else '',rh); how='outline'
             elif re.search('tower|minaret|column|obelisk|lighthouse',t,re.I) and not re.search('church|cathedral|basilica|castle',t,re.I) and h/R>5: out=[]; how='shaft'; put(b[0],b[1],0,h,'t',h)
             else: out=[]
         else: out=[]
+    if k.startswith('osm-') and int(k.split('-')[-1])%5<3: # not every block is glass: most of the plainer ones are concrete with windows
+        for p in out: p[5]='b' if p[5]=='w' else p[5]
     return out,how
 def step_bake():
     K.update(json.load(open("cand.json")))

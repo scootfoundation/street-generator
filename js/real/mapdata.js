@@ -32,7 +32,7 @@ const PATIENCE = 7000, // before asking another service as well
   ROUNDS = 2,
   PAUSE = 3000, // between rounds
   KEEP = 7 * 864e5,
-  MOST = 12;
+  MOST = 24; // a place takes up to two
 
 /** one service's answer. Throws if it is an error, cut short, or has no roads and might only lack this part of the world */
 async function ask(url, body, signal, whole) {
@@ -50,7 +50,7 @@ async function ask(url, body, signal, whole) {
 }
 
 /** the first good answer. Each service joins when the one before it fails or has had its time */
-function race(urls, body, signal) {
+function race(urls, body, signal, whole) {
   const stop = new AbortController(),
     both = AbortSignal.any([signal, stop.signal]);
   let timer,
@@ -65,7 +65,7 @@ function race(urls, body, signal) {
       const i = next++;
       open++;
       if (next < urls.length) timer = setTimeout(start, PATIENCE);
-      ask(urls[i], body, both, i > 0).then(done, e => {
+      ask(urls[i], body, both, whole || i > 0).then(done, e => {
         errors.push(e);
         open--;
         if (signal.aborted || (!open && next >= urls.length)) fail(e);
@@ -82,34 +82,44 @@ function race(urls, body, signal) {
 }
 
 const store = async () => (globalThis.caches ? caches.open('map-data-1').catch(() => null) : null);
-const label = (lat, lon) => `https://map.invalid/${lat.toFixed(5)},${lon.toFixed(5)}`;
+const label = (lat, lon, what) => `https://map.invalid/${what}/${lat.toFixed(5)},${lon.toFixed(5)}`;
 
-async function kept(lat, lon) {
-  const r = await (await store())?.match(label(lat, lon)).catch(() => null);
+async function kept(key) {
+  const r = await (await store())?.match(key).catch(() => null);
   if (!r || Date.now() - r.headers.get('x-at') > KEEP) return null;
   return r.json().catch(() => null);
 }
-async function keep(lat, lon, data) {
+async function keep(key, data) {
   const c = await store();
   if (!c) return;
   try {
     const all = await c.keys();
     for (const k of all.slice(0, Math.max(0, all.length - MOST + 1))) await c.delete(k);
-    await c.put(label(lat, lon), new Response(JSON.stringify(data), { headers: { 'x-at': Date.now() } }));
+    await c.put(key, new Response(JSON.stringify(data), { headers: { 'x-at': Date.now() } }));
   } catch {} // no room: it is only a shortcut
 }
 
-export async function mapData(lat, lon, signal = new AbortController().signal) {
-  const old = await kept(lat, lon);
+export const mapData = (lat, lon, signal) => askMaps(lat, lon, 'street', query(lat, lon), { signal });
+
+/** any question about a place, filed under `what`. whole: an answer without roads is a good answer */
+export async function askMaps(
+  lat,
+  lon,
+  what,
+  text,
+  { signal = new AbortController().signal, whole = false, rounds = ROUNDS } = {},
+) {
+  const key = label(lat, lon, what),
+    old = await kept(key);
   if (old) return old;
-  const body = 'data=' + encodeURIComponent(query(lat, lon));
+  const body = 'data=' + encodeURIComponent(text);
   for (let i = 1; ; i++) {
     try {
-      const d = await race(services(lat, lon), body, signal);
-      keep(lat, lon, d);
+      const d = await race(services(lat, lon), body, signal, whole);
+      keep(key, d);
       return d;
     } catch (e) {
-      if (signal.aborted || i === ROUNDS) throw e;
+      if (signal.aborted || i === rounds) throw e;
       console.warn('no map service answered, asking again', e);
       await new Promise(r => setTimeout(r, PAUSE));
     }
