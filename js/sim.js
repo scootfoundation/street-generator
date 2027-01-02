@@ -13,12 +13,12 @@ export class Sim {
     const n = Math.round((hi - lo) * (.2 + busy * .62)); for (let i = 0; i < n; i++) this.walk.push({ side: r() < .5 ? -1 : 1, f: .12 + r() * .76, s: lo + r() * (hi - lo), d: r() < .5 ? 1 : -1, v: 1.15 + r() * .5, r: r(), ph: r() }); this.walk.forEach((w, i) => { w.k = ['chair', 0, 'dog', 0, 0, 'pram', 0, 0, 0, 0, 'dog', 0, 0, 0, 'pram', 0, 0, 0, 0][i % 19] || null });
     for (const c of R.cross) if (!c.ghost && !c.minor) for (const e of [-1, 1]) for (let i = 0; i < 4 + busy * 8; i++) this.cross.push({ c, e, o: (i * .618 + r() * .2) % 1 * 2.6, dl: r() * 9, v: 1.35 + r() * .5, d: r() < .5 ? 1 : -1, r: r(), ph: r() });
     for (let i = 0; i < 260; i++) this.step(.12); this.t = Math.floor(this.t / CYC) * CYC + GREEN + AMB + 6.5; this.settle();
-    // the opening picture: bikes spread along their lane, taxis passing through the junctions
-    for (const q of this.veh) { if (q.t === 'bike') { const s = lo + ((q.s0 - lo) * 1.13 + q.r * 9) % (hi - lo), l = this.lane(q, s); if (l) { q.s = s; q.x = q.px = (l.x0 + l.x1) / 2 + q.j; q.v = q.vm; q.hid = false } } else if (!akl && q.t === 'lane' && R.cross.some(c => Math.abs(q.s - c.s) < c.hw + 2)) q.k = q.r < .6 ? 'taxi' : 'cab' }
+    // the opening picture: bikes spread along their lane
+    for (const q of this.veh) { if (q.t === 'bike') { const s = lo + ((q.s0 - lo) * 1.13 + q.r * 9) % (hi - lo), l = this.lane(q, s); if (l) { q.s = s; q.x = q.px = (l.x0 + l.x1) / 2 + q.j; q.v = q.vm; q.hid = false } } }
     // nothing may start on top of something else
     for (const q of this.veh) if (this.veh.some(o => o !== q && !o.gone && o.t === q.t && Math.abs(o.x - q.x) < (q.t === 'bike' ? .6 : 1.6) && Math.abs(o.s - q.s) < (q.t === 'bike' ? 1.4 : (o.len + q.len) / 2 + .2))) q.gone = true;
-    // nor stand on a crossing while people are using it
-    for (const q of this.veh) for (const c of this.R.cross) if (!c.minor) { const e = Math.abs(q.s - c.s); if (e > c.hw - q.len / 2 + 1 && e < c.hw + 5.6 + q.len / 2) q.gone = true } this.veh = this.veh.filter(q => !q.gone); if (R.geo) this.spread(); seedTrams(this);
+    // nor be in a junction or on its crossings: the lights are red for this street and people are crossing it
+    for (const q of this.veh) for (const c of this.R.cross) if (!c.minor) { const e = Math.abs(q.s - c.s); if (e < c.hw + 5.6 + q.len / 2) q.gone = true } this.veh = this.veh.filter(q => !q.gone); if (R.geo) this.spread(); seedTrams(this);
   }
   /** the opening picture of a real street: a red light upstream can leave the whole view empty, above all on one-way streets, so vehicles from the longest queues are moved into the gaps */
   spread() {
@@ -28,6 +28,8 @@ export class Sim {
       const l = this.lane(q, spot); q.s = spot; q.x = q.px = q.tx = (l.x0 + l.x1) / 2 + q.j; q.v = q.vm; q.wait = 0 } }
   }
   settle() { for (let i = 0; i < 50; i++) { const t = this.t; this.step(.1); this.t = t } }
+  /** what the traffic lights show: see PHASES in signals.js */
+  phase() { const p = this.t % CYC; return p < GREEN ? 0 : p < GREEN + AMB ? 1 : p < CYC - AMB ? 2 : 3 }
   main() { const p = this.t % CYC; return p < GREEN }
   lane(q, s) { let b = null, bd = 9; for (const l of this.R.layout(s)) if (l.t === q.t && l.w > 1 && (l.d === q.d)) { const d = Math.abs((l.x0 + l.x1) / 2 - q.x); if (d < bd) { bd = d; b = l } } return b }
   step(dt) {
