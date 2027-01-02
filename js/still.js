@@ -6,6 +6,7 @@ import { clearFor } from './vista.js';
 import { roomFor } from './elbow-room.js';
 import { open, shut } from './lapse.js';
 import { short } from './spare.js';
+import { timeFor } from './golden.js';
 
 /** strength of the sun and of the sky in the live view and in averaged pictures */
 export const SUN = 4.5, SKY = 1.3;
@@ -35,6 +36,7 @@ function frameTo(view, shape, fov) {
 export async function traced(view, { width: wide = 2400, height, samples = 128, shutter = 0, tod = 'day', shape, fov, people, on, done, ...rest }) {
   const { trace } = await import('./trace.js');
   const t0 = performance.now(), fine0 = view.fine;
+  const time = timeFor(view, tod);
   const back = frameTo(view, height ? wide / height : shape, fov);
   const W = Math.round(wide), H = height || Math.round(wide / view.cam.aspect);
   view.rendering = false;
@@ -47,7 +49,7 @@ export async function traced(view, { width: wide = 2400, height, samples = 128, 
   view.rendering = true;
   view.cull();
   try {
-    const o = { ...rest, samples, shutter, tod, stop: () => view.stop, on };
+    const o = { ...rest, samples, shutter, tod: time.tod, stop: () => view.stop, on };
     let lite = short(),
       r;
     try {
@@ -71,6 +73,7 @@ export async function traced(view, { width: wide = 2400, height, samples = 128, 
     shut(view);
     view.fine = fine0;
     view.rendering = false;
+    time.putBack();
     view.clock.getDelta();
     view.cull();
     view.moved = true;
