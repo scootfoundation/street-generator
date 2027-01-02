@@ -21,6 +21,10 @@ const HALF = [0.4, 0.86];
 const SOLID = {
   planter: [0.77, 0.35],
   pot: [0.47, 0.47],
+  pottub: [0.42, 0.42],
+  potbox: [0.48, 0.48],
+  potclay: [0.42, 0.42],
+  benchnz: [0.95, 0.42],
   bin: [0.75, 0.39],
   bench: [0.9, 0.37],
   board: [0.3, 0.29],

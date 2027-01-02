@@ -1,7 +1,7 @@
 // Where to stand for a picture from the footpath: near the spot asked for, but not under a market tent or right behind an umbrella.
 
 /** how far the tall things on a footpath reach from their middle, metres */
-const REACH = { canopy: 2.3, brolly: 1.7, kiosk: 1.2, shelter: 2.2, stall: 1.2, board: 0.4, pot: 0.4, oakA: 0.5, locustA: 0.5, locustB: 0.5, young: 0.3 };
+const REACH = { canopy: 2.3, brolly: 1.7, kiosk: 1.2, shelter: 2.2, stall: 1.2, board: 0.4, pot: 0.4, pottub: 0.4, potbox: 0.4, potclay: 0.4, oakA: 0.5, locustA: 0.5, locustB: 0.5, young: 0.3 };
 const AHEAD = 8; // further off than this, things are part of the view
 const SPREAD = 0.65; // half the width of what matters, per metre ahead
 export const GAZE = 30; // how far on the camera looks at the middle of the street

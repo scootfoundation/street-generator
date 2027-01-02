@@ -10,6 +10,7 @@ import { drawPaint } from './auckland-marks.js';
 import { nikau } from './auckland-trees.js';
 import { farTrees } from './auckland-far.js';
 import { frontProps, frontMats } from './auckland-front-props.js';
+import { seatProps } from './auckland-seat-props.js';
 import { upperProps } from './auckland-upper-props.js';
 import { islandProps } from './auckland-island-props.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
@@ -31,6 +32,7 @@ function crown(lobes, sprays, seed) {
 }
 export function aklProps(P) {
   farTrees(P);
+  seatProps(P);
   upperProps(P);
   islandProps(P);
   Object.assign(P, aklBuses());
