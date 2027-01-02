@@ -22,6 +22,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
 - `js/shops.js`: what is inside each kind of shop, drawn in four layers and chosen from the words on its sign.
+- `js/people.js`: where people stand and why (queues, windows, groups talking), the lines walkers take round furniture, and how they step aside for each other.
+- `js/poses.js`, `js/carried.js`: extra poses bent from the ones each person comes with, and what people carry (bags, phones, cups, helmets, dog leads).
 - `js/figures.js` where drivers and passengers sit and stand in vehicles. They are the same people as on the pavement.
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
