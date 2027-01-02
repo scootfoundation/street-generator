@@ -25,6 +25,7 @@ import {
   AKL_SURF,
   AKL_STRIPS,
   aklTree,
+  sideTree,
   aklPick,
   aklBuild,
   aklBackdrop,
@@ -870,7 +871,8 @@ export function generate(R) {
         if (!near(s, m)) f(s, Math.round((s - ph) / g));
     };
     const tree = (s, x, y, big = 1) => {
-      if (akl && (!R.geo || R.geo.cc === 'nz') && aklTree(o, rnd, W(s, x, y), y, big)) return;
+      if (akl && (!R.geo || R.geo.cc === 'nz'))
+        return aklTree(o, rnd, W(s, x, y), y, big, R.cross.filter(c => c.s < s).length);
       const k = rnd(),
         h = (0.68 + rnd() * 0.18) * big * (k >= 0.9 ? 1.5 : 1),
         sc = [h * 0.84, h, h * 0.84],
@@ -1549,9 +1551,12 @@ export function generate(R) {
         for (const e of [-1, 1]) {
           const p = P(e * (C.hw + 0.9), side * (bl + u), 0.15),
             a = rnd() * 6,
-            t = rnd() < 0.5 ? 'locustA' : 'oakA',
-            h = 0.5 + rnd() * 0.2;
-          if (!akl || R.geo || u > 20) o.at(t, p[0], 0.15, p[2], Math.sin(a), Math.cos(a), h, [0.9, 1, 0.9]);
+            nz = akl && (!R.geo || R.geo.cc === 'nz'),
+            k = rnd(),
+            t = nz ? sideTree(R.cross.indexOf(c), side) : k < 0.5 ? 'locustA' : 'oakA',
+            h = (0.5 + rnd() * 0.2) * (nz ? 1.6 : 1);
+          if (!akl || R.geo || u > 20)
+            o.at(t, p[0], 0.15, p[2], Math.sin(a), Math.cos(a), h, nz ? [1, 1, 1] : [0.9, 1, 0.9]);
         } // corner shops have signs and a verandah along here
     }
   }

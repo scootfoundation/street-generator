@@ -5,7 +5,7 @@ import { kindOf } from './shops.js';
 
 /** how much room things on a footway take, metres from their middle */
 // o.room holds other things to keep clear of, such as steps, as [x, z, radius].
-const ROOM = [[/^(oak|locust|young|nikau|lamp|signal|tramsign|post)/, .5], [/^(treeguard|planter|rubbish|bike|shelter)/, 1.05], [/^(bench|cafe|stall|tramtkt)/, 1.35], [/^(pot|board|bin|hydrant|mailbox|rack|goods|crate)/, .6], [/^(cabinet)/, .8], [/^(kiosk|canopy|tramshelter|stoop|dineshed)/, 2], [/^(plant_)/, .35]];
+const ROOM = [[/^(oak|locust|young|nikau|titoki|pohutukawa|planetree|lamp|signal|tramsign|post)/, .5], [/^(treeguard|planter|rubbish|bike|shelter)/, 1.05], [/^(bench|cafe|stall|tramtkt)/, 1.35], [/^(pot|board|bin|hydrant|mailbox|rack|goods|crate)/, .6], [/^(cabinet)/, .8], [/^(kiosk|canopy|tramshelter|stoop|dineshed)/, 2], [/^(plant_)/, .35]];
 const BUYS = /^(cafe|food|market|dairy)$/, LOOK = /^(?!closed|lobby|office)/;
 /** what someone carries: nothing for most */
 export const carries = r => r < .13 ? 'tote' : r < .24 ? 'paper' : r < .38 ? 'pack' : '';
