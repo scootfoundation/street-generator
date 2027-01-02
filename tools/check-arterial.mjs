@@ -5,6 +5,7 @@ import { addPlace } from '../js/real/store.js';
 import { readPlace } from '../js/real/osm.js';
 import { joinArms } from '../js/real/side-roads.js';
 import { slips } from '../js/street/slip-lanes.js';
+import { PACKS, apply } from '../js/real/packages.js';
 import { widened } from '../js/real/turning.js';
 import { resolve, width } from '../js/model.js';
 
@@ -120,5 +121,17 @@ const F = width(secs[0]);
 for (const q of secs) ok(Math.abs(width(q) - F) < 0.03, `the undivided road is ${width(q)} m wide, and ${F} elsewhere`);
 const all = widened(S(wide), { n: 3, left: 0, right: 0, on: 1 }, 1, true);
 ok(say(all) === 'foot lane lane lane gmed lane< lane< foot', `a third lane straight on gives ${say(all)}`);
+// a proposal keeps the turning lane where there is room for it, and never turns the only lane going ahead into one
+{
+  const t = structuredClone(st);
+  apply(t, geo, PACKS.bike.o);
+  const ahead = q => [1, -1].map(d => q.strips.filter(v => v.t === 'lane' && v.d === d).length),
+    A = t.ver.after;
+  ok(A.some(q => q.strips.some(v => v.t === 'turn')), 'the proposal has no turning lane');
+  for (const q of A) {
+    ok(Math.abs(width(q.strips) - width(st.ver.before[0].strips)) < 0.1, `the proposal is ${width(q.strips).toFixed(1)} m wide at ${q.u.toFixed(2)}`);
+    ok(Math.min(...ahead(q)) >= 1, 'a proposal leaves no lane going ahead');
+  }
+}
 console.log(bad ? `big roads: ${bad} problems` : 'big roads ok');
 process.exit(bad ? 1 : 0);
