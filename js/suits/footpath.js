@@ -28,6 +28,10 @@ export default {
   treeguard: ['nyc', 'guards'],
   rubbish: ['nyc', 'bags'],
   rubbish2: ['nyc', 'bags'],
+  benchnz: ['nz', 'seats', 'hardwood and galvanised steel, as Auckland Transport asks for'],
+  pottub: 'nz', // half a wine barrel
+  potbox: 'anywhere',
+  potclay: 'anywhere',
   bench: ['anywhere', 'seats'],
   rack: ['anywhere', 'seats'],
   planter: ['anywhere', 'seats'],
