@@ -170,6 +170,44 @@ const banner = ([ground, ink, a, b, picture]) => (c, w, h) => {
   c.fillStyle = shade;
   c.fillRect(0, 0, w, h);
 };
+/** nobody but buses may stop: the crossed out P, the front of a bus and the words, all in red */
+function busstop(c, w, h) {
+  round(c, 0, 0, w, h, 0, WHITE);
+  c.strokeStyle = RED;
+  c.lineWidth = 6;
+  c.beginPath();
+  c.roundRect(7, 7, w - 14, h - 14, 14);
+  c.stroke();
+  text(c, 'P', w / 2, 76, 50, 60, INK);
+  c.lineWidth = 7;
+  c.beginPath();
+  c.arc(w / 2, 58, 34, 0, 7);
+  c.moveTo(w / 2 - 24, 34);
+  c.lineTo(w / 2 + 24, 82);
+  c.stroke();
+  const x = w / 2 - 42;
+  round(c, x, 108, 84, 78, 12, RED);
+  round(c, x + 16, 114, 52, 9, 3, WHITE);
+  round(c, x + 9, 129, 66, 30, 4, WHITE);
+  for (const e of [13, 71]) {
+    c.fillStyle = WHITE;
+    c.beginPath();
+    c.arc(x + e, 172, 6, 0, 7);
+    c.fill();
+  }
+  for (const e of [8, 60]) round(c, x + e, 186, 16, 11, 2, RED);
+  text(c, 'Bus Stop', w / 2, 234, 34, w - 40, RED);
+}
+/** the board with the routes and times */
+function times(c, w, h) {
+  round(c, 0, 0, w, h, 0, '#15295a');
+  text(c, 'Dominion Road', w / 2, 30, 19, w - 20, WHITE);
+  text(c, '25', 34, 66, 30, 50, '#e8a812');
+  text(c, 'City Centre', 104, 62, 17, 96, WHITE, 400);
+  round(c, 10, 80, w - 20, h - 92, 3, WHITE);
+  for (let row = 0; row < 15; row++)
+    for (let k = 0; k < 6; k++) round(c, 17 + k * 22, 88 + row * 10, 15, 4, 0, k ? '#8b929b' : '#39414d');
+}
 const back = (c, w, h) => round(c, 0, 0, w, h, 0, '#9b9f9f');
 
 const DRAW = {
@@ -179,6 +217,8 @@ const DRAW = {
   giveway,
   parking,
   carpark,
+  busstop,
+  times,
   back,
   ...Object.fromEntries(BANNERS.map((b, i) => ['banner' + i, banner(b)])),
 };
