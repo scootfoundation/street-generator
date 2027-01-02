@@ -25,9 +25,13 @@ export async function give(q, tell) {
   const t1 = performance.now();
   tell('Handing it to the renderer');
   const own = q.has('own');
+  // nothing is traced here, so as small as the picture's shape allows
+  const [w, h] = [+(q.get('w') || 600), +(q.get('h') || 400)];
+  let k = Math.ceil(Math.min(w, h) / 64);
+  while (w % k || h % k) k--;
   const r = await traced(v, {
-    width: +(q.get('w') || 600),
-    height: +(q.get('h') || 400),
+    width: w / k,
+    height: h / k,
     samples: q.get('people') ? 64 : 1, // as many moments as their look asks for
     people: q.get('people'),
     fov: v.cam.fov,

@@ -11,6 +11,7 @@ const PLACES = EATS.map(t => t[0]);
 
 /** how strongly a sign glows after dark: 0 is painted, 1 is a sign with light behind it. b: one entry of o.boards (signs.js) */
 export function signLight(b) {
+  if (b.place === 'retail') return hash(b.x, b.z) < 0.7 ? 1 : 0; // most big stores light theirs
   if (b.place !== 'akl') return 1;
   if (b.hung) return 2; // a light box close overhead
   if (SETS.akl[b.kind]?.[b.i]?.[0] === 'glow') return 1; // neon

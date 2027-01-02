@@ -2,6 +2,10 @@
 export default {
   'building:aklshops': ['auckland nz?', 'shops', 'one and two storeys with a verandah over the footpath'],
   'building:aklvilla': ['auckland nz?', 'houses', 'weatherboard villas'],
+  'building:aklold': ['auckland nz? @centre', 'shops', 'plastered and brick commercial blocks of two to nine storeys, 1900s to 1930s'],
+  'building:akloffice': ['auckland nz? @centre @offices', 'blocks', 'concrete office towers, 1960s to 1980s'],
+  'building:aklglass': ['auckland nz? @centre @offices', 'blocks', 'glass office towers, 1990s on'],
+  'building:aklflats': ['auckland nz? @centre', 'blocks', 'apartment towers with balconies, 1990s on'],
   'building:tenement': ['nyc', 'shops'],
   'building:corner': ['nyc', 'shops'],
   'building:loft': ['nyc', 'shops'],
@@ -17,6 +21,7 @@ export default {
   'signs:akl.hang': ['auckland', 'signs'],
   'signs:akl.tall': ['auckland', 'signs'],
   'signs:akl.round': ['auckland', 'signs'],
+  'signs:retail.long': ['nz', 'bigsigns', 'big stores, rows of shops and shopping centres, all invented'],
   'signs:ny.long': ['nyc', 'signs'],
   'signs:ny.hang': ['nyc', 'signs'],
   'signs:ny.tall': ['nyc', 'signs'],
@@ -53,6 +58,7 @@ export default {
   corbel: 'anywhere',
   awning: 'anywhere',
   balcony: 'anywhere',
+  glassrail: 'anywhere', // along the edge of a balcony
   planterbox: 'anywhere',
   hvac: 'anywhere',
   heatpump: 'anywhere',
@@ -73,6 +79,8 @@ export default {
   'surface:stone': 'anywhere',
   'surface:trim': 'anywhere',
   'surface:precast': 'anywhere',
+  'surface:tiltslab': 'anywhere', // painted concrete panels of stores and factories
+  'surface:tray': 'anywhere', // metal sheet on the walls of the same
   'surface:weather': 'anywhere',
   'surface:tile': 'anywhere',
   'surface:lining': 'anywhere',

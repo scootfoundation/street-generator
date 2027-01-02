@@ -1,7 +1,7 @@
 // Hands a street to the native app's renderer (native/). The browser's path tracer gets everything ready as it does for a
 // picture, and what it would have put on the graphics card goes to the app instead: shapes, surfaces, lights, and its program.
 // A browser on its own never loads this.
-import { MeshBVH } from '../vendor/pathtracer.js';
+import { MeshBVH, EnergyTexture } from '../vendor/pathtracer.js';
 import { NOISE } from './sky.js';
 import { release } from './spare.js';
 
@@ -48,6 +48,7 @@ export function handOver(to, own) {
   let program = null;
   let groups = [];
   let taken = null;
+  let energy = null;
   const undo = [];
   let movers = null;
   let back = null;
@@ -106,6 +107,11 @@ export function handOver(to, own) {
             return to('pictures', new Blob([JSON.stringify({ w: W, h: H, layers, at: { x, y, w, h, page, flip: p.flipY } }) + '\n', plain(p, w, h)]), false);
           }),
         );
+      // how much light rough surfaces lose is the same for every street, and the renderer has it: see energy.bin
+      wrap(EnergyTexture, 'generate', function (was) {
+        energy = this;
+        return was.call(this, { compute() {} });
+      });
       const read = { COPY_SRC: 4 };
       wrap(GPUDevice, 'createTexture', function (was, d) {
         return was.call(this, { ...d, usage: d.usage | GPUTextureUsage.COPY_SRC });
@@ -253,6 +259,10 @@ export function handOver(to, own) {
           const t = r.of || r;
           Object.assign(it, { kind: 'texture', format: t.format, w: t.width, h: t.height, layers: t.depthOrArrayLayers, volume: t.dimension === '3d' });
           if (new RegExp(`@binding\\( ${binding} \\)[^;]*texture_storage`).test(program)) continue; // a sheet of the picture itself
+          if (energy && R.backend.get(energy).texture === t) {
+            it.file = 'energy';
+            continue;
+          }
           it.file = `t${binding}`;
           if (R.backend.get(sheet.of.texture).texture === t) {
             Object.assign(it, { file: 'sheet', w: sheet.w, h: sheet.h, layers: sheet.layers });

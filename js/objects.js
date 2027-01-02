@@ -16,6 +16,8 @@ export const OBJECTS = {
   // poles and signals
   signalnz: { far: 400, room: 0.5, solid: [0.25, 0.25] },
   signalnz0: { far: 400, room: 0.5, solid: [0.25, 0.25] },
+  signalmid: { far: 400, room: 0.5, solid: [0.25, 0.25] },
+  signalmidside: { far: 400, room: 0.5, solid: [0.25, 0.25] },
   signalpednz: { far: 400, room: 0.5 },
   signal: { far: 400, room: 0.5, solid: [0.25, 0.25] },
   signalped: { far: 400, room: 0.5 },
@@ -193,6 +195,7 @@ export const OBJECTS = {
   planterbox: { far: 400, room: 1.05 },
   hvac: {},
   heatpump: {},
+  glassrail: { far: 400 },
   finial: {},
   archhead: {},
   archped: {},
