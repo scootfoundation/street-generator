@@ -354,7 +354,8 @@ export function traceScene(v, tod = 'day') {
     for (const [kind, g] of parts(m.geometry, k))
       if (glow(kind, tod).power && !(parked.has(m) && /^(head|tail|cab)$/.test(kind)))
         from.push([inst(geo(g, null, 'glow'), bulb(kind), A, n), A]);
-    if (k === 'tint' && C && !m.userData.around) { // a very bright copy is a fluorescent tube, but not among the surroundings, where it is a pale tree
+    if (k === 'tint' && C && !m.userData.around) {
+      // a very bright copy is a fluorescent tube, but not among the surroundings, where it is a pale tree
       const on = [],
         off = [];
       for (let i = 0; i < n; i++) (C[i * 3] > 1.3 ? on : off).push(i);
