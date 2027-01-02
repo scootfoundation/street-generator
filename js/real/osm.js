@@ -5,7 +5,7 @@ import { makePath, id, width } from '../model.js';
 import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, throughRuns, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
-import { housesAlong, toFence, verge } from './reserve.js';
+import { housesAlong, toFence, verge, worksAlong } from './reserve.js';
 
 export const RADIUS = 520; // metres of map read around the pin
 const TAIL = 190; // the scene carries on this far past each end of the editable street
@@ -510,17 +510,18 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     },
     ped = cars.every(c => c.tags.highway === 'pedestrian');
   const homes = cc === 'nz' && !ped && housesAlong(walls, lots, inS, 34),
-    small = rank(main.t) < 2;
+    grassy = homes || (cc === 'nz' && !ped && worksAlong(walls, lots, inS, 60)), // grass between kerb and footpath
+    small = homes && rank(main.t) < 2;
   const face = [0, 1].map(k => {
     const w = wallAt(k),
       solid = gap[k].filter(v => v < w + 8).length > gap[k].length * 0.5;
-    if (homes) return { e: toFence(w, kerb[k], small) };
+    if (grassy) return { e: toFence(w, kerb[k], small) };
     return w === null || w > kerb[k] + (ped || solid ? 21 : 8)
       ? { e: Math.max(2, kerb[k]) + 3.6 }
       : { e: w, real: 1 };
   });
   for (const k of [0, 1])
-    if (!homes && !face[k].real && face[1 - k].real)
+    if (!grassy && !face[k].real && face[1 - k].real)
       face[k].e = Math.max(face[k].e, Math.min(kerb[k] + 12, kerb[k] + face[1 - k].e - kerb[1 - k]));
   let half = (face[0].e + face[1].e) / 2;
   const shift = (face[1].e - face[0].e) / 2;
@@ -591,7 +592,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       fw = r2(tree ? Math.min(2, f * 0.36) : 0),
       a = r2(f - fw);
     if (cars.length > 1 && (cc === 'nz' || cc === 'au') && f > 3.4) return verges(s, W);
-    if (homes) {
+    if (grassy) {
       const l = verge(f).map(q => ({ ...q, w: r2(q.w) })),
         r = verge(r2(rest - sum(l))).map(q => ({ ...q, w: r2(q.w) }));
       r.at(-1).w = r2(W - sum(l) - sum(s) - sum(r.slice(0, -1)));
