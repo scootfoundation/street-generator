@@ -1,5 +1,6 @@
 // Moving things: traffic, bikes and people on foot. Pure numbers, no renderer.
 import { rng, armOf } from './model.js';
+import { mixed } from './fleet.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
 import { pairUp, ways, giveWay } from './people.js';
@@ -90,6 +91,7 @@ export class Sim {
               j: 0,
             });
           }
+    mixed(this.veh, akl || R.geo?.cc === 'nz');
     const n = Math.round((hi - lo) * (0.2 + busy * 0.62));
     for (let i = 0; i < n; i++)
       this.walk.push({
