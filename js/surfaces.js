@@ -302,7 +302,8 @@ export function wear(g, k, eye, H) {
     const up = out.up[i / 3],
       path = up > 0.14 && up < 0.17,
       on = path && (plain || /^tactile/.test(k)) ? 0.15 : 0,
-      g = H(O[i], O[i + 2], O[i + 1]) + on,
+      paint = /^(white|yellow)/.test(k) ? 0.00025 : 0, // clear of the dust at the gutter: at one height, rays slip between the two and the line turns black
+      g = H(O[i], O[i + 2], O[i + 1]) + on + paint,
       h = up - on;
     if (path && !on) {
       O[i + 1] = g + up; // the paving itself follows the ground as closely as what lies on it, or that sinks in

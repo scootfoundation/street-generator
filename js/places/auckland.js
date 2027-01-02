@@ -5,12 +5,13 @@ import { lean, LEAN } from '../offtrue.js';
 import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
-import { kin } from '../shops.js';
+import { kin, SIGHT } from '../shops.js';
 import { shopBase } from '../shopbase.js';
 import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { gardenTree, distant } from './auckland-planting.js';
+import { grown, upperLife } from './auckland-upper.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => {
@@ -98,7 +99,7 @@ export function dominion(preset, id) {
       ],
     },
     build: { L: { mix: 'aklshops', min: 2, max: 3 }, R: { mix: 'aklshops', min: 2, max: 3 } },
-    sun: 0.3,
+    sun: 0.77,
     busy: 0.5,
   };
 }
@@ -492,11 +493,11 @@ const RUST = [0.2, 0.088, 0.038],
       (hash2(i, j + 1) * (1 - u) + hash2(i + 1, j + 1) * u) * w
     );
   };
-/** the design to use for a sign at p: the one asked for if no copy of it is within 32 m, or else the next such, or else the one whose nearest copy is furthest off */
+/** the design to use for a sign at p: the one asked for if no copy of it is in sight, or else the next such, or else the one whose nearest copy is furthest off */
 function unlike(o, kind, i, p) {
   const l = SETS.akl[kind].length,
     S = (o.signed ||= []),
-    d = Array(l).fill(32);
+    d = Array(l).fill(SIGHT);
   for (const q of S) if (q.kind === kind) d[q.i] = Math.min(d[q.i], Math.hypot(q.x - p[0], q.z - p[2]));
   i = ((i % l) + l) % l;
   let b = i;
@@ -676,19 +677,13 @@ function yard(o, { O, U, N, w, d, rnd }) {
 
 function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk }) {
   // walk: width of the footway in front. The verandah stops short of the poles along its edge, as real ones do
-  const { D, F, R, L, B, P, quad, inst, box, reveal, slope, at, mould, rim, gable, uo } = kit(
-      o,
-      O,
-      U,
-      N,
-      w,
-      d,
-      lean,
-      far,
-    ),
+  const K = kit(o, O, U, N, w, d, lean, far),
+    { D, F, R, L, B, P, quad, inst, box, reveal, slope, at, mould, rim, gable, uo } = K,
+    more = grown(O, q.fl),
+    taken = [],
     Y = 0.15,
     G = 3.95,
-    fh = 3.35,
+    fh = 3.35 + more.storey,
     n = q.n || Math.max(1, Math.round(w / 5.2)),
     st = q.style,
     brick = st === 'brick',
@@ -722,7 +717,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     );
   const H0 = Y + G,
     top = H0 + (q.fl - 1) * fh,
-    par = top + (flat ? 0.7 : st === 'deco' ? 1.25 : 1.35),
+    par = top + (flat ? 0.7 : st === 'deco' ? 1.25 : 1.35) + more.parapet,
     frame = q.fr || rnd() < 0.7 ? WHITE : DARK,
     vf = q.vf ? hex(q.vf) : pick(rnd, VFAS),
     winK = rnd() < 0.5 ? 2 : 3,
@@ -737,6 +732,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     ux: U[0],
     uz: U[1],
     w,
+    cut: [openL ? sp : 0, openR ? sp : 0], // corners cut off at ground level: nothing may be fixed there
     k: lean,
     d: Math.min(d, 14),
     h: par,
@@ -884,7 +880,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
           const w = Math.min(uw * 0.5, 2.1);
           sign(
             'hang',
-            cell * 3 + 1,
+            kin(o, 'akl', 'hang', cell * 3 + 1, P(f, mid, 0, dep)),
             P(f, mid + (rnd() - 0.5) * uw * 0.4, Y + VY + 0.3, dep + 0.07),
             R3,
             N3,
@@ -910,6 +906,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
             w = two && !disc ? Math.min(W1, 1.4) : W1,
             h = disc ? w : w / 2.78;
           c[1] = top - h / 2;
+          // two shops that both hang one at the wall between them: the second would hide the first
+          if ((o.boards || []).some(b => b.hung && Math.hypot(b.x - c[0], b.z - c[2]) < 2.6)) continue;
           sign(
             disc ? 'round' : 'hang',
             kin(o, 'akl', disc ? 'round' : 'hang', n + e * 7, P(f, mid, 0, dep)),
@@ -921,6 +919,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
             0.06,
             true,
           );
+          o.boards.at(-1).hung = 1;
           for (const g of disc ? [0] : [-0.38, 0.38])
             box(f, uu, top - 0.02, out + g * w - 0.01, 0.018, drop + 0.02, 0.018, [0.06, 0.06, 0.06]);
         }
@@ -928,6 +927,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       if (st !== 'infill' && q.fl > 1 && !far && !q.rich && rnd() < 0.3) {
         const H = 0.44 + rnd() * 0.2;
         flatTo = i;
+        taken.push(P(f, mid, 0));
         sign(
           'long',
           unlike(o, 'long', (rnd() * 12) | 0, P(f, mid, 0)),
@@ -965,6 +965,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         const hh = 1.7 + rnd() * 0.75,
           ww = hh * 0.37,
           c = P(f, u + 0.02, H0 + 0.45 + hh / 2, 0.1 + ww / 2);
+        taken.push(P(f, u + (flatTo < i - 1 ? 0 : 99), 0));
         if (flatTo < i - 1)
           sign(
             'tall',
@@ -1128,8 +1129,13 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         [0.16, 0.17, 0.17],
       );
     }
-    for (let i = 0; i < k; i++)
-      box(f, ((i + 0.5) * W) / k, Y + VY - 0.025, 1.1, 1.1, 0.03, 0.12, [1.6, 1.5, 1.25]);
+    // light strips, on by day as well: a colour above 1.3 marks a lit tube
+    const tubes = Math.max(k, Math.round(W / 2.6));
+    for (let i = 0; i < tubes; i++) {
+      const u = ((i + 0.5) * W) / tubes;
+      box(f, u, Y + VY - 0.05, 1.25, 1.5, 0.05, 0.2, [0.75, 0.75, 0.73]);
+      box(f, u, Y + VY - 0.085, 1.25, 1.44, 0.035, 0.14, [5, 4.7, 3.9]);
+    }
   }
   function upper(f, W, k) {
     const uw = W / k;
@@ -1327,6 +1333,20 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     upper(f, W, k);
     crown(f, W, k, cut);
   }
+  if (!far)
+    upperLife(o, K, {
+      w,
+      dr,
+      H0,
+      top,
+      par,
+      sides,
+      taken,
+      flat,
+      corner: openL || openR,
+      floors: q.fl,
+      tone: brick ? base : BRICK[0],
+    });
   if (sp) {
     const g = openR ? w - sp / 2 : sp / 2,
       e = sp + 0.02,
@@ -1472,7 +1492,18 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         if (z(8) < 0.5 && q.fl > 1) {
           const W = Math.min(dr * 0.55, 6.5),
             c = P(f, X(dr * 0.34), pv - 0.95, 0.02);
-          addSign(o, 'akl', 'long', (uo * 13) | 0, c, [f.ux, 0, f.uz], [f.nx, 0, f.nz], W, W / 7.3, 0.02);
+          addSign(
+            o,
+            'akl',
+            'long',
+            unlike(o, 'long', (uo * 13) | 0, c),
+            c,
+            [f.ux, 0, f.uz],
+            [f.nx, 0, f.nz],
+            W,
+            W / 7.3,
+            0.02,
+          );
         }
       }
   const rf = top + 0.75,

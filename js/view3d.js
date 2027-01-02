@@ -1,5 +1,6 @@
 // The 3D view. Live mode is a light real-time picture; render() is a slow, separate step that
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
+import { openPack } from './unpack.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
 import { thin, shadowed, sparser, tris, before, after } from './thin.js';
@@ -23,6 +24,8 @@ import { Plates } from './plates.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
+import { sunOver, sunsetOver } from './sun.js';
+import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
 
@@ -43,8 +46,8 @@ T.ShaderChunk.opaque_fragment =
 // Street-scale light volumes (gi.js): sky seen from each place, and sunlight bounced off walls and ground.
 T.ShaderChunk.lights_pars_begin =
   `uniform highp sampler3D giSky,giSun;uniform vec3 giO,giN,giOut;uniform float giC,giK;uniform vec3 giS;uniform mat4 giCam;uniform sampler2D giH;uniform vec4 giHr;
-vec3 giVol(highp sampler3D t,vec3 g,vec3 n){vec3 w=n*n;vec2 c=g.xy/giN.xy;float z=clamp(g.z,.5,giN.z-.5)/giN.z;vec3 s=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);return texture(t,vec3(c,(s.x+z)/6.)).rgb*w.x+texture(t,vec3(c,(s.y+z)/6.)).rgb*w.y+texture(t,vec3(c,(s.z+z)/6.)).rgb*w.z;}
-vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y);if(e<=0.)return a*giK+a*.3;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e);}
+${LAMPS}vec3 giVol(highp sampler3D t,vec3 g,vec3 n){vec3 w=n*n;vec2 c=g.xy/giN.xy;float z=clamp(g.z,.5,giN.z-.5)/giN.z;vec3 s=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);return texture(t,vec3(c,(s.x+z)/6.)).rgb*w.x+texture(t,vec3(c,(s.y+z)/6.)).rgb*w.y+texture(t,vec3(c,(s.z+z)/6.)).rgb*w.z;}
+vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y),b=giTube(p,n);if(e<=0.)return a*giK+a*.3+b;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e)+b;}
 ` + T.ShaderChunk.lights_pars_begin;
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(
   'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',
@@ -78,33 +81,34 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC,fogK);
 }
 const A = 'assets/',
   clampI = (v, a, b) => Math.min(b, Math.max(a, v));
-const packs = {},
-  get = async (f, kind) => {
-    if (!kind)
-      for (const p of ['models', 'models2']) {
-        const [ix, b] = await (packs[p] ||= Promise.all([
-          get(p + '.json', 'json'),
-          get(p + '.txt', 'text').then(
-            s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)).buffer,
-          ),
-        ]));
-        if (ix[f]) return b.slice(ix[f][0], ix[f][0] + ix[f][1]);
-      }
-    const r = await fetch(A + f);
-    if (!r.ok) throw Error(f + ' ' + r.status);
-    return kind === 'json' ? r.json() : r.text();
-  };
+let pack,
+  onpack = () => {};
+const get = async (f, kind) => {
+  if (!kind) return (await (pack ||= fetch(A + 'models.bin').then(r => openPack(r, s => onpack(s)))))[f];
+  const r = await fetch(A + f);
+  if (!r.ok) throw Error(f + ' ' + r.status);
+  return kind === 'json' ? r.json() : r.text();
+};
 
 export async function loadAssets(progress) {
-  const people = await get('people.json', 'json'),
-    trees = await get('trees.json', 'json'),
-    cafe = await get('cafe.json', 'json'),
-    cafeLo = await get('cafe_lo.json', 'json'),
-    signFonts = loadSignFonts();
-  let done = 0;
-  const total = people.length + trees.length + 3,
-    tick = () => progress(++done / total),
-    TL = new T.TextureLoader();
+  const signFonts = loadSignFonts();
+  let share = 0,
+    done = 0;
+  onpack = s => {
+    share = s;
+    tick(0);
+  };
+  const tick = (n = 1) => {
+    done += n;
+    progress(share * 0.7 + (done / total) * 0.3);
+  };
+  let total = 50;
+  get('cafe.bin').catch(() => {}); // start the biggest download first
+  const [people, trees, cafe, cafeLo] = await Promise.all(
+    ['people', 'trees', 'cafe', 'cafe_lo'].map(f => get(f + '.json', 'json')),
+  );
+  total = people.length + trees.length + 3;
+  const TL = new T.TextureLoader();
   const tex = async (f, flip = true, srgb = true) => {
     const t = await TL.loadAsync(A + f);
     t.flipY = flip;
@@ -209,12 +213,12 @@ export async function loadAssets(progress) {
       tick();
     })(),
     (async () => {
-      for (const k of ['ash', 'oak', 'aspen']) out['leaf_' + k] = await tex('leaf_' + k + '.webp');
-      out.bark = await tex('bark.jpg');
+      const leaf = async k => (out['leaf_' + k] = await tex('leaf_' + k + '.webp'));
+      await Promise.all([...['ash', 'oak', 'aspen'].map(leaf), tex('bark.jpg').then(t => (out.bark = t))]);
       tick();
     })(),
     (async () => {
-      for (const [k, s] of [
+      const surfaces = [
         ['brick', 1],
         ['brick_n', 0],
         ['brick_r', 1],
@@ -229,11 +233,14 @@ export async function loadAssets(progress) {
         ['conc', 1],
         ['cafe_chair', 1],
         ['cafe_table', 1],
-      ]) {
-        const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
-        t.wrapS = t.wrapT = T.RepeatWrapping;
-        t.anisotropy = 8;
-      }
+      ];
+      await Promise.all(
+        surfaces.map(async ([k, s]) => {
+          const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
+          t.wrapS = t.wrapT = T.RepeatWrapping;
+          t.anisotropy = 8;
+        }),
+      );
       for (const [k, m] of [
         ['brick', 2.25],
         ['brick_r', 1.5],
@@ -345,6 +352,7 @@ export class View {
       giH: { value: null },
       giHr: { value: new T.Vector4(0, 0, 1, 1) },
       giS: this.skyU.sunDir,
+      ...lampUniforms(),
     };
     this.tx = textures();
     this.props = makeProps();
@@ -729,6 +737,7 @@ export class View {
           if (/^far/.test(k)) im.castShadow = false;
         }
     }
+    lampMap(this.gi, o.inst.box, (x, z) => this.H(x, z));
     // the lit lenses of the traffic lights, one set for each phase
     this.lights = [[], [], [], []];
     for (const k in o.inst) {
@@ -876,14 +885,8 @@ export class View {
     return C[(r * 9.99) | 0];
   }
   setSun(u) {
-    const f = this.S.path.at(this.S.L / 2),
-      az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6,
-      el = 0.28 + Math.sin(u * Math.PI) * 0.78,
-      d = (this.sunDir = new T.Vector3(
-        Math.sin(az) * Math.cos(el),
-        Math.sin(el),
-        Math.cos(az) * Math.cos(el),
-      ));
+    const d = (this.sunDir = new T.Vector3(...sunOver(this.S, u)));
+    const el = Math.asin(d.y);
     this.skyU.sunDir.value.copy(d);
     const w = (this.warm = clampI((0.62 - el) / 0.34, 0, 1));
     this.sun.color.setRGB(1, 0.9 - w * 0.16, 0.74 - w * 0.3);
@@ -897,7 +900,7 @@ export class View {
     this.skyGen ||= new Sky(this.R);
     const nz = this.S.st.place === 'auckland';
     return this.skyGen.set({
-      sun: this.sunDir.toArray(),
+      sun: tod === 'dusk' ? sunsetOver(this.S, this.sunDir.toArray()) : this.sunDir.toArray(),
       tod,
       cover: nz ? 0.56 : 0.5,
       haze: nz ? 0.9 : 1.4,
