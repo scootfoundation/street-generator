@@ -2,6 +2,7 @@
 // Sizes in metres. Names ending _lo are lighter copies for the distance. strewn.js decides where leaves and rubbish lie.
 import * as T from 'three';
 import { Bld } from './geoms.js';
+import { leaf } from './leaf.js';
 import { canvas, noise } from './textures.js';
 import { chance } from './strewn.js';
 import { DIRT } from './matter.js';
@@ -9,19 +10,30 @@ const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, at = (x, y, z)
 const lathe = (pts, n) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 
 /** leaves lying in a patch; spot(r) gives x, z of each. Gold, tan, brown and a few still green */
-function leaves(seed, n, spot, size) {
+function leaves(seed, n, spot, size, plain) {
   const r = rng(seed), P = [], N = [], C = [], U = [], I = [], tones = [['#b98a1e', 5], ['#8a5a22', 5], ['#5e4020', 4], ['#c9a640', 3], ['#6d7030', 2], ['#9c4a1c', 1]].flatMap(([c, k]) => Array(k).fill(new T.Color(c)));
   for (let i = 0; i < n; i++) {
     const [x, z] = spot(r), a = r() * 6.283, l = size * (.7 + r() * .6), w = l * (.34 + r() * .2), c = Math.cos(a), s = Math.sin(a), y = .006 + r() * r() * .03, t1 = (r() - .5) * .5, t2 = (r() - .3) * .5, col = tones[r() * tones.length | 0], f = .7 + r() * .5, b = P.length / 3;
+    if (!plain) {
+      const { points, triangles } = leaf(l, w, r);
+      for (const [u, v, h, k] of points) {
+        P.push(x + u * c - v * s, y + h, z + u * s + v * c);
+        N.push((r() - .5) * .3, 1, (r() - .5) * .3);
+        C.push(col.r * f * k, col.g * f * k, col.b * f * k);
+        U.push(0, 0);
+      }
+      for (const t of triangles) I.push(b + t);
+      continue;
+    }
     for (const [u, v, h] of [[-l, 0, 0], [0, -w, t1], [l, 0, t2], [0, w, .25]]) { P.push(x + u * c - v * s, y + Math.max(0, h) * l * .55, z + u * s + v * c); N.push((r() - .5) * .3, 1, (r() - .5) * .3); C.push(col.r * f, col.g * f, col.b * f); U.push(0, 0) }
     I.push(b, b + 2, b + 1, b, b + 3, b + 2);
   }
   const g = new T.BufferGeometry(); for (const [k, v, m] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, m)); g.setIndex(I); return g;
 }
 /** along a kerb: +x points into the road, thick against the kerb and thinning out; 3 m long */
-const gutter = lo => leaves(91, lo ? 70 : 300, r => { const z = (r() + r() - 1) * 1.7, q = r(); return [.03 + (q < .8 ? r() * r() * .34 : r() * r() * 1.3), z] }, lo ? .085 : .045);
+const gutter = lo => leaves(91, lo ? 70 : 300, r => { const z = (r() + r() - 1) * 1.7, q = r(); return [.03 + (q < .8 ? r() * r() * .34 : r() * r() * 1.3), z] }, lo ? .085 : .045, lo);
 /** loose, within 1.5 m */
-const scatter = lo => leaves(37, lo ? 12 : 38, r => { const a = r() * 6.283, d = .25 + Math.sqrt(r()) * 1.3; return [Math.cos(a) * d, Math.sin(a) * d] }, lo ? .075 : .05);
+const scatter = lo => leaves(37, lo ? 12 : 38, r => { const a = r() * 6.283, d = .25 + Math.sqrt(r()) * 1.3; return [Math.cos(a) * d, Math.sin(a) * d] }, lo ? .075 : .05, lo);
 
 /** low iron guard round a tree pit 1.5 m square, open towards the kerb (+x) */
 function guard(lo) {
