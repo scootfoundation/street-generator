@@ -127,7 +127,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
   o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, d: Math.min(d, 14), h: par, c: base.map(v => v * .72 + .03) }); // for the bounced light
 
   // doors above the footway get steps down to it
-  const steps = (f, u, cut) => { if (!o.G || far) return; const p = P(f, u, 0, .3), rise = o.floor - o.G.H(p[0], p[2]), n = Math.min(4, Math.ceil(rise / .18)); if (rise > .04) for (let i = 0; i < n; i++) { const t = Y - rise * i / n, low = Y - rise - .25; box(f, u, low, 0, (cut ? 1.5 : 1.15) + i * .1, t - low - .004, .32 * (i + 1), [.42, .41, .39]) } };
+  const steps = (f, u, cut) => { if (!o.G || far) return; const p = P(f, u, 0, .3), rise = o.floor - o.G.H(p[0], p[2]), n = Math.min(4, Math.ceil(rise / .18)); if (rise > .04) { const q = P(f, u, 0, .16 * n); (o.room ||= []).push([q[0], q[2], .45 + .16 * n]) } if (rise > .04) for (let i = 0; i < n; i++) { const t = Y - rise * i / n, low = Y - rise - .25; box(f, u, low, 0, (cut ? 1.5 : 1.15) + i * .1, t - low - .004, .32 * (i + 1), [.42, .41, .39]) } };
   (o.plots ||= []).push({ O, U, D, w, d: Math.min(d, 16) }); // nobody stands in here
   const F0 = F; let sgn = 0; const board = rnd() < .62, longC = pick(rnd, H(['#f4f2ec', '#f4f2ec', '#f4f2ec', '#17181a', '#a31f1a', '#f0e3b4'])); function ground(f, W, k, cut) {
     const uw = W / k, gh = 2.72; let flatTo = -9; for (let i = 0; i < k; i++) {
