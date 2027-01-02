@@ -20,12 +20,6 @@ const send = async (path, body) => {
 const giver = id => (name, bytes, more) => send(`/hand/${name}?job=${id}${more ? '&more' : ''}`, bytes);
 const drawn = async about => (await send('/sky', about)).arrayBuffer();
 
-/** handing over listens in on the browser's graphics calls. This puts them back however it ends, or the next street would be listened to twice */
-function untouched() {
-  const was = [GPUDevice, GPUTexture, GPUCommandEncoder, GPUComputePassEncoder].map(C => [C.prototype, Object.getOwnPropertyDescriptors(C.prototype)]);
-  return () => was.forEach(([p, d]) => Object.defineProperties(p, d));
-}
-
 async function build(view, job) {
   const t0 = performance.now();
   if (job.geo) addPlace(job.st.real, job.geo);
@@ -38,20 +32,15 @@ async function build(view, job) {
   view.cam.lookAt(view.ctl.target);
   view.ctl.update();
   const t1 = performance.now();
-  const putBack = untouched();
-  try {
-    await traced(view, {
-      width: job.w,
-      height: job.h,
-      samples: job.samples || 1,
-      people: job.people || undefined,
-      fov: job.fov,
-      tod: job.tod,
-      native: handOver(giver(job.id), slow && job.picture && (sky => skyFrom(sky, drawn))),
-    });
-  } finally {
-    putBack();
-  }
+  await traced(view, {
+    width: job.w,
+    height: job.h,
+    samples: job.samples || 1,
+    people: job.people || undefined,
+    fov: job.fov,
+    tod: job.tod,
+    native: handOver(giver(job.id), slow && job.picture && (sky => skyFrom(sky, drawn))),
+  });
   await send('/note', `${job.picture ? 'picture' : 'street'} ${job.id}: built ${Math.round(t1 - t0)} ms, handed over ${Math.round(performance.now() - t1)} ms`);
 }
 
