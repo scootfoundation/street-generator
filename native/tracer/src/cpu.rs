@@ -10,22 +10,13 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Instant;
 
 const KINDS: [&str; 12] = ["RGBA8", "RGBA8S", "RGBA32F", "RGBA32U", "RG32U", "RGBA16F", "R32F", "R32U", "R16F", "R8", "RG16F", "RG32F"];
 
-/// the program as C++: naga writes it in Apple's dialect, and cpu.h says what the words of that dialect mean here
-pub fn program(wgsl: &str) -> String {
-    let source = shader::with_distance(&shader::with_walks(wgsl));
-    let m = naga::front::wgsl::parse_str(&source).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
-    let info = valid::Validator::new(valid::ValidationFlags::all(), valid::Capabilities::all()).validate(&m).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
-    let options = msl::Options { lang_version: (2, 4), fake_missing_bindings: true, zero_initialize_workgroup_memory: false, force_loop_bounding: false, ..Default::default() };
-    let (s, _) = msl::write_string(&m, &info, &options, &Default::default()).unwrap();
-    let places: HashMap<String, u32> = m.global_variables.iter().filter_map(|(_, g)| Some((g.name.clone()?.trim_end_matches('_').to_string(), g.binding.as_ref()?.binding))).collect();
-
-    let s = s[s.find("struct ").unwrap()..].to_string();
-    // vectors from their parts, and numbers with a point, which C++ would take for the larger kind
+/// vectors from their parts, and numbers with a point, which C++ would take for the larger kind
+pub fn words(s: &str) -> String {
     let mut o = String::with_capacity(s.len() * 5 / 4);
     let b = s.as_bytes();
     let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
@@ -69,6 +60,20 @@ pub fn program(wgsl: &str) -> String {
             i += c.len_utf8();
         }
     }
+    o
+}
+
+/// the program as C++: naga writes it in Apple's dialect, and cpu.h says what the words of that dialect mean here
+pub fn program(wgsl: &str) -> String {
+    let source = shader::with_distance(&shader::with_walks(wgsl));
+    let m = naga::front::wgsl::parse_str(&source).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
+    let info = valid::Validator::new(valid::ValidationFlags::all(), valid::Capabilities::all()).validate(&m).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
+    let options = msl::Options { lang_version: (2, 4), fake_missing_bindings: true, zero_initialize_workgroup_memory: false, force_loop_bounding: false, ..Default::default() };
+    let (s, _) = msl::write_string(&m, &info, &options, &Default::default()).unwrap();
+    let places: HashMap<String, u32> = m.global_variables.iter().filter_map(|(_, g)| Some((g.name.clone()?.trim_end_matches('_').to_string(), g.binding.as_ref()?.binding))).collect();
+
+    let s = s[s.find("struct ").unwrap()..].to_string();
+    let o = words(&s);
     // what stands between walk_begin and walk_end is asked of each thing that a ray meets on its way
     let start = o.rfind("kernel void").unwrap();
     let mut text = String::new();
@@ -117,9 +122,15 @@ pub fn program(wgsl: &str) -> String {
     }
     format!(
         "#include \"cpu.h\"\n{text}{main}
-extern \"C\" void street_row(World* w, uint x0, uint x1, uint y) {{
+/// all: the street at each moment. Every pixel starts at one of its own, and has the next one with every sample
+extern \"C\" void street_row(World* const* all, uint n, uint done, uint x0, uint x1, uint y) {{
   static const _mslBufferSizes none{{}};
-  for (uint x = x0; x < x1; x++) main_(metal::uint3{{x, y, 0}}, {});
+  for (uint x = x0; x < x1; x++) {{
+    uint k = x * 1597334673u ^ y * 3812015801u;
+    k = (k ^ k >> 15) * 2246822519u;
+    World* w = world = all[((k ^ k >> 13) % n + done) % n];
+    main_(metal::uint3{{x, y, 0}}, {});
+  }}
 }}\n",
         given.join(", ")
     )
@@ -127,33 +138,27 @@ extern \"C\" void street_row(World* w, uint x0, uint x1, uint y) {{
 
 const FLAGS: &[&str] = &["-std=c++17", "-O2", "-march=native", "-ffp-contract=fast", "-fno-math-errno", "-fno-trapping-math", "-fno-signed-zeros", "-fPIC", "-shared", "-w"];
 
-/// the program made ready to run. Kept for next time, as making it takes a while
-fn made(wgsl: &str) -> PathBuf {
-    let text = program(wgsl);
+/// C++ made ready to run. Kept for next time, as making it takes a while
+pub fn made(name: &str, text: &str) -> Library {
     let head = include_str!("cpu.h");
     let mut h = DefaultHasher::new();
-    (&text, head, FLAGS, std::env::consts::ARCH, std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines().find(|l| l.starts_with("flags")).map(String::from))).hash(&mut h);
+    (text, head, FLAGS, std::env::consts::ARCH, std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| s.lines().find(|l| l.starts_with("flags")).map(String::from))).hash(&mut h);
     let beside = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
     let dir = beside.join("cpu");
-    let to = dir.join(format!("{:016x}.so", h.finish()));
-    if to.exists() {
-        return to;
+    let to = dir.join(format!("{name}-{:016x}.so", h.finish()));
+    if !to.exists() {
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("cpu.h"), head).unwrap();
+        let source = dir.join(format!("{name}.cpp"));
+        std::fs::write(&source, text).unwrap();
+        let part = dir.join(format!("{name}-{}.part", std::process::id()));
+        let include = [beside.join("include"), PathBuf::from("/usr/include")].into_iter().find(|p| p.join("embree4/rtcore.h").exists()).expect("no Embree: run native/setup.sh");
+        let r = std::process::Command::new("clang++").args(FLAGS).arg("-I").arg(include).arg(source).arg("-o").arg(&part).arg(beside.join("libembree4.so.4")).arg("-lm").output().expect("clang++ is needed to render without a graphics card");
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr).lines().take(60).collect::<Vec<_>>().join("\n"));
+        std::fs::rename(&part, &to).unwrap();
     }
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("cpu.h"), head).unwrap();
-    std::fs::write(dir.join("program.cpp"), text).unwrap();
-    let part = dir.join(format!("{}.part", std::process::id()));
-    let has = |p: &Path| p.join("embree4/rtcore.h").exists();
-    let include = [beside.join("include"), PathBuf::from("/usr/include")].into_iter().find(|p| has(p)).expect("no Embree: run native/setup.sh");
-    let r = std::process::Command::new("clang++")
-        .args(FLAGS)
-        .arg("-I").arg(include).arg(dir.join("program.cpp")).arg("-o").arg(&part)
-        .arg(beside.join("libembree4.so.4")).arg("-lm")
-        .output()
-        .expect("clang++ is needed to render without a graphics card");
-    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr).lines().take(60).collect::<Vec<_>>().join("\n"));
-    std::fs::rename(&part, &to).unwrap();
-    to
+    // Safety: made by this program from text of its own
+    unsafe { Library::new(to).unwrap() }
 }
 
 #[repr(C)]
@@ -169,10 +174,10 @@ type World = *mut c_void;
 
 pub struct Street {
     lib: Library,
-    world: World,
+    worlds: Vec<World>, // the street at each moment: people move while the shutter is open
     pub scene: Value,
     pub parts: Parts,
-    pub objects: Vec<u32>,
+    objects: Vec<Vec<u32>>, // where everything is at each of them
     things: Vec<Thing>,
     settings: Vec<u32>,
     targets: Vec<(u32, String, usize)>,
@@ -192,9 +197,7 @@ impl Street {
         let t = Instant::now();
         let scene: Value = serde_json::from_slice(&parts.take("scene.json")).unwrap();
         let wgsl = String::from_utf8(parts.maybe("program").unwrap_or_else(|| parts.take("tracer.wgsl"))).unwrap();
-        let so = made(&wgsl);
-        // Safety: made just above, with these names in it
-        let lib = unsafe { Library::new(so).unwrap() };
+        let lib = made("program", &program(&wgsl));
         say!("{:7.2}s  program made", t.elapsed().as_secs_f32());
 
         let (mut slots, mut held, mut sheets, mut targets) = (vec![], vec![], vec![], vec![]);
@@ -265,11 +268,11 @@ impl Street {
             open(held[geometry].as_ptr(), shapes.as_ptr(), list.len() as u32, which.as_ptr(), stands.as_ptr(), solid.as_ptr(), things.len() as u32)
         };
         say!("{:7.2}s  search trees: {} shapes, {} things", t.elapsed().as_secs_f32(), list.len(), things.len());
-        let mut s = Street { lib, world, scene, parts, objects, things, settings, targets, held, _sheets: sheets, out: vec![], w, h, done: 0 };
+        let mut s = Street { lib, worlds: vec![world], scene, parts, objects: vec![objects], things, settings, targets, held, _sheets: sheets, out: vec![], w, h, done: 0 };
         for (b, p) in slots {
             s.slot(b, p);
         }
-        s.slot(4, s.objects.as_ptr() as *mut c_void);
+        s.slot(4, s.objects[0].as_ptr() as *mut c_void);
         s.slot(0, s.settings.as_ptr() as *mut c_void);
         s.out = s
             .targets
@@ -290,38 +293,40 @@ impl Street {
     }
 
     fn slot(&self, b: u32, p: *mut c_void) {
-        unsafe { self.lib.get::<unsafe extern "C" fn(World, u32, *mut c_void)>(b"street_slot").unwrap()(self.world, b, p) }
+        unsafe { self.lib.get::<unsafe extern "C" fn(World, u32, *mut c_void)>(b"street_slot").unwrap()(self.worlds[0], b, p) }
     }
 
     /// one more sample for every pixel, on all there is
     pub fn sample(&mut self) {
-        let row = unsafe { self.lib.get::<unsafe extern "C" fn(World, u32, u32, u32)>(b"street_row").unwrap() };
-        let (w, h, world) = (self.w, self.h, self.world as usize);
+        let row = unsafe { self.lib.get::<unsafe extern "C" fn(*const World, u32, u32, u32, u32, u32)>(b"street_row").unwrap() };
+        let (w, h, done, worlds, n) = (self.w, self.h, self.done, self.worlds.as_ptr() as usize, self.worlds.len() as u32);
         const TILE: u32 = 16;
         let across = w.div_ceil(TILE);
         // Safety: each pixel writes only its own place in the picture
         (0..across * h.div_ceil(TILE)).into_par_iter().with_max_len(1).for_each(|i| {
             let (x, y) = (i % across * TILE, i / across * TILE);
             for y in y..h.min(y + TILE) {
-                unsafe { row(world as World, x, w.min(x + TILE), y) };
+                unsafe { row(worlds as *const World, n, done, x, w.min(x + TILE), y) };
             }
         });
         self.done += 1;
     }
 
-    /// puts everything that has moved where it is now
-    pub fn place(&mut self, objects: &[u32]) {
-        unsafe {
-            let one = self.lib.get::<unsafe extern "C" fn(World, u32, *const f32)>(b"street_move").unwrap();
-            for (i, q) in self.things.iter().enumerate() {
-                let at = q.id * accel::THING;
-                if objects[at..at + 16] != self.objects[at..at + 16] {
-                    one(self.world, i as u32, accel::stands(&objects[at..]).as_ptr());
-                }
-            }
-            self.objects.copy_from_slice(objects);
-            self.lib.get::<unsafe extern "C" fn(World)>(b"street_moved").unwrap()(self.world);
+    /// one more moment that the picture is made of. moved: which numbers of `objects` are not as they were at the first, and what they are
+    pub fn moment(&mut self, moved: &[u32]) {
+        let mut now = self.objects[0].clone();
+        let mut which = vec![false; now.len() / accel::THING];
+        for p in moved.chunks_exact(2) {
+            now[p[0] as usize] = p[1];
+            which[p[0] as usize / accel::THING] = true;
         }
+        let (list, stands): (Vec<u32>, Vec<[f32; 12]>) = self.things.iter().enumerate().filter(|(_, q)| which[q.id]).map(|(i, q)| (i as u32, accel::stands(&now[q.id * accel::THING..]))).unzip();
+        unsafe {
+            let world = self.lib.get::<unsafe extern "C" fn(World, *const u32, *const f32, u32) -> World>(b"street_moment").unwrap()(self.worlds[0], list.as_ptr(), stands.as_ptr().cast(), list.len() as u32);
+            self.lib.get::<unsafe extern "C" fn(World, u32, *mut c_void)>(b"street_slot").unwrap()(world, 4, now.as_ptr() as *mut c_void);
+            self.worlds.push(world);
+        }
+        self.objects.push(now);
     }
 
     /// one of the sheets the program writes: 1 light, 24 what each pixel shows

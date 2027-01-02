@@ -1021,6 +1021,7 @@ async function draw(
   const S = traceScene(v, tod, lite);
   if (once) dropLive(v, S);
   const air = v.skyAt(tod, light);
+  await native?.sky(air);
   S.environment = air.light();
   haze(S, S.environment, v.cam);
   R.setClearColor(0, 0);
@@ -1081,7 +1082,14 @@ async function draw(
   fell(S, P);
   await pictures();
   stage('surface pictures on the card');
-  if (native) return native.take(R, P, { v, air, cam });
+  const moment = f => {
+    pose(S, f);
+    v.lapse.at(f);
+    v.placeMoving();
+    follow(S, 1e9);
+    P.updateTransforms();
+  };
+  if (native) return native.take(R, P, { air, cam, N, moment });
   const carry = await handOver(R, P);
   // in a long exposure only people move, and nobody carries a light, so the list of lights need not be made again at every moment
   if (v.lapse) P._updateEmissiveTriangles = () => {};
@@ -1126,11 +1134,7 @@ async function draw(
       P.reset();
     }
     if (v.lapse) {
-      pose(S, f);
-      v.lapse.at(f);
-      v.placeMoving();
-      follow(S, 1e9);
-      P.updateTransforms();
+      moment(f);
       carry();
       P.reset();
     }

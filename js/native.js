@@ -9,8 +9,54 @@ const BYTES = { rgba8unorm: 4, 'rgba8unorm-srgb': 4, rgba32float: 16, rgba32uint
 const MINE = /auxTarget|globalSeed/; // both words are in the tracing program and no other
 const ALSO = /maxTransparentBounces/;
 
-/** to: sends the app one piece: to(name, bytes, isMore) */
-export function handOver(to) {
+/** all there is to say about a sky, for a renderer that draws it itself: see native/tracer/src/sky.rs */
+export function describe(sky, mode, cam) {
+  const size = { width: 2, height: 2, scissor: { set() {} } };
+  const { pass, keep } = sky; // what it is told is set by draw(), which here draws nothing
+  sky.pass = sky.keep = () => {};
+  sky.draw(size, mode, 1, cam);
+  Object.assign(sky, { pass, keep });
+  const { u, m } = sky;
+  const values = [];
+  for (const [, kind, names] of m.fragmentShader.matchAll(/uniform (\w+) ([^;]+);/g)) {
+    if (kind.startsWith('sampler')) continue;
+    for (const n of names.split(',')) {
+      const { value } = u[n.trim()];
+      values.push(...(value.toArray ? value.toArray() : [value]));
+    }
+  }
+  const air = u.C.value.image;
+  const n = sky.noise.width;
+  if (!sky.grain) {
+    sky.grain = new Uint8Array(n ** 3 * 4);
+    const gl = sky.R.getContext();
+    const was = sky.R.getRenderTarget();
+    for (let z = 0; z < n; z++) {
+      sky.R.setRenderTarget(sky.noise, z);
+      gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, sky.grain.subarray(z * n * n * 4, (z + 1) * n * n * 4));
+    }
+    sky.R.setRenderTarget(was);
+  }
+  const about = { mode, code: m.fragmentShader, values, aw: air.width, ah: air.height, noise: n };
+  return about;
+}
+const packed = (about, sky, more) => new Blob([`${JSON.stringify({ ...about, ...more })}\n`, sky.u.C.value.image.data, sky.grain]);
+
+/** has the app draw the sky that lights the street, which a browser without a graphics card does slowly. ask: sends it, and gives what comes back */
+export async function skyFrom(sky, ask) {
+  const w = globalThis.skyWidth || 2048;
+  const a = new Float32Array(await ask(packed(describe(sky, 1), sky, { w, h: w / 2 })));
+  const { draw, read } = sky;
+  sky.draw = () => {};
+  sky.read = () => {
+    Object.assign(sky, { draw, read });
+    return a;
+  };
+}
+
+/** to: sends the app one piece: to(name, bytes, isMore). own: the app also draws the sky, and this has it draw the light from it */
+export function handOver(to, own) {
+  let sheet = null; // how large the one is that all the surfaces' pictures go on
   let program = null;
   let groups = [];
   let taken = null;
@@ -46,6 +92,30 @@ export function handOver(to) {
     watch(P) {
       P.useMegakernel(true); // the whole tracer as one program
       P.maxBounces = 5; // which that puts back to 15
+      // the surfaces' pictures go straight to the app, which puts them on one sheet
+      const s = P.getShadingModel().textureAtlas;
+      const size = s.renderTarget.setSize;
+      s.renderTarget.setSize = function (w, h, layers) {
+        sheet = { w, h, layers, of: this };
+        size.call(this, 4, 4, layers); // the card need not hold it
+      };
+      const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      const plain = ({ image: i }, w, h) => {
+        if (i.data?.length === w * h * 4) return i.data;
+        if (i.getContext && i.width === w && i.height === h) return i.getContext('2d').getImageData(0, 0, w, h).data;
+        Object.assign(pen.canvas, { width: w, height: h });
+        pen.drawImage(i, 0, 0, w, h);
+        return pen.getImageData(0, 0, w, h).data;
+      };
+      s._renderTextures = (_, pictures, places) =>
+        Promise.all(
+          pictures.map((p, i) => {
+            const { x, y, w, h, page } = places[i];
+            const { w: W, h: H, layers } = sheet;
+            sent.bytes += w * h * 4;
+            return to('pictures', new Blob([JSON.stringify({ w: W, h: H, layers, at: { x, y, w, h, page, flip: p.flipY } }) + '\n', plain(p, w, h)]), false);
+          }),
+        );
       const read = { COPY_SRC: 4 };
       wrap(GPUDevice, 'createTexture', function (was, d) {
         return was.call(this, { ...d, usage: d.usage | GPUTextureUsage.COPY_SRC });
@@ -105,8 +175,11 @@ export function handOver(to) {
       });
     },
 
-    /** everything the tracer has made ready, sent to the app */
-    async take(R, P, { air, cam }) {
+    /** before the sky is asked for its light */
+    sky: air => own?.(air),
+
+    /** everything the tracer has made ready, sent to the app. moment(k) puts people where they are at each of N */
+    async take(R, P, { air, cam, N, moment }) {
       const t0 = performance.now();
       const times = {};
       const lap = name => (times[name] = Math.round(performance.now() - t0));
@@ -123,7 +196,10 @@ export function handOver(to) {
       nodes.array = new nodes.array.constructor(nodes.itemSize * 16);
       lap('shapes');
 
-      { // the sky all round, lowest row first
+      if (own) {
+        await send('sky.about', new Uint8Array(await packed(describe(air, 2, cam), air, {}).arrayBuffer()));
+      } else {
+        // the sky all round, lowest row first
         const w = globalThis.nativeSky || 4096;
         const rt = air.target(w, w / 2);
         air.draw(rt, 1, 2);
@@ -169,6 +245,10 @@ export function handOver(to) {
           Object.assign(it, { kind: 'texture', format: t.format, w: t.width, h: t.height, layers: t.depthOrArrayLayers, volume: t.dimension === '3d' });
           if (new RegExp(`@binding\\( ${binding} \\)[^;]*texture_storage`).test(program)) continue; // a sheet of the picture itself
           it.file = `t${binding}`;
+          if (R.backend.get(sheet.of.texture).texture === t) {
+            Object.assign(it, { file: 'sheet', w: sheet.w, h: sheet.h, layers: sheet.layers });
+            continue;
+          }
           const wide = t.width * BYTES[t.format];
           const row = Math.ceil(wide / 256) * 256;
           for (let l = 0; l < t.depthOrArrayLayers; l++) {
@@ -187,7 +267,18 @@ export function handOver(to) {
         lap(it.file || `s${binding}`);
       }
       undo.forEach(f => f());
-      await send('scene.json', JSON.stringify({ info, list, world: cam.matrixWorld.elements, fov: cam.fov, times, bytes: sent.bytes }));
+      // only what differs from the first moment: which number, and what it is now
+      const { array: a } = storage.objects.proxyNode.value;
+      const now = new Uint32Array(a.buffer, a.byteOffset, a.length);
+      const first = now.slice();
+      for (let k = 1; k < N; k++) {
+        moment(k);
+        const moved = [];
+        for (let i = 0; i < now.length; i++) if (now[i] !== first[i]) moved.push(i, now[i]);
+        await send(`moment${k}.bin`, new Uint32Array(moved));
+      }
+      lap('moments');
+      await send('scene.json', JSON.stringify({ N, info, list, world: cam.matrixWorld.elements, fov: cam.fov, times, bytes: sent.bytes }));
       lap('all');
       return { native: true, times, bytes: sent.bytes };
     },

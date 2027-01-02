@@ -13,3 +13,4 @@ libloading = "0.8"
 rayon = "1.12.0"
 half = "2.7.1"
 naga = { version = "31", features = ["wgsl-in", "msl-out"] }
+tiny_http = "0.12"

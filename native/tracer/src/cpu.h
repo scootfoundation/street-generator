@@ -231,11 +231,13 @@ struct World {
   RTCScene top;
   RTCScene* shapes;
   RTCGeometry* things;
+  uint* shape;
   const uint* which; // the number in the program of each thing in `top`
   const uint8_t* solid; // nothing to ask when a ray meets it
   uint count;
 };
-static World* world;
+/// the one this pixel is traced in: the street at one moment or another
+static thread_local __attribute__((tls_model("initial-exec"))) World* world;
 template <class Met, class F> struct Asked { RTCRayQueryContext q; Met* c; F* f; };
 template <class Met, class F> static void ask(const RTCFilterFunctionNArguments* a) {
   auto* q = (Asked<Met, F>*)a->context;
@@ -307,6 +309,7 @@ World* street_open(const uint* geometry, const uint* shapes, uint n, const uint*
   w->rt = rtcNewDevice(nullptr);
   w->shapes = new RTCScene[n];
   w->things = new RTCGeometry[m];
+  w->shape = new uint[m];
   uint* which = new uint[m];
   uint8_t* plain = new uint8_t[m];
   for (uint i = 0; i < n; i++) {
@@ -328,6 +331,7 @@ World* street_open(const uint* geometry, const uint* shapes, uint n, const uint*
     rtcSetGeometryInstancedScene(g, w->shapes[things[i * 2]]);
     stand(g, stands + i * 12);
     rtcAttachGeometryByID(w->top, g, i);
+    w->shape[i] = things[i * 2];
     which[i] = things[i * 2 + 1];
     plain[i] = solid[i];
   }
@@ -335,11 +339,23 @@ World* street_open(const uint* geometry, const uint* shapes, uint n, const uint*
   w->which = which;
   w->solid = plain;
   w->count = m;
-  return world = w;
+  return w;
 }
 void street_slot(World* w, uint i, void* p) { w->slot[i] = p; }
-void street_move(World* w, uint i, const float* stands) {
-  stand(w->things[i], stands);
+/// the same street at another moment: only what has moved is its own
+World* street_moment(const World* from, const uint* moved, const float* stands, uint n) {
+  World* w = new World(*from);
+  w->things = new RTCGeometry[w->count];
+  w->top = rtcNewScene(w->rt);
+  for (uint i = 0, k = 0; i < w->count; i++) {
+    if (k < n && moved[k] == i) {
+      w->things[i] = rtcNewGeometry(w->rt, RTC_GEOMETRY_TYPE_INSTANCE);
+      rtcSetGeometryInstancedScene(w->things[i], w->shapes[w->shape[i]]);
+      stand(w->things[i], stands + k++ * 12);
+    } else w->things[i] = from->things[i];
+    rtcAttachGeometryByID(w->top, w->things[i], i);
+  }
+  rtcCommitScene(w->top);
+  return w;
 }
-void street_moved(World* w) { rtcCommitScene(w->top); }
 }

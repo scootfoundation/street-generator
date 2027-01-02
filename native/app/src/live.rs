@@ -1,9 +1,9 @@
 //! The live picture: small and quick while the camera moves, then full size and sharper and sharper once it stops.
-use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use street_render::engine::{Engine, Parts};
 use street_render::say;
+use street_render::hand::Hands;
 use street_render::finish::{self, Denoiser, For, How};
 use street_render::moving::Moving;
 
@@ -41,8 +41,7 @@ struct Shared {
     save: bool,
     saved: Option<String>, // what came of it
     over: bool,
-    given: HashMap<String, Vec<u8>>, // a street on its way from the browser's half
-    ready: bool,                     // all of it is here
+    hands: Hands, // a street on its way from the browser's half
 }
 
 #[derive(Clone)]
@@ -56,14 +55,14 @@ impl Live {
         let l = live.clone();
         std::thread::spawn(move || {
             let parts = dir.map(Parts::Folder).unwrap_or_else(|| {
-                let mut s = l.0 .1.wait_while(l.0 .0.lock().unwrap(), |s| !s.ready).unwrap();
-                s.ready = false;
-                let given = std::mem::take(&mut s.given);
-                if let Some(to) = keep {
+                let mut s = l.0 .1.wait_while(l.0 .0.lock().unwrap(), |s| !s.hands.whole).unwrap();
+                let parts = s.hands.take();
+                drop(s);
+                if let (Some(to), Parts::Given(given)) = (keep, &parts) {
                     std::fs::create_dir_all(&to).unwrap();
                     given.iter().for_each(|(name, b)| std::fs::write(format!("{to}/{name}"), b).unwrap());
                 }
-                Parts::Given(given)
+                parts
             });
             let mut v = View::open(parts);
             if slow {
@@ -83,14 +82,7 @@ impl Live {
 
     /// a piece of a street. The last is its list of contents
     pub fn give(&self, name: &str, more: bool, body: &[u8]) {
-        self.change(|s| {
-            let to = s.given.entry(name.into()).or_default();
-            if !more {
-                to.clear();
-            }
-            to.extend_from_slice(body);
-            s.ready = name == "scene.json";
-        });
+        self.change(|s| s.hands.give(name, more, body));
     }
 
     pub fn look(&self, c: Camera) {

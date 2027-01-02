@@ -2242,6 +2242,7 @@ dependencies = [
  "pollster",
  "rayon",
  "serde_json",
+ "tiny_http",
  "wgpu",
 ]
 

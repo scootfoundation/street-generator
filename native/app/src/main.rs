@@ -35,28 +35,11 @@ fn file(web: &Path, path: &str) -> Option<Answer> {
     Some(match path {
         "/" => answer("text/html", &include_bytes!("../page/index.html")[..]),
         "/page.js" => answer(JS, &include_bytes!("../page/page.js")[..]),
-        "/give.js" => answer(JS, &include_bytes!("../page/give.js")[..]),
-        _ => {
-            let mut parts = path.split('/').skip(1);
-            if !matches!(parts.next(), Some("js" | "vendor" | "assets")) {
-                return None;
-            }
-            if path.contains("..") || path.contains(['\\', ':', '%']) {
-                return Some(nothing());
-            }
-            let kind = match path.rsplit('.').next().unwrap_or("") {
-                "js" | "mjs" => JS,
-                "json" => "application/json",
-                "svg" => "image/svg+xml",
-                "css" => "text/css",
-                "png" => "image/png",
-                "jpg" => "image/jpeg",
-                "webp" => "image/webp",
-                "wasm" => "application/wasm",
-                _ => "application/octet-stream",
-            };
-            std::fs::read(web.join(&path[1..])).map(|b| answer(kind, b)).unwrap_or_else(|_| nothing())
-        }
+        "/give.js" => answer(JS, &include_bytes!("../../page/give.js")[..]),
+        _ => match street_render::hand::file(web, path)? {
+            Some((kind, b)) => answer(kind, b),
+            None => nothing(),
+        },
     })
 }
 

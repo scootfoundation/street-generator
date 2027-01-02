@@ -168,7 +168,7 @@ export function inBatches(R, P, used) {
         let n = i,
           size = 0;
         while (n < pictures.length && (n === i || size < BATCH)) size += pictures[n].width * pictures[n++].height * 4;
-        draw.call(sheet, R, pictures.slice(i, n), places.slice(i, n));
+        await draw.call(sheet, R, pictures.slice(i, n), places.slice(i, n)); // only the native app's takes a while, see native.js
         R.clear = () => {}; // it wipes the whole sheet each time, which only the first batch should do
         await R.backend.device.queue.onSubmittedWorkDone();
         if (used) {

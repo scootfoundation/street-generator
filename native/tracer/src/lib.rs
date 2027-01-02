@@ -16,12 +16,15 @@ pub fn told(line: &str) {
 }
 
 pub mod accel;
+pub mod browser;
 pub mod cpu;
 pub mod engine;
 pub mod finish;
+pub mod hand;
 pub mod memory;
 pub mod moving;
 pub mod shader;
+pub mod sky;
 
 pub fn words(b: &[u8]) -> Vec<u32> {
     b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
