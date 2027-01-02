@@ -1,6 +1,6 @@
 //! The live picture, made on the card: see moving.wgsl. Each picture is one sample a pixel, joined with the ones before it.
 use crate::engine::Engine;
-use crate::finish::{self, Rgb};
+use crate::finish::{self, Rgb, When};
 use wgpu::*;
 
 const PASSES: [(&str, &[u32]); 6] = [
@@ -99,6 +99,8 @@ impl Moving {
         self.make_room(&e.device, w as u64 * h as u64);
         let cell = (w as f32 / 360.0).round().max(1.0) as u32;
         let (sw, sh) = (w.div_ceil(cell), h.div_ceil(cell));
+        let when = When::named(e.scene["tod"].as_str());
+        let (glare, top) = when.glare();
         let eye = e.eye();
         let (eye_was, ww, hw) = self.was.unwrap_or((eye, w, h));
         let say = |step: u32, exposure: f32, mean: f32| -> Vec<u8> {
@@ -109,7 +111,7 @@ impl Moving {
             b.extend((e.done as f32).to_le_bytes());
             b.extend(LONGEST.to_le_bytes());
             b.extend((self.was.is_some() as u32).to_le_bytes());
-            for v in [exposure, mean, 0.2, 0.0, 0.0] {
+            for v in [exposure, mean, when.local(), glare, when as u32 as f32] {
                 b.extend(v.to_le_bytes());
             }
             b
@@ -164,10 +166,10 @@ impl Moving {
         let small: Vec<[f32; 8]> = read(e, &self.cells[1], n as u64 * 32, |b| bytemuck::cast_slice(b).to_vec());
         let key = (small.iter().map(|c| c[4] as f64).sum::<f64>() / n as f64).exp() as f32;
         let mut l: Vec<f32> = small.iter().map(|c| c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722).collect();
-        let exposure = finish::exposure(key, &mut l, self.exposure);
+        let exposure = when.exposure(key, &mut l, self.exposure);
         let (a, mean) = finish::local(&small.iter().map(|c| c[3]).collect::<Vec<_>>(), sw as usize, sh as usize);
         let px: Vec<Rgb> = small.iter().map(|c| [c[0], c[1], c[2]]).collect();
-        let (u, uw, uh) = finish::scattered(&px, sw as usize, sh as usize, 400.0);
+        let (u, uw, uh) = finish::scattered(&px, sw as usize, sh as usize, top);
         let tone: Vec<[f32; 8]> = (0..n)
             .map(|i| {
                 let q = finish::tap(&u, uw, uh, ((i % sw as usize) as f32 + 0.5) / sw as f32, ((i / sw as usize) as f32 + 0.5) / sh as f32);
