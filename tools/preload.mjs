@@ -26,7 +26,8 @@ const LATER = /maplibre|pathtracer|denois|js\/(trace|still)\.js/; // only for th
 follow(join(root, 'js/main.js'));
 
 const tags = [...seen].map(f => `<link rel="modulepreload" href="${relative(root, f)}">`);
-tags.push('<link rel="preload" as="fetch" crossorigin href="assets/models.bin">');
+for (const f of ['models.bin', 'cars.bin', 'cars.json', 'people.json', 'trees.json', 'cafe.json', 'cafe_lo.json'])
+  tags.push(`<link rel="preload" as="fetch" crossorigin href="assets/${f}">`);
 tags.push('<link rel="preload" as="fetch" crossorigin href="assets/cars.bin">');
 const html = readFileSync(page, 'utf8'),
   mark = '<script type="module"';

@@ -75,6 +75,9 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
 - Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
 
+## The first visit
+Files take longest, so `early.js` makes drawn textures, materials and street furniture while they arrive. `shaders.js` asks the graphics card for all its programs at once, and only for the set the street is drawn with. To see where the time goes, open the published page and run `performance.getEntriesByType('mark')` in the console: each stage leaves a mark that starts with "street:".
+
 ## Files that do not arrive
 `js/keep-trying.js` asks for a file five times, over about 15 seconds, before giving up. Use its `getFile` for anything the app loads. If part of the app itself is missing, `index.html` loads the page again, twice at most, and then shows a button.
 
