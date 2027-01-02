@@ -36,6 +36,9 @@ globalThis.captured = async (R, P, o) => {
   // the sky as the camera sees it, which goes behind the street at the end
   const sky = air.seen(cam, +q.get('w'), Math.round(+q.get('w') * +(q.get('a') || 2 / 3)));
   await save('sky.bin', sky);
+  { // and all round, for a camera that moves: across is the way you face, up is how high, lowest row first
+    const w = 4096, h = 2048, rt = air.target(w, h); air.draw(rt, 1, 2); const a = air.read(rt); rt.dispose(); await save('sky-round.bin', a);
+  }
   for (let i = 0; i < 4000 && !hit; i++) { P.renderSample(); await new Promise(f => setTimeout(f, 20)); }
   console.log('found the program', !!hit, hit?.pipe.code_.length);
   await dev.queue.onSubmittedWorkDone();
@@ -71,12 +74,10 @@ globalThis.captured = async (R, P, o) => {
   for (let f = 0; f < N; f++) {
     if (v.lapse) { pose(S, f); v.lapse.at(f); v.placeMoving(); follow(S, 1e9); P.updateTransforms(); }
     const now = bits().slice();
-    const ids = [];
     if (!base) { base = now; await save('objects0.bin', base); }
-    else for (let i = 0; i < objects.count; i++) for (let k = 0; k < len; k++) if (now[i * len + k] !== base[i * len + k]) { ids.push(i); break; }
-    const rows = new Uint32Array(ids.length * (len + 1));
-    ids.forEach((i, j) => { rows[j * (len + 1)] = i; rows.set(now.subarray(i * len, i * len + len), j * (len + 1) + 1); });
-    await save(`moment${f}.bin`, rows); moments.push(ids.length);
+    const pairs = []; // which number, and what it is now
+    for (let i = 0; i < now.length; i++) if (now[i] !== base[i]) pairs.push(i, now[i]);
+    await save(`moment${f}.bin`, new Uint32Array(pairs)); moments.push(pairs.length / 2);
   }
   console.log('moments', N, 'objects', objects.count, 'numbers each', len, 'moved', moments.slice(0, 5).join());
   const info = P._bvhData.getAllObjectInfo().map(o => [o.indexOffset, o.attributesOffset, o.primitiveOffset, o.primitiveCount, o.materialIndex]);

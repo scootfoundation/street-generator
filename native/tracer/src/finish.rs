@@ -1,10 +1,12 @@
 //! From light to a picture: the app's own finishing steps (js/trace.js, js/guides.js, js/glint.js, js/vivid.js) for daylight,
 //! with Intel's Open Image Denoise run as it is meant to be, on the card.
 use half::f16;
+use libloading::{Library, Symbol};
 use rayon::prelude::*;
+use std::ffi::{c_char, c_void, CStr};
 use std::time::Instant;
 
-type Rgb = [f32; 3];
+pub type Rgb = [f32; 3];
 
 /// colour and direction of what each pixel shows, from the three packed sheets the tracer keeps
 pub fn guides(g: &[u32]) -> (Vec<Rgb>, Vec<Rgb>) {
@@ -54,49 +56,100 @@ fn steady(a: &[Rgb], halfway: &[Rgb], w: usize, h: usize) -> Vec<Rgb> {
         .collect()
 }
 
-/// Intel's Open Image Denoise, if it is beside the program
-fn denoise(px: &mut [Rgb], albedo: &[Rgb], normal: &[Rgb], w: usize, h: usize) -> Result<String, Box<dyn std::error::Error>> {
-    use libloading::{Library, Symbol};
-    use std::ffi::{c_char, c_void, CStr};
-    type P = *mut c_void;
-    let name = if cfg!(windows) { "OpenImageDenoise.dll" } else { "libOpenImageDenoise.so.2" };
-    let beside = std::env::current_exe()?.parent().unwrap().join(name);
-    // Safety: the calls below are as its header has them
-    unsafe {
-        let lib = Library::new(&beside).or_else(|_| Library::new(name))?;
-        macro_rules! call { ($n:literal, $t:ty) => {{ let s: Symbol<$t> = lib.get($n)?; *s }}; }
-        let device = call!(b"oidnNewDevice", unsafe extern "C" fn(i32) -> P)(0);
-        call!(b"oidnCommitDevice", unsafe extern "C" fn(P))(device);
-        let kind = call!(b"oidnGetDeviceInt", unsafe extern "C" fn(P, *const c_char) -> i32)(device, c"type".as_ptr());
-        let new_buffer = call!(b"oidnNewBuffer", unsafe extern "C" fn(P, usize) -> P);
-        let write = call!(b"oidnWriteBuffer", unsafe extern "C" fn(P, usize, usize, *const c_void));
-        let read = call!(b"oidnReadBuffer", unsafe extern "C" fn(P, usize, usize, *mut c_void));
-        let image = call!(b"oidnSetFilterImage", unsafe extern "C" fn(P, *const c_char, P, i32, usize, usize, usize, usize, usize));
-        let set = call!(b"oidnSetFilterBool", unsafe extern "C" fn(P, *const c_char, bool));
-        let filter = call!(b"oidnNewFilter", unsafe extern "C" fn(P, *const c_char) -> P)(device, c"RT".as_ptr());
+type P = *mut c_void;
+macro_rules! call {
+    ($lib:expr, $n:literal, $t:ty) => {{
+        let s: Symbol<$t> = $lib.get($n).expect("a part of the denoiser is missing");
+        *s
+    }};
+}
+
+/// Intel's Open Image Denoise, if it is beside the program. Set up once for each size of picture, and let go when that changes
+pub struct Denoiser {
+    lib: Library,
+    device: P,
+    pub on: &'static str,
+    made: Option<Made>,
+}
+struct Made {
+    of: (usize, usize, bool, bool),
+    filter: P,
+    buffers: [P; 4],
+}
+// Safety: used from one thread at a time
+unsafe impl Send for Denoiser {}
+
+impl Denoiser {
+    pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        let name = if cfg!(windows) { "OpenImageDenoise.dll" } else { "libOpenImageDenoise.so.2" };
+        let beside = std::env::current_exe()?.parent().unwrap().join(name);
+        // Safety: the calls here and below are as its header has them
+        unsafe {
+            let lib = Library::new(&beside).or_else(|_| Library::new(name))?;
+            let device = call!(lib, b"oidnNewDevice", unsafe extern "C" fn(i32) -> P)(0);
+            call!(lib, b"oidnCommitDevice", unsafe extern "C" fn(P))(device);
+            let kind = call!(lib, b"oidnGetDeviceInt", unsafe extern "C" fn(P, *const c_char) -> i32)(device, c"type".as_ptr());
+            let on = ["?", "the processor", "an Intel card", "an NVIDIA card", "an AMD card", "an Apple card"].get(kind as usize).unwrap_or(&"?");
+            Ok(Denoiser { lib, device, on, made: None })
+        }
+    }
+
+    fn free(&mut self) {
+        if let Some(m) = self.made.take() {
+            unsafe {
+                call!(self.lib, b"oidnReleaseFilter", unsafe extern "C" fn(P))(m.filter);
+                for b in m.buffers {
+                    call!(self.lib, b"oidnReleaseBuffer", unsafe extern "C" fn(P))(b);
+                }
+            }
+        }
+    }
+
+    /// quick: a smaller network, for a picture that is only there for a moment. sure: the guides have no grain of their own
+    #[allow(clippy::too_many_arguments)]
+    pub fn run(&mut self, px: &mut [Rgb], albedo: &[Rgb], normal: &[Rgb], w: usize, h: usize, quick: bool, sure: bool) -> Result<(), String> {
         let size = w * h * 12;
-        for (k, d) in [(c"color", &*px), (c"albedo", albedo), (c"normal", normal)] {
-            let b = new_buffer(device, size);
-            write(b, 0, size, d.as_ptr().cast());
-            image(filter, k.as_ptr(), b, 3, w, h, 0, 0, 0);
+        if self.made.as_ref().is_none_or(|m| m.of != (w, h, quick, sure)) {
+            self.free();
+            unsafe {
+                let filter = call!(self.lib, b"oidnNewFilter", unsafe extern "C" fn(P, *const c_char) -> P)(self.device, c"RT".as_ptr());
+                let image = call!(self.lib, b"oidnSetFilterImage", unsafe extern "C" fn(P, *const c_char, P, i32, usize, usize, usize, usize, usize));
+                let set = call!(self.lib, b"oidnSetFilterBool", unsafe extern "C" fn(P, *const c_char, bool));
+                let buffers = [c"color", c"albedo", c"normal", c"output"].map(|k| {
+                    let b = call!(self.lib, b"oidnNewBuffer", unsafe extern "C" fn(P, usize) -> P)(self.device, size);
+                    image(filter, k.as_ptr(), b, 3, w, h, 0, 0, 0);
+                    b
+                });
+                set(filter, c"hdr".as_ptr(), true);
+                set(filter, c"cleanAux".as_ptr(), sure);
+                if quick {
+                    call!(self.lib, b"oidnSetFilterInt", unsafe extern "C" fn(P, *const c_char, i32))(filter, c"quality".as_ptr(), 4);
+                }
+                call!(self.lib, b"oidnCommitFilter", unsafe extern "C" fn(P))(filter);
+                self.made = Some(Made { of: (w, h, quick, sure), filter, buffers });
+            }
         }
-        let out = new_buffer(device, size);
-        image(filter, c"output".as_ptr(), out, 3, w, h, 0, 0, 0);
-        set(filter, c"hdr".as_ptr(), true);
-        set(filter, c"cleanAux".as_ptr(), true);
-        call!(b"oidnCommitFilter", unsafe extern "C" fn(P))(filter);
-        let run = call!(b"oidnExecuteFilter", unsafe extern "C" fn(P));
-        run(filter);
-        let t = Instant::now();
-        run(filter); // again, to time it on its own
-        println!("         the cleaning by itself: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
-        let mut why: *const c_char = std::ptr::null();
-        if call!(b"oidnGetDeviceError", unsafe extern "C" fn(P, *mut *const c_char) -> i32)(device, &mut why) != 0 {
-            return Err(CStr::from_ptr(why).to_string_lossy().into_owned().into());
+        let m = self.made.as_ref().unwrap();
+        unsafe {
+            let write = call!(self.lib, b"oidnWriteBuffer", unsafe extern "C" fn(P, usize, usize, *const c_void));
+            for (b, d) in m.buffers.iter().zip([&*px, albedo, normal]) {
+                write(*b, 0, size, d.as_ptr().cast());
+            }
+            call!(self.lib, b"oidnExecuteFilter", unsafe extern "C" fn(P))(m.filter);
+            let mut why: *const c_char = std::ptr::null();
+            if call!(self.lib, b"oidnGetDeviceError", unsafe extern "C" fn(P, *mut *const c_char) -> i32)(self.device, &mut why) != 0 {
+                return Err(CStr::from_ptr(why).to_string_lossy().into_owned());
+            }
+            call!(self.lib, b"oidnReadBuffer", unsafe extern "C" fn(P, usize, usize, *mut c_void))(m.buffers[3], 0, size, px.as_mut_ptr().cast());
         }
-        read(out, 0, size, px.as_mut_ptr().cast());
-        std::mem::forget(lib);
-        Ok(["?", "on the processor", "on an Intel card", "on an NVIDIA card", "on an AMD card", "on an Apple card"].get(kind as usize).unwrap_or(&"?").to_string())
+        Ok(())
+    }
+}
+
+impl Drop for Denoiser {
+    fn drop(&mut self) {
+        self.free();
+        unsafe { call!(self.lib, b"oidnReleaseDevice", unsafe extern "C" fn(P))(self.device) };
     }
 }
 
@@ -264,8 +317,8 @@ fn vivid(z: Rgb, gain: f32) -> f32 {
     gain - (gain - 0.9).max(0.0) * t * t * (3.0 - 2.0 * t)
 }
 
-/// film response, by day
-fn develop(px: &[Rgb], w: usize, h: usize) -> Vec<u8> {
+/// film response, by day. held: the exposure of the picture before, which this one only moves towards
+fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) {
     let px = veil(px, w, h, 0.02, 400.0);
     let lum = |p: &Rgb| p[0] * 0.2126 + p[1] * 0.7152 + p[2] * 0.0722;
     let key = (px.par_iter().map(|p| lum(p).clamp(0.004, 4.0).ln() as f64).sum::<f64>() / px.len() as f64).exp() as f32;
@@ -276,7 +329,9 @@ fn develop(px: &[Rgb], w: usize, h: usize) -> Vec<u8> {
     if hi < exposure {
         exposure = hi * (exposure / hi).powf(0.25);
     }
-    println!("         key {key:.4}, exposure {exposure:.3}");
+    if let Some(was) = held {
+        exposure = was * (exposure / was).powf(0.3);
+    }
     let local = even(&px, w, h, 0.2);
     const M: [Rgb; 3] = [[0.8424, 0.0784, 0.0792], [0.0423, 0.8786, 0.0791], [0.0424, 0.0784, 0.8792]];
     const I: [Rgb; 3] = [[1.1969, -0.098, -0.099], [-0.0529, 1.1519, -0.0989], [-0.053, -0.098, 1.1511]];
@@ -286,7 +341,7 @@ fn develop(px: &[Rgb], w: usize, h: usize) -> Vec<u8> {
         15.5 * b * a - 40.14 * b * x + 31.96 * b - 6.868 * a * x + 0.4298 * a + 0.1191 * x - 0.00232
     };
     let punch = 0.65;
-    (0..w * h)
+    let rgb = (0..w * h)
         .into_par_iter()
         .flat_map_iter(|i| {
             let e = exposure * local[i];
@@ -307,47 +362,95 @@ fn develop(px: &[Rgb], w: usize, h: usize) -> Vec<u8> {
             let gain = vivid(z, 1.0 + punch * 0.28);
             (0..3).map(move |k| ((m + (z[k] - m) * gain + cool * [-0.3, 0.1, 1.0][k] + warm * [0.6, 0.1, -1.0][k]) * 255.0).round().clamp(0.0, 255.0) as u8)
         })
+        .collect();
+    (rgb, exposure)
+}
+
+/// how a picture is to be finished
+pub struct How<'a> {
+    pub w: usize,
+    pub h: usize,
+    pub halfway: Option<&'a [u32]>, // the guides with half the samples
+    pub sky: &'a [f32],             // behind the street: 4 numbers a pixel, top row first
+    pub quick: bool,
+    pub sure: bool, // with enough samples, the guides can be taken at their word
+    pub held: Option<f32>,
+}
+
+/// from light to a picture, 3 bytes a pixel, and the exposure it was given
+pub fn picture(colour: &[u32], ends: &[u32], how: &How, cleaner: Option<&mut Denoiser>, say: bool) -> (Vec<u8>, f32) {
+    let (w, h) = (how.w, how.h);
+    let n = w * h;
+    let mut t = Instant::now();
+    let mut lap = |what: &str| {
+        if say {
+            println!("         {what}: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
+        }
+        t = Instant::now();
+    };
+    let light = |i: usize, k: usize| f32::from_bits(colour[k * n + i]);
+    let raw: Vec<Rgb> = (0..n).into_par_iter().map(|i| [light(i, 0), light(i, 1), light(i, 2)].map(|v| if v.is_finite() { v } else { 0.0 })).collect();
+    let (mut albedo, mut normal) = guides(ends);
+    if let Some(half) = how.halfway {
+        let (albedo0, normal0) = guides(half);
+        albedo = steady(&albedo, &albedo0, w, h);
+        normal = steady(&normal, &normal0, w, h);
+    }
+    normal.par_iter_mut().for_each(|n| *n = n.map(|v| v * 2.0 - 1.0)); // kept as 0 to 1 until here
+    lap("guides ready");
+    let mut px = raw.clone();
+    if let Some(c) = cleaner {
+        if let Err(e) = c.run(&mut px, &albedo, &normal, w, h, how.quick, how.sure) {
+            println!("GRAIN NOT CLEANED: {e}");
+        }
+    }
+    lap("grain cleaned");
+    px.par_iter_mut().zip(&raw).for_each(|(p, r)| {
+        if r[1] > 60.0 && p[0].max(p[1]).max(p[2]) > 30.0 {
+            *p = *r;
+        }
+    });
+    glint(&mut px, w, h);
+    px.par_iter_mut().enumerate().for_each(|(i, p)| {
+        let k = 1.0 - light(i, 3).min(1.0);
+        for c in 0..3 {
+            p[c] += how.sky[i * 4 + c] * k;
+        }
+    });
+    let o = develop(&px, w, h, how.held);
+    lap("developed");
+    o
+}
+
+/// the sky a camera sees, from one picture of it all round
+pub fn sky_seen(round: &[f32], rw: usize, world: &[f32; 16], fov: f32, w: usize, h: usize) -> Vec<f32> {
+    let rh = round.len() / 4 / rw;
+    let t = (fov.to_radians() / 2.0).tan();
+    let (x, y) = (t * w as f32 / h as f32, t);
+    (0..w * h)
+        .into_par_iter()
+        .flat_map_iter(|i| {
+            let (u, v) = (((i % w) as f32 + 0.5) / w as f32 * 2.0 - 1.0, 1.0 - ((i / w) as f32 + 0.5) / h as f32 * 2.0);
+            let d: Rgb = std::array::from_fn(|k| world[k] * u * x + world[4 + k] * v * y - world[8 + k]);
+            let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            let a = (d[2].atan2(d[0]) / std::f32::consts::TAU + 0.5) * rw as f32 - 0.5;
+            let b = (((d[1] / l).asin() / std::f32::consts::PI + 0.5) * rh as f32 - 0.5).clamp(0.0, rh as f32 - 1.001);
+            let (i, j) = (a.floor(), b.floor());
+            let (f, g) = (a - i, b - j);
+            let i = [i.rem_euclid(rw as f32) as usize % rw, (i + 1.0).rem_euclid(rw as f32) as usize % rw];
+            let j = [j as usize * rw, (j as usize + 1) * rw];
+            (0..4).map(move |k| {
+                let q = |x: usize, y: usize| round[(j[y] + i[x]) * 4 + k];
+                (q(0, 0) * (1.0 - f) + q(1, 0) * f) * (1.0 - g) + (q(0, 1) * (1.0 - f) + q(1, 1) * f) * g
+            })
+        })
         .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn save(out: &str, name: &str, w: usize, h: usize, colour: &[u32], halfway: &[u32], ends: &[u32], sky: &[f32]) {
-    let n = w * h;
-    let bytes = |d: &[u32]| d.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
-    std::fs::write(format!("{out}/{name}-colour.raw"), bytes(colour)).unwrap();
-    let t = Instant::now();
-    let light = |i: usize, k: usize| f32::from_bits(colour[k * n + i]);
-    let raw: Vec<Rgb> = (0..n).map(|i| [light(i, 0), light(i, 1), light(i, 2)].map(|v| if v.is_finite() { v } else { 0.0 })).collect();
-    let ((albedo, normal), (albedo0, normal0)) = (guides(ends), guides(halfway));
-    let (albedo, normal) = (steady(&albedo, &albedo0, w, h), steady(&normal, &normal0, w, h));
-    let normal: Vec<Rgb> = normal.into_iter().map(|n| n.map(|v| v * 2.0 - 1.0)).collect(); // kept as 0 to 1 until here
-    println!("         guides steadied: {:.2}s", t.elapsed().as_secs_f32());
-    let t = Instant::now();
-    let mut px = raw.clone();
-    match denoise(&mut px, &albedo, &normal, w, h) {
-        Ok(on) => println!("         grain cleaned {on}: {:.2}s", t.elapsed().as_secs_f32()),
-        Err(e) => println!("         GRAIN NOT CLEANED: {e}"),
-    }
-    let t = Instant::now();
-    for i in 0..n {
-        if raw[i][1] > 60.0 && px[i][0].max(px[i][1]).max(px[i][2]) > 30.0 {
-            px[i] = raw[i];
-        }
-    }
-    glint(&mut px, w, h);
-    if sky.len() == n * 4 {
-        for i in 0..n {
-            let k = 1.0 - light(i, 3).min(1.0);
-            for c in 0..3 {
-                px[i][c] += sky[i * 4 + c] * k;
-            }
-        }
-    }
-    let rgb = develop(&px, w, h);
-    println!("         developed: {:.2}s", t.elapsed().as_secs_f32());
-    let f = std::fs::File::create(format!("{out}/{name}.png")).unwrap();
+pub fn save(file: &str, w: usize, h: usize, rgb: &[u8]) {
+    let f = std::fs::File::create(file).unwrap();
     let mut e = png::Encoder::new(std::io::BufWriter::new(f), w as u32, h as u32);
     e.set_color(png::ColorType::Rgb);
     e.set_compression(png::Compression::Fast);
-    e.write_header().unwrap().write_image_data(&rgb).unwrap();
+    e.write_header().unwrap().write_image_data(rgb).unwrap();
 }
