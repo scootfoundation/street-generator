@@ -33,9 +33,11 @@ float perlin(vec3 x,int n){x*=float(n);ivec3 i=ivec3(floor(x));vec3 f=fract(x),w
  return mix(mix(mix(v[0],v[1],w.x),mix(v[2],v[3],w.x),w.y),mix(mix(v[4],v[5],w.x),mix(v[6],v[7],w.x),w.y),w.z);}
 void main(){vec3 p=vec3(u,z);float a=0.,k=.5;int n=4;for(int i=0;i<4;i++){a+=perlin(p,n)*k;k*=.5;n*=2;}a=clamp(a*1.1+.5,0.,1.);
  float w=worley(p,4)*.625+worley(p,8)*.25+worley(p,16)*.125,d=worley(p,6)*.6+worley(p,12)*.27+worley(p,24)*.13;o=vec4(clamp((a-(1.-w)*.55)/(1.-(1.-w)*.55),0.,1.),d,a,1.);}`;
-const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 o;uniform sampler3D N;uniform sampler2D C;uniform vec3 S,sunE,ambT,ambB,cx,cy,cz;uniform float cover,seed,under,amb0;uniform vec2 jit;uniform int mode;
+const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 o;uniform sampler3D N;uniform sampler2D C;uniform vec3 S,sunE,ambT,ambB,cx,cy,cz;uniform float cover,seed,under,amb0;uniform vec3 tint;uniform vec2 jit;uniform int mode;
 const float B=1.05,H=3.3,R=6360.;
 vec3 air(vec3 d){return texture(C,vec2(atan(d.z,d.x)/6.2831853+.5,.5/48.+sqrt(max(d.y,0.))*47./48.)).rgb;}
+// a camera holds the sky darker and bluer than it lights the street: only the sky that is looked at is tinted, never the light from it, and not the glare round the sun
+vec3 seenAir(vec3 d){vec3 c=air(d);return c*mix(tint,vec3(1.),smoothstep(1.6,6.,dot(c,vec3(.2126,.7152,.0722))));}
 float remap(float x,float a,float b){return clamp((x-a)/(b-a),0.,1.);}
 // heaps of cumulus: cover says how tall a cloud may grow here, so each one is a dome on a flat base, and round billows of three sizes push its skin outwards
 float den(vec3 p,float h,bool fine){if(h<=0.)return 0.;vec2 w=p.xz+vec2(seed*13.,seed*7.);float m=texture(N,vec3(w*.021,.31)).b*.2+texture(N,vec3(w.yx*.0073+.4,.77)).b*.15+texture(N,vec3(w*.07,.57)).b*.65;float c=(m-.5)*3.6+cover-.78;if(c<=-.3)return 0.;
@@ -43,8 +45,8 @@ float den(vec3 p,float h,bool fine){if(h<=0.)return 0.;vec2 w=p.xz+vec2(seed*13.
  float b=texture(N,q*1.3).g*.5+texture(N,q*3.7+.17).g*.3+texture(N,q*11.3).g*.2;return clamp((f+(b-.5)*mix(.45,1.2,smoothstep(-.28,.12,c)))*4.,0.,1.)*smoothstep(0.,.02,h);}
 float hg(float c,float g){return (1.-g*g)/pow(1.+g*g-2.*g*c,1.5)*.0796;}
 float slab(float y,float mu,float a){float b=(R+y)*mu;return -b+sqrt(b*b+(a-y)*(2.*R+a+y));}
-vec3 sky(vec3 d,float dither){vec3 bg=air(d);float mu=max(d.y,.0);float c=dot(d,S);
- {float t=slab(0.,mu,8.5);vec2 w=(d*t).xz*.011;float a=texture(N,vec3(w.x*1.9+w.y*.4,w.y*.55,.13)).b,f=texture(N,vec3(w.x*7.+w.y*2.,w.y*1.6,.6)).b;float k=smoothstep(.47,.78,a*.7+f*.3)*.42*smoothstep(.03,.2,mu);bg=mix(bg,sunE*(.1+.22*hg(c,.6))+ambT*.8,k);} // high thin cloud
+vec3 sky(vec3 d,float dither){vec3 bg=seenAir(d);float mu=max(d.y,.0);float c=dot(d,S);
+ {float t=slab(0.,mu,8.5);vec2 w=(d*t).xz*.011;float a=texture(N,vec3(w.x*1.9+w.y*.4,w.y*.55,.13)).b,f=texture(N,vec3(w.x*7.+w.y*2.,w.y*1.6,.6)).b;float k=smoothstep(.52,.76,a*.7+f*.3)*.6*smoothstep(.03,.2,mu);bg=mix(bg,sunE*(.1+.22*hg(c,.6))+ambT*.8,k);} // high thin cloud
  if(d.y<.012)return bg;
  float t=slab(0.,mu,B),t1=min(slab(0.,mu,H),60.),T=1.,far=0.,fw=0.;vec3 L=vec3(0.);float ds=.05+t*.018;t+=ds*dither;
  int in_=0;for(int i=0;i<300;i++){if(t>t1||T<.01)break;ds=(.045+t*.018)*(in_>0?.16:1.);vec3 p=d*t;float y=p.y+dot(p.xz,p.xz)/(2.*R),h=(y-B)/(H-B);p.y=y;float k=den(p,h,in_>0);if(k>0.){if(in_==0){t-=ds*.9;in_=9;continue;}in_=9;}else in_=max(in_-1,0);
@@ -63,7 +65,7 @@ export class Sky {
     this.R = R; this.q = new T.Mesh(new T.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.q); this.cam = new T.Camera();
     const n = 96, rt = new T.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = this.N = rt.texture; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; this.noise = rt;
     const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VS, fragmentShader: NOISE }); this.keep(() => { for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + .5) / n; this.pass(m, rt, i) } }); m.dispose();
-    const v3 = () => ({ value: new T.Vector3() }); this.u = { N: { value: t }, C: { value: null }, S: v3(), sunE: v3(), ambT: v3(), ambB: v3(), cx: v3(), cy: v3(), cz: v3(), cover: { value: .5 }, seed: { value: 1 }, under: { value: .65 }, amb0: { value: .3 }, jit: { value: new T.Vector2() }, mode: { value: 0 } };
+    const v3 = () => ({ value: new T.Vector3() }); this.u = { N: { value: t }, C: { value: null }, S: v3(), sunE: v3(), ambT: v3(), ambB: v3(), cx: v3(), cy: v3(), cz: v3(), cover: { value: .5 }, seed: { value: 1 }, under: { value: .65 }, amb0: { value: .3 }, tint: v3(), jit: { value: new T.Vector2() }, mode: { value: 0 } };
     this.m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: this.u, vertexShader: VS, fragmentShader: SKY });
     this.float = R.extensions.has('EXT_color_buffer_float') ? T.FloatType : T.HalfFloatType;
   }
@@ -81,7 +83,7 @@ export class Sky {
     u.cover.value = cover; u.seed.value = seed; u.under.value = day ? .65 : .85; u.amb0.value = day ? .52 : .3; return this;
   }
   draw(rt, mode, n, cam, rows) { // n passes, each a fraction of a pixel apart; rows = only this band
-    const u = this.u; u.mode.value = mode; if (cam) { const t = Math.tan(cam.fov * Math.PI / 360), [x, y, z] = [0, 1, 2].map(i => new T.Vector3().setFromMatrixColumn(cam.matrixWorld, i)); u.cx.value.copy(x).multiplyScalar(t * cam.aspect); u.cy.value.copy(y).multiplyScalar(t); u.cz.value.copy(z).negate() }
+    const u = this.u; u.mode.value = mode; mode === 1 || this.tod !== 'day' ? u.tint.value.set(1, 1, 1) : u.tint.value.set(.38, .51, .84); if (cam) { const t = Math.tan(cam.fov * Math.PI / 360), [x, y, z] = [0, 1, 2].map(i => new T.Vector3().setFromMatrixColumn(cam.matrixWorld, i)); u.cx.value.copy(x).multiplyScalar(t * cam.aspect); u.cy.value.copy(y).multiplyScalar(t); u.cz.value.copy(z).negate() }
     const gl = this.R; this.keep(() => { gl.setClearColor(0, 0); this.m.blendSrc = T.ConstantAlphaFactor; this.m.blendAlpha = 1 / n; const h = rt.height, b = rows || [0, h], st = 64; if (!rows || !rows[0]) { rt.scissorTest = false; gl.setRenderTarget(rt); gl.clear(true, false, false) } rt.scissorTest = true; for (let y = b[0]; y < b[1]; y += st) { rt.scissor.set(0, y, rt.width, Math.min(st, b[1] - y)); for (let i = 0; i < n; i++) { u.jit.value.set(((i * .7549 + .25) % 1 - .5) / rt.width, ((i * .5698 + .25) % 1 - .5) / rt.height); this.pass(this.m, rt) } if (!rows) gl.getContext().flush() } rt.scissorTest = false });
   }
   target(w, h, type = this.float) { const rt = new T.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); rt.texture.wrapS = T.RepeatWrapping; return rt }
