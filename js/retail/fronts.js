@@ -49,7 +49,7 @@ export function fronts(faces, { geo, me, all }) {
   for (const f of faces) {
     const same = f.nx * main.nx + f.nz * main.nz > 0.8;
     f.front = f === main || (f.W > (all ? 16 : 7) && (all ? f.sees === 'cars' : same && f.sees === main.sees));
-    if (f.front) f.clear = room(f, geo);
+    if (f.front || f.W > 14) f.clear = room(f, geo);
   }
   return main;
 }

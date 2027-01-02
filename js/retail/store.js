@@ -272,7 +272,7 @@ function row(s, f) {
 function plain(s, f) {
   const holes = [];
   // goods come in round the back, where a truck can reach
-  if (s.near && s.kind !== 'row' && f.W > 14 && /lane|cars/.test(f.sees) && s.r() < 0.75) {
+  if (s.near && s.kind !== 'row' && f.W > 14 && /lane|cars/.test(f.sees) && f.clear > 3.5 && s.r() < 0.75) {
     const k = s.r() < 0.5 ? 1 : 2,
       u = f.W * (0.2 + s.r() * 0.45);
     for (let i = 0; i < k; i++) holes.push([u + i * 5.2, u + i * 5.2 + 4, 4.3]);
