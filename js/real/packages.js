@@ -3,6 +3,7 @@
 import { id, resolve } from '../model.js';
 import { isMotorway } from '../places/auckland-motorway-types.js';
 import { motorwayProposal } from './motorway.js';
+import { turningSections } from './turning.js';
 export const PACKS = {
   tram: {
     name: 'Light rail street',
@@ -163,6 +164,8 @@ export function fit(W, o, { left, oneway = 0, stop = false, ways = 1, median = '
   return { strips: s, missing };
 }
 
+const count = (strips, t, d) => strips.filter(q => t.test(q.t) && q.d === d).length;
+
 /** Put a package on a street as its proposed version, with a stop near the middle where there is room. Returns what did not fit. */
 export function apply(st, geo, o) {
   const R = resolve({ ...st, active: 'before' }),
@@ -211,6 +214,29 @@ export function apply(st, geo, o) {
         ...(next ? [sec(Math.min(L - 1, next.s + next.hw + 3), main.strips)] : []),
       ];
     } else notes.push('a stop');
+  }
+  // turning lanes at the lights stay where the road has them today, but not across tracks in the middle, nor in the block with the stop
+  if (!/tram|busway/.test(o.transit || '')) {
+    const [a, b] = out.length > 1 ? [best.a, best.b] : [1, 0],
+      T = turningSections({
+        usual: () => main.strips.map(q => ({ ...q })),
+        cross: R.cross.filter(c => c.s > 0 && c.s < L),
+        L,
+        ways: s => [{ tags: { s }, dir: 1 }],
+        left: ctx.left,
+        read: {
+          oneway: () => 0,
+          lanes: t =>
+            [1, -1].map(
+              d => count(main.strips, /^(lane|bus)$/, d) + Math.min(1, count(R.layout(t.s), /^turn$/, d)),
+            ),
+        },
+      });
+    // where there is no room, one of the lanes going ahead would have become the turning lane
+    const ahead = l => Math.min(count(l, /^lane$/, 1), count(l, /^lane$/, -1)),
+      fits = (T || []).every(q => ahead(q.strips) >= ahead(main.strips));
+    for (const q of fits ? T || [] : [])
+      if (q.s > 1 && q.s < L - 1 && (q.s < a - 2 || q.s > b + 2)) out.push(sec(q.s, q.strips));
   }
   // a stretch that is a mall today stays free of traffic: trams may run through it, other packages leave it as it is
   if (o.cars && was.some(mall) && !was.every(mall))
