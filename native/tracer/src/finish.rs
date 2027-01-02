@@ -85,7 +85,11 @@ fn denoise(px: &mut [Rgb], albedo: &[Rgb], normal: &[Rgb], w: usize, h: usize) -
         set(filter, c"hdr".as_ptr(), true);
         set(filter, c"cleanAux".as_ptr(), true);
         call!(b"oidnCommitFilter", unsafe extern "C" fn(P))(filter);
-        call!(b"oidnExecuteFilter", unsafe extern "C" fn(P))(filter);
+        let run = call!(b"oidnExecuteFilter", unsafe extern "C" fn(P));
+        run(filter);
+        let t = Instant::now();
+        run(filter); // again, to time it on its own
+        println!("         the cleaning by itself: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
         let mut why: *const c_char = std::ptr::null();
         if call!(b"oidnGetDeviceError", unsafe extern "C" fn(P, *mut *const c_char) -> i32)(device, &mut why) != 0 {
             return Err(CStr::from_ptr(why).to_string_lossy().into_owned().into());
@@ -306,10 +310,11 @@ fn develop(px: &[Rgb], w: usize, h: usize) -> Vec<u8> {
         .collect()
 }
 
-pub fn save(out: &str, w: usize, h: usize, colour: &[u32], halfway: &[u32], ends: &[u32], sky: &[f32]) {
+#[allow(clippy::too_many_arguments)]
+pub fn save(out: &str, name: &str, w: usize, h: usize, colour: &[u32], halfway: &[u32], ends: &[u32], sky: &[f32]) {
     let n = w * h;
     let bytes = |d: &[u32]| d.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
-    std::fs::write(format!("{out}/native-colour.raw"), bytes(colour)).unwrap();
+    std::fs::write(format!("{out}/{name}-colour.raw"), bytes(colour)).unwrap();
     let t = Instant::now();
     let light = |i: usize, k: usize| f32::from_bits(colour[k * n + i]);
     let raw: Vec<Rgb> = (0..n).map(|i| [light(i, 0), light(i, 1), light(i, 2)].map(|v| if v.is_finite() { v } else { 0.0 })).collect();
@@ -340,7 +345,7 @@ pub fn save(out: &str, w: usize, h: usize, colour: &[u32], halfway: &[u32], ends
     }
     let rgb = develop(&px, w, h);
     println!("         developed: {:.2}s", t.elapsed().as_secs_f32());
-    let f = std::fs::File::create(format!("{out}/native.png")).unwrap();
+    let f = std::fs::File::create(format!("{out}/{name}.png")).unwrap();
     let mut e = png::Encoder::new(std::io::BufWriter::new(f), w as u32, h as u32);
     e.set_color(png::ColorType::Rgb);
     e.set_compression(png::Compression::Fast);

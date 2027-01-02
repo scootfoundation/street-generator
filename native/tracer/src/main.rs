@@ -1,6 +1,6 @@
 //! A test, not an app: renders one street that native/capture wrote down from the browser, with the same tracing program,
 //! but finding what each ray hits with the graphics card's own ray tracing hardware (or, with `--bvh`, as the browser does).
-//!   street-render <folder> [--w 1500] [--n 160] [--bvh] [--still] [--out <folder>]
+//!   street-render <folder> [--w 1500] [--n 160] [--bvh] [--still] [--live] [--out <folder>]
 mod accel;
 mod finish;
 mod memory;
@@ -21,10 +21,11 @@ struct Args {
     n: u32,
     bvh: bool,
     still: bool,
+    live: bool,
 }
 
 fn args() -> Args {
-    let mut a = Args { dir: String::new(), out: String::new(), w: 1500, n: 160, bvh: false, still: false };
+    let mut a = Args { dir: String::new(), out: String::new(), w: 1500, n: 160, bvh: false, still: false, live: false };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
         match k.as_str() {
@@ -33,6 +34,7 @@ fn args() -> Args {
             "--out" => a.out = it.next().unwrap(),
             "--bvh" => a.bvh = true,
             "--still" => a.still = true,
+            "--live" => a.live = true,
             _ => a.dir = k,
         }
     }
@@ -249,6 +251,53 @@ fn main() {
         all.chunks_exact(row as usize).flat_map(|r| words(&r[..w as usize * 4])).collect()
     };
 
+    // the sky was written down at one size: for a smaller picture, every so many dots of it
+    let all = words(&read("sky.bin"));
+    let sw = scene["W"].as_u64().unwrap() as usize;
+    let sh = all.len() / 4 / sw;
+    let sky: Vec<f32> = (0..(w * h) as usize)
+        .flat_map(|i| {
+            let (x, y) = (i % w as usize * sw / w as usize, i / w as usize * sh / h as usize);
+            let at = (y * sw + x) * 4;
+            [0, 1, 2, 3].map(|k| f32::from_bits(all[at + k]))
+        })
+        .collect();
+    let sample = || {
+        let mut e = device.create_command_encoder(&Default::default());
+        {
+            let mut p = e.begin_compute_pass(&Default::default());
+            p.set_pipeline(&pipeline);
+            p.set_bind_group(0, &group, &[]);
+            p.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1);
+        }
+        queue.submit([e.finish()]);
+    };
+
+    // ---- what a live view would show: how soon a picture is there, and how good it is, with 1, 4 and 16 samples
+    if a.live {
+        let mut done = 0;
+        for n in [1, 4, 16] {
+            let t = Instant::now();
+            let more = n - done;
+            while done < n {
+                sample();
+                done += 1;
+            }
+            device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            let each = t.elapsed().as_secs_f32() * 1000.0 / more as f32;
+            println!("live, {n} samples: {each:.1} ms each");
+            let (colour, guides) = (back(1, 4), back(24, 3));
+            finish::save(&a.out, &format!("live-{n}"), w as usize, h as usize, &colour, &guides, &guides, &sky);
+        }
+        if let Some(s) = &mut trees {
+            let t = Instant::now();
+            s.place(&device, &queue, &objects);
+            device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            println!("placing everything again, as when something is moved: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
+        }
+        return;
+    }
+
     // ---- tracing: a few samples at each moment of the long exposure of people
     let t = Instant::now();
     let moments = if a.still { 1 } else { (scene["N"].as_u64().unwrap() as u32).min(a.n) };
@@ -278,14 +327,7 @@ fn main() {
             if m * per + k == per * moments / 2 {
                 halfway = back(24, 3);
             }
-            let mut e = device.create_command_encoder(&Default::default());
-            {
-                let mut p = e.begin_compute_pass(&Default::default());
-                p.set_pipeline(&pipeline);
-                p.set_bind_group(0, &group, &[]);
-                p.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1);
-            }
-            queue.submit([e.finish()]);
+            sample();
         }
         device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
         if m == 0 || (m + 1) % 10 == 0 {
@@ -302,18 +344,7 @@ fn main() {
     let (colour, guides) = (back(1, 4), back(24, 3));
     drop((group, buffers, views, keep, trees));
     device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    // the sky was written down at one size: for a smaller picture, every so many dots of it
-    let all = words(&read("sky.bin"));
-    let sw = scene["W"].as_u64().unwrap() as usize;
-    let sh = all.len() / 4 / sw;
-    let sky: Vec<f32> = (0..(w * h) as usize)
-        .flat_map(|i| {
-            let (x, y) = (i % w as usize * sw / w as usize, i / w as usize * sh / h as usize);
-            let at = (y * sw + x) * 4;
-            [0, 1, 2, 3].map(|k| f32::from_bits(all[at + k]))
-        })
-        .collect();
-    finish::save(&a.out, w as usize, h as usize, &colour, &halfway, &guides, &sky);
+    finish::save(&a.out, "native", w as usize, h as usize, &colour, &halfway, &guides, &sky);
     lap("finished and saved", t);
     println!("total {:.1}s, most memory of its own {}", t0.elapsed().as_secs_f32(), memory::most());
 }
