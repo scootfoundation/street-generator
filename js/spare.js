@@ -19,8 +19,18 @@ export function park(view) {
   });
 }
 
+/**
+ * Gives a buffer's memory back now. Left alone it would go in the end, but browsers tidy up late, and a street's worth
+ * of finished buffers was most of what a render held.
+ */
+export const release = b => {
+  if (b instanceof ArrayBuffer && b.byteLength) b.transfer?.(0);
+};
 const empty = a => {
+  const { buffer, byteLength } = a.array,
+    own = byteLength === buffer.byteLength;
   a.array = new a.array.constructor(0);
+  if (own) release(buffer);
 };
 
 /**
@@ -44,16 +54,36 @@ export function fell(S, P) {
   S.traverse(m => {
     const b = m.geometry?.boundsTree;
     if (!b) return;
+    b._roots.forEach(release);
     b._roots = b._roots.map(() => new ArrayBuffer(0));
     if (b._indirectBuffer) b._indirectBuffer = new Uint32Array(0);
   });
 }
 
-/** once the card has drawn with them it has its own copy of the packed shapes, and of where things are if nothing will move */
-export function handOver(P, still) {
+const PIECE = 16 * 2 ** 20;
+/** copies numbers to the card a piece at a time. In one go, the browser would hold them twice more on the way */
+async function send(R, a, keep) {
+  const { device } = R.backend,
+    { buffer, byteOffset, byteLength } = a.array,
+    S = GPUBufferUsage,
+    there = device.createBuffer({
+      label: a.name,
+      size: Math.ceil(byteLength / 4) * 4,
+      usage: S.STORAGE | S.VERTEX | S.COPY_SRC | S.COPY_DST,
+    });
+  for (let at = 0; at < byteLength; at += PIECE) {
+    device.queue.writeBuffer(there, at, buffer, byteOffset + at, Math.min(PIECE, byteLength - at));
+    if (at % (PIECE * 4) === 0) await device.queue.onSubmittedWorkDone();
+  }
+  R.backend.get(a).buffer = there; // three.js makes its own only when it finds none
+  if (!keep) empty(a);
+}
+
+/** gives the card the packed shapes, and where everything is, and lets the page's copies go. still: nothing will move */
+export async function handOver(R, P, still) {
   const { geometry, nodes } = P._bvhData.storage;
-  empty(geometry.proxyNode.value);
-  if (still) empty(nodes.proxyNode.value);
+  await send(R, geometry.proxyNode.value);
+  await send(R, nodes.proxyNode.value, !still);
 }
 
 /** pictures at half their size, a quarter of the memory, for computers that are short of it */

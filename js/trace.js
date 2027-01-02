@@ -5,7 +5,7 @@ import { AWAY } from './lapse.js';
 import { isCar } from './fleet.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
-import { park, shed, fell, handOver, half } from './spare.js';
+import { park, shed, fell, handOver, half, release } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
@@ -824,7 +824,16 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
 /** builds the tracer's search structures off the page's main thread, several at once */
 class BvhWorker extends GenerateMeshBVHWorker {
   getWorker() {
-    return new Worker(new URL('../vendor/bvh-worker.js', import.meta.url));
+    const w = new Worker(new URL('../vendor/bvh-worker.js', import.meta.url));
+    // it sends back copies of what it was given, which have been read by the time this runs
+    w.addEventListener('message', ({ data }) => {
+      if (data.serialized)
+        setTimeout(() => {
+          release(data.position?.buffer);
+          release(data.serialized.index?.buffer);
+        });
+    });
+    return w;
   }
   async getFallbackWorker() {
     return this.getWorker();
@@ -979,14 +988,15 @@ async function draw(
   forget(); // the trees are let go too, and grown again for the next picture
   await P.setScene(S, cam);
   fell(S, P);
+  await handOver(R, P, N === 1);
   const t2 = performance.now(),
     read = async (i, k) => {
       const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
         s = sum[i];
       for (let j = 0; j < F; j++) s[j] += p[j] * k;
+      release(p.buffer);
     };
   let done = 0,
-    handed = false,
     moved = 0,
     late = false;
   let step0 = 0;
@@ -1022,10 +1032,6 @@ async function draw(
         await R.backend.device.queue.onSubmittedWorkDone();
         const s = await P.getSampleCountsAsync();
         n = s.min || 0;
-        if (n && !handed) {
-          handed = true;
-          handOver(P, N === 1);
-        }
         on?.((f + Math.min(1, s.avg / per)) / N, {
           compiling: P.compiling,
           n: s.avg,
