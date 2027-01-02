@@ -7,7 +7,7 @@ export const RAIL_TYPES = {
   plat: { name: 'Light rail stop', w: 3, min: 3, h: .15, c: '#d9d4c8' },
 };
 export const RAIL_SURF = { track: 'track', plat: 'flags' };
-export const TRAM = { len: 33, w: 2.65, mods: [['tramCab', 12.3, 1], ['tramMid', 5.5, 1], ['tramBog', 0, 1], ['tramMid', -5.5, -1], ['tramCab', -12.3, -1]] };
+export const TRAM = { len: 33, w: 2.65, mods: [['tramCab', 12.3, 1], ['tramMid', 5.5, 1], ['tramBog', 0, 1], ['tramMid', -5.5, -1], ['tramEnd', -12.3, -1]] };
 const PLAT = 35, GAP = 180, RAMP = 2.2, NOSE = 8.6 + RAMP, GAUGE = 1.435, WIRE = 5.6, POLE = 30;
 
 /** Where boarding platforms fit: one per long enough run of the stop strip, close to a junction if there is one. */

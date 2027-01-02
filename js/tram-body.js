@@ -55,7 +55,8 @@ export class Sheets {
       o.n.push(...N[i]);
       // road dirt low down and a little dust on top
       const [x, y, z] = P[i], low = Math.max(0, 1 - (y - 0.2) / 0.7) ** 1.8 * (0.2 + 0.14 * grain(x > 0 ? 1 : 2, 0, Math.round(z * 4)));
-      const k = m === 'trampane' ? c : c.clone().lerp(DUST, Math.min(0.6, low + (y > 3.1 ? 0.12 : 0)));
+      const k = m === 'trampane' || m === 'gloss' ? c : // lamps are found by their exact colour, see glow.js
+        c.clone().lerp(DUST, Math.min(0.6, low + (y > 3.1 ? 0.12 : 0)));
       o.c.push(k.r, k.g, k.b);
     }
   }
@@ -99,6 +100,7 @@ const grain = (x, y, z) => {
 export class Skin {
   marks = [];
   cuts = new Set();
+  rim = 0.045; // how deep the edge of a hole is
   constructor(a0, a1, fine = []) {
     Object.assign(this, { a0, a1 });
     for (const a of fine) this.cuts.add(a);
@@ -157,14 +159,14 @@ export class Skin {
           ]) {
             const last = dir ? j === Y.length - 2 : i === A.length - 2;
             if (last) continue;
-            const d = l ? l.d || 0 : 0.045, e = n ? n.d || 0 : 0.045;
+            const d = l ? l.d || 0 : this.rim, e = n ? n.d || 0 : this.rim;
             if (Math.abs(d - e) < 1e-5 || (!l && !n)) continue;
-            const hi = d < e ? l : n, N = C.map(c => normal(...c)); // the wall belongs to the one that stands out
+            const hi = !l || (n && e <= d) ? n : l, N = C.map(c => normal(...c)); // the wall belongs to the one that stands out
             const P = [point(C[0][0], C[0][1], N[0], d), point(C[1][0], C[1][1], N[1], d), point(C[1][0], C[1][1], N[1], e), point(C[0][0], C[0][1], N[0], e)];
             const [x0, z0] = at(a0, y0), [x1, z1] = at(a1, y0), w = dir ? [0, 1, 0] : [x1 - x0, 0, z1 - z0].map(v => v / (Math.hypot(x1 - x0, z1 - z0) || 1));
             const k = d < e ? 1 : -1;
             const glass = hi.m === 'trampane' || hi.m === 'busglass';
-            S.quad(glass || hi.m === 'gloss' ? 'plain' : hi.m, glass ? COL.seal : hi.c, P.map(flip), flip(w.map(v => v * k)));
+            S.quad(glass || hi.m === 'gloss' ? 'plain' : hi.m, glass || hi.m === 'gloss' ? COL.seal : hi.c, P.map(flip), flip(w.map(v => v * k)));
           }
         }
     }
@@ -260,8 +262,20 @@ export function middle(S, len, doors, { wheels, grille } = {}) {
   for (const e of [-1, 1]) bellows(S, e * h, e * (len / 2 + 0.07));
 }
 
+const LAMPS = [0.696, 0.759];
+/** a round headlamp at t, y on the nose: a bright rim, a bowl that mirrors, and the lens in the middle of it */
+function lamp(S, t, y, s, lens) {
+  const e = 0.01, [x, z] = round(t, y), [a, b] = round(t - e, y), [c, d] = round(t + e, y), l = Math.hypot(c - a, d - b), n = [(d - b) / l, 0, -(c - a) / l], u = [n[2], 0, -n[0]];
+  const at = (r, k, deep) => { const q = (k / 20) * 2 * Math.PI, p = Math.cos(q) * r, h = Math.sin(q) * r; return [(x + u[0] * p - n[0] * deep) * s, y + h, z + u[2] * p - n[2] * deep] };
+  const out = (k, lean) => { const q = (k / 20) * 2 * Math.PI, p = Math.cos(q) * lean, f = Math.sqrt(1 - lean * lean); return [(u[0] * p + n[0] * f) * s, Math.sin(q) * lean, u[2] * p + n[2] * f] };
+  // [from radius, depth, to radius, depth, colour, how far the surface leans outwards]
+  for (const [r0, d0, r1, d1, col, lean] of [[0.06, 0.07, 0.058, 0.02, '#2a2e30', 0.95], [0.058, 0.02, 0.051, 0.02, '#d5dadb', 0.2], [0.051, 0.02, 0.03, 0.058, '#c3c9cb', -0.75], [0.03, 0.05, 0.022, 0.036, lens, 0.6], [0.022, 0.036, 0, 0.032, lens, 0.15]])
+    for (let k = 0; k < 20; k++) S.quad('gloss', col, [at(r0, k, d0), at(r0, k + 1, d0), at(r1, k + 1, d1), at(r1, k, d1)], [out(k, lean), out(k + 1, lean), out(k + 1, lean), out(k, lean)]);
+}
+
 /** the end with the driver. back: where the part behind it starts */
-export function front(S, back, doors, wheels) {
+export function front(S, back, doors, wheels, rear) {
+  const WHITE = rear ? '#c9cfd0' : '#f6f8f6', RED = rear ? '#b21d18' : '#8e1b17'; // white light ahead and red behind: the others are off
   const a = back + SET, k = new Skin(a, FROM), B = 1.0; // B: where the roof gear ends and the cab's own roof begins
   flank(k, a, FROM, doors, [[-3.1, -1.9]]);
   for (const d of doors) door(k, ...d);
@@ -273,20 +287,27 @@ export function front(S, back, doors, wheels) {
 
   const n = new Skin(0, 1, [...Array(25).keys()].map(i => i / 24));
   n.round = true;
-  const eye = (t0, t1, c, d = 0.012) => n.put(t0, t1, 0.745, 0.835, { m: 'gloss', c, d });
   n.put(0, 1, 0.2, 0.42, { ...SK, d: 0.016 }).put(0, 1, 0.42, 1.04, W).put(0, 1, 1.04, 2.72, { ...K, d: 0.01 }).put(0, 1, 2.72, TOP, Y);
   n.put(0.4, 1, 0.42, 1.04, Y).put(0.4, 0.6, 1.04, 2.72, Y); // the yellow frame round the face
   n.ledge(1.04, 0, 0.4, 0.014, 0.02).ledge(0.42, 0, 1, 0.012, 0.02).ledge(2.72, 0, 0.4, 0.012, 0.022);
   n.put(0.035, 0.36, 1.13, 2.36, G); // the driver's side window
   n.put(0.6, 1, 1.02, 2.74, { m: 'gloss', c: COL.seal, d: 0.02 }).put(0.612, 1, 1.035, 2.725, { ...K, d: 0.008 }).put(0.65, 1, 1.13, 2.34, { ...G, d: 0.014 }); // the windscreen, in its seal
-  n.put(0.72, 1, 2.42, 2.66, { m: 'gloss', c: '#050606', d: 0.014 }); // behind this is the destination
-  // lamps: two bright units, an indicator and a tail lamp in a dark slot, with a thin daytime lamp over them
-  n.put(0.615, 0.9, 0.71, 0.905, { ...K, d: 0.03 });
-  eye(0.632, 0.655, '#b21d18');
-  eye(0.668, 0.722, '#f6f8f6');
-  eye(0.734, 0.788, '#f6f8f6');
-  eye(0.8, 0.83, '#e59a2c');
-  n.put(0.63, 0.885, 0.868, 0.885, { m: 'gloss', c: '#f3f5f3', d: 0.01 });
+  n.put(0.69, 1, 2.42, 2.67, { ...G, d: 0.014 }); // the destination stands behind this
+  // one clear cover over each group of lamps, in a dark bezel. What is under it is set 7 cm into the body
+  n.put(0.615, 0.9, 0.7, 0.91, { ...K, d: 0.014 }).put(0.622, 0.893, 0.712, 0.898, { ...G, d: 0.006 });
+  const w = new Skin(0.6, 0.915, [...Array(8).keys()].map(i => 0.62 + i * 0.035));
+  w.round = true;
+  w.rim = 0.012;
+  w.put(0.61, 0.905, 0.69, 0.92, { m: 'plain', c: '#1a1d1f', d: 0.075 });
+  const block = (t0, t1, c, ribs) => { // a lamp made of upright bars, so it has some depth
+    w.put(t0 - 0.004, t1 + 0.004, 0.728, 0.852, { m: 'gloss', c: '#8d9496', d: 0.05 });
+    for (let k = 0; k < ribs; k++) w.put(t0 + ((t1 - t0) * (k + 0.1)) / ribs, t0 + ((t1 - t0) * (k + 0.9)) / ribs, 0.736, 0.844, { m: 'gloss', c, d: 0.036 });
+  };
+  block(0.634, 0.658, RED, 2);
+  block(0.808, 0.868, '#e59a2c', 4);
+  w.put(0.634, 0.868, 0.868, 0.88, { m: 'gloss', c: WHITE, d: 0.03 }); // daytime lamp
+  w.lay(S, round);
+  for (const t of LAMPS) for (const s of [-1, 1]) lamp(S, t, 0.79, s, WHITE);
   n.put(0.615, 1, 0.56, 0.569, { m: 'gloss', c: COL.seal, d: 0.01 }).seam(0.935, 0.42, 0.56, 0.008); // the lid over the coupler
   n.put(0.6, 1, 2.965, 2.977, { m: 'gloss', c: COL.seal, d: 0.01 });
   n.lay(S, round);

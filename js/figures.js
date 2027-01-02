@@ -1,7 +1,7 @@
 // Who sits and stands inside vehicles. A vehicle model only records where its places are; the view then puts the same
 // people there as on the pavement. Distances are metres in the vehicle's own space: z ahead, y up, x across.
 import { POSE } from './poses.js';
-/** note a place on model part X: floor height y under it, facing `face`, and how often it is taken (1 = always, the driver) */
+/** note a place on model part X: floor height y under it, sit: 0 standing, 1 sitting, 2 at the controls (upright with both hands ahead, as on a bike), facing `face`, and how often it is taken (1 = always, the driver) */
 export const place = (X, x, y, z, sit = 1, often = 1, face = 0, size = 1) => { (X.places ||= []).push({ x, y, z, sit, often, face, size }); return X };
 /** the places in a finished model */
 export const placesIn = P => (P || []).flatMap(p => p.g.userData.places || []);
