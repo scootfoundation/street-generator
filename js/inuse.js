@@ -1,15 +1,16 @@
 // Signs that a street is used: goods and boards outside shops, posters and stickers on poles and blank walls, and the pipes, cables and
 // meter boxes that buildings collect. Decided by position alone, after the street is built. No renderer in here; the shapes are in wares.js.
+import { CHALK, chalkFor } from './chalk.js';
 import { chance } from './strewn.js';
 import { lean, LEAN } from './offtrue.js';
 import { kindOf } from './shops.js';
 import { rod } from './lightrail.js';
 
 /** the poster sheet: a square of SIDE pixels. [first x, first y, width, height, how many, how many in a row] */
-export const BILLS = { side: 1024, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, 4, 4] };
+export const BILLS = { side: 1024, tall: 608 + 352 * 3, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, CHALK.length, 4] };
 /** paste a bill: at = its middle, r = to the reader's right, n = out of the wall, w and h in metres, turn = how crooked, round = radius of the pole it is wrapped on */
 function paste(o, kind, i, at, r, n, w, h, { turn = 0, round = 0, up = [0, 1, 0], tone = 1 } = {}) {
-  const [x0, y0, cw, ch, count, row] = BILLS[kind], S = BILLS.side; i = (i % count + count) % count; const u0 = (x0 + i % row * cw + 2) / S, v1 = 1 - (y0 + (i / row | 0) * ch + 2) / S, du = (cw - 4) / S, dv = (ch - 4) / S, c = Math.cos(turn), s = Math.sin(turn), k = round ? 5 : 1, m = o.m('bills'), q = m.p.length / 3;
+  const [x0, y0, cw, ch, count, row] = BILLS[kind], S = BILLS.side, H = BILLS.tall; i = (i % count + count) % count; const u0 = (x0 + i % row * cw + 2) / S, v1 = 1 - (y0 + (i / row | 0) * ch + 2) / H, du = (cw - 4) / S, dv = (ch - 4) / H, c = Math.cos(turn), s = Math.sin(turn), k = round ? 5 : 1, m = o.m('bills'), q = m.p.length / 3;
   for (let j = 0; j <= k; j++) for (const y of [-.5, .5]) { const t = j / k - .5, a = round ? t * w / round : 0, X = round ? Math.sin(a) * round : t * w * c - y * h * s, Y = round ? y * h + t * w * s : t * w * s + y * h * c, Z = round ? (Math.cos(a) - 1) * round : 0, C = Math.cos(a), D = Math.sin(a); m.p.push(at[0] + r[0] * X + up[0] * Y + n[0] * Z, at[1] + r[1] * X + up[1] * Y + n[1] * Z, at[2] + r[2] * X + up[2] * Y + n[2] * Z); m.n.push(n[0] * C + r[0] * D, n[1] * C + r[1] * D, n[2] * C + r[2] * D); m.uv.push(u0 + (t + .5) * du, v1 - (.5 - y) * dv); m.c.push(tone, tone, tone) }
   for (let j = 0; j < k; j++) { const a = q + j * 2; m.i.push(a, a + 2, a + 3, a, a + 3, a + 1) }
 }
@@ -34,8 +35,17 @@ export function inUse(o, R) {
     }
     if (BOARD.test(trade) && wide > 2.7 && c(9) < .55) { const a = door + side * (.9 + c(10) * .5), d = .75 + c(11) * .35; if (free(at(a, d), .75) && !near('board', ...at(a, d), 3.5)) put('board', a, d, Math.PI / 2 + (c(12) - .5) * .7, .92) }
   }
+  /** what sort of shop is nearest, if one is within 6 m */
+  const nextTo = (x, z) => {
+    let kind = '', best = 6;
+    for (let i = 0; i < (S?.cell.length || 0); i++) {
+      const d = Math.hypot(S.m[i * 16 + 12] - x, S.m[i * 16 + 14] - z);
+      if (d < best && !/^(lobby|closed)$/.test(kindOf(S.cell[i]))) [best, kind] = [d, kindOf(S.cell[i])];
+    }
+    return kind;
+  };
   // chalk on every sandwich board, both sides
-  { const M = o.inst.board?.m || []; for (let i = 0; i < M.length; i += 16) { const g = (x, y, z, w = 1) => [0, 1, 2].map(j => M[i + j] * x + M[i + 4 + j] * y + M[i + 8 + j] * z + w * M[i + 12 + j]), k = chance(M[i + 12], M[i + 14], 84) * 4 | 0; for (const s of [1, -1]) paste(o, 'chalk', k, g(0, .52, s * .205), g(s, 0, 0, 0), g(0, .2, s * .98, 0), .5, .8, { up: g(0, .98, -s * .2, 0) }) } }
+  { const M = o.inst.board?.m || []; for (let i = 0; i < M.length; i += 16) { const g = (x, y, z, w = 1) => [0, 1, 2].map(j => M[i + j] * x + M[i + 4 + j] * y + M[i + 8 + j] * z + w * M[i + 12 + j]), k = chalkFor(nextTo(M[i + 12], M[i + 14]), chance(M[i + 12], M[i + 14], 84)); for (const s of [1, -1]) paste(o, 'chalk', k, g(0, .52, s * .205), g(s, 0, 0, 0), g(0, .2, s * .98, 0), .5, .8, { up: g(0, .98, -s * .2, 0) }) } }
   // flowers hung where people will see them: on the lamps of a street that has been done up, and along the front of some verandahs
   if (neat && !R.geo) { const M = o.inst.lamp?.m || []; for (let i = 0; i < M.length; i += 16) { const q = path.nearest(M[i + 12], M[i + 14]), t = path.at(q.s), l = lean(M[i + 12], M[i + 14], LEAN.lamp); for (const s of [-1, 1]) { const y = 3.35, x = M[i + 12] + l[0] * y + t.tx * s * .46, z = M[i + 14] + l[1] * y + t.tz * s * .46; o.at('basket', x, y, z, t.tx, t.tz, 1); rod(o, [x - t.tx * s * .46, y + .42, z - t.tz * s * .46], [x, y + .42, z], .025, DARK) } } }
   if (akl && S) for (let i = 0; i < S.cell.length; i++) { const M = S.m.slice(i * 16, i * 16 + 16), w = Math.hypot(M[0], M[2]), l = Math.hypot(M[8], M[10]) || 1; if (w < 2.2 || !/^(cafe|books|market|clothes|food|barber)$/.test(kindOf(S.cell[i])) || chance(M[12] * 1.9, M[14] * 1.1, 14) > .3 || Math.abs(Math.abs(path.nearest(M[12], M[14]).x) - bl) > 1.5) continue; for (const e of [-.36, .36]) o.at('basket', M[12] + M[0] * e + M[8] / l * 2.6, 2.58, M[14] + M[2] * e + M[10] / l * 2.6, M[8] / l, M[10] / l, .85) }

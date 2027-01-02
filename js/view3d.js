@@ -28,6 +28,7 @@ import { sunOver, sunsetOver } from './sun.js';
 import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
+import { clearSpot, GAZE } from './clear-spot.js';
 import { inOtherClothes } from './wardrobe.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
@@ -1528,8 +1529,10 @@ export class View {
       p = W(n - d * k.back, d * k.x, k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye') {
-      p = W(s - d * 6, d > 0 ? fw.x0 * 0.35 + fw.x1 * 0.65 : -fw.x0 * 0.3 - fw.x1 * 0.7, 1.75);
-      t = W(s + d * 24, 0, 2.6);
+      const across = [0.65, 0.5, 0.35].map(k => d * (fw.x0 * (1 - k) + fw.x1 * k));
+      const [s1, x1] = this.out ? clearSpot(this.out, S.path, s - d * 6, across, d) : [s - d * 6, across[0]];
+      p = W(s1, x1, 1.75);
+      t = W(s1 + d * GAZE, 0, 2.6);
     } else {
       p = W(s - d * 62, d * 6, 66);
       t = W(s + d * 6, 0, 0);
