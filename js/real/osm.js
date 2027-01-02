@@ -2,10 +2,12 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
+import { isShared, sharedLanes } from '../street/shared.js';
+import { markRounds, throughRounds } from './roundabouts.js';
 import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, throughRuns, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
-import { housesAlong, toFence, verge } from './reserve.js';
+import { housesAlong, toFence, verge, worksAlong } from './reserve.js';
 
 export const RADIUS = 520; // metres of map read around the pin
 const TAIL = 190; // the scene carries on this far past each end of the editable street
@@ -17,7 +19,7 @@ const LEFT = new Set(
 export const drivesLeft = cc => LEFT.has(cc);
 export const query = (lat, lon, r = RADIUS) => {
   const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
-  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity=parking];way${a}[natural~"^(water|wood)$"];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food)$"];node${a}[highway=traffic_signals];);out body geom;`;
+  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity~"^(parking|fuel)$"];way${a}[natural~"^(water|wood)$"];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food|fuel)$"];node${a}[highway=traffic_signals];);out body geom;`;
 };
 
 const CAR = {
@@ -45,6 +47,7 @@ const useOf = t =>
         : t.building === 'apartments'
           ? 'flats'
           : '';
+const middle = p => p.reduce((m, q) => [m[0] + q[0] / p.length, m[1] + q[1] / p.length], [0, 0]);
 const num = v => {
   const m = /^\s*(\d+(\.\d+)?)\s*(m|')?/.exec(v || '');
   return m ? +m[1] * (m[3] === "'" ? 0.3048 : 1) : 0;
@@ -169,6 +172,10 @@ function ease(L, r, even) {
 
 /** the strips of one carriageway, left to right as seen along the way, then turned to face along the street */
 function carriageway(m, left) {
+  const l = plainCarriageway(m, left);
+  return isShared(m.tags) ? sharedLanes(l) : l;
+}
+function plainCarriageway(m, left) {
   const t = m.tags,
     [nf, nb] = m.lanes || lanes(t),
     one = !nf || !nb,
@@ -222,13 +229,16 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     rail = [],
     trees = [],
     shops = [],
-    signals = [];
+    signals = [],
+    fuel = [],
+    roofs = [];
   for (const e of els) {
     const t = e.tags || {};
     if (e.type === 'node') {
       const p = xz(e);
       if (t.natural === 'tree') trees.push(p);
       else if (t.highway === 'traffic_signals') signals.push(p);
+      else if (t.amenity === 'fuel') fuel.push({ at: p });
       else if (t.shop || t.amenity) shops.push(Object.assign(p, { sells: t.shop || t.amenity }));
       continue;
     }
@@ -245,6 +255,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     const g = e.geometry?.filter(Boolean);
     if (!g || g.length < 2) continue;
     const p = g.map(xz);
+    if (t.amenity === 'fuel' && p.length > 3) fuel.push({ at: middle(p.slice(0, -1)), ...(t.building ? {} : { p: p.slice(0, -1) }) });
+    if (t.building === 'roof' && p.length > 3 && !(+t.layer < 0)) roofs.push(p.slice(0, -1));
     if (t.building) {
       if (p.length > 3) bld.push({ r: p.slice(0, -1), t });
     } else if (t.highway) ways.push({ id: e.id, n: e.nodes || [], p, t });
@@ -252,7 +264,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (!hidden(t)) rail.push({ p, t });
     } else if (
       p.length > 3 &&
-      (t.amenity === 'parking' || /^(retail|commercial|industrial)$/.test(t.landuse || '')) &&
+      (t.amenity === 'parking' || (!t.amenity && /^(retail|commercial|industrial)$/.test(t.landuse || ''))) &&
       !/underground|multi-storey|rooftop/.test(t.parking || '')
     )
       lots.push({
@@ -280,7 +292,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     for (let i = 1; i < p.length; i++) m = Math.min(m, seg(p[i - 1], p[i], x, z));
     return m;
   };
-  const roads = ways.filter(w => rank(w.t) && !hidden(w.t) && !/^motorway/.test(w.t.highway));
+  const isRoad = w => rank(w.t) && !hidden(w.t) && !/^motorway/.test(w.t.highway),
+    round = cc === 'nz' || cc === 'au' ? throughRounds(ways, isRoad, { oneway, lanes }) : { ways, list: [] },
+    roads = round.ways.filter(isRoad);
   let main = null,
     md = 1e9;
   for (const w of roads) {
@@ -510,17 +524,18 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     },
     ped = cars.every(c => c.tags.highway === 'pedestrian');
   const homes = cc === 'nz' && !ped && housesAlong(walls, lots, inS, 34),
-    small = rank(main.t) < 2;
+    grassy = homes || (cc === 'nz' && !ped && worksAlong(walls, lots, inS, 60)), // grass between kerb and footpath
+    small = homes && rank(main.t) < 2;
   const face = [0, 1].map(k => {
     const w = wallAt(k),
       solid = gap[k].filter(v => v < w + 8).length > gap[k].length * 0.5;
-    if (homes) return { e: toFence(w, kerb[k], small) };
+    if (grassy) return { e: toFence(w, kerb[k], small) };
     return w === null || w > kerb[k] + (ped || solid ? 21 : 8)
       ? { e: Math.max(2, kerb[k]) + 3.6 }
       : { e: w, real: 1 };
   });
   for (const k of [0, 1])
-    if (!homes && !face[k].real && face[1 - k].real)
+    if (!grassy && !face[k].real && face[1 - k].real)
       face[k].e = Math.max(face[k].e, Math.min(kerb[k] + 12, kerb[k] + face[1 - k].e - kerb[1 - k]));
   let half = (face[0].e + face[1].e) / 2;
   const shift = (face[1].e - face[0].e) / 2;
@@ -587,11 +602,11 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         return inS(q.s) && Math.abs(q.x - shift) < half;
       }).length,
       f = rest / 2,
-      tree = (f > 3.4 && near > (hi - lo) / 45) || f > 6.5,
+      tree = (isShared(t) && f > 3.2) || (f > 3.4 && near > (hi - lo) / 45) || f > 6.5,
       fw = r2(tree ? Math.min(2, f * 0.36) : 0),
       a = r2(f - fw);
     if (cars.length > 1 && (cc === 'nz' || cc === 'au') && f > 3.4) return verges(s, W);
-    if (homes) {
+    if (grassy) {
       const l = verge(f).map(q => ({ ...q, w: r2(q.w) })),
         r = verge(r2(rest - sum(l))).map(q => ({ ...q, w: r2(q.w) }));
       r.at(-1).w = r2(W - sum(l) - sum(s) - sum(r.slice(0, -1)));
@@ -614,7 +629,13 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (!m) continue;
       const p = m.tags.highway === 'pedestrian',
         [f, b] = lanes(m.tags),
-        key = p ? 'mall' : m.dir > 0 ? f + ',' + b : b + ',' + f,
+        key = p
+          ? 'mall'
+          : isShared(m.tags)
+            ? 'shared' + oneway(m.tags) * m.dir
+            : m.dir > 0
+              ? f + ',' + b
+              : b + ',' + f,
         l = runs.at(-1);
       if (l?.key === key) {
         l.b = k * 8 + 4;
@@ -812,6 +833,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     });
   }
   cross.sort((a, b) => a.u - b.u);
+  markRounds(cross, round.list, path, L);
   const ends = cross.map(c => [c.c0, c.c1]);
   if (cars.length > 1 && (cc === 'nz' || cc === 'au'))
     shutAt(
@@ -847,6 +869,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         ...(g.side ? { side: 1 } : {}),
         p: rd(thin(g.p, 0.5)),
       })),
+      ...(fuel.length ? { fuel: fuel.map(g => ({ at: rd([g.at])[0], ...(g.p ? { p: rd(thin(g.p, 0.3)) } : {}) })) } : {}), // petrol stations
+      ...(roofs.length ? { roofs: roofs.map(p => rd(p)) } : {}), // on posts, with nothing under them
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js
       heights: null,
     };
@@ -874,6 +898,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...((cc === 'nz' || cc === 'au') && isSlip(w.t, oneway, lanes) ? { slip: 1, w: SLIP } : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
+      ...(/^drive.through$/.test(w.t.service || '') ? { thru: 1 } : {}),
     });
   }
   const level = t => {
@@ -894,6 +919,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     const x = Math.sin(s[0] * 12.9 + s[1] * 78.2) * 43758.5;
     return x - Math.floor(x);
   };
+  // a place to eat with a drive-through lane round it
+  const thru = ways.filter(w => /^drive.through$/.test(w.t.service || ''));
+  const byLane = b => shops.some(p => p.sells === 'fast_food' && inside(b.r, ...p)) && thru.some(w => w.p.some(p => dist([...b.r, b.r[0]], ...p) < 7));
   for (const b of walls) {
     const q = b.q.reduce((m, p) => (Math.abs(p.x - shift) < Math.abs(m.x - shift) ? p : m)),
       shop =
@@ -948,7 +976,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       b.t.shop === 'supermarket' ||
       (b.A > 500 && shops.some(p => p.sells === 'supermarket' && inside(b.r, ...p)))
         ? { sells: 'food' }
-        : {}),
+        : b.A < 900 && (b.t.amenity === 'fast_food' || b.t.drive_through === 'yes' || (b.A > 130 && byLane(b)))
+          ? { sells: 'fast' }
+          : {}),
       ...(b.house || small ? { home: 1 } : {}),
     });
   }

@@ -3,6 +3,7 @@
 import { Out } from '../js/street/out.js';
 import { store, storeKind } from '../js/retail/store.js';
 import { RETAIL, SELLS, designs } from '../js/retail/signs.js';
+import { roadside, sitesFor } from '../js/retail/sites.js';
 import { TRADES } from '../js/shops.js';
 import { box } from '../js/real/geom.js';
 
@@ -61,7 +62,23 @@ const small = o.boards.filter(q => designs('small').includes(q.i)).map(q => q.i)
 if (new Set(small).size < small.length) bad.push('two small shops share a name while others are free');
 if (storeKind({ p: rect(0, 0, 50, 40), lv: 2, c: box(rect(0, 0, 50, 40)) }, { where: { nzKit: true }, area: { at: () => 'suburb' } })) bad.push('a big store stands among houses');
 for (const s of SELLS) if (!TRADES.some(t => t[0] === s.trade)) bad.push(`no room is drawn for a shop that sells ${s.trade}`);
+// petrol stations: one under a roof from the map and one that is only a point, each with its sign beside the road and not on it
+{
+  const road = { k: 'car', rank: 4, w: 14, p: [[-200, 0], [200, 0]] },
+    lane = { k: 'svc', w: 4, p: [[-80, 10], [-80, 40]] },
+    shop = rect(-50, 44, 12, 9),
+    geo = { lat: -36.9, lon: 174.8, roads: [road, lane], lots: [], trees: [], bld: [{ p: shop, lv: 1 }], roofs: [rect(-58, 20, 24, 12), rect(60, 60, 20, 3)], fuel: [{ at: [-45, 27] }, { at: [-44, 25] }, { at: [80, 14] }] },
+    { stations, roofs } = sitesFor(geo);
+  if (stations.length !== 2 || roofs.length !== 1) bad.push(`${stations.length} petrol stations and ${roofs.length} other roofs, and not 2 and 1`);
+  if (stations[0]?.shop !== geo.bld[0]) bad.push('the shop of the petrol station is not found');
+  for (const q of stations) {
+    if (Math.abs(q.z) - q.d / 2 < 7) bad.push('a petrol station stands on the road');
+    const at = roadside(geo, q.x, q.z);
+    if (!at) bad.push('there is no room for a price sign');
+    else if (Math.abs(at.z) < 9 || Math.abs(at.z) > 20 || Math.abs(at.x + 80) < 3) bad.push(`a price sign stands at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+  }
+}
 // letters the cut-down fonts do not have
-for (const [, t, [font]] of RETAIL.long) if (/[^A-Z&7 ]|[JX]/.test(t.join(' ')) || (font === 'soft' && /Q/.test(t[0]))) bad.push(`"${t.join(', ')}" has letters that are not in assets/fonts: see tools/sign-fonts.py`);
+for (const [, t, [font]] of RETAIL.long) if (/[^A-Z&7 ]|[JX]/.test(t.join(' ')) || (font === 'soft' && /Q/.test(t[0])) ) bad.push(`"${t.join(', ')}" has letters that are not in assets/fonts: see tools/sign-fonts.py`);
 console.log(bad.length ? [...new Set(bad)].join('\n') : `${CASES.length} stores, ${o.boards.length} names`);
 if (bad.length) process.exit(1);

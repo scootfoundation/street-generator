@@ -2,6 +2,8 @@
 // js/real/city.js, for buildings on land that R.area says is industrial. What stands in the yards is in auckland-yards.js.
 import { area } from '../real/geom.js';
 import { rod } from '../lightrail.js';
+import { addSign } from '../signs.js';
+import { works } from '../street/yard-drives.js';
 import { H, hex, kit, pick } from './auckland-kit.js';
 import { layRoof, roofOver, underRoof, wall } from './auckland-shed-shape.js';
 
@@ -10,7 +12,7 @@ const PANEL = H(['#d9d9d5', '#cfd0cd', '#e4e3de', '#c3c5c3', '#dcd7cb', '#b4b8b9
   STEEL = H(['#4b5054', '#8b9295', '#a9aeae', '#5f6a70', '#c9cac4', '#6b7068', '#3d4347', '#b9b6a6']), // profiled sheets
   OLDIRON = H(['#a5a79f', '#8c9a90', '#b7ad98', '#9aa6aa', '#8a6f5e', '#c5c0ad', '#6f8078']),
   BLOCKS = H(['#d8d4c8', '#c9c3b4', '#e3e0d6', '#b9bdb9', '#a9b4b8', '#d3c8b0']), // painted blockwork
-  BRICKS = H(['#8f5a48', '#7f4c3d', '#9a6a52', '#a3745c']),
+  BRICKS = H(['#a3806f', '#8f7264', '#b08d79', '#b8998a']), // over bricks that are red already
   NEWROOF = H(['#b9bcbb', '#a9adad', '#c9cac7', '#8d9294', '#b0b4b2']),
   OLDROOF = H(['#9a9c98', '#8a8a84', '#7b4a3e', '#a3a49c', '#6d7773', '#8f6a58', '#b1b0a8']),
   ACCENT = H(['#2f5d7c', '#7c2f2b', '#c07a2c', '#3c6650', '#2b3540', '#5a6b78', '#8c8f8f', '#a6392f']),
@@ -57,6 +59,7 @@ function design(A, W, old, lv, h, r) {
     parapet: kind === 'slab' || kind === 'block' || (kind === 'brick' && r() < 0.7) || (kind === 'steel' && r() < 0.35),
     skin: r() < 0.25 ? 'precast' : 'trim', // bare concrete, or painted
     bond: r() < 0.7 ? 'brick_r' : 'brick',
+    sign: Math.floor(r() * 97),
     units: !big && W > 19 && (kind === 'block' ? r() < 0.75 : r() < 0.4),
     office: A > 260,
     wall: pick(r, { slab: PANEL, steel: STEEL, iron: OLDIRON, block: BLOCKS, brick: BRICKS }[kind]),
@@ -222,6 +225,16 @@ function openings(f, S, role, r, h) {
 }
 
 /**
+ * whether the building at x, z is a shed or the office of one. b: it, as the map gives it. Everything on industrial land is; on a
+ * street of yards so is a large low building the map says nothing about, or an office
+ */
+export function shedAt(R, x, z, b) {
+  const kind = R.area.at(x, z);
+  if (kind === 'industrial') return true;
+  return /suburb|offices/.test(kind) && works(R) && !b.shop && !b.house && b.lv <= 3 && Math.abs(area(b.p)) > 420 && !/school|church|hospital|apartments|residential/.test(b.use || '');
+}
+
+/**
  * Draws one industrial building. a: { ring, faces, stand, r, dist, blocked(f), road(f) }: its outline and walls, what sets it on
  * the ground, its own dice, metres to the street, whether another building stands against a wall, and metres from a wall to
  * the road it looks at. Returns what the yard needs to know: { front, doors, h }, or null where it is too small to be a shed.
@@ -275,7 +288,7 @@ export function industrial(o, R, b, a) {
       if (near) trims(g, f, S, top, holes, role, lip, level);
     }
   });
-  return { front, doors, h: lip, plan: S };
+  return { front, doors, h: lip, plan: S, units: S.units };
 }
 
 /** the wall itself: panels, sheets over a concrete base, or brick */
@@ -306,7 +319,7 @@ function cladding(o, f, g, S, top, holes, role, lip, near) {
       top,
       [
         { to: S.kind === 'steel' ? 1.8 : 0.5, mat: 'precast', col: S.kind === 'steel' ? [0.62, 0.62, 0.6] : CONCRETE },
-        { mat: S.kind === 'steel' ? 'lining' : 'iron', col: S.wall },
+        { mat: S.kind === 'steel' ? 'lining' : 'iron', col: S.wall, turn: S.kind === 'steel' },
       ],
       holes,
       [],
@@ -367,6 +380,12 @@ function lights(o, roof, h, S, near) {
   }
 }
 
+/** a name on a wall, w wide */
+function board(g, u, v, w, i) {
+  const { f } = g;
+  addSign(g.o, 'ind', 'long', i, g.at(u, v, 0.09), [f.ux, 0, f.uz], [f.nx, 0, f.nz], w, w / 7.1, 0.08);
+}
+
 /** gutters, downpipes, flashings, canopies and the frame round the offices */
 function trims(g, f, S, top, holes, role, lip, level) {
   const free = u => !holes.some(q => q.u0 < u + 0.35 && q.u1 > u - 0.35);
@@ -387,9 +406,10 @@ function trims(g, f, S, top, holes, role, lip, level) {
   else for (let u = 0.25; u < f.W; u += 14) if (role === 'side' && free(u)) g.bar(u, 0, 0.02, 0.12, lip - 1.6, 0.12, S.wall.map(v => v * 0.85));
   if (role === 'units') {
     const n = Math.max(2, Math.round(f.W / 8.4));
-    for (let i = 0; i < n; i++) g.bar(((i + 0.5) * f.W) / n, Math.min(4.2, S.eave * 0.68) + 0.35, 0, f.W / n - 1.4, 0.75, 0.07, PALE); // where each unit has its name
+    for (let i = 0; i < n; i++) board(g, ((i + 0.5) * f.W) / n, Math.min(4.2, S.eave * 0.68) + 0.8, Math.min(5.4, f.W / n - 1.4), S.sign + i * 5);
   }
   const s = role === 'front' && S.suite;
+  if (s && f.W > 15 && S.eave > 6.2) board(g, (s.u0 + s.u1) / 2, Math.min(7.5, lip - 1), Math.min(7, (s.u1 - s.u0) * 0.6), S.sign);
   if (!s || S.aged) return s && canopy(g, s.u0 + 0.3, s.u0 + Math.min(9, s.u1 - s.u0), 2.75, 1.4, S.dark);
   // offices: a dark frame stands forward round the glass, with the entry under a canopy
   const w = s.u1 - s.u0,

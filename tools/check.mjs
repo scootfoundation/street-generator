@@ -32,6 +32,7 @@ const ALL = [
   ['fleet'],
   ['trucks'],
   ['sheds'],
+  ['yards'],
   ['models'],
   ['people'],
   ['mapdata'],
@@ -42,12 +43,14 @@ const ALL = [
   ['tangents'],
   ['glare'],
   ['arterial'],
+  ['roundabouts'],
   ['credits'],
   ['where'],
   ['area'],
   ['homes'],
   ['names'],
   ['carparks'],
+  ['shared'],
   ['stores'],
 ];
 

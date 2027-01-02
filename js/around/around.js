@@ -58,7 +58,8 @@ export function around(R, rec, G, skip, o) {
         [c, s, W, D] = turn ? [-b.s, b.c, d, w] : [b.c, b.s, w, d],
         drop = i * 0.03,
         h = eave - drop;
-      at(b.big ? (eave > 15 ? 'wall6' : eave > 8 ? 'wall3' : 'bigwall') : eave > 8 ? 'wall3' : eave > 4.7 ? 'wall2' : 'wall', x, y, z, c, s, W, h, D, wall);
+      if (b.shed && b.big) at('block', x, y - 0.5, z, c, s, W, h + 0.5, D, wall);
+      else at(b.big ? (eave > 15 ? 'wall6' : eave > 8 ? 'wall3' : 'bigwall') : eave > 8 ? 'wall3' : eave > 4.7 ? 'wall2' : 'wall', x, y, z, c, s, W, h, D, wall);
       if (b.rise < 0.35) {
         at('flat', x, y + h - 0.02, z, c, s, W + 0.1, 1, D + 0.1, roof);
         return;

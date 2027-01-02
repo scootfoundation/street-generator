@@ -3,6 +3,7 @@
 import { inside } from '../real/geom.js';
 import { corners } from '../carpark/plan.js';
 import { plansFor } from '../carpark/places.js';
+import { sitesFor } from './sites.js';
 
 /** face f at u metres along and n metres out */
 const spot = (f, u, n) => [f.ox + f.ux * u + f.nx * n, f.oz + f.uz * u + f.nz * n];
@@ -23,10 +24,10 @@ function nearRoad(roads, x, z, more) {
 /**
  * Looks at every face of a building and says what it is: f.sees is 'cars', 'road', 'lane', 'wall' or '', f.front is true for a front,
  * f.clear how far out the ground is free of parked cars (4 m at most). Returns the main front.
- * all: a mall, with a front wherever there is parking
+ * all: a mall, with a front wherever there is parking. open: glass on every side that looks onto parking or a road
  */
-export function fronts(faces, { geo, me, all }) {
-  const lots = geo.lots.filter(l => l.k === 'parking'),
+export function fronts(faces, { geo, me, all, open }) {
+  const lots = [...geo.lots.filter(l => l.k === 'parking'), ...sitesFor(geo).stations.map(q => ({ p: q.land }))],
     roads = geo.roads.filter(r => r.k === 'car'),
     lanes = geo.roads.filter(r => r.k === 'svc');
   const near = geo.bld.filter(b => b !== me && Math.hypot(b.p[0][0] - faces[0].ox, b.p[0][1] - faces[0].oz) < 200);
@@ -48,7 +49,7 @@ export function fronts(faces, { geo, me, all }) {
   const main = faces.reduce((a, b) => (b.score > a.score ? b : a));
   for (const f of faces) {
     const same = f.nx * main.nx + f.nz * main.nz > 0.8;
-    f.front = f === main || (f.W > (all ? 16 : 7) && (all ? f.sees === 'cars' : same && f.sees === main.sees));
+    f.front = f === main || (f.W > (all ? 16 : 7) && (all ? f.sees === 'cars' : open ? /cars|road/.test(f.sees) : same && f.sees === main.sees));
     if (f.front || f.W > 14) f.clear = room(f, geo);
   }
   return main;

@@ -49,6 +49,8 @@ function fig(q, x0) {
       return P.car(x, '#6f7f8b');
     case 'bike':
       return w > 2.3 ? P.bike(x0 + w * 0.3) + P.bike(x0 + w * 0.7) : P.bike(x);
+    case 'slane':
+      return P.person(x - w * 0.25) + P.bike(x + w * 0.2);
     case 'lane':
       return P.car(x, ['#5d7489', '#e0a81c', '#8d2f2c', '#737b80'][Math.round(x * 3) & 3]);
     case 'park':
