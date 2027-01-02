@@ -21,7 +21,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/built.js` what a proposal builds new, compared with today: those surfaces and kerbs look a few years old. `DIRT` in `matter.js` sets how dirty everything is, apart from `WEAR`.
 - `js/shopbase.js` how the lower part of an old shop is finished: glazed tiles or paint, and the boards under its verandah. The `tile` and `lining` materials it uses are in `matter.js`, for any building.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
-- `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
+- `js/carmodels.js` cars, taxis, utes, vans and trucks: models by other people, packed into `assets/cars.bin`. `tools/cars-list.mjs` says which model each is and what its parts are made of; after changing it run `tools/make-cars.mjs`. Look at one on its own with `tools/model.html?k=taxi`.
+- `js/bus.js` the bus: one smooth body with windows, lights, trim and lettering (`js/glyphs.js`) laid on as outlines.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
 - `js/shops.js`: what is inside each kind of shop, drawn in four layers and chosen from the words on its sign.
@@ -29,7 +30,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/fleet.js`, `js/plates.js`: which model and colour each car is, so that no two beside each other match, and their number plates.
 - `js/eats.js`: what is behind the glass of restaurants, tea shops and bakeries; the other shops are in `js/shops.js`.
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
-- `js/pickup.js`, `js/basket.js`: the back half of the pickup in `js/cars.js`, and hanging flower baskets.
+- `js/basket.js`: hanging flower baskets.
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
