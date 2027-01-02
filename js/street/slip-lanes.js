@@ -8,7 +8,7 @@ import { SLIP as WIDE } from '../real/side-roads.js';
 
 const DARK = [0.3, 0.31, 0.32];
 const RAISED =
-  /^(flags|pavers|lawn|conc|plaza|soil|slab|service|repair|footseal|tactileY?|edge|kerb|decal|aklpaint)$/;
+  /^(flags|pavers|lawn|conc|plaza|soil|slab|service|repair|footseal|bluestone|granite|tactileY?|edge|kerb|decal|aklpaint)$/;
 const UP = [0, 1, 0];
 const UPRIGHT = 0.25; // upright faces are cut to pieces this long and then kept or dropped whole, where the edge of a lane crosses them
 
@@ -277,7 +277,7 @@ const TURNS = [...Array(29)].map((_, i) => ((i % 2 ? 1 : -1) * Math.ceil(i / 2) 
 function way(o, R, S, mid, e) {
   const of = ground(o, mid),
     lawn = of(['lawn', 'soil']),
-    paved = of(['flags', 'pavers', 'conc', 'slab', 'plaza']),
+    paved = of(['flags', 'footseal', 'bluestone', 'granite', 'pavers', 'conc', 'slab', 'plaza']),
     leg = (f, a, n) => ({
       a,
       n,

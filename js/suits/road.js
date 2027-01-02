@@ -34,6 +34,8 @@ export default {
   'surface:service': 'anywhere',
   'surface:white': 'anywhere',
   'surface:yellow': 'anywhere',
+  'surface:bluestone': ['auckland @centre', 'paving', 'sawn basalt footpaths'],
+  'surface:granite': ['auckland @centre', 'paving', 'streets that people and cars share'],
   'surface:flags': 'anywhere',
   'surface:slab': 'anywhere',
   'surface:pavers': 'anywhere',
