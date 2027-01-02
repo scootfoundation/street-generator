@@ -48,6 +48,16 @@ jobs:
         with:
           path: _site
 
+  # One name that stands for all the checks, so the rule on main needs no change when a check is added here.
+  ready:
+    if: always()
+    needs: [check, browser, build]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULTS" = "success success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [check, browser, build]
