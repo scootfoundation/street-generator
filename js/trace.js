@@ -215,7 +215,7 @@ export function traceScene(v, tod = 'day') {
     rl = unit({
       color: 0,
       emissive: new T.Color(1, 0.82, 0.6),
-      emissiveIntensity: dark ? LIT.shop : 5,
+      emissiveIntensity: dark ? LIT.shop : 11,
       side: T.FrontSide,
     }),
     pane = unit({
@@ -306,7 +306,7 @@ export function traceScene(v, tod = 'day') {
             unit({
               color: '#eee',
               emissive: new T.Color(1, 0.9, 0.72),
-              emissiveIntensity: dark ? LIT.tube : 2,
+              emissiveIntensity: dark ? LIT.tube * 0.5 : 24,
             }),
           );
         inst(geo(m.geometry), M.get('tube'), a, on.length);
@@ -969,11 +969,12 @@ export async function trace(
       im = data => ({ data, width: W, height: H });
     px = (await d.denoise({ color: im(sum[0]), albedo: im(sum[1]), normal: im(sum[2]) })).output.data;
     d.dispose();
-    // the denoiser shifts the colour of very bright lamps, which are never grainy: take those as traced
+    // the denoiser shifts the colour of very bright lamps, which are never grainy: take those as traced, but not stray bright specks, which it has removed
     if (tod !== 'day')
       for (let i = 0; i < F; i += 4) {
         const a = sum[0];
-        if (Math.min(a[i], a[i + 1], a[i + 2]) > 60) for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
+        if (Math.min(a[i], a[i + 1], a[i + 2]) > 60 && Math.max(px[i], px[i + 1], px[i + 2]) > 30)
+          for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
       }
   }
   if (lost) throw Error('graphics card stopped: ' + lost);

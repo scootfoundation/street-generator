@@ -9,10 +9,10 @@ import { chance } from './strewn.js';
 export const DEPTH = [3.6, 1.9, .5, .012];
 /** [name, words on the sign, side walls, floor, shelves along the sides] */
 export const TRADES = [
-  ['cafe', /coffee|cà phê|bake|bagel|gelato|tea|茶|espresso|cafe/i, '#4b5a4c', '#6b4f38', 0], ['dairy', /dairy|deli\b|grocery/i, '#8a8a80', '#77736a', 1], ['barber', /barber|hair|massage|nail|tattoo|cuts/i, '#5d6a72', '#3b3a3a', 0], ['food', /kitchen|hot pot|noodle|dumpling|bbq|pizza|taq|ramen|sushi|curry|yum cha|restaurant|snack|bánh|fish & chips|grill|pho\b|pie\b|oyster|酒家|飯|面|麵|锅|鍋|笼|식당|福/i, '#6e2c22', '#4a3022', 0],
-  ['records', /record|vinyl/i, '#39434f', '#40352c', 0], ['books', /book/i, '#5a4630', '#5f452e', 1], ['hardware', /hardware|paint|keys|lock/i, '#8b7f63', '#6c6a66', 1], ['pharmacy', /pharm|optic|apothec|drugs|藥|眼/i, '#aab4b2', '#8f9492', 1],
-  ['laundry', /laund|wash/i, '#7f9aa3', '#8b8d8c', 0], ['market', /fruit|vege|market|greengrocer|bloom|flower|marigold|florist/i, '#6c7452', '#5d5a52', 0], ['office', /travel|realty|property|parking|hotel/i, '#8f8d86', '#4a4f57', 0], ['bar', /liquor|wine|spirits|pint|\bales?\b|vino|bar\b|酒/i, '#7d6450', '#5c4836', 0],
-  ['clothes', /gift|cloth|vintage|tailor|gallery|superfine|shoe|weav/i, '#9a8f84', '#8a6c4e', 0], ['bikes', /cycle|bike/i, '#55606a', '#6f6d69', 0], ['closed', /^$/, '#6f6c66', '#5c5751', 0], ['lobby', /^$/, '#8b8273', '#57504a', 0],
+  ['cafe', /coffee|brunch|cà phê|bake|bagel|gelato|tea|茶|espresso|cafe/i, '#4b5a4c', '#6b4f38', 0], ['dairy', /dairy|bazaar|deli\b|grocery/i, '#8a8a80', '#77736a', 1], ['barber', /barber|hair|massage|nail|tattoo|cuts/i, '#5d6a72', '#3b3a3a', 0], ['food', /kitchen|roti|hot pot|noodle|dumpling|bbq|pizza|taq|ramen|sushi|curry|yum cha|restaurant|snack|bánh|fish & chips|grill|pho\b|pie\b|oyster|酒家|飯|面|麵|锅|鍋|笼|식당|福/i, '#6e2c22', '#4a3022', 0],
+  ['records', /record|vinyl|guitar/i, '#39434f', '#40352c', 0], ['books', /book|art supplies/i, '#5a4630', '#5f452e', 1], ['hardware', /hardware|paint|keys|lock/i, '#8b7f63', '#6c6a66', 1], ['pharmacy', /pharm|optic|apothec|drugs|藥|眼/i, '#aab4b2', '#8f9492', 1],
+  ['laundry', /laund|wash/i, '#7f9aa3', '#8b8d8c', 0], ['market', /fruit|vege|market|greengrocer|bloom|flower|marigold|florist/i, '#6c7452', '#5d5a52', 0], ['office', /travel|realty|property|parking|hotel/i, '#8f8d86', '#4a4f57', 0], ['bar', /liquor|wine|spirits|pint|\bales?\b|vino|bar\b|ktv|酒/i, '#7d6450', '#5c4836', 0],
+  ['clothes', /gift|fabric|cloth|vintage|tailor|gallery|superfine|shoe|weav/i, '#9a8f84', '#8a6c4e', 0], ['bikes', /cycle|bike/i, '#55606a', '#6f6d69', 0], ['closed', /^$/, '#6f6c66', '#5c5751', 0], ['lobby', /^$/, '#8b8273', '#57504a', 0],
   ...EATS,
 ];
 const PAINTED = /^(cafe|food|barber|records|clothes|bar)$/;
@@ -25,10 +25,27 @@ export const repaint = (v, [r, g, b]) => v === 1 ? [b * .8 + g * .2, r * .45 + g
 const id = n => TRADES.findIndex(t => t[0] === n);
 /** the trade a sign belongs to, or -1 if its words do not say */
 export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const s = l[i % l.length][1].join(' '), order = [...EATS.map(t => t[0]), 'books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
+/** how far off two copies of one sign have to be before nobody notices, metres */
+export const SIGHT = 90;
 /** the second sign of a shop: one of the same trade as the board nearest to p, or else someone who might rent upstairs */
 export function kin(o, place, kind, i, p) {
   let t = -1, best = 5; for (const b of o.boards || []) if (b.kind === 'long' && b.place === place) { const d = Math.hypot(b.x - p[0], b.z - p[2]), q = d < best ? tradeOf(place, 'long', b.i) : -1; if (q >= 0) { best = d; t = q } }
-  const all = SETS[place][kind].map((_, k) => k), same = all.filter(k => tradeOf(place, kind, k) === t), up = all.filter(k => [id('office'), id('barber')].includes(tradeOf(place, kind, k))), l = t < 0 ? all : same.length ? same : up.length ? up : all; return l[i % l.length];
+  const all = SETS[place][kind].map((_, k) => k), same = all.filter(k => tradeOf(place, kind, k) === t), up = all.filter(k => [id('office'), id('barber')].includes(tradeOf(place, kind, k))), l = t < 0 ? all : same.length ? same : up.length ? up : all; const n = leastSeen(o, kind, l, i, p);
+  // a street of noodle houses has more signs to hang than there are noodle signs: borrow from another kind of place to eat or shop
+  const again = (o.boards || []).some(b => b.kind === kind && b.i === n && Math.hypot(b.x - p[0], b.z - p[2]) < 15);
+  return again ? leastSeen(o, kind, all, i, p) : n;
+}
+/** of the designs in list l, the i-th if there is no copy of it in sight, or else the one whose nearest copy is furthest off */
+function leastSeen(o, kind, l, i, p) {
+  const near = new Map();
+  for (const b of o.boards || []) if (b.kind === kind) near.set(b.i, Math.min(near.get(b.i) ?? SIGHT, Math.hypot(b.x - p[0], b.z - p[2])));
+  let best = l[i % l.length];
+  const far = k => near.get(k) ?? SIGHT;
+  for (let k = 1; k < l.length; k++) {
+    const n = l[(i + k) % l.length];
+    if (far(n) > far(best)) best = n;
+  }
+  return best;
 }
 /** fit out every shop front in the street to match the nearest sign on it. See roomOf for the number */
 export function stock(o) {
