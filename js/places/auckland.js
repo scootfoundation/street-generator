@@ -12,7 +12,12 @@ import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { gardenTree, distant } from './auckland-planting.js';
 import { grown, upperLife } from './auckland-upper.js';
-import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
+import { BUILDINGS, ROADS } from './valley-road-map.js';
+import { siteOf } from '../real/landmarks.js';
+import { inside } from '../real/geom.js';
+import { surveyed } from '../around/survey.js';
+import { invent } from '../around/record.js';
+import { neighbourhood } from '../around/around.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => {
   const n = parseInt(h.slice(1), 16),
@@ -1843,9 +1848,11 @@ function shed(o, { P, box, inst, quad }, f, l, h, c, r) {
   }
 }
 
-/** the real houses, larger buildings, streets and trees behind the shops */
-function aklMap(o, R, r) {
+/** the real houses, larger buildings and streets close behind the shops. Returns where the buildings it drew stand */
+function aklMap(o, R, r, rec) {
   const { path, bl } = R,
+    drawn = [],
+    lots = rec.land.filter(l => l.k === 'parking'), // these get their own rows of cars
     c = R.cross.find(c => c.name === 'Valley Road'),
     at = (x, z) => path.nearest(x, z),
     lat = (x, z) => {
@@ -1961,6 +1968,7 @@ function aklMap(o, R, r) {
         h,
         c: [0.5, 0.5, 0.48],
       });
+      drawn.push([x, z]);
       continue;
     }
     const [q] = near(x, z);
@@ -1979,34 +1987,8 @@ function aklMap(o, R, r) {
         set: 0,
         garden: 0,
       });
-    else o.at('farhouse', x, 0, z, N[0], N[1], [W, W * D > 90 ? 1 : 0.8, D], pick(r, IRON));
-    if (r() < 0.55) {
-      const e = D / 2 + 4 + r() * 3,
-        a = (r() - 0.5) * W,
-        tx = x - N[0] * e + U[0] * a,
-        tz = z - N[1] * e + U[1] * a;
-      if (
-        near(tx, tz)[1] > 9 &&
-        Math.abs(lat(tx, tz)[1]) > bl + 26 &&
-        !BUILDINGS.some(b => Math.hypot(b[0] - tx, b[1] - tz) < Math.max(b[2], b[3]) * 0.6 + 1)
-      ) {
-        if (dist < 140)
-          o.at(gardenTree(r()), tx, 0, tz, Math.sin(a), Math.cos(a), 0.8 + r() * 0.5, [1, 1, 1]);
-        else {
-          const k = 2 + r() * 2.2;
-          o.at(
-            distant('blob', tx, tz),
-            tx,
-            0,
-            tz,
-            Math.sin(a),
-            Math.cos(a),
-            [k, k * (0.9 + r() * 0.4), k],
-            [0.9 + r() * 0.3, 1, 0.8 + r() * 0.3],
-          );
-        }
-      }
-    }
+    else continue; // drawn with the rest of the neighbourhood
+    drawn.push([x, z]);
   }
   // sealed yards and customer parking behind the shops
   for (const [sd, a, b, x1] of [
@@ -2037,6 +2019,7 @@ function aklMap(o, R, r) {
             f = path.at(C + s);
           if (
             r() < 0.6 &&
+            !lots.some(l => inside(l.p, p[0], p[1])) &&
             !BUILDINGS.some(q => {
               const ex = p[0] - q[0],
                 ez = p[1] - q[1],
@@ -2061,163 +2044,45 @@ function aklMap(o, R, r) {
           }
         }
   }
-  for (const [x, z] of TREES)
-    if (Math.abs(lat(x, z)[1]) > bl + 2) o.at(gardenTree(r()), x, 0, z, 0, 1, 0.9 + r() * 0.5, [1, 1, 1]);
+  return drawn;
 }
 
-/** Low roofs and trees around, and two of the volcanic cones. The Sky Tower and the city centre come from real/landmarks.js. */
+/** everything beyond the shops: the surveyed neighbourhood on Dominion Road, one laid out to suit anywhere else */
 export function aklBackdrop(o, R, r) {
-  const map = R.st.lots === 'valley',
-    J = R.cross.find(c => c.name === 'Valley Road');
-  if (map) aklMap(o, R, r);
   const { path, L, bl } = R,
-    clear = (s, x) =>
-      !R.cross.some(c => {
-        const a = c.arms[x < 0 ? 0 : 1];
-        return a && Math.abs(s - c.s - a.o - a.k * (Math.abs(x) - bl)) < a.hw + 24;
-      });
-  for (const side of [-1, 1])
-    for (let x = bl + 34; x < 420; x += 19)
-      for (let s = -330; s < L + 330; s += 17 + r() * 5) {
-        if (x < bl + 96 && !clear(s, side * x)) continue;
-        const p = path.pos(s, side * (x + r() * 5)),
-          f = path.at(s),
-          k = r();
-        if (map && Math.hypot(p[0], p[1]) < 350) continue;
-        const mid = s > -70 && s < L + 70;
-        if (mid && x < bl + 74) {
-          const t = [f.tx * side, f.tz * side],
-            w = 12 + r() * 2,
-            O = path.pos(s, side * (x - 6));
-          if (r() < 0.75)
-            house(o, {
-              O: [O[0] - (t[0] * w) / 2, O[1] - (t[1] * w) / 2],
-              U: t,
-              N: [-t[1], t[0]],
-              w,
-              d: 17,
-              rnd: r,
-            });
-          if (r() < 0.8) {
-            const q = path.pos(s + 8, side * (x + 9)),
-              z = 0.8 + r() * 0.5;
-            o.at(gardenTree(r()), q[0], 0, q[1], Math.sin(k * 9), Math.cos(k * 9), z, [
-              0.85 + r() * 0.3,
-              1,
-              0.9,
-            ]);
-          }
-          continue;
-        }
-        if (k < 0.55) {
-          const w = 9 + r() * 4,
-            l = 10 + r() * 4,
-            yaw = r() < 0.5;
-          o.at(
-            'farhouse',
-            p[0],
-            0,
-            p[1],
-            yaw ? f.tx : -f.tz,
-            yaw ? f.tz : f.tx,
-            [w, 1 + (r() < 0.2 ? 0.7 : 0), l],
-            pick(r, IRON),
-          );
-        }
-        if (k > 0.4 || r() < 0.4) {
-          const z = 2.2 + r() * 3,
-            q = path.pos(s + 9, side * x);
-          o.at(
-            distant('blob', q[0], q[1]),
-            q[0],
-            0,
-            q[1],
-            Math.sin(k * 9),
-            Math.cos(k * 9),
-            [z, z * (0.9 + r() * 0.5), z],
-            [0.8 + r() * 0.5, 0.9 + r() * 0.3, 0.7 + r() * 0.4],
-          );
-        }
-      }
-  for (const [s0, d] of [
-    [-205, -1],
-    [L + 205, 1],
-  ])
-    for (let j = 0; j < 5; j++)
-      for (let i = -2; i <= 2; i++) {
-        const q = path.pos(s0 + d * j * 24, i * 9 + r() * 4);
-        o.at(
-          distant('blob', q[0], q[1]),
-          q[0],
-          0,
-          q[1],
-          1,
-          0,
-          [4, 4.6 + r() * 2, 4],
-          [0.8 + r() * 0.4, 1, 0.8],
-        );
-      }
-  const G = o.G,
-    put = (k, s, x, sc, c) => {
-      const p = path.pos(s, x);
-      o.at(k, p[0], -1, p[1], 0, 1, sc, c);
-    };
-  if (G?.real) {
-    // the real volcanoes are in the ground itself: roofs and trees out to them, thinning on the steep slopes
-    for (let i = 0; i < 9000; i++) {
-      const x = -1500 + r() * 3000,
-        z = -1500 + r() * 3000,
-        k = r(),
-        n = path.nearest(x, z);
-      if (Math.hypot(x, z) < 350 || n.d < (Math.abs(x) < 420 && n.s > 0 && n.s < L ? 420 : 28)) continue;
-      if (Math.abs(n.x) < bl + 6) continue;
-      const g = Math.hypot(...G.grad(x, z)),
-        a = Math.floor(r() * 2) * 1.571 + 0.24;
-      if (g < 0.15 && k < 0.5)
-        o.at(
-          'farhouse',
-          x,
-          0,
-          z,
-          Math.sin(a),
-          Math.cos(a),
-          [9 + r() * 5, 1 + (r() < 0.2 ? 0.7 : 0), 10 + r() * 5],
-          pick(r, IRON),
-        );
-      else if (k < (g > 0.2 ? 0.3 : 1)) {
-        const q = 2.4 + r() * 3.2;
-        o.at(
-          distant('farblob', x, z),
-          x,
-          0,
-          z,
-          Math.sin(k * 99),
-          Math.cos(k * 99),
-          [q, q * (0.9 + r() * 0.5), q],
-          [0.8 + r() * 0.5, 0.9 + r() * 0.3, 0.7 + r() * 0.4],
-        );
-      }
-    }
-  } else {
-    put('cone', -640, -60, [300, 34, 260], [0.95, 1, 0.85]);
-    put('cone', 90, 560, [230, 62, 250], [1, 1, 0.85]);
-    put('cone', -420, 620, [260, 22, 240], [1, 1, 0.9]);
+    map = R.st.lots === 'valley',
+    rec = (map && surveyed(siteOf(R.st))) || invent(R, 'nz', r),
+    drawn = map ? aklMap(o, R, r, rec) : [],
+    near = new Map();
+  for (const d of drawn) for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) {
+    const q = Math.floor(d[0] / 10) + i + ',' + (Math.floor(d[1] / 10) + k);
+    (near.get(q) || near.set(q, []).get(q)).push(d);
   }
-  for (const [s, x, w, d] of [
-    [150, -345, 78, 16],
-    [212, -345, 78, 16],
-  ])
-    (put('fartower', s, x, [w, 15, d], [0.72, 0.74, 0.75]),
-      put('fartower', s, x, [w + 4, 16.4, d * 0.6], [0.9, 0.9, 0.9]));
-  for (const s of [120, 244])
-    for (const x of [-300, -390])
-      (put('fartower', s, x, [1.1, 31, 1.1], [0.5, 0.52, 0.53]),
-        put('fartower', s, x, [5, 33, 1.5], [0.5, 0.52, 0.53]));
-  for (const [s, x, z] of [
-    [150, 74, 0.8],
-    [318, -62, 0.85],
-    [420, 64, 0.8],
-    [505, -58, 0.9],
-  ])
-    put('norfolk', s, x, z, [1, 1, 1]);
+  // how far the shops run on each side: all the way, or as far as they really do
+  const J = map && surveyed(siteOf(R.st)) && R.cross.find(c => !c.ghost && !c.minor),
+    ends = J ? ['L', 'R'].map(k => { const l = AKL_LOTS.valley[k], o0 = J.s + J.arms[1].o; return [l[0].a + o0 - 2, l.at(-1).b + o0 + 2]; }) : null,
+    shops = (s, x) => !ends || (s > ends[x < 0 ? 0 : 1][0] && s < ends[x < 0 ? 0 : 1][1]);
+  const arm = (s, x) =>
+    Math.abs(x) < bl + 95 &&
+    R.cross.some(c => {
+      const a = c.arms[x < 0 ? 0 : 1];
+      return a && Math.abs(s - c.s - a.o - a.k * (Math.abs(x) - bl)) < a.hw + 0.5;
+    });
+  neighbourhood(o, R, rec, (x, z, size) => {
+    if (size === 0 && near.get(Math.floor(x / 10) + ',' + Math.floor(z / 10))?.some(d => Math.hypot(d[0] - x, d[1] - z) < 7)) return true;
+    if (Math.abs(x) > 700 && Math.abs(z) < 300) return false; // well off to the side
+    const q = path.nearest(x, z),
+      across = Math.abs(q.x);
+    if (q.s < -R.ext[0] - 4 || q.s > L + R.ext[1] + 4) return false; // past the end of the scene's own street, the mapped one takes over
+    if (across > bl + 95) return false;
+    return across < bl + (shops(q.s, q.x) ? (size ? 15 + size * 0.5 : 19) : size ? 1 + size * 0.3 : 3) || arm(q.s, q.x);
+  });
+  if (map) return;
+  const put = (k, s, x, sc, c) => {
+    const p = path.pos(s, x);
+    o.at(k, p[0], -1, p[1], 0, 1, sc, c);
+  };
+  put('cone', -640, -60, [300, 34, 260], [0.5, 0.62, 0.4]);
+  put('cone', 90, 1060, [230, 62, 250], [0.5, 0.62, 0.4]);
+  put('cone', -420, 1120, [260, 22, 240], [0.5, 0.62, 0.4]);
 }

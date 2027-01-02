@@ -4,6 +4,7 @@ import { Section } from './section.js';
 import { hasRealGround } from './ground.js';
 import { panel } from './share.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
+import { fetchSurvey } from './around/survey.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
 const $ = i => document.getElementById(i),
   KEY =
@@ -485,7 +486,7 @@ function build3d() {
     if (at && !known(at) && asked !== k) {
       if (waiting === k) return;
       waiting = k;
-      return fetchLandmarks(at).then(() => {
+      return Promise.all([fetchLandmarks(at), fetchSurvey(at)]).then(() => {
         asked = k;
         if (waiting === k) {
           waiting = '';

@@ -12,7 +12,8 @@ import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
 import { liftAll, makeGround } from './ground.js';
 import { city } from './real/city.js';
-import { skyline } from './real/landmarks.js';
+import { siteOf, skyline } from './real/landmarks.js';
+import { surveyed } from './around/survey.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
 import { atTables } from './tables.js';
@@ -1634,7 +1635,8 @@ export function generate(R) {
         const lots = [],
           tail = [];
         // a known stretch: its own buildings where they stand, open ground between them, and the usual mix beyond
-        const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost && !c.minor);
+        const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost && !c.minor),
+          mapped = J && surveyed(siteOf(st));
         if (J) {
           const A = armOf(J, side),
             all = AKL_LOTS[st.lots][side < 0 ? 'L' : 'R'],
@@ -1654,7 +1656,7 @@ export function generate(R) {
               if (i && q.s - fix[i - 1].e < 1.6) q.s = fix[i - 1].e;
             });
             let t = a;
-            if (f0.s - a > 2.5 && a < lo - 30) {
+            if (f0.s - a > 2.5 && a < lo - 30 && !mapped) {
               E = f0.s;
               while (E - t > 5) {
                 const q = pickB(cfg, br, false);
@@ -1664,18 +1666,19 @@ export function generate(R) {
               }
             }
             fix.forEach((q, i) => {
-              gap(t, q.s);
+              if (i || a >= lo - 30) gap(t, q.s);
               lots.push({ ...q, w: q.e - q.s });
               t = q.e;
             });
             s = t;
             E = b;
-            if (b <= hi + 30) {
-              gap(s, b);
+            if (b <= hi + 30 || mapped) {
+              if (b <= hi + 30) gap(s, b);
               s = b;
             }
           }
         }
+        if (J && mapped && s === a) s = E; // past the shops the real houses stand here, drawn with the neighbourhood
         while (E - s > 5) {
           const q = pickB(cfg, br, s === a && ca);
           let w = q.w;
