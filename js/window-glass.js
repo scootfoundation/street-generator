@@ -4,10 +4,10 @@
 import * as T from 'three';
 
 /**
- * lamps: the ceiling lights of a shop by day, on the scale where a sunlit white wall is about 1.5: about 1000 lux on the floor, a bright shop.
+ * lamps: the ceiling lights of a shop by day, on the scale where a sunlit white wall is about 1.5: about 1300 lux on the floor, a bright shop.
  * room: how much light the picture of a room upstairs sends back by day, as little daylight reaches the back of one.
  */
-export const BY_DAY = { lamps: 1, room: 0.45 };
+export const BY_DAY = { lamps: 1.3, room: 0.45 };
 
 /** shop glass is laminated or double: it mirrors about 15% head on, as two panes do, and half of what one sees when looked along. */
 const PANES = 2.25; // index of refraction that gives that in a single sheet
@@ -37,7 +37,7 @@ export function shopPane(dark) {
 
 /** the same for the live view: how bright its painted shops are beside what they were made for, and glass that mirrors as much as two panes.
  *  stuck: 1 where a notice on the glass covers it */
-export const INSIDE = 0.32;
+export const INSIDE = 0.4;
 export const MIRROR = `#include <lights_physical_fragment>
 material.specularColorBlended=mix(vec3(.15),material.specularColorBlended,stuck);`;
 
