@@ -19,6 +19,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/offtrue.js` how far things lean, sag and waver, from position alone: `lean`, `tilt` and `wander` for anything placed, `aged` for a whole building.
 - `js/ramps.js` dropped kerbs: how far the footpath goes down at each crossing, for surfaces, people and the path tracer alike.
 - `js/built.js` what a proposal builds new, compared with today: those surfaces and kerbs look a few years old. `DIRT` in `matter.js` sets how dirty everything is, apart from `WEAR`.
+- `js/shopbase.js` how the lower part of an old shop is finished: glazed tiles or paint, and the boards under its verandah. The `tile` and `lining` materials it uses are in `matter.js`, for any building.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
 - `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
