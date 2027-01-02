@@ -1,6 +1,7 @@
 // Says in the console what a render is doing and what the graphics card holds, for finding where memory goes.
 // Off unless the address has `ledger=1`. Each line starts with the time of day, to match it to readings taken outside.
-const on = typeof location !== 'undefined' && new URLSearchParams(location.search).has('ledger'),
+const opened = globalThis.performance?.getEntriesByType?.('navigation')[0]?.name || globalThis.location?.href || ''; // the app tidies its address
+const on = /[?&]ledger=1/.test(opened),
   MB = n => Math.round(n / 2 ** 20),
   BIG = 8 * 2 ** 20,
   TEXEL = { rgba32float: 16, rgba16float: 8, rg32float: 8, r32float: 4, rg16float: 4, r8unorm: 1, rg8unorm: 2, r16float: 2 };
