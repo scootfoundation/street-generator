@@ -4,6 +4,7 @@ import { Section } from './section.js';
 import { hasRealGround } from './ground.js';
 import { panel } from './share.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
+import { fetchHorizon } from './real/horizon.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
 const $ = i => document.getElementById(i),
   KEY =
@@ -470,6 +471,14 @@ function make(R) {
 let fresh = true,
   direct = null; // a place named in the address: wait for it rather than build another street first
 const visible = () => (flow ? flow.showing() : innerWidth >= 900 || document.body.dataset.tab === 'view');
+/** the main junctions of a real street, the one nearest its middle first */
+function junctions({ cross, L }) {
+  const l = cross
+    .filter(c => !c.minor && !c.ghost && c.s > L * 0.1 && c.s < L * 0.9)
+    .map(c => c.s)
+    .sort((a, b) => Math.abs(a - L / 2) - Math.abs(b - L / 2));
+  return l.length ? l : [L / 2];
+}
 /** build the street on show. The skyline of a new place is fetched first (under a second), as a landmark close by would otherwise mean building everything twice */
 let waiting = '',
   asked = '';
@@ -482,6 +491,7 @@ function build3d() {
   {
     const at = siteOf(app.st),
       k = at && at.lat + ',' + at.lon;
+    if (app.st.real) fetchHorizon(at); // not waited for: with luck it is there when the street is, and the first view can face it
     if (at && !known(at) && asked !== k) {
       if (waiting === k) return;
       waiting = k;
@@ -507,11 +517,7 @@ function build3d() {
     fresh = false;
     view.look(
       app.st.place === 'auckland' && !app.R.geo ? 'road' : 'balcony',
-      app.R.geo
-        ? (app.R.cross
-            .filter(c => !c.minor && c.s > 0 && c.s < app.R.L)
-            .sort((a, b) => Math.abs(a.s - app.R.L / 2) - Math.abs(b.s - app.R.L / 2))[0]?.s ?? app.R.L / 2)
-        : (app.R.cross.find(c => c.name && !c.minor)?.s ?? app.R.L * 0.28),
+      app.R.geo ? junctions(app.R) : (app.R.cross.find(c => c.name && !c.minor)?.s ?? app.R.L * 0.28),
     );
   }
   plan.draw();
