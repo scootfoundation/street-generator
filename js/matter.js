@@ -32,6 +32,7 @@ const KINDS = {
   // ground. tint: multiplies the picture
   asphalt: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1 },
   repair: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1, over: 1 },  // patches; coloured darker when new, lighter when old
+  footseal: { draw: 'seal', size: 4, relief: .6, rough: 1, lies: 1 }, // asphalt footpaths: finer than the road and paler, as nothing heavy rolls it
   // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
   bike: { draw: 'coated', size: 8, coat: [66, 124, 88], gone: .1, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [126, 60, 55], gone: .1, relief: .8, rough: 1, lies: 1 },
   white: { draw: 'coated', size: 8, coat: [216, 215, 208], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [208, 158, 64], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
