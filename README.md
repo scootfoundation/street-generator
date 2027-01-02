@@ -17,6 +17,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/roadwear.js` repair patches, sealed cracks and manholes, placed by position along the street so Today and Proposed match. `WEAR` in `matter.js` sets how worn everything is.
 - `js/edges.js` where two surfaces meet: gutters, kerb faces, wall feet and drains. Each join gets a strip of dirt and damage from one picture (`edge` in `textures.js`).
 - `js/offtrue.js` how far things lean, sag and waver, from position alone: `lean`, `tilt` and `wander` for anything placed, `aged` for a whole building.
+- `js/ramps.js` dropped kerbs: how far the footpath goes down at each crossing, for surfaces, people and the path tracer alike.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
 - `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.

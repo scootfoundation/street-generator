@@ -172,6 +172,8 @@ export class View {
   focus() { const c = this.cam, f = c.getWorldDirection(new T.Vector3()); f.y = 0; f.normalize(); const reach = clampI((c.position.y - this.H(c.position.x, c.position.z)) * 2.2 + 40, 50, 130), p = c.position.clone().addScaledVector(f, reach * .8); p.y = this.H(p.x, p.z); return [p, reach * 1.25] }
   /** height of the ground */
   H(x, z) { return this.G ? this.G.H(x, z) : 0 }
+  /** height of a foot or wheel near a dropped kerb */
+  step(x, y, z) { return y > 0 && this.S.dip ? y - this.S.dip(x, z, 1) * Math.min(1, y / .15) : y }
   placeMoving() {
     const m = this.dummy, S = this.S, path = S.path, G = this.G, set = (im, i, x, y, z, fx, fz, s = 1, up) => { m.set(fz * s, 0, fx * s, x, 0, s, 0, y, -fx * s, 0, fz * s, z, 0, 0, 0, 1); if (G && !up) drape(G, m.elements, 0); for (const q of im) q.setMatrixAt(i, m) };
     const fr = this.fr ||= new T.Frustum(), sp = this.sp ||= new T.Sphere(), m3 = this.m3 ||= new T.Vector3(); this.dress(); this.cam.updateMatrixWorld(); fr.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
@@ -180,7 +182,7 @@ export class View {
         const to = [im, lo, out][v.far], i = n[v.far]++; set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1); if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3) });
       [im, lo, out].forEach((a, i) => { for (const q of a) { q.count = n[i]; q.visible = n[i] > 0; send(q.instanceMatrix, n[i]); if (q.instanceColor) send(q.instanceColor, n[i]) } }) }
     tramPlace(this, set);
-    for (const k in this.ext) { const { l, im } = this.ext[k], [a, b] = { chair: [0, 0], pram: [.72, 0], dog: [.35, .5] }[k]; l.forEach((w, i) => { const s = w.s + w.d * a, [X, Y] = this.sim.foot({ ...w, s }), p = path.pos(s, X + b * w.d), f = path.at(w.s); set(im, i, p[0], Y, p[1], f.tx * w.d, f.tz * w.d) }); for (const q of im) q.instanceMatrix.needsUpdate = true }
+    for (const k in this.ext) { const { l, im } = this.ext[k], [a, b] = { chair: [0, 0], pram: [.72, 0], dog: [.35, .5] }[k]; l.forEach((w, i) => { const s = w.s + w.d * a, [X, Y0] = this.sim.foot({ ...w, s }), p = path.pos(s, X + b * w.d), f = path.at(w.s), Y = this.step(p[0], Y0, p[1]); set(im, i, p[0], Y, p[1], f.tx * w.d, f.tz * w.d) }); for (const q of im) q.instanceMatrix.needsUpdate = true }
     const c = this.cam.position, casts = this.casts(); sp.radius = 2.5;
     for (const q of this.crowd) { if (!q.im) continue; let n = 0, nf = 0, late = []; for (const a of q.l) {
       let x, y, z, fx, fz, f0, f1, mx = 0;
@@ -188,7 +190,7 @@ export class View {
       else if (a.in) { const t = a.at(), o = a.in; if (!t) continue; const [X, Z, tx, tz] = t, co = Math.cos(o.face), si = Math.sin(o.face); x = X + tz * o.x + tx * o.z; z = Z - tx * o.x + tz * o.z; y = o.y; fx = tx * co + tz * si; fz = tz * co - tx * si; f0 = f1 = (o.sit ? 16 : 14) + (a.r > .5) }
       else if (a.v) { const v = a.v; if (v.hid) continue; const f = path.at(v.s), p = path.pos(v.s, v.x); x = p[0]; z = p[1]; y = 0; fx = f.tx * v.d; fz = f.tz * v.d; const u = ((v.s * v.d * .28 + v.r * 9) % 1 + 1) % 1 * 8; f0 = 18 + (u | 0); f1 = 18 + ((u | 0) + 1) % 8; mx = u % 1 }
       else { let ph, mv; if (a.w) { const w = a.w, [X, Y] = this.sim.foot(w), p = path.pos(w.s, X), f = path.at(w.s); x = p[0]; z = p[1]; y = Y; fx = f.tx * w.d; fz = f.tz * w.d; ph = w.ph; mv = w.go; if (w.k === 'chair') mv = 2 } else { const c = this.sim.crosser(a.c), p = path.pos(c.s, c.x), f = path.at(c.s); x = p[0]; z = p[1]; y = c.y; const th = (1 - c.turn) * Math.PI, ca = Math.cos(th) * c.D, sa = Math.sin(th) * c.D; fx = -f.tz * ca + f.tx * sa; fz = f.tx * ca + f.tz * sa; ph = c.ph; mv = c.mv } if (mv === 2) f0 = f1 = 16; else if (mv) { const u = (ph * 1.45 / q.p.m.step % 1 + 1) % 1 * 12; f0 = u | 0; f1 = (f0 + 1) % 12; mx = u % 1 } else f0 = f1 = 14 + (a.r > .5) }
-      if (G && !a.st) y += G.H(x, z); const d = Math.hypot(x - c.x, z - c.z); if (d > 170) continue; sp.center.set(x, y + .9, z); if (d > 25 && !fr.intersectsSphere(sp)) continue; if (q.p.m.child && f0 > 17) continue;
+      if (!a.st) { if (a.w || a.c) y = this.step(x, y, z); if (G) y += G.H(x, z) } const d = Math.hypot(x - c.x, z - c.z); if (d > 170) continue; sp.center.set(x, y + .9, z); if (d > 25 && !fr.intersectsSphere(sp)) continue; if (q.p.m.child && f0 > 17) continue;
       const far = this.fine <= 1 && Math.hypot(d, y - c.y) > (a.in ? 12 : 38) * this.fine, go = () => { const i = far ? nf++ : n++; set([far ? q.far : q.im], i, x, y, z, fx, fz, (.96 + a.r * .07) * (a.in?.size || 1), 1); (far ? q.ff : q.f).setXYZ(i, f0, f1, mx) }; far && (a.in || !casts(x, y, z, 1)) ? late.push(go) : go()
     } const cast = nf; for (const g of late) g(); q.far.casting = cast; for (const [im, f, k] of [[q.im, q.f, n], [q.far, q.ff, nf]]) { im.count = k; im.visible = k > 0; send(im.instanceMatrix, k); send(f, k) } }
   }
