@@ -129,7 +129,7 @@ function edging(o, ring, mouth, taken) {
   });
 }
 /** one straight kerb from a to b, standing outside that line on the side `out` */
-function stone(o, a, b, out, high = 0.12, deep = -0.1, mitre = 0) {
+export function stone(o, a, b, out, high = 0.12, deep = -0.1, mitre = 0) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
     c = (b[0] - a[0]) / l,
     s = (b[1] - a[1]) / l,
