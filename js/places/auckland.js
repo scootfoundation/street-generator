@@ -293,7 +293,7 @@ export const AKL_LOTS = {
       }),
       V(-42.3, -33.4, 2, 'plaster', { c: '#c9d3cb', t: '#f1eee6', ped: 'arch', plq: 6, sig: [1, 12] }),
       V(-33.4, -24, 2, 'brick', { c: '#9c4f3b', ped: 'tri', sig: [15, 9] }),
-      V(-24, -10.1, 1, 'timber', { c: '#dfe5e3', t: '#f4f2ea', vf: '#33475a', sig: [5, 2, 14] }),
+      V(-24, -10.1, 1, 'timber', { c: '#dfe5e3', t: '#f4f2ea', vf: '#33475a', sig: [30, 2, 14] }),
       V(10.3, 34.6, 2, 'plaster', {
         c: '#ead9b4',
         t: '#fbf8f0',

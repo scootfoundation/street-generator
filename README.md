@@ -34,6 +34,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
+- `js/dairy.js`: the corner dairy, its crowded window. `js/big-cone.js`: the big plastic ice cream outside it.
 - `js/stall.js`: a market stall's table, with its crates of fruit and vegetables.
 - `js/wallname.js`: old names painted on the plain walls above verandahs.
 - `js/doorway.js`: shop doors, and the open signs and hours on their glass.

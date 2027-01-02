@@ -1,7 +1,7 @@
 // Shop signs. Each place has one sheet of designed signs: long boards for the front of a shop, short ones that hang or
 // stick out, round ones and tall ones. Every sign has its own colours, lettering and layout, and some are older than others.
 // The shops are invented. Fonts are in assets/fonts, cut down to the letters used here (tools/sign-fonts.py).
-import { MORE } from './places/auckland-signs.js';
+import { ALSO, MORE } from './places/auckland-signs.js';
 export const SHEET = 2048;
 export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8] }; // cell width, height, how many in a row
 const laid = {};
@@ -41,6 +41,17 @@ const ICON = {
   cut: (c, x, y, s, a) => { c.strokeStyle = a; c.lineWidth = s * .08; for (const e of [-1, 1]) { disc(c, x + e * s * .2, y + s * .3, s * .12, a, s * .07); c.beginPath(); c.moveTo(x + e * s * .13, y + s * .2); c.lineTo(x - e * s * .2, y - s * .45); c.stroke() } },
   star: (c, x, y, s, a) => { c.fillStyle = a; c.beginPath(); for (let i = 0; i < 10; i++) { const r = s * (i % 2 ? .19 : .46), t = i * Math.PI / 5 - Math.PI / 2; c.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r) } c.fill() },
   slice: (c, x, y, s, a) => { c.fillStyle = a; c.beginPath(); c.moveTo(x - s * .36, y - s * .3); c.quadraticCurveTo(x, y - s * .5, x + s * .36, y - s * .3); c.lineTo(x, y + s * .48); c.fill(); for (const [u, v] of [[-.1, -.15], [.12, -.08], [0, .12]]) disc(c, x + u * s, y + v * s, s * .06, '#b3261a') },
+  cone: (c, x, y, s, a) => {
+    c.fillStyle = '#c98c3c';
+    c.beginPath();
+    c.moveTo(x - s * .22, y - s * .02);
+    c.lineTo(x + s * .22, y - s * .02);
+    c.lineTo(x, y + s * .5);
+    c.fill();
+    disc(c, x - s * .12, y - s * .12, s * .17, a);
+    disc(c, x + s * .13, y - s * .12, s * .17, '#f0d9a8');
+    disc(c, x, y - s * .32, s * .17, '#8fc8a8');
+  },
   flower: (c, x, y, s, a) => { for (let i = 0; i < 6; i++) disc(c, x + Math.cos(i * 1.047) * s * .24, y + Math.sin(i * 1.047) * s * .24, s * .17, a); disc(c, x, y, s * .12, '#f2c230') },
   key: (c, x, y, s, a) => { disc(c, x - s * .22, y, s * .17, a, s * .09); rect(c, x - s * .06, y - s * .05, s * .5, s * .1, a); rect(c, x + s * .28, y, s * .07, s * .18, a) },
   crab: (c, x, y, s, a) => { c.fillStyle = c.strokeStyle = a; c.beginPath(); c.ellipse(x, y + s * .08, s * .28, s * .19, 0, 0, 7); c.fill(); c.lineWidth = s * .06; for (const e of [-1, 1]) { disc(c, x + e * s * .36, y - s * .25, s * .1, a); for (const q of [0, .14, .28]) { c.beginPath(); c.moveTo(x + e * s * .2, y + q * s); c.lineTo(x + e * s * .46, y + (q + .1) * s); c.stroke() } c.beginPath(); c.moveTo(x + e * s * .2, y); c.lineTo(x + e * s * .36, y - s * .22); c.stroke() } }
@@ -162,7 +173,7 @@ const NY = {
 for (const kind in MORE) AKL[kind].push(...MORE[kind]);
 export const SETS = { akl: AKL, ny: NY };
 /** every character drawn with font k, for cutting the fonts down */
-export const lettersOf = k => [...new Set(Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : []))].sort().join('');
+export const lettersOf = k => [...new Set([...(ALSO[k] || ''), ...Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : [])])].sort().join('');
 
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 /** sun, rain and dust: paler, streaked from the top edge, grimy along the bottom, chipped at the rim */
