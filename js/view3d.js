@@ -1,6 +1,5 @@
 // The 3D view. Live mode is a light real-time picture; render() is a slow, separate step that
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
-import { openPack } from './unpack.js';
 import { soundPixels } from './sound-pixels.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
@@ -81,34 +80,33 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC,fogK);
 }
 const A = 'assets/',
   clampI = (v, a, b) => Math.min(b, Math.max(a, v));
-let pack,
-  onpack = () => {};
-const get = async (f, kind) => {
-  if (!kind) return (await (pack ||= fetch(A + 'models.bin').then(r => openPack(r, s => onpack(s)))))[f];
-  const r = await fetch(A + f);
-  if (!r.ok) throw Error(f + ' ' + r.status);
-  return kind === 'json' ? r.json() : r.text();
-};
+const packs = {},
+  get = async (f, kind) => {
+    if (!kind)
+      for (const p of ['models', 'models2']) {
+        const [ix, b] = await (packs[p] ||= Promise.all([
+          get(p + '.json', 'json'),
+          get(p + '.txt', 'text').then(
+            s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)).buffer,
+          ),
+        ]));
+        if (ix[f]) return b.slice(ix[f][0], ix[f][0] + ix[f][1]);
+      }
+    const r = await fetch(A + f);
+    if (!r.ok) throw Error(f + ' ' + r.status);
+    return kind === 'json' ? r.json() : r.text();
+  };
 
 export async function loadAssets(progress) {
-  const signFonts = loadSignFonts();
-  let share = 0,
-    done = 0;
-  onpack = s => {
-    share = s;
-    tick(0);
-  };
-  const tick = (n = 1) => {
-    done += n;
-    progress(share * 0.7 + (done / total) * 0.3);
-  };
-  let total = 50;
-  get('cafe.bin').catch(() => {}); // start the biggest download first
-  const [people, trees, cafe, cafeLo] = await Promise.all(
-    ['people', 'trees', 'cafe', 'cafe_lo'].map(f => get(f + '.json', 'json')),
-  );
-  total = people.length + trees.length + 3;
-  const TL = new T.TextureLoader();
+  const people = await get('people.json', 'json'),
+    trees = await get('trees.json', 'json'),
+    cafe = await get('cafe.json', 'json'),
+    cafeLo = await get('cafe_lo.json', 'json'),
+    signFonts = loadSignFonts();
+  let done = 0;
+  const total = people.length + trees.length + 3,
+    tick = () => progress(++done / total),
+    TL = new T.TextureLoader();
   const tex = async (f, flip = true, srgb = true) => {
     const t = await TL.loadAsync(A + f);
     t.flipY = flip;
@@ -213,12 +211,12 @@ export async function loadAssets(progress) {
       tick();
     })(),
     (async () => {
-      const leaf = async k => (out['leaf_' + k] = await tex('leaf_' + k + '.webp'));
-      await Promise.all([...['ash', 'oak', 'aspen'].map(leaf), tex('bark.jpg').then(t => (out.bark = t))]);
+      for (const k of ['ash', 'oak', 'aspen']) out['leaf_' + k] = await tex('leaf_' + k + '.webp');
+      out.bark = await tex('bark.jpg');
       tick();
     })(),
     (async () => {
-      const surfaces = [
+      for (const [k, s] of [
         ['brick', 1],
         ['brick_n', 0],
         ['brick_r', 1],
@@ -233,14 +231,11 @@ export async function loadAssets(progress) {
         ['conc', 1],
         ['cafe_chair', 1],
         ['cafe_table', 1],
-      ];
-      await Promise.all(
-        surfaces.map(async ([k, s]) => {
-          const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
-          t.wrapS = t.wrapT = T.RepeatWrapping;
-          t.anisotropy = 8;
-        }),
-      );
+      ]) {
+        const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
+        t.wrapS = t.wrapT = T.RepeatWrapping;
+        t.anisotropy = 8;
+      }
       for (const [k, m] of [
         ['brick', 2.25],
         ['brick_r', 1.5],
