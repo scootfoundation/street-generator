@@ -6,6 +6,7 @@ import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
 import { kin } from '../shops.js';
+import { shopBase } from '../shopbase.js';
 import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
@@ -759,7 +760,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       }
   };
   (o.plots ||= []).push({ O, U, D, w, d: Math.min(d, 16) }); // nobody stands in here
-  const F0 = F;
+  const F0 = F,
+    finish = shopBase(O[0] * 1.3 + O[1], flat);
   let sgn = 0;
   const board = rnd() < 0.62,
     longC = pick(rnd, H(['#f4f2ec', '#f4f2ec', '#f4f2ec', '#17181a', '#a31f1a', '#f0e3b4']));
@@ -776,12 +778,20 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         door = rnd() < 0.5 ? u0 + 0.62 : u1 - 0.62,
         cell = q.sig ? q.sig[sgn++ % q.sig.length] : (rnd() * 16) | 0,
         sg = pick(rnd, SIGN);
-      quad('plaster', f, u, Y, u0, H0, 0, c);
-      quad('plaster', f, u1, Y, u + uw, H0, 0, c);
-      quad('plaster', f, u0, Y + gh + 0.62, u1, H0, 0, c);
-      reveal('plaster', f, u0, Y, u1, Y + gh + 0.62, 0.45, c);
+      const { pier, panel } = finish.shop(i, c, tile),
+        tiled = Y + gh + 0.62; // glazed tiles stop level with the top of the shopfront
+      for (const [a, b] of [
+        [u, u0],
+        [u1, u + uw],
+      ]) {
+        quad(pier.m, f, a, Y, b, tiled, 0, pier.c);
+        quad('plaster', f, a, tiled, b, H0, 0, c);
+      }
+      quad('plaster', f, u0, tiled, u1, H0, 0, c);
+      reveal(pier.m, f, u0, Y, u1, tiled, 0.45, pier.c);
       inst('shop', f, (u0 + u1) / 2, Y + 0.02, -0.42, u1 - u0, gh, 1, [1, 1, 1], (rnd() * 4) | 0);
-      box(f, (u0 + u1) / 2, Y, -0.4, u1 - u0, 0.48, 0.14, tile);
+      if (far) box(f, (u0 + u1) / 2, Y, -0.4, u1 - u0, 0.48, 0.14, panel.c);
+      else block(o, panel.m, f, (u0 + u1) / 2, Y, -0.4, u1 - u0, 0.48, 0.14, panel.c, 0.014, uo);
       box(
         f,
         (u0 + u1) / 2,
@@ -1004,7 +1014,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       return iron.map((v, i) => (v * 0.85 + 0.04) * k * (1 - r) + RUST[i] * (0.7 + n * 0.6) * r);
     };
   const cap = (f, u, W) => {
-    box(f, u, Y + VY, 0, W, 0.1, dep - 0.03, [0.7, 0.7, 0.67]); // stops short of the front board's face, or it shows through as a broken pale line
+    block(o, 'lining', f, u, Y + VY, 0, W, 0.1, dep - 0.03, finish.lining, 0.014, uo); // stops short of the front board's face, or it shows through as a broken pale line
     box(
       f,
       u,
@@ -1054,12 +1064,13 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
   function verandah(f, W, k) {
     // suspended over the footpath, hung from rods
     const z = Y + VY;
-    box(f, W / 2, z, 0, W, 0.1, dep - 0.03, [0.7, 0.7, 0.67]);
     if (far) {
+      box(f, W / 2, z, 0, W, 0.1, dep - 0.03, finish.lining);
       box(f, W / 2, z + 0.1, 0, W - 0.1, 0.02, dep - 0.05, iron);
       box(f, W / 2, z - 0.12, dep - 0.06, W, 0.74, 0.07, vf);
       for (const u of [0.035, W - 0.035]) box(f, u, z - 0.12, 0, 0.06, 0.26, dep, vf);
     } else {
+      block(o, 'lining', f, W / 2, z, 0, W, 0.1, dep - 0.03, finish.lining, 0.014, uo);
       // ribbed iron falling to a gutter behind the front board, a flashing where it meets the wall
       corrugated(o, 'sheet', f, 0.05, W - 0.05, [0.02, z + 0.5], [dep - 0.2, z + 0.22], rusty, { uo });
       box(
@@ -1105,8 +1116,6 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         vf.map(v => v * 0.8 + 0.03),
       );
       for (const u of [0.03, W - 0.03]) box(f, u, z - 0.1, 0.02, 0.05, 0.62, dep - 0.05, vf);
-      for (let u = 0.6; u < W; u += 1.2)
-        box(f, u, z - 0.025, 0.1, 0.06, 0.03, dep - 0.25, [0.62, 0.62, 0.59]);
     }
     for (let i = 0; i <= k; i++) {
       const u = Math.min(W - 0.25, Math.max(0.25, (i * W) / k));
