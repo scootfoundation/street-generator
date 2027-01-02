@@ -45,17 +45,22 @@ export async function loadAssets(progress) {
     t.anisotropy = 4;
     return t;
   };
+  const shrunk = (a, by) => {
+    const r = new Float32Array(a.length);
+    for (let i = 0; i < a.length; i++) r[i] = a[i] / by;
+    return r;
+  };
   const part = (buf, o, q) => {
     const pad = n => n + ((4 - (n % 4)) % 4),
       g = new T.BufferGeometry(),
       big = q.v > 65535,
       ix = new (big ? Uint32Array : Uint16Array)(buf, o, q.i);
     o = pad(o + ix.byteLength);
-    const p = Float32Array.from(new Int16Array(buf, o, q.v * 3), v => v / 1000);
+    const p = shrunk(new Int16Array(buf, o, q.v * 3), 1000);
     o = pad(o + q.v * 6);
     const n = new Int8Array(buf, o, q.v * 3);
     o = pad(o + q.v * 3);
-    const u = Float32Array.from(new Int16Array(buf, o, q.v * 2), v => v / 2048);
+    const u = shrunk(new Int16Array(buf, o, q.v * 2), 2048);
     o += q.v * 4;
     g.setIndex(new T.BufferAttribute(ix, 1));
     g.setAttribute('position', new T.BufferAttribute(p, 3));
@@ -105,13 +110,11 @@ export async function loadAssets(progress) {
       }
       m.hold = addPoses(pd, nd, m.v, m.h);
       m.reach = reachOf(pd, m.v);
-      const pt = new T.DataTexture(
-        Int16Array.from(pd, v => v * 1e4),
-        m.v,
-        FRAMES,
-        T.RGBAIntegerFormat,
-        T.ShortType,
-      );
+      const tenths = new Int16Array(pd.length); // of a millimetre
+      for (let i = 0; i < pd.length; i++) tenths[i] = pd[i] * 1e4;
+      const first = new Float32Array(m.v * 3);
+      for (let i = 0; i < m.v; i++) for (let k = 0; k < 3; k++) first[i * 3 + k] = pd[i * 4 + k];
+      const pt = new T.DataTexture(tenths, m.v, FRAMES, T.RGBAIntegerFormat, T.ShortType);
       pt.internalFormat = 'RGBA16I';
       const nt = new T.DataTexture(nd, m.v, FRAMES, T.RGBAFormat, T.ByteType);
       nt.internalFormat = 'RGBA8_SNORM';
@@ -119,13 +122,7 @@ export async function loadAssets(progress) {
       const g = new T.BufferGeometry();
       g.setIndex(new T.BufferAttribute(ix, 1));
       g.setAttribute('uv', new T.BufferAttribute(uv, 2, true));
-      g.setAttribute(
-        'position',
-        new T.BufferAttribute(
-          pd.slice(0, m.v * 4).filter((_, i) => i % 4 < 3),
-          3,
-        ),
-      );
+      g.setAttribute('position', new T.BufferAttribute(first, 3));
       g.setAttribute('normal', new T.BufferAttribute(new Float32Array(m.v * 3).fill(0.5), 3));
       out.people.push({ m, g, pt, nt, t });
       tick();

@@ -388,13 +388,13 @@ export const building = {
         g = g.clone();
         g.setAttribute('aF', f);
         this.own.add(g);
-        if (g.userData.shade) copied(g, first, g.userData.shade);
+        if (g.userData.shade && !this.unseen) copied(g, first, g.userData.shade);
         const im = this.mkInst(g, c.p.mat, n);
         im.customDepthMaterial = c.p.depth;
         return [im, f];
       };
       [c.im, c.f] = mk(c.p.g);
-      [c.far, c.ff] = mk(thin(c.p.g, 0.05));
+      [c.far, c.ff] = mk(this.unseen ? c.p.g : thin(c.p.g, 0.05));
     }
   },
 };
