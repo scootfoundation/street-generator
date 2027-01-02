@@ -27,7 +27,7 @@ const ringOf = (q, more = 0) => corners({ x: q.x, z: q.z, c: q.c, s: q.s, l: q.w
 export function sitesFor(geo) {
   if (made.has(geo)) return made.get(geo);
   const out = { stations: [], roofs: [] },
-    left = new Set((geo.roofs || []).map(p => ({ ...box(p), p })).filter(q => q.A > 20)),
+    left = new Set((geo.roofs || []).map(p => ({ ...box(p), p })).filter(q => q.A > 20 && !geo.bld.some(b => b.sells === 'park' && inside(b.p, q.x, q.z)))),
     drives = geo.roads.filter(r => r.k === 'car');
   for (const g of geo.fuel || []) {
     const [x, z] = g.at;

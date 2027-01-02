@@ -50,6 +50,7 @@ const ALL = [
   ['area'],
   ['homes'],
   ['names'],
+  ['cameras'],
   ['carparks'],
   ['shared'],
   ['stores'],

@@ -15,6 +15,7 @@ import { carparkLand, carparks } from '../carpark/places.js';
 import { driveThroughs } from '../retail/fast.js';
 import { forecourtsAndRoofs } from '../retail/fuel.js';
 import { forecourts } from '../retail/sites.js';
+import { parkingBuilding } from '../carpark/tower.js';
 import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
@@ -530,7 +531,14 @@ export function city(o, R) {
         ) / c.A;
     const sort = storeKind(b, R);
     if (sort) {
-      const made = store(o, { b, kind: sort, ring, faces, geo, near: dist < L / 2 + 170 });
+      const made = (sort === 'park' ? parkingBuilding : store)(o, {
+        b,
+        kind: sort,
+        ring,
+        faces,
+        geo,
+        near: dist < L / 2 + 170,
+      });
       if (fill > 0.8)
         o.boxes.push({
           x: c.x - (c.c * c.w) / 2 - (c.s * c.d) / 2,
