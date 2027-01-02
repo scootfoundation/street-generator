@@ -29,6 +29,7 @@ const ALL = [
   ['people'],
   ['mapdata'],
   ['regions'],
+  ['preload'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));

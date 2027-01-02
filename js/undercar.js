@@ -14,25 +14,32 @@ const material = () =>
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
-    vertexShader: `attribute vec2 half_;varying vec2 p,h;
+    vertexShader: `attribute vec4 half_;varying vec2 p,h,w;
 void main() {
-  h = half_;
+  h = half_.xy;
+  w = half_.zw;
   p = position.xz * 2. * (h + ${PAST.toFixed(2)});
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(p.x, position.y, p.y, 1.);
 }`,
-    // darkest well under the body, half gone at its edge
+    // dark under the body, fading past its edge, and darkest where the tyres touch the road
     fragmentShader: `uniform float k;
-varying vec2 p,h;
+varying vec2 p,h,w;
 void main() {
   vec2 q = abs(p) - h + .35;
   float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.);
   float a = 1. - smoothstep(-.25, .35 + ${PAST.toFixed(2)}, d);
-  gl_FragColor = vec4(0., 0., 0., .86 * k * a * a);
+  vec2 t = vec2(abs(p.x) - h.x + .14, min(abs(p.y - w.x), abs(p.y - w.y)));
+  float tyre = exp(-dot(t * vec2(4.2, 2.6), t * vec2(4.2, 2.6)));
+  gl_FragColor = vec4(0., 0., 0., k * (1. - (1. - .88 * pow(a, 1.4)) * (1. - .6 * tyre)));
 }`,
   });
 
-/** how far a vehicle reaches to each side and along, from its middle. Mirrors stick out, so the width is taken low down */
+/**
+ * How far a vehicle reaches to each side and along, from its middle, and where its front and back wheels are.
+ * Mirrors stick out, so the width is taken low down.
+ */
 function halves(parts) {
+  const touch = [[], []];
   let x = 0,
     z = 0;
   for (const { g } of parts) {
@@ -41,9 +48,11 @@ function halves(parts) {
       if (p.getY(i) > 0.7) continue;
       x = Math.max(x, Math.abs(p.getX(i)));
       z = Math.max(z, Math.abs(p.getZ(i)));
+      if (p.getY(i) < 0.03) touch[+(p.getZ(i) < 0)].push(p.getZ(i));
     }
   }
-  return [x, z];
+  const mid = (l, or) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : or);
+  return [x, z, mid(touch[0], z * 0.6), mid(touch[1], -z * 0.6)];
 }
 
 export class Undercar {
@@ -51,7 +60,7 @@ export class Undercar {
     const g = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, LIFT, 0);
     this.view = view;
     this.size = {};
-    this.half = new T.InstancedBufferAttribute(new Float32Array(max * 2), 2);
+    this.half = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4);
     g.setAttribute('half_', this.half);
     this.im = new T.InstancedMesh(g, material(), Math.max(1, max));
     this.im.frustumCulled = false;
@@ -73,9 +82,9 @@ export class Undercar {
     const c = this.view.cam.position;
     if (this.im.count >= this.half.count) return;
     if (Math.hypot(e[12] - c.x, e[14] - c.z) > FAR) return;
-    const [x, z] = (this.size[k] ||= halves(this.view.props[k] || []));
+    const [x, z, front, back] = (this.size[k] ||= halves(this.view.props[k] || []));
     if (x < 0.5) return; // bicycles
-    this.half.setXY(this.im.count, x, z);
+    this.half.setXYZW(this.im.count, x, z, front, back);
     this.im.setMatrixAt(this.im.count++, this.m.fromArray(e));
   }
   end() {

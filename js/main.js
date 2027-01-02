@@ -6,6 +6,7 @@ import { hasRealGround } from './ground.js';
 import { panel } from './share.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
 import { fetchSurvey } from './around/survey.js';
+import { startSkins } from './skinahead.js';
 import { fetchHorizon } from './real/horizon.js';
 import { regionAt, noteFor } from './real/regions.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
@@ -541,7 +542,21 @@ function offerReload() {
   b.onclick = () => location.reload();
   $('lb').parentNode.replaceWith(b);
 }
+/** the first screen comes before anything the 3D street needs: resolves once it is on show with its pictures, or after 3 seconds */
+async function shown() {
+  if (flow.screen !== 'start') return;
+  performance.mark('street: start screen');
+  const frame = () => new Promise(r => setTimeout(r, 50));
+  await frame(); // two turns, so that it is drawn. Not an animation frame, as a hidden tab has none
+  await Promise.race([
+    Promise.all([...document.querySelectorAll('#cards img')].map(i => i.decode().catch(() => {}))),
+    new Promise(r => setTimeout(r, 3000)),
+  ]);
+  await frame();
+}
 async function start3d() {
+  window.fetchStreet?.();
+  startSkins();
   try {
     const { View, loadAssets } = await import('./view3d.js').catch(e => {
       window.partMissing?.();
@@ -1004,8 +1019,11 @@ function boot(d) {
     app.st = sample('');
     app.R = resolve(app.st);
     app.tool('move');
-    flow.start({ app, plan, scene, say, valid, build3d, busy: () => !!view?.rendering });
-    return start3d();
+    flow
+      .start({ app, plan, scene, say, valid, build3d, busy: () => !!view?.rendering })
+      .then(shown)
+      .then(start3d);
+    return;
   }
   let s = d?.st;
   if (!valid(s))

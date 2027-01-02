@@ -64,8 +64,28 @@ for (const part of v.as.cafe) {
   const p = part.g.attributes.position;
   for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - seatX, p.getZ(i) - seatZ) < 0.17) tops.push(p.getY(i));
 }
+// the views with a button of their own, over the next half minute: how close anybody comes to the camera
+const close = { n: 0, least: 99, where: '' };
+for (const q of v.S.st.ver[v.S.st.active])
+  for (const kind of ['road', 'eye', 'balcony']) {
+    v.look(kind, q.u * v.S.L);
+    const e = v.cam.position;
+    for (let t = 0; t < 30; t++) {
+      v.placeMoving();
+      for (const { im, far } of v.crowd)
+        for (const g of [im, far].filter(Boolean))
+          for (let i = 0, a = g.instanceMatrix.array; i < g.count; i++) {
+            const d = Math.hypot(a[i * 16 + 12] - e.x, a[i * 16 + 13] + 1.6 - e.y, a[i * 16 + 14] - e.z);
+            close.n++;
+            if (d < close.least) Object.assign(close, { least: +d.toFixed(2), where: [kind, q.u.toFixed(2), t].join(' ') });
+          }
+      for (let i = 0; i < 20; i++) v.sim.step(0.05);
+    }
+  }
+lap('views');
 window.result = {
   glowing,
+  close,
   seat: +Math.max(...tops).toFixed(2),
   black,
   sunk,
@@ -106,6 +126,8 @@ async function check(name, query, skyline) {
     if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
     if (got.black > 10) faults.push(`${got.black}% of the live view is black: something in it has no direction or an undefined colour (js/sound-pixels.js)`);
     if (got.seat < .44 || got.seat > .56) faults.push(`the seats of café chairs are ${got.seat} m high, so people float above them or sink in`);
+    if (!got.close.n) faults.push('nobody was found near the views, so this check no longer tests anything');
+    if (got.close.least < 1.3) faults.push(`somebody comes within ${got.close.least} m of the camera of a view with its own button (view, section, second: ${got.close.where})`);
     if (got.left) faults.push(`${got.left} light stand-in shapes are left in the picture`);
   }
   await page.close();
