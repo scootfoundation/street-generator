@@ -7,6 +7,7 @@ import { inside, poly, ribbons, rings } from '../real/geom.js';
 const CLEAR = 5.3, // under the deck. A guess from what is usual over a motorway, not from a standard
   DEEP = 1.1, // the deck from top to bottom
   TOP = CLEAR + DEEP;
+const SPAN = 32; // between the columns of a viaduct
 const BANK = 9, // the slope from the edge of the street up to the end of the bridge
   FLAT = 6, // the land keeps its full height this far round the deck
   FADE = 130; // and comes down to where it was over this much more
@@ -43,8 +44,17 @@ export function overbridges(R) {
       );
     }),
   );
+  // and what carries on from them: a viaduct is drawn in several pieces
+  for (let i = 0; i < on.length; i++)
+    for (const r of all)
+      if (
+        !on.includes(r) &&
+        [r.p[0], r.p.at(-1)].some(p => [on[i].p[0], on[i].p.at(-1)].some(q => key(p) === key(q)))
+      )
+        on.push(r);
   for (const r of on) {
     let p = r.p.map(q => q.slice());
+    const ends = []; // where it meets the land
     for (const end of [0, 1]) {
       if (end) p.reverse();
       if (meets.get(key(p[0])) < 2) {
@@ -54,11 +64,12 @@ export function overbridges(R) {
         let n = 0;
         while (n < 60 && Math.abs(lat([a[0] + v[0] * n, a[1] + v[1] * n]).x) < reach) n += 0.5;
         if (n) p.unshift([a[0] + v[0] * n, a[1] + v[1] * n]);
+        ends.push(p[0]);
       }
       if (end) p.reverse();
     }
     const mid = dense(p).sort((a, b) => Math.abs(lat(a).x) - Math.abs(lat(b).x))[0];
-    out.push({ r, p, s: lat(mid).s });
+    out.push({ r, p, ends, s: lat(mid).s });
     r.over = 1; // drawn here and not with the streets around
   }
   return (R.over = out);
@@ -105,7 +116,13 @@ export function risen(R, land, off, line) {
     let k = 0,
       y = 0;
     for (const b of B) {
-      const v = 1 - smooth(FLAT, FLAT + FADE, gap(b.p, x, z) - b.r.w / 2);
+      const v =
+        1 -
+        smooth(
+          FLAT,
+          FLAT + FADE,
+          Math.min(1e9, ...b.ends.map(e => Math.hypot(e[0] - x, e[1] - z))) - b.r.w / 2,
+        );
       if (v > k) [k, y] = [v, b.y];
     }
     const h = land(x, z);
@@ -209,7 +226,34 @@ function deck(o, R, b, B) {
         UP,
         [0, 0, 0.12, 0, 0.12, 2, 0, 2],
       );
+  if (b.r.fast)
+    for (let w = -Math.floor((half - 1.2) / 3.5) * 3.5; w < half - 1; w += 3.5)
+      for (let i = 1; i + 2 < P.length; i += 6)
+        solid(
+          o,
+          'white',
+          [
+            at(i, w - 0.06, y + 0.006),
+            at(i, w + 0.06, y + 0.006),
+            at(i + 1, w + 0.06, y + 0.006),
+            at(i + 1, w - 0.06, y + 0.006),
+          ],
+          UP,
+          [0, 0, 0.12, 0, 0.12, 2, 0, 2],
+        );
   piers(o, R, { P, N, at, edge, y });
+  // and every so often where it is a viaduct
+  for (let i = 8, last = -99; i < P.length - 8; i++) {
+    const [x, , z] = at(i, 0, 0),
+      foot = o.G ? o.G.H(x, z) : 0;
+    if (len[i] - last < SPAN || Math.abs(R.path.nearest(x, z).x) < R.bl + 12 || foot > y - DEEP - 2) continue;
+    last = len[i];
+    const c = [-edge[-1] + 0.3, edge[1] - 0.3],
+      n = Math.max(1, Math.ceil((c[1] - c[0]) / 9));
+    beam(o, at(i, c[0], 0), at(i, c[1], 0), y - DEEP - 0.9, y - DEEP, 0.6);
+    for (let j = 0; j < n; j++)
+      column(o, at(i, c[0] + ((c[1] - c[0]) * (j + 0.5)) / n, 0), foot - 0.3, y - DEEP - 0.9, 0.6);
+  }
   if (car) traffic(o, R, b, { P, N, at, half, y });
 }
 /** a quad turned so that it is seen from the side n points to */
