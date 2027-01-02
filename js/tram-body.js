@@ -164,7 +164,7 @@ export class Skin {
             const [x0, z0] = at(a0, y0), [x1, z1] = at(a1, y0), w = dir ? [0, 1, 0] : [x1 - x0, 0, z1 - z0].map(v => v / (Math.hypot(x1 - x0, z1 - z0) || 1));
             const k = d < e ? 1 : -1;
             const glass = hi.m === 'trampane' || hi.m === 'busglass';
-            S.quad(glass ? 'gloss' : hi.m, glass ? COL.seal : hi.c, P.map(flip), flip(w.map(v => v * k)));
+            S.quad(glass || hi.m === 'gloss' ? 'plain' : hi.m, glass ? COL.seal : hi.c, P.map(flip), flip(w.map(v => v * k)));
           }
         }
     }
@@ -174,7 +174,7 @@ const Y = { m: 'trampaint', c: COL.yellow }, W = { m: 'trampaint', c: COL.white 
 
 /** lower panels, a band of dark glass and the yellow panels in front of the roof gear, from a0 to a1, with seams about every 1.45 m */
 function flank(k, a0, a1, doors, grille = []) {
-  k.put(a0, a1, 0.2, 0.42, { ...SK, d: 0.014 }).put(a0, a1, 0.42, 1.04, W).put(a0, a1, 1.04, 2.66, { ...K, d: 0.01 }).put(a0, a1, 2.66, 2.72, { ...K, d: 0.022 }).put(a0, a1, 2.72, TOP, Y);
+  k.put(a0, a1, 0.2, 0.42, { ...SK, d: 0.014 }).put(a0, a1, 0.42, 1.04, W).put(a0, a1, 1.04, 2.66, { ...K, d: 0.01 }).put(a0, a1, 2.66, 2.72, { ...K, d: 0.01 }).put(a0, a1, 2.72, TOP, Y);
   k.ledge(1.04, a0, a1, 0.014, 0.02);
   const runs = [];
   let z = a0;
@@ -257,7 +257,7 @@ export function middle(S, len, doors, { wheels, grille } = {}) {
   if (wheels !== undefined) arch(k, wheels);
   k.lay(S, (z, y) => [side(y), z]);
   closed(S, -h, h, [[-h, -1], [h, 1]]);
-  for (const e of [-1, 1]) bellows(S, e * h, e * (len / 2 + 0.02));
+  for (const e of [-1, 1]) bellows(S, e * h, e * (len / 2 + 0.07));
 }
 
 /** the end with the driver. back: where the part behind it starts */
@@ -269,7 +269,7 @@ export function front(S, back, doors, wheels) {
   k.seam(FROM - 0.02, 0.2, TOP);
   k.lay(S, (z, y) => [side(y), z]);
   closed(S, a, B, [[a, -1]]);
-  bellows(S, a, back - 0.02);
+  bellows(S, a, back - 0.07);
 
   const n = new Skin(0, 1, [...Array(25).keys()].map(i => i / 24));
   n.round = true;

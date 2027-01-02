@@ -47,11 +47,13 @@ function inside(X, z0, z1, doors) {
   for (const [d, h] of doors) { for (const s of [-1, 1]) for (const k of [-h - .06, h + .06]) { X.tube([s * .95, FL, d + k], [s * .95, 2.55, d + k], .017, YEL, 7); X.box(s * 1.08, FL + .78, d + k * 1.02, .24, .9, .018, '#5d6668') } X.tube([0, FL, d], [0, 2.55, d], .018, YEL, 7); for (const s of [-1, 1]) place(X, s * .3, FL + .02, d + s * .22, 0, .6, s * 1.4) }
   for (const s of [-1, 1]) { X.tube([s * .5, 2.08, z0 + .1], [s * .5, 2.08, z1 - .1], .014, YEL, 6); for (let z = z0 + .4; z < z1 - .2; z += .62) X.box(s * .5, 1.98, z, .012, .2, .03, '#20262a').box(s * .5, 1.87, z, .02, .025, .12, YEL) }
 }
+/** floor, lining and ceiling inside the bellows */
+const neck = (X, a, c) => { const m = (a + c) / 2, l = Math.abs(c - a); X.box(0, FL, m, 2.2, .04, l, '#3c4144'); X.box(0, 2.56, m, 2, .03, l, '#8d9291'); for (const s of [-1, 1]) X.box(s * 1.1, 1.45, m, .02, 2.2, l, '#4a4f52') };
 /** the sign in a side window that says where the tram goes */
 const sides = (D, z) => { for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.8, .15), '#fff', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (HW - .062), 2.24, z)) };
 
 function cab() { // 8.2 long behind z 4.1, nose towards +z
-  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(); front(F, back, doors, -2.6); inside(S, back + .05, 2.15, doors); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .74, col: '#a4aaaa' }); along(X, back + .3, .9);
+  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(); front(F, back, doors, -2.6); inside(S, back + .23, 2.15, doors); neck(S, back - .02, back + .23); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .74, col: '#a4aaaa' }); along(X, back + .3, .9);
   for (const s of [-1, 1]) { X.tube([s * 1.2, 2.56, 2.62], [s * 1.44, 2.5, 2.74], .018, BLACK, 7); X.box(s * 1.45, 2.42, 2.76, .07, .2, .12, BLACK, 0, s * .2) } // cameras in place of mirrors
   for (const s of [-1, 1]) { const a = [s * .12, 1.15, faceAt(.12, 1.15) + .03], c = [s * -.5, 1.9, faceAt(.5, 1.9) + .03]; if (s > 0) { X.tube(a, c, .011, '#1b1e20', 6); X.tube([c[0], 1.5, faceAt(.5, 1.5) + .012], [c[0], 2.26, faceAt(.5, 2.26) + .012], .011, '#1b1e20', 6) } } // the wiper
   X.box(0, .2, 3.3, 1.5, .1, 1, '#17191b'); // under the nose
@@ -62,7 +64,7 @@ function cab() { // 8.2 long behind z 4.1, nose towards +z
 }
 const nosed = y => faceAt(0, y);
 function mid(len, doors, { wheels, grille, over } = {}) {
-  const h = len / 2, F = new Sheets(), X = b(), S = b(); middle(F, len, doors, { wheels, grille }); inside(S, -h + .05, h - .05, doors); if (wheels !== undefined) bogie(X, wheels); along(X, -h + .3, h - .3); over(X);
+  const h = len / 2, F = new Sheets(), X = b(), S = b(); middle(F, len, doors, { wheels, grille }); inside(S, -h + .23, h - .23, doors); for (const e of [-1, 1]) neck(S, e * (h - .23), e * (h + .02)); if (wheels !== undefined) bogie(X, wheels); along(X, -h + .3, h - .3); over(X);
   return F.parts({ gloss: X, plain: S });
 }
 /** the arm that reaches the wire, on its insulators */
