@@ -791,7 +791,7 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
     );
   develop.key = Math.exp(g0 / W / H);
   if (!exposure) {
-    const [e, k] = { day: [2.3, 0.092], dusk: [2.7, 0.06], night: [3.6, 0.015] }[tod];
+    const [e, k] = { day: [2.3, 0.092], dusk: [2.6, 0.06], night: [3.6, 0.015] }[tod];
     exposure = e * (k / develop.key) ** (tod === 'day' ? 0.82 : 0.35);
     if (tod === 'day') {
       const l = [];

@@ -94,6 +94,8 @@ export class Sky {
     const h = w / 2, rt = this.target(w, h); this.draw(rt, 1, 1); const D = this.read(rt); rt.dispose();
     // A camera set for sunlight still shows clear-sky shade about twice as blue as red, not four times: the eye expects that too.
     if (this.tod === 'day') for (let i = 0; i < D.length; i += 4) { const l = D[i] * .2126 + D[i + 1] * .7152 + D[i + 2] * .0722; for (let k = 0; k < 3; k++) D[i + k] = l + (D[i + k] - l) * .64 }
+    // By dusk a camera set for the street holds back the sky's light on it a little, so the pools under the lamps show.
+    if (this.tod === 'dusk') for (let i = 0; i < D.length; i++) if (i % 4 < 3) D[i] *= 0.7;
     if (this.tod === 'day') { const s = this.sun, sunT = pass(depth(10, Math.max(.01, s.y)), this.haze), r = Math.max(size * Math.PI / 360, 5 / w), cr = Math.cos(r), J = (Math.asin(s.y) / Math.PI + .5) * h, hit = []; let om = 0; for (let j = Math.max(0, J - r * h | 0); j < Math.min(h, J + r * h + 2); j++) { const t = ((j + .5) / h - .5) * Math.PI; for (let i = 0; i < w; i++) { const p = ((i + .5) / w - .5) * 2 * Math.PI; if (Math.cos(p) * Math.cos(t) * s.x + Math.sin(t) * s.y + Math.sin(p) * Math.cos(t) * s.z > cr) { hit.push((j * w + i) * 4); om += Math.cos(t) * (2 * Math.PI / w) * (Math.PI / h) } } } for (const q of hit) for (let k = 0; k < 3; k++) D[q + k] += E * sunT[k] * this.strength / om }
     const t = new T.DataTexture(D, w, h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
   }
