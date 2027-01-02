@@ -2,7 +2,10 @@
 export default {
   'building:aklshops': ['auckland nz?', 'shops', 'one and two storeys with a verandah over the footpath'],
   'building:aklvilla': ['auckland nz?', 'houses', 'weatherboard villas'],
-  'building:aklold': ['auckland nz?', 'shops', 'plastered and brick commercial blocks of two to nine storeys, 1900s to 1930s @centre'],
+  'building:aklold': ['auckland nz? @centre', 'shops', 'plastered and brick commercial blocks of two to nine storeys, 1900s to 1930s'],
+  'building:akloffice': ['auckland nz? @centre @offices', 'blocks', 'concrete office towers, 1960s to 1980s'],
+  'building:aklglass': ['auckland nz? @centre @offices', 'blocks', 'glass office towers, 1990s on'],
+  'building:aklflats': ['auckland nz? @centre', 'blocks', 'apartment towers with balconies, 1990s on'],
   'building:tenement': ['nyc', 'shops'],
   'building:corner': ['nyc', 'shops'],
   'building:loft': ['nyc', 'shops'],
@@ -54,6 +57,7 @@ export default {
   corbel: 'anywhere',
   awning: 'anywhere',
   balcony: 'anywhere',
+  glassrail: 'anywhere', // along the edge of a balcony
   planterbox: 'anywhere',
   hvac: 'anywhere',
   heatpump: 'anywhere',
