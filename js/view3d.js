@@ -22,7 +22,8 @@ import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { carModels, loadBuses, loadCars, otherSide } from './carmodels.js';
-import { isCar, parkedCars } from './fleet.js';
+import { parkedCars } from './fleet.js';
+import { objectOf } from './objects.js';
 import { Plates } from './plates.js';
 import { Undercar } from './undercar.js';
 import { settle } from './grit.js';
@@ -396,13 +397,8 @@ export class View {
     Object.assign(this.props, carModels(assets.cars));
     Object.assign(this.props, carModels(assets.buses));
     for (const k in this.props) {
-      const c =
-        isCar(k) || /^(taxi|cab|truck|bus\w*?)(_lo)?$|^tram(Cab|Mid)/.test(k)
-          ? 0.15
-          : /^(dog|plant_)/.test(k)
-            ? 0.06
-            : 0;
-      if (c) for (const p of this.props[k]) p.g.userData.shade = c;
+      const { shade } = objectOf(k);
+      if (shade) for (const p of this.props[k]) p.g.userData.shade = shade;
     }
     this.propsR = this.props; // solid things only: poles and frames would vanish
     this.mats();
@@ -520,6 +516,7 @@ export class View {
           ['low', q.f, 1],
         ])
           b.setAttribute(n, new T.Float32BufferAttribute(a, s));
+        if (q.g) b.userData.glow = new Float32Array(q.g);
         b.setIndex(new T.Uint32BufferAttribute(q.i, 1));
         const m = new T.Mesh(b, this.M['mark_' + k]);
         m.castShadow = m.receiveShadow = g.near;
@@ -563,7 +560,7 @@ export class View {
       const t = this.pictures[i] || null;
       if (!!M.map !== !!t) M.needsUpdate = true;
       M.map = t;
-      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a');
+      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.where.nzKit) ? AKL.ground : '#8b8c8a');
       const m = new T.Mesh(g, M);
       m.receiveShadow = true;
       this.world.add(m);
@@ -670,7 +667,7 @@ export class View {
       delete I.canopy;
     }
     if (I.planter) {
-      const fill = S.geo?.cc === 'nz' || (S.st.place === 'auckland' && !S.geo) ? boxful : flowers;
+      const fill = S.where.nz ? boxful : flowers;
       for (let i = 0; i < I.planter.cell.length; i++)
         for (const [e, d] of [-0.5, -0.27, 0, 0.26, 0.5].entries()) {
           const m = I.planter.m.slice(i * 16, i * 16 + 16),
@@ -689,68 +686,30 @@ export class View {
       const q = I[k],
         n = q.cell.length,
         tr = this.as.trees[k];
+      const { far, near = 75, r = 4, speck, shadow, cells } = objectOf(k);
       if (tr) {
-        const r = /bush/.test(k) ? 1.4 : 7;
+        const bush = /bush/.test(k);
         this.lod.push({
+          k,
           q,
           n,
           r,
-          near: /bush/.test(k) ? 32 : 62,
-          off: /bush/.test(k) ? 1e9 : 120,
-          out: /bush/.test(k)
+          near,
+          off: bush ? 1e9 : 120,
+          out: bush
             ? []
             : tr.lo.map(([g, m]) =>
                 this.mkInst(/^leaf/.test(m) ? sparser(g, 0.5, 1.42) : g, this.M[m], n, null, q.c),
               ),
-          far: /bush/.test(k) ? 170 : 900,
+          far,
           hi: tr.hi.map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)),
-          lo: tr.lo.slice(/bush/.test(k) ? 1 : 0).map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)),
+          lo: tr.lo.slice(bush ? 1 : 0).map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)),
         });
-        continue;
-      }
-      if (/^plant_/.test(k)) {
-        const P = this.props[k][0],
-          Q = this.props[k + '_lo'][0];
-        this.lod.push({
-          q,
-          n,
-          r: 0.7,
-          near: 14,
-          far: 260,
-          hi: [this.mkInst(P.g, this.M[P.m], n, null, q.c)],
-          lo: [this.mkInst(Q.g, this.M[Q.m], n, null, q.c)],
-        });
-        continue;
-      }
-      if (/^(grime|weed)$/.test(k)) {
-        const im = this.mkInst(this.props[k][0].g, this.M[this.props[k][0].m], n, null, q.c);
-        im.castShadow = false;
-        this.lod.push({ q, n, r: 1, near: 900, far: k === 'weed' ? 45 : 90, hi: [im], lo: [] });
-        continue;
-      }
-      if (/^(leaf(line|spot)|treeguard|rubbish2?|hydrant|stoop)$/.test(k)) {
-        const mk = P => P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
-          [r, near, far] = /^leaf/.test(k) ? [1.6, 22, 110] : k === 'stoop' ? [3, 45, 400] : [1, 26, 150];
-        this.lod.push({ q, n, r, near, far, hi: mk(this.props[k]), lo: mk(this.props[k + '_lo']) });
         continue;
       }
       if (k === 'cafe') {
         const mk = l => this.as.cafe.map(c => this.mkInst(c[l], this.M['cafe' + c.k], n));
-        this.lod.push({ q, n, r: 1.3, near: 13, far: 130, hi: mk('g'), lo: mk('lo') });
-        continue;
-      }
-      if (/^(win|win2|casement|lintel|hood|escplat|escstair|escladder|balcony|ac)$/.test(k)) {
-        const P = this.props[k],
-          Q = this.props[k + '_lo'];
-        this.lod.push({
-          q,
-          n,
-          r: 2.5,
-          near: 48,
-          far: k === 'ac' ? 140 : 460,
-          hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
-          lo: Q ? Q.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)) : [],
-        });
+        this.lod.push({ k, q, n, r, near, far, hi: mk('g'), lo: mk('lo') });
         continue;
       }
       const P = this.props[k];
@@ -758,47 +717,32 @@ export class View {
         console.warn('no geometry for', k);
         continue;
       }
-      const cells = /^(glass|shop|plaque|leadlight)$/.test(k);
-      if (
-        isCar(k) ||
-        /nikau|bike|rack|bench|bin|wheelie|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
-          k,
-        )
-      )
-        this.lod.push({
-          k,
-          q,
-          n,
-          r: 4,
-          near: this.props[k + '_lo'] ? 75 : 900,
-          off: 60,
-          out: isCar(k) ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12) : [],
-          far: /goods|basket|rack|bin|wheelie|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
-            ? 150
-            : 400,
-          hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
-          lo: (this.props[k + '_lo'] || []).map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
-        });
-      else if (/^blob/.test(k))
-        this.lod.push({
-          q,
-          n,
-          r: 6,
-          near: 60,
-          off: 60,
-          far: 2600,
-          hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
-          lo: [],
-          out:
-            k === 'blob'
-              ? this.mkFar(P, n, q.c, 0.3)
-              : this.props['far' + k].map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
-        });
-      else
+      if (!far) {
         for (const p of P) {
           const im = this.mkInst(p.g, this.M[p.m], n, q.m, q.c, cells && p.m !== 'tint' ? q.cell : null);
-          if (/^far/.test(k)) im.castShadow = false;
+          if (shadow === false) im.castShadow = false;
         }
+        continue;
+      }
+      const mk = (P = []) =>
+        P.map(p => {
+          const im = this.mkInst(p.g, this.M[p.m], n, null, q.c);
+          if (shadow === false) im.castShadow = false;
+          return im;
+        });
+      const light = this.props[k + '_lo'];
+      this.lod.push({
+        k,
+        q,
+        n,
+        r,
+        near,
+        off: 60,
+        far,
+        hi: mk(P),
+        lo: mk(light),
+        out: speck ? this.mkFar(light || P, n, q.c, speck) : mk(this.props['far' + k]),
+      });
     }
     lampMap(this.gi, o.inst.box, (x, z) => this.H(x, z));
     // the lit lenses of the traffic lights, one set for each phase
@@ -836,7 +780,7 @@ export class View {
     this.sim.veh.forEach((v, i) => (v.plate = i));
     this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.under = new Undercar(this, this.sim.veh.length + this.parked.length);
-    this.exposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
+    this.exposure = 1.4 * (S.where.nzKit ? AKL.exposure : 1);
     tramBuild(this);
     this.ext = {};
     for (const k of ['chair', 'pram', 'dog']) {
@@ -976,7 +920,7 @@ export class View {
   /** the sky over this street at a time of day; the same clouds every time, so today and proposed compare fairly */
   skyAt(tod = 'day', o = {}) {
     this.skyGen ||= new Sky(this.R);
-    const nz = this.S.st.place === 'auckland';
+    const nz = this.S.where.nzKit;
     return this.skyGen.set({
       sun: tod === 'dusk' ? sunsetOver(this.S, this.sunDir.toArray()) : this.sunDir.toArray(),
       tod,
@@ -1609,7 +1553,7 @@ export class View {
     if (kind === 'balcony') {
       const k = S.geo
         ? { ...AKL.balcony, out: Math.min(5.9, S.bl * 0.8), y: S.bl > 14 ? 15 : 9 }
-        : S.st.place === 'auckland'
+        : S.where.nzKit
           ? AKL.balcony
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       const spot = (n, way, side, step = 0, up = 0) => ({
@@ -1629,14 +1573,7 @@ export class View {
       const from = n - d * k.back;
       p = W(from, betweenLanes(S.layout(from), 0), k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
-    } else if (
-      kind === 'eye' &&
-      !S.geo &&
-      S.st.place === 'auckland' &&
-      c &&
-      !c.minor &&
-      Math.abs(n - s) < 60
-    ) {
+    } else if (kind === 'eye' && !S.geo && S.where.nzKit && c && !c.minor && Math.abs(n - s) < 60) {
       const k = AKL.eye;
       p = W(n - d * k.back, d * k.x, k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);

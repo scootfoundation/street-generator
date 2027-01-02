@@ -36,6 +36,7 @@ const ALL = [
   ['roof-edges'],
   ['spare'],
   ['credits'],
+  ['where'],
   ['names'],
 ];
 
