@@ -1,6 +1,7 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
-import { AKL, AKL_STRIPS, aklBackdrop, aklBed } from './places/auckland.js';
+import { AKL, AKL_STRIPS, aklBed } from './places/auckland.js';
+import { aklBackdrop } from './places/auckland-around.js';
 import { CARS, Out, hex } from './street/out.js';
 import { ISL, raised } from './street/raised.js';
 import { RAIL_STRIPS } from './lightrail.js';
