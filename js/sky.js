@@ -5,11 +5,18 @@ const RE = 6360e3, RA = 6420e3, BR = [5.8e-6, 13.5e-6, 33.1e-6], OZ = [.65e-6, 1
 const top = (y, dy) => { const b = y * dy, c = y * y - RA * RA; return -b + Math.sqrt(Math.max(0, b * b - c)) };
 function depth(h, mu) { // air and haze from height h along a direction with cosine mu
   const y = RE + h, l = top(y, mu), n = 12, o = [0, 0]; for (let i = 0; i < n; i++) { const t = (i + .5) / n * l, q = Math.sqrt(y * y + t * t + 2 * y * t * mu) - RE; o[0] += Math.exp(-q / 8000); o[1] += Math.exp(-q / 1200) } return [o[0] * l / n, o[1] * l / n] }
+// the same, towards the sun, from a table worked out once: 48 heights by 48 angles, kept as logarithms
+let TAB; const NH = 48, NM = 48, MU = -.05;
+function depthT(h, mu, o) {
+  if (!TAB) { TAB = new Float64Array(NH * NM * 2); for (let i = 0; i < NH; i++) for (let j = 0; j < NM; j++) { const d = depth((i / (NH - 1)) ** 2 * 6e4, MU + (1 - MU) * (j / (NM - 1)) ** 2); TAB[(i * NM + j) * 2] = Math.log(d[0] + 1e-9); TAB[(i * NM + j) * 2 + 1] = Math.log(d[1] + 1e-9) } }
+  const x = Math.sqrt(Math.min(1, Math.max(0, h) / 6e4)) * (NH - 1), y = Math.sqrt(Math.min(1, Math.max(0, (mu - MU) / (1 - MU)))) * (NM - 1), i = Math.min(NH - 2, x | 0), j = Math.min(NM - 2, y | 0), a = x - i, b = y - j, q = (i * NM + j) * 2;
+  for (let k = 0; k < 2; k++) o[k] = Math.exp((TAB[q + k] * (1 - b) + TAB[q + 2 + k] * b) * (1 - a) + (TAB[q + NM * 2 + k] * (1 - b) + TAB[q + NM * 2 + 2 + k] * b) * a); return o }
 const pass = (d, haze) => [0, 1, 2].map(k => Math.exp(-(BR[k] * d[0] + OZ[k] * d[0] * .9 + 4.4e-6 * haze * d[1])));
 /** daylight from a clear sky in direction d (unit, y up), sun towards s */
-function clear(d, s, haze, o) {
+const DS = [0, 0];
+export function clear(d, s, haze, o) {
   const g = .76, mu = Math.max(.004, d[1]), y = RE + 10, l = top(y, mu), c = d[0] * s[0] + d[1] * s[1] + d[2] * s[2], pr = .0597 * (1 + c * c), pm = .0796 * (1 - g * g) * 1.5 * (1 + c * c) / ((2 + g * g) * (1 + g * g - 2 * g * c) ** 1.5) * 2; let a = 0, b = 0; const n = 16, S = [0, 0, 0];
-  for (let q = 0; q < n; q++) { const t0 = (q / n) ** 2 * l, t1 = ((q + 1) / n) ** 2 * l, t = (t0 + t1) / 2, dt = t1 - t0, ht = Math.sqrt(y * y + t * t + 2 * y * t * mu) - RE, er = Math.exp(-ht / 8000) * dt, em = Math.exp(-ht / 1200) * dt; a += er / 2; b += em / 2; const ms = Math.max(-.05, (t * mu + y) / (RE + ht) * s[1]), ds = depth(ht, ms), tr = pass([a + ds[0], b + ds[1]], haze); for (let k = 0; k < 3; k++) S[k] += tr[k] * (BR[k] * er * (pr + .035) + 4e-6 * haze * em * (pm + .02)); a += er / 2; b += em / 2 }
+  for (let q = 0; q < n; q++) { const t0 = (q / n) ** 2 * l, t1 = ((q + 1) / n) ** 2 * l, t = (t0 + t1) / 2, dt = t1 - t0, ht = Math.sqrt(y * y + t * t + 2 * y * t * mu) - RE, er = Math.exp(-ht / 8000) * dt, em = Math.exp(-ht / 1200) * dt; a += er / 2; b += em / 2; const ms = Math.max(-.05, (t * mu + y) / (RE + ht) * s[1]), ds = depthT(ht, ms, DS), tr = pass([a + ds[0], b + ds[1]], haze); for (let k = 0; k < 3; k++) S[k] += tr[k] * (BR[k] * er * (pr + .035) + 4e-6 * haze * em * (pm + .02)); a += er / 2; b += em / 2 }
   const low = Math.exp(-mu * 7); for (let k = 0; k < 3; k++) o[k] = S[k] * E * (1 - low * [.34, .24, .1][k]) } // the ground below takes some of the light, red first
 /** After dark, on the scale in glow.js. Dusk: sun about 4 degrees down, the ground receives about 12 lux, nearly all of it blue from
     overhead, with a narrow warm band where the sun went. Night: about 0.15 lux from the glow of the city, a hundredth of the lamplight. */
@@ -30,20 +37,20 @@ const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 
 const float B=1.05,H=3.3,R=6360.;
 vec3 air(vec3 d){return texture(C,vec2(atan(d.z,d.x)/6.2831853+.5,.5/48.+sqrt(max(d.y,0.))*47./48.)).rgb;}
 float remap(float x,float a,float b){return clamp((x-a)/(b-a),0.,1.);}
-float den(vec3 p,float h,bool fine){vec2 w=p.xz+vec2(seed*13.,seed*7.);float m=texture(N,vec3(w*.021,.31)).b*.62+texture(N,vec3(w.yx*.0073+.4,.77)).b*.38;float c=clamp((m-.5)*3.4+cover,0.,1.);if(c<=.02)return 0.;
- float hi=mix(.22,1.,smoothstep(.3,1.,c)),pr=smoothstep(0.,.045,h)*(1.-smoothstep(hi*.35,hi,h)*.9)*step(h,hi);if(pr<=0.)return 0.;
- vec3 q=vec3(w.x*.83-w.y*.56,p.y*.8,w.x*.56+w.y*.83)/4.1;float b=texture(N,q).r,d=remap(b*pr,1.-c*.78,1.);if(d<=0.||!fine)return d;
- float e=texture(N,q*4.3+.17).g*.68+texture(N,q*13.7).g*.32;return remap(d,(1.-mix(e,1.-e,smoothstep(0.,.25,1.-h*3.)*.5))*.5,1.);}
+// heaps of cumulus: cover says how tall a cloud may grow here, so each one is a dome on a flat base, and round billows of three sizes push its skin outwards
+float den(vec3 p,float h,bool fine){if(h<=0.)return 0.;vec2 w=p.xz+vec2(seed*13.,seed*7.);float m=texture(N,vec3(w*.021,.31)).b*.2+texture(N,vec3(w.yx*.0073+.4,.77)).b*.15+texture(N,vec3(w*.07,.57)).b*.65;float c=(m-.5)*3.6+cover-.78;if(c<=-.3)return 0.;
+ float f=c-h*1.25-.12*smoothstep(.06,0.,h);if(!fine)return f+.34;if(f<-.34)return 0.;vec3 q=vec3(w.x*.83-w.y*.56,p.y,w.x*.56+w.y*.83)/4.1;
+ float b=texture(N,q*1.3).g*.5+texture(N,q*3.7+.17).g*.3+texture(N,q*11.3).g*.2;return clamp((f+(b-.5)*mix(.45,1.2,smoothstep(-.28,.12,c)))*4.,0.,1.)*smoothstep(0.,.02,h);}
 float hg(float c,float g){return (1.-g*g)/pow(1.+g*g-2.*g*c,1.5)*.0796;}
 float slab(float y,float mu,float a){float b=(R+y)*mu;return -b+sqrt(b*b+(a-y)*(2.*R+a+y));}
 vec3 sky(vec3 d,float dither){vec3 bg=air(d);float mu=max(d.y,.0);float c=dot(d,S);
  {float t=slab(0.,mu,8.5);vec2 w=(d*t).xz*.011;float a=texture(N,vec3(w.x*1.9+w.y*.4,w.y*.55,.13)).b,f=texture(N,vec3(w.x*7.+w.y*2.,w.y*1.6,.6)).b;float k=smoothstep(.47,.78,a*.7+f*.3)*.42*smoothstep(.03,.2,mu);bg=mix(bg,sunE*(.1+.22*hg(c,.6))+ambT*.8,k);} // high thin cloud
  if(d.y<.012)return bg;
  float t=slab(0.,mu,B),t1=min(slab(0.,mu,H),60.),T=1.,far=0.,fw=0.;vec3 L=vec3(0.);float ds=.05+t*.018;t+=ds*dither;
- int in_=0;for(int i=0;i<220;i++){if(t>t1||T<.01)break;ds=(.045+t*.018)*(in_>0?.24:1.);vec3 p=d*t;float y=p.y+dot(p.xz,p.xz)/(2.*R),h=(y-B)/(H-B);p.y=y;float k=den(p,h,in_>0);if(k>0.){if(in_==0){t-=ds*.9;in_=9;continue;}in_=9;}else in_=max(in_-1,0);
-  if(k>0.){float x=k*26.,ta=0.,s=.045;vec3 q=p;for(int j=0;j<5;j++){q+=S*s;float hh=(q.y-B)/(H-B);if(hh>1.)break;ta+=den(q,hh,j<2)*26.*s;s*=1.9;}
+ int in_=0;for(int i=0;i<300;i++){if(t>t1||T<.01)break;ds=(.045+t*.018)*(in_>0?.16:1.);vec3 p=d*t;float y=p.y+dot(p.xz,p.xz)/(2.*R),h=(y-B)/(H-B);p.y=y;float k=den(p,h,in_>0);if(k>0.){if(in_==0){t-=ds*.9;in_=9;continue;}in_=9;}else in_=max(in_-1,0);
+  if(k>0.){float x=k*45.,ta=0.,s=.045;vec3 q=p;for(int j=0;j<5;j++){q+=S*s;float hh=(q.y-B)/(H-B);if(hh>1.)break;ta+=den(q,hh,true)*45.*s;s*=1.9;}
    float v=0.,a=1.,bb=1.,g=.72;for(int j=0;j<4;j++){v+=a*exp(-ta*bb)*mix(hg(c,g),hg(c,-.2*g),.35);a*=.5;bb*=.34;g*=.55;}
-   vec3 l=sunE*v*2.1*(1.-.55*exp(-k*9.))+mix(ambB*.8,ambT*.85,smoothstep(-.05,.8,h))*(.5+.5*h);float e=exp(-x*ds);L+=T*(1.-e)*l;far+=t*T*(1.-e);fw+=T*(1.-e);T*=e;}
+   vec3 l=sunE*v*2.1*(1.-.55*exp(-k*9.))+mix(ambB*.8,ambT*.85,smoothstep(-.05,.8,h))*(.3+.75*min(1.,h*2.2));float e=exp(-x*ds);L+=T*(1.-e)*l;far+=t*T*(1.-e);fw+=T*(1.-e);T*=e;}
   t+=ds;}
  if(fw<=.002)return bg;vec3 cl=L/fw;cl=mix(bg,cl,exp(-far/fw/50.));return mix(bg,cl,(1.-T)*smoothstep(.012,.05,d.y));}
 void main(){vec2 v=u+jit;vec3 d;if(mode==0){float a=(v.x-.5)*6.2831853,y=clamp(v.y,0.,1.);y*=y;d=vec3(cos(a)*sqrt(1.-y*y),y,sin(a)*sqrt(1.-y*y));}
@@ -64,6 +71,7 @@ export class Sky {
   pass(m, rt, layer = 0) { this.q.material = m; this.R.setRenderTarget(rt, layer); this.R.render(this.sc, this.cam) }
   /** sun = direction to the sun, tod = day, dusk or night, cover 0 to 1. Brightness is in the units path-traced pictures use. */
   set({ sun, tod = 'day', cover = .5, haze = 1.6, strength = .5, seed = 1 }) {
+    const key = [...sun, tod, cover, haze, strength, seed].join(); if (key === this.key) return this; this.key = key;
     const s = new T.Vector3(...sun).normalize(), a = s.toArray(), day = tod === 'day', W = 96, H = 48, D = new Float32Array(W * H * 4), o = [0, 0, 0], zen = [0, 0, 0], edge = this.edge = [0, 0, 0], u = this.u;
     for (let j = 0; j < H; j++) { const y = (j / (H - 1)) ** 2, r = Math.sqrt(1 - y * y); for (let i = 0; i < W; i++) { const p = ((i + .5) / W - .5) * 2 * Math.PI, d = [Math.cos(p) * r, y, Math.sin(p) * r]; day ? clear(d, a, haze, o) : dim(d, a, tod === 'dusk', o); for (let k = 0; k < 3; k++) { D[(j * W + i) * 4 + k] = o[k]; if (j > 2 && j < 7) edge[k] += o[k] / 4 / W; if (j > H - 9) zen[k] += o[k] / 8 / W } D[(j * W + i) * 4 + 3] = 1 } }
     u.C.value?.dispose(); const t = u.C.value = new T.DataTexture(D, W, H, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; this.R.extensions.has('OES_texture_float_linear');
