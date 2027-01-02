@@ -72,6 +72,9 @@ export function restock(o, R) {
     }
     delete o.inst[k];
   }
+  // those outside the street first, so that what is parked in the street can't change them from one design to another
+  const own = new Map(cars.map(v => [v, Math.abs(R.path.nearest(v.x, v.z).x) < R.bl]));
+  cars.sort((a, b) => own.get(a) - own.get(b) || a.x - b.x || a.z - b.z);
   choose(cars, isNZ(R));
   for (const v of cars) o.put(v.k, v.m, v.paint, v.cell);
   o.cars = cars;
