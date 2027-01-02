@@ -24,7 +24,21 @@ const v = await openStreet(c, new URLSearchParams(location.search)); lap('open')
 v.placeMoving(); v.cull(); v.live(); v.draw(); v.R.getContext().finish(); lap('draw');
 const light = v.dual.filter(([q, g]) => q.geometry !== g).length;
 const S = traceScene(v); lap('picture');
+// Layers on the road are pressed together in a picture. One left a few millimetres down has the surface under it showing through.
+let sunk = 0;
+S.traverse(m => {
+  const a = m.isMesh && !m.isInstancedMesh && m.geometry.attributes, eye = v.cam.position;
+  if (!a?.normal) return;
+  for (let i = 0; i < a.position.count; i++) {
+    if (a.normal.getY(i) < .9) continue;
+    const x = a.position.getX(i), z = a.position.getZ(i);
+    if (Math.hypot(x - eye.x, z - eye.z) > 40) continue;
+    const up = a.position.getY(i) - v.H(x, z);
+    if (up < -.0025 && up > -.006) sunk++;
+  }
+});
 window.result = {
+  sunk,
   times, // ms
   meshes: S.children.length,
   skyline: S.userData.far.length,
@@ -58,6 +72,7 @@ async function check(name, query, skyline) {
     if (got.meshes < 100) faults.push(`only ${got.meshes} meshes in the picture`);
     if (skyline && !got.skyline) faults.push('the skyline is missing from the picture');
     if (!got.light) faults.push('the live view has no lighter shapes, so this check no longer tests anything');
+    if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
     if (got.left) faults.push(`${got.left} light stand-in shapes are left in the picture`);
   }
   await page.close();
@@ -68,7 +83,7 @@ async function check(name, query, skyline) {
 
 let bad = 0;
 try {
-  const streets = [['first', 'v=before', false], ['dominion', 'st=dominion', true]], only = process.argv[2];
+  const streets = [['first', 'v=after', false], ['dominion', 'st=dominion', true]], only = process.argv[2];
   const run = streets.filter(q => !only || q[0] === only);
   if (!run.length) throw Error('no street called ' + only);
   for (const q of run) bad += await check(...q); // one at a time: side by side they fight over the processor
