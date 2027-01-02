@@ -94,9 +94,19 @@ const frame = v => {
   const k = Math.min(1, Math.max(0, (v - (BAND - SWEEP)) / SWEEP)), s = WIDE(Math.min(v, BEND)) + 0.85 * (1 - Math.sqrt(1 - k * k));
   return Math.min(s, table(v)[N] - reach(glass(v), v) - 0.02) * (1 - over(v)) + 0.01 * over(v);
 };
+const edges = new Map();
+/** metres round the nose, from the middle, to the edge of the glass, the back of the frame and the end: worked out once for each height */
+const places = v => {
+  const k = Math.round(v * 1e5);
+  if (!edges.has(k)) {
+    const g = reach(glass(v), v);
+    edges.set(k, [g, g + frame(v), table(v)[N]]);
+  }
+  return edges.get(k);
+};
 /** round the nose: a = 0 where it starts, 1 at the back of the yellow frame, 2 at the edge of the glass, 3 in the middle */
 const along = (a, v) => {
-  const g = reach(glass(v), v), f = g + frame(v), e = table(v)[N];
+  const [g, f, e] = places(v);
   return a < 1 ? e + (f - e) * a : a < 2 ? f + (g - f) * (a - 1) : g * (3 - a);
 };
 const norm = v => { const l = Math.hypot(...v) || 1; return v.map(c => c / l) };
