@@ -6,7 +6,7 @@ import { panel } from './share.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
 const $ = i => document.getElementById(i), KEY = 'street-generator-1' + (document.documentElement.dataset.sample ? '-' + document.documentElement.dataset.sample + '-2' : ''), clone = o => JSON.parse(JSON.stringify(o)), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const valid = s => s && s.v === 1 && Array.isArray(s.pts) && s.pts.length > 1 && s.pts.every(p => isFinite(p.x) && isFinite(p.z)) && ['before', 'after'].every(v => s.ver?.[v]?.length && s.ver[v].every(q => isFinite(q.u) && q.strips?.length && q.strips.every(t => TYPES[t.t] && t.w > 0))) && Array.isArray(s.cross) && PATTERNS[s.build?.L?.mix] && PATTERNS[s.build?.R?.mix] && (!s.tails || ['a', 'b'].every(k => Array.isArray(s.tails[k]) && s.tails[k].every(p => isFinite(p.x) && isFinite(p.z)))) && (!s.real || !!placeOf(s));
-/* the version with separate Start, Design and Preview screens (?new in the address); null in the one-screen app */
+/* the version with separate Start, Design and Preview screens ; null in the earlier one-screen app, kept at ?old */
 const flow = document.documentElement.dataset.flow ? await import('./screens.js') : null;
 let view = null, downloads = null, undo = [], redo = [], snap = null, tmr = 0;
 
