@@ -447,7 +447,8 @@ export function city(o, R) {
     if (isHome(R, b.src, b.c.x, b.c.z, b.c.A)) return void plain.add(b.src); // places/homes/ draws it
     const br = rng(st.seed * 131 + n * 7 + 1),
       local = isLocal(R, b.src, b.c.A),
-      reach = Math.abs(b.q.x) - b.rad < bl + (local ? SET_BACK + 3 : 16) && b.q.s > lo - 30 && b.q.s < hi + 30;
+      reach =
+        Math.abs(b.q.x) - b.rad < bl + (local ? SET_BACK + 3 : 16) && b.q.s > lo - 30 && b.q.s < hi + 30;
     let ring = b.p;
     if (reach) {
       const cutd = rings(minus(poly([b.p]), own))

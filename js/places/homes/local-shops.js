@@ -1,6 +1,6 @@
 // The row of shops itself: five metre fronts of glass under one flat verandah, a plain parapet above or a flat or two over the shops,
 // painted plaster or brick in quiet colours, and one board each on the verandah's edge. Where it stands is in locals.js. No renderer in here.
-import { bricks, seeded } from '../../matter.js';
+import { brick as bricks, seeded } from '../../matter.js';
 import { SELLS, designs } from '../../retail/signs.js';
 import { TRADES } from '../../shops.js';
 import { addSign, boardColour } from '../../signs.js';
