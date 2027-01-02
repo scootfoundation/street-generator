@@ -26,8 +26,8 @@ const zone = { // what fills a cell, by kind of column and height
   win: y => y < .3 ? '#3b3f41' : y < 1.14 ? PANEL : y < 1.17 ? SEAL : y < 2.36 ? 0 : y < 2.39 ? SEAL : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
   post: y => y < .3 ? '#3b3f41' : y < 1.14 ? PANEL : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
   gap: y => y < 2.72 ? SEAL : y < 3.11 ? '#8f8110' : '#7b807f',
-  door: y => y < .38 ? '#2a2d2f' : y < 2.36 ? 0 : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
-  jamb: y => y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF
+  door: y => y < .38 ? '#2a2d2f' : y < .9 ? YEL : y < 2.36 ? 0 : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
+  jamb: y => y < .38 ? '#2a2d2f' : y < 2.39 ? YEL : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF
 };
 /** upright lines from the back to the front between z0 and z1, with the doors centred on `doors`; returns [[line, kind of the cell after it], ...] */
 function along(z0, z1, doors) { const o = [], add = (z, k) => o.push([upright(z), k]), D = doors.map(d => [d - .71, d + .71]).sort((a, c) => a[0] - c[0]); let z = z0; const wall = e => { const l = e - z; if (l < .3) { if (l > .01) add(z, 'post'); z = e; return } const n = Math.max(1, Math.round(l / 1.5)), w = l / n; for (let i = 0; i < n; i++) { const a = z + i * w; add(a, i ? 'post' : 'post'); add(a + .05, 'win'); add(a + w - .05, 'post'); if (i < n - 1) { add(a + w - .006, 'gap'); z += 0 } } z = e };
