@@ -43,6 +43,7 @@ import { services, slabs } from './footway.js';
 import { drawUnder } from './street/on-bridge.js';
 import { drawOverbridges } from './street/overbridges.js';
 import { roundabouts } from './street/roundabouts.js';
+import { speedHumps } from './street/humps.js';
 import { slipLanes } from './street/slip-lanes.js';
 import { skyline } from './real/landmarks.js';
 import { stock } from './shops.js';
@@ -366,6 +367,7 @@ export function generate(R) {
   }
   junctions({ ...tools, S0, S1 });
   shareStreet(tools);
+  speedHumps(o, R, tools); // after the shared street, as both say how high wheels are
   layDrives(tools);
   layYards(o, R);
   layForecourts(o, R);

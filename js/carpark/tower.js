@@ -1,11 +1,12 @@
 // Parking buildings on any outline, and parking on the roof of a shop. Each floor is a concrete slab with a low wall along its edge and
 // open air above it, on columns, with the cars of every floor laid out as in any other car park (plan.js). No renderer in here.
 import { hash } from '../noise.js';
-import { area, grow, inside, poly, rings, tris } from '../real/geom.js';
+import { area, grow, inside, minus, poly, rings, tris } from '../real/geom.js';
 import { fronts } from '../retail/fronts.js';
 import { P, bar, level, sheet, solid } from '../retail/pieces.js';
 import { CARS, hex } from '../street/out.js';
 import { carpark, corners } from './build.js';
+import { floorRamps, rampHole, rampPlace } from './floor-ramps.js';
 import { layOut } from './plan.js';
 
 const FLOOR = 3, // from one deck to the next
@@ -76,16 +77,18 @@ export function parkingBuilding(o, { b, ring, faces, geo, near = true }) {
     s = { o },
     land = poly([ring]),
     inner = rings(grow(land, -0.35)).sort((p, q) => Math.abs(area(q)) - Math.abs(area(p)))[0] || ring,
-    plan = layOut({ ring: inner, plain: true });
+    ramp = rampPlace(inner, faces, main),
+    floor = ramp ? minus(land, rampHole(ramp)) : land, // every floor but the lowest
+    plan = layOut({ ring: inner, plain: true, blocks: ramp ? [ramp.keep] : [], door: P(main, main.W * 0.85).filter((_, i) => i !== 1) });
   // where the stairs and lifts stand: the right hand end of the front
   const tw = Math.min(5.5, main.W * 0.3),
     gate = [main.W * 0.12, main.W * 0.12 + Math.min(7, main.W * 0.35)];
   o.fixed(at, () => {
-    slab(o, 'conc', land, 0.03, [0.9, 0.9, 0.9]);
+    slab(o, 'conc', under ? floor : land, 0.03, [0.9, 0.9, 0.9]);
     if (under) slab(o, 'conc', land, under * FLOOR + 0.03, [0.85, 0.85, 0.85]);
     for (let k = under + 1; k <= n; k++) {
-      slab(o, 'conc', land, k * FLOOR - SLAB, UNDER, true);
-      if (k < n && k) slab(o, 'conc', land, k * FLOOR, [0.85, 0.85, 0.85]);
+      slab(o, 'conc', floor, k * FLOOR - SLAB, UNDER, true);
+      if (k < n && k) slab(o, 'conc', floor, k * FLOOR, [0.85, 0.85, 0.85]);
     }
     for (const f of faces) {
       if (f.W < 0.2) continue;
@@ -118,15 +121,17 @@ export function parkingBuilding(o, { b, ring, faces, geo, near = true }) {
     if (near) {
       // inside: a wall across the middle where the ramps are, and columns down the rows
       const mid = corners({ x: b.c.x, z: b.c.z, c: b.c.c, s: b.c.s, l: b.c.w * 0.5, w: 0.3 });
-      if (mid.every(p => inside(inner, ...p))) solid(s, { ox: b.c.x, oz: b.c.z, ux: b.c.c, uz: b.c.s, nx: -b.c.s, nz: b.c.c }, 0, under * FLOOR, -0.15, b.c.w * 0.5, top - SLAB - under * FLOOR, 0.3, UNDER, 'conc');
+      const free = !ramp || Math.abs((b.c.x - ramp.x) * -ramp.s + (b.c.z - ramp.z) * ramp.c) > b.c.w * 0.25 * Math.abs(b.c.c * -ramp.s + b.c.s * ramp.c) + ramp.w / 2 + 0.5;
+      if (free && mid.every(p => inside(inner, ...p))) solid(s, { ox: b.c.x, oz: b.c.z, ux: b.c.c, uz: b.c.s, nx: -b.c.s, nz: b.c.c }, 0, under * FLOOR, -0.15, b.c.w * 0.5, top - SLAB - under * FLOOR, 0.3, UNDER, 'conc');
     }
+    if (ramp && near) floorRamps(o, ramp, under, n, { high: FLOOR, wall: WALL, slab: SLAB, col: conc, under: UNDER });
     tower(s, main, tw, top, tone, conc);
     entrance(s, main, gate, tone, near);
   });
   for (let k = near ? under : n; k <= n; k++) {
     if (k === n) {
       o.fixed(at + top + 0.03, () => {
-        carpark(o, plan, { mouth: () => true, tone: 1.35 });
+        carpark(o, plan, { mouth: () => true, tone: 1.35, land: minus(poly([inner]), ramp ? rampHole(ramp) : []) });
         if (near) cars(o, plan.bays, 0.03, 0.35, k);
       });
     } else {

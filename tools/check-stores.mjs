@@ -1,5 +1,7 @@
 // Big stores, malls and rows of shops on made-up land: each turns its front to the car park, every board is in the open in front of
 // its wall, no name is used twice while others are free, and nothing is drawn far outside the outline.
+import { rampPlace } from '../js/carpark/floor-ramps.js';
+import { inside } from '../js/real/geom.js';
 import { yardsFor } from '../js/retail/yards.js';
 import { plansFor } from '../js/carpark/places.js';
 import { serving } from '../js/retail/fast.js';
@@ -112,6 +114,22 @@ for (const s of SELLS) if (!TRADES.some(t => t[0] === s.trade)) bad.push(`no roo
       on = f.nz > 0.9 ? 'south' : f.nx < -0.9 ? 'west' : f.nx > 0.9 ? 'east' : 'north';
     if (on !== side) bad.push(`the lane is on the ${side} side of a drive-through and its window on the ${on} side`);
   }
+}
+// the ramps between its floors: from one floor to the next, inside the walls, with no car on them
+{
+  const q = new Out(),
+    ring = rect(0, 0, 60, 34).reverse(),
+    b = { p: ring, lv: 3, k: 1, sells: 'park', c: box(ring) },
+    F = facesOf(ring),
+    at = rampPlace(ring, F, F[0]);
+  parkingBuilding(q, { b, ring, faces: facesOf(ring), geo: { lat: -36.9, lon: 174.8, bld: [b], roads: [{ k: 'car', rank: 3, w: 9, p: [[-50, 42], [110, 42]] }], lots: [] } });
+  if (!at) bad.push('a parking building of 60 by 34 m has no ramps');
+  else {
+    if (at.keep.some(p => !inside(ring, ...p))) bad.push('a ramp sticks out of its parking building');
+    for (const k of ['hybrid', 'suv', 'sedan', 'pickup'])
+      for (let i = 0; i < (q.inst[k]?.cell.length || 0); i++) if (inside(at.keep, q.inst[k].m[i * 16 + 12], q.inst[k].m[i * 16 + 14])) bad.push('a car stands on a ramp');
+  }
+  if (rampPlace(rect(0, 0, 20, 15), facesOf(rect(0, 0, 20, 15).reverse()), facesOf(rect(0, 0, 20, 15))[0])) bad.push('a ramp is squeezed into a small building');
 }
 // car yards: on free ground beside the road, behind the footpath and off the lanes, or in the small car park they have
 {
