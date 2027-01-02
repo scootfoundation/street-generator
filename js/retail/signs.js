@@ -65,21 +65,28 @@ export const FAST = [
   ['TACO', 'SHED', '#2f5148', '#f2ead6', '#c98f45'],
   ['THE', 'FRYER', '#e9e5da', '#6d3a33', '#cfc7b6'],
 ];
+/** car yards: [two words of a name, board, lettering, second colour] */
+export const YARDS = [
+  ['GULF', 'MOTORS', '#2b4f63', '#f0eee6', '#a8483a'],
+  ['RIDGE', 'AUTOS', '#7a332b', '#f1ece0', '#2e3336'],
+  ['TORQUE', 'BROS', '#2e3336', '#eee9dd', '#c08a3a'],
+];
 const LISTED = [[0, 3, 7, 12, 20], [1, 11, 9, 18, 13], [2, 10, 8, 14, 25], [0, 6, 5, 22, 17]]; // who is on each centre's sign
 const pylons = [
   ...FUEL.map(([n, back, ink, band], i) => ['prices', [n, '91', `2.${58 + i * 2}`, '95', `2.${74 + i * 2}`, 'DSL', `1.9${4 + i}`, 'OPEN 24 HR'], ['tight', 'caps'], [back, ink, band], 0.05]),
   ...CENTRES.map(([n, , font, back, ink, second], i) => ['tenants', [n, ...LISTED[i].map(q => NAMES[q][0])], [font, 'caps'], [back, ink, second], 0.06, { tones: LISTED[i].map(q => NAMES[q].slice(3, 5)) }]),
   ...FAST.map(([a, b, back, ink, second]) => ['post', [a, b, 'DRIVE', 'THRU'], ['tight', 'caps'], [back, ink, second], 0.05]),
+  ...YARDS.map(([a, b, back, ink, second]) => ['post', [a, b, 'USED', 'CARS'], ['tight', 'caps'], [back, ink, second], 0.05]),
 ];
 /** where each group starts among the pylons */
-export const PYLON = { fuel: 0, centre: FUEL.length, fast: FUEL.length + CENTRES.length };
+export const PYLON = { fuel: 0, centre: FUEL.length, fast: FUEL.length + CENTRES.length, cars: FUEL.length + CENTRES.length + FAST.length };
 
 export const RETAIL = {
-  long: [...NAMES, ...CENTRES, ...FUEL.map(([n, ...c]) => [n, 'SHOP & COFFEE', 'tight', ...c]), ...FAST.map(([a, b, ...c]) => [`${a} ${b}`, '', 'tight', ...c])].map(board),
+  long: [...NAMES, ...CENTRES, ...FUEL.map(([n, ...c]) => [n, 'SHOP & COFFEE', 'tight', ...c]), ...FAST.map(([a, b, ...c]) => [`${a} ${b}`, '', 'tight', ...c]), ...YARDS.map(([a, b, ...c]) => [`${a} ${b}`, 'USED CARS', 'tight', ...c])].map(board),
   pylon: pylons,
 };
 /** the long boards of petrol stations and places to eat */
-export const LONG = { fuel: NAMES.length + CENTRES.length, fast: NAMES.length + CENTRES.length + FUEL.length };
+export const LONG = { fuel: NAMES.length + CENTRES.length, fast: NAMES.length + CENTRES.length + FUEL.length, cars: NAMES.length + CENTRES.length + FUEL.length + FAST.length };
 /** by design number: what it sells and the size of shop it belongs to */
 export const SELLS = NAMES.map(n => ({ trade: n[6], size: n[7] }));
 /** which of the centres' names a mall with its middle at x, z has: an index for its long board and its tall sign */
