@@ -64,7 +64,7 @@ export function generate(R) {
     const P = pts.map(q => path.pos(q[0], q[1])), N = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] });
     if (wd && y0 < 0 && mat === 'kerb') { // a street kerb, not the edging of a bed
       gutter(o, P, N, y1, { channel: akl && chan, narrow: !chan });
-      for (const { s, side } of drains(Math.min(...pts.map(q => q[0])) + 1, Math.max(...pts.map(q => q[0])) - 1)) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((a[0] - s) * (b[0] - s) > 0 || Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 4) continue; const x = a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]), r = b[0] > a[0] ? 1 : -1; if (x * side > 0 && (x > 0) === (r < 0)) decal(6, s, x - side * .19, .36, .62, 1); break }
+      for (const { s, side } of drains(Math.min(...pts.map(q => q[0])) + 1, Math.max(...pts.map(q => q[0])) - 1)) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((a[0] - s) * (b[0] - s) > 0 || Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 4) continue; const x = a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]), r = b[0] > a[0] ? 1 : -1; /* footway on the outer side */ if (x * side > 0 && (x > 0) === (r > 0)) decal(6, s, x - side * .19, .36, .62, 1); break }
     }
     let u = 0; for (let i = 0; i < P.length - 1; i++) {
       const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-4) continue; const n = N[i], n2 = N[i + 1], t = y1 + .004;
