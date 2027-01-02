@@ -21,5 +21,6 @@ Several threads change this app at once. README.md says what each file does; thi
 ## Looking at your change
 - Moving or rewriting code that should give the same result: `node tools/unchanged.mjs` builds six streets with your code and with main's, and names every kind of thing that differs, in about 30 seconds. Add `look` to compare pictures too. After a change that is meant to show, it tells you whether anything else moved with it.
 - One view, in a browser without a graphics card: `dev.html?st=dominion&p=184,0,5,225,0.3,2.2`, about 12 seconds. Add `&n=2` for a rough still.
+- A real street: `dev.html?place=-36.8758,174.8638&p=100,-3,1.8,135,9,2.5`. Save the map's answer in `.maps/` (not committed) and add `&map=/.maps/<name>.json`: the services are run by volunteers.
 - One model on its own, much quicker: `tools/model.html?k=taxi`.
 - Full path-traced pictures need Scott's PC. Ask the coordinator, name the camera, and carry on with other work while you wait.
