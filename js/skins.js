@@ -52,6 +52,12 @@ const RGB = [0, 0, 0, 1], wears = {};
 /** where paint goes first, 0 to 1: the same for every colour, so it is worked out once for lines and once for lanes */
 const worn = (N, line) => wears[line || 0] ||= (() => { const b = noise(N, 9, 61), c = noise(N, 52, 62), d = noise(N, 300, 63), e = noise(N, 128, 64), k = line ? cracks(N, 46, 22, 91, .5) : cracks(N, 10, 40, 17), w = new Float32Array(N * N); for (let i = 0; i < w.length; i++) w[i] = b[i] * .2 + e[i % N + (i / N >> 4) * N] * .22 + c[i] * .22 + d[i] * .3 + k[i] * .2; return { w, b, c, d } })();
 const DRAW = {
+  /** warning tiles: 300 mm square, five domes each way, grey where feet and wheels have rubbed the colour off the tops, dirt between */
+  domes(size, { coat, age }) {
+    const N = 512, a = noise(N, 3, 111), b = noise(N, 18, 112), d = noise(N, 200, 113), P = size / 10;
+    return drawn(N, size, (u, v, i) => { const x = (u / P % 1 - .5) * P * 1000, y = (v / P % 1 - .5) * P * 1000, r = Math.hypot(x, y), dome = 1 - ss(11, 17.5, r), foot = ss(15, 18, r) * (1 - ss(18, 25, r)), j = Math.min(u % .3, .3 - u % .3, v % .3, .3 - v % .3) * 1000, gap = 1 - ss(1, 2.6, j), soil = ss(.35, .75, a[i] * .5 + b[i] * .5), rub = dome * ss(.42, .62, b[i] * .5 + d[i] * .3 + a[i] * .2) * .55 * age, k = (.86 + (d[i] - .5) * .16) * (1 - foot * (.22 + soil * .3) * age) * (1 - (1 - dome) * soil * .22 * age) * (1 - gap * .6);
+      for (let q = 0; q < 3; q++) RGB[q] = (coat[q] * (1 - rub) + [150, 146, 138][q] * rub) * k; return [RGB, 0, .82 - dome * .16 + soil * .1, dome * 5 + d[i] * .25 - gap * 2] });
+  },
   /** setts: each a little different in tone and height, worn round at the edges, with dirt and sand in the joints, oil and a few cracked or replaced ones */
   setts(size) {
     const N = 1024, a = noise(N, 4, 101), b = noise(N, 24, 102), c = noise(N, 110, 103), d = noise(N, 400, 104), R = (x, y, k) => { let h = Math.imul(x * 374761 + y * 668265 + k * 9176 | 0, 1274126177); h ^= h >>> 15; h = Math.imul(h, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296 };

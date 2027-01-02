@@ -26,8 +26,8 @@ const zone = { // what fills a cell, by kind of column and height
   win: y => y < .3 ? '#3b3f41' : y < 1.14 ? PANEL : y < 1.17 ? SEAL : y < 2.36 ? 0 : y < 2.39 ? SEAL : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
   post: y => y < .3 ? '#3b3f41' : y < 1.14 ? PANEL : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
   gap: y => y < 2.72 ? SEAL : y < 3.11 ? '#8f8110' : '#7b807f',
-  door: y => y < .38 ? '#2a2d2f' : y < 2.36 ? 0 : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
-  jamb: y => y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF
+  door: y => y < .38 ? '#2a2d2f' : y < .9 ? YEL : y < 2.36 ? 0 : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF,
+  jamb: y => y < .38 ? '#2a2d2f' : y < 2.39 ? YEL : y < 2.72 ? BLACK : y < 3.11 ? YEL : ROOF
 };
 /** upright lines from the back to the front between z0 and z1, with the doors centred on `doors`; returns [[line, kind of the cell after it], ...] */
 function along(z0, z1, doors) { const o = [], add = (z, k) => o.push([upright(z), k]), D = doors.map(d => [d - .71, d + .71]).sort((a, c) => a[0] - c[0]); let z = z0; const wall = e => { const l = e - z; if (l < .3) { if (l > .01) add(z, 'post'); z = e; return } const n = Math.max(1, Math.round(l / 1.5)), w = l / n; for (let i = 0; i < n; i++) { const a = z + i * w; add(a, i ? 'post' : 'post'); add(a + .05, 'win'); add(a + w - .05, 'post'); if (i < n - 1) { add(a + w - .006, 'gap'); z += 0 } } z = e };
@@ -63,7 +63,7 @@ function cab() { // centred on z 0, 8.4 long, nose towards +z
     X.tube([s * 1.2, 2.62, 2.9], [s * 1.47, 2.56, 3.02], .018, BLACK, 6); X.box(s * 1.47, 2.44, 3.02, .1, .26, .07, BLACK); X.box(s * (HW + .002), .78, 2.3, .01, .1, .05, '#4a5052') }
   X.box(0, .22, 3.3, 1.2, .12, .8, '#17191b'); // under the nose
   { const a = [.05, 1.2, bow(0, 1.2) + .03], c = [-.42, 1.86, bow(.42, 1.86) + .035]; X.tube(a, c, .012, SEAL, 5); X.tube([.11, 1.2, a[2]], [-.36, 1.84, c[2]], .008, SEAL, 5); X.tube([-.42, 1.45, bow(.42, 1.45) + .02], [-.42, 2.25, bow(.42, 2.25) + .02], .01, SEAL, 5) } // wiper
-  S.box(0, FL, 3.05, 1.9, .04, 1.7, '#3c4144'); S.box(0, .95, 3.5, 1.5, .5, .5, '#26292b'); S.box(0, 1.22, 3.42, 1.3, .05, .42, '#1a1d1f', .25); for (const x of [-.42, .42]) S.box(x, 1.32, 3.44, .3, .2, .03, '#7fb7d6', -.4); S.box(0, 2.5, 2.8, 2, .03, 1.3, '#cdd1d0'); // desk and screens
+  S.box(0, FL, 3.05, 1.9, .04, 1.7, '#3c4144'); S.box(0, .95, 3.5, 1.5, .5, .5, '#26292b'); S.box(0, 1.22, 3.42, 1.3, .05, .42, '#1a1d1f', .25); for (const x of [-.42, .42]) S.box(x, 1.32, 3.44, .3, .2, .03, '#1c2124', -.4).box(x, 1.325, 3.422, .26, .16, .004, '#7fb7d6', -.4); S.box(0, 2.5, 2.8, 2, .03, 1.3, '#cdd1d0'); // desk and screens
   S.box(-.78, 1.4, 2.28, .62, 2.1, .05, '#c9cecd'); S.box(.88, 1.4, 2.28, .4, 2.1, .05, '#c9cecd'); S.box(.1, 2.3, 2.28, 1.3, .36, .05, '#c9cecd'); S.box(0, .9, 2.62, .46, .1, .44, '#2a2f38'); S.box(0, 1.25, 2.4, .46, .66, .09, '#2a2f38'); place(S, 0, .47, 2.66); // wall behind the driver, with its doorway
   for (const k of [0, 1]) ring(X, -L - .02 - k * .05, k ? .97 : .93, '#1b1d1f'); const D = b(); D.add(new T.PlaneGeometry(1.15, .24), '#fff', new T.Matrix4().makeRotationX(-.32).setPosition(0, 2.57, bow(0, 2.57) + .02)); for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.8, .15), '#fff', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (HW - .035), 2.25, -.1)); return [{ g: p.geo(), m: 'paint' }, { g: X.geo(), m: 'gloss' }, { g: S.geo(), m: 'plain' }, { g: D.geo(), m: 'tramdest' }, { g: g.geo(), m: 'vpane' }];
 }
@@ -77,7 +77,7 @@ function shelter() { // 8 m long, open to both platform edges
   const X = b(), G = b(), m = '#3b4144', c = '#a87a4a'; for (const z of [-3, 3]) { X.tube([0, 0, z], [0, 2.75, z], .075, m, 8); for (const s of [-1, 1]) X.tube([0, 2.2, z], [s * .95, 2.82, z], .035, m, 5) } X.box(0, 2.9, 0, 2.5, .1, 8, '#4a5255'); X.box(0, 2.83, 0, 2.2, .03, 7.7, c); X.box(0, 2.99, 0, 1.5, .06, 7, '#1f2e44'); for (let z = -3.2; z < 3.4; z += .8) X.box(0, 3.03, z, 1.5, .02, .03, '#8f9aa6');
   for (const z of [-1.5, 1.5]) { X.box(0, .46, z, .5, .06, 2, c); for (const e of [-.8, .8]) X.box(0, .22, z + e, .36, .44, .06, m) } G.box(0, 1.35, 0, .03, 1.9, 5.6, '#fff'); return [{ g: X.geo(), m: 'plain' }, { g: G.geo(), m: 'clear' }];
 }
-function stopsign() { const X = b(), D = b(); X.tube([0, 0, 0], [0, 3.1, 0], .05, '#3b4144', 8); X.box(0, 2.72, 0, 1, .62, .07, '#14181b'); for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.92, .54), '#fff', new T.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).setPosition(0, 2.72, s * .038)); return [{ g: X.geo(), m: 'plain' }, { g: D.geo(), m: 'tramtime' }] }
+function stopsign() { const X = b(), D = b(); X.tube([0, 0, 0], [0, 2.43, 0], .05, '#3b4144', 8); X.box(0, 2.72, 0, 1, .62, .07, '#14181b'); for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.92, .54), '#fff', new T.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).setPosition(0, 2.72, s * .038)); return [{ g: X.geo(), m: 'plain' }, { g: D.geo(), m: 'tramtime' }] }
 const ticket = () => [{ g: b().box(0, .8, 0, .42, 1.6, .3, '#1f2e44').box(0, 1.25, .155, .3, .3, .01, '#7fb7d6').box(0, 1.25, -.155, .3, .3, .01, '#7fb7d6').geo(), m: 'plain' }];
 
 export function railProps(P) {
@@ -88,9 +88,9 @@ const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.widt
 export function railMats({ M, std, G, t }) {
   const text = (k, w, h, l) => { const m = canvas(w, h, c => { c.fillStyle = '#0b0a08'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffb640'; c.textBaseline = 'middle'; for (const [s, x, y, z, al] of l) { c.font = `700 ${z}px Overpass, Arial, sans-serif`; c.textAlign = al || 'center'; c.fillText(s, x, y) } }); const old = M[k]; if (old) { old.map?.dispose(); old.map = old.emissiveMap = m; old.needsUpdate = true } else M[k] = std({ map: m, emissive: '#fff', emissiveMap: m, emissiveIntensity: .9, roughness: .4 }) };
   const fits = (s, z, w) => Math.min(z, w / Math.max(1, s.length) / .6); let shown = ''; // where trams are going: on the vehicles and the stop signs
-  const signs = (a, b) => { if (shown === a + '|' + b) return; shown = a + '|' + b; text('tramdest', 512, 120, [[a.toUpperCase(), 256, 66, fits(a, 100, 490)]]); text('tramdest2', 512, 120, [[b.toUpperCase(), 256, 66, fits(b, 80, 490)]]); text('tramtime', 460, 270, [[a, 24, 70, fits(a, 62, 260), 'left'], ['2 min', 436, 70, 62, 'right'], [b, 24, 190, fits(b, 62, 260), 'left'], ['5 min', 436, 190, 62, 'right']]) };
+  const signs = (a, b) => { if (shown === a + '|' + b) return; shown = a + '|' + b; text('tramdest', 512, 120, [[a.toUpperCase(), 256, 66, fits(a, 100, 490)]]); text('tramdest2', 512, 120, [[b.toUpperCase(), 256, 66, fits(b, 80, 490)]]); text('tramtime', 460, 270, [[a, 24, 70, fits(a, 62, 260), 'left'], ['4 min', 436, 70, 62, 'right'], [b, 24, 190, fits(b, 62, 260), 'left'], ['Due', 436, 190, 62, 'right']]) };
   signs('City', 'Mt Roskill'); M.tramdest.userData.signs = signs;
-  const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); G('tactileY', t.paintbase, '#e6b436', .8, off);
+  const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); 
 }
 /** instances for every part of every tram; each part follows the curve of the track by itself */
 export function tramBuild(view) { { const g = view.S.geo, p = (g?.place || '').split(', ').filter(s => s && s.length < 19); view.M.tramdest.userData.signs(...(g ? [p.at(-1) || 'City', p.length > 1 ? p[0] : 'City'] : ['City', 'Mt Roskill'])) }

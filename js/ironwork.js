@@ -38,8 +38,8 @@ function balcony(lo) { // concrete slab with a dark metal railing
 /* ---- poles ---- */
 const STEEL = '#a4a9ab', DARK = '#777d80', YEL = '#e0a51c', YEL2 = '#b98312';
 const foot = (B, r = .2) => { B.add(new T.CylinderGeometry(r * .78, r, .5, 8), STEEL, at(0, .3, 0)).add(new T.CylinderGeometry(r * .5, r * .76, .1, 8), STEEL, at(0, .6, 0)).box(0, .03, 0, r * 2.3, .06, r * 2.3, DARK); for (const x of [-1, 1]) for (const z of [-1, 1]) B.add(new T.CylinderGeometry(.02, .02, .07, 6), '#5b6063', at(x * r * .95, .09, z * r * .95)) };
-function lamp() { // one slender pole that bends over the road, with a flat lamp head
-  const B = b(); foot(B); bar(B, [[0, .55, 0], [0, 3, 0], [0, 5.6, 0], [0, 7.1, .12], [0, 8.2, .62], [0, 8.8, 1.45], [0, 9, 2.4]], .1, .038, STEEL, 10, 30); B.box(0, 1, .1, .1, .22, .012, DARK);
+function lamp(onto) { // one slender pole that bends over the road, with a flat lamp head; onto = only the top part, which carries on up from a traffic signal's pole
+  const B = b(); if (!onto) foot(B); bar(B, [...onto ? [[0, 5.5, 0], [0, 6.3, 0]] : [[0, .55, 0], [0, 3, 0], [0, 5.6, 0]], [0, 7.1, .12], [0, 8.2, .62], [0, 8.8, 1.45], [0, 9, 2.4]], onto ? .066 : .1, .038, STEEL, 10, 30); if (!onto) B.box(0, 1, .1, .1, .22, .012, DARK);
   B.add(new T.CylinderGeometry(.05, .05, .2, 10), DARK, new T.Matrix4().makeRotationX(Math.PI / 2 - .05).setPosition(0, 9, 2.45)); const h = new T.BoxGeometry(.3, .09, .72, 1, 1, 3), p = h.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) / .36; p.setX(i, p.getX(i) * (1 - .25 * Math.max(0, -z))); if (p.getY(i) > 0) { p.setX(i, p.getX(i) * .7); p.setY(i, .05 - .022 * z * z) } } h.computeVertexNormals(); B.add(h, '#b3b8ba', at(0, 8.99, 2.82)).add(new T.CylinderGeometry(.035, .035, .07, 8), '#3c4043', at(0, 9.06, 2.66)).box(0, 8.935, 2.84, .2, .02, .46, '#f5f2df'); return B.geo();
 }
 /** three-lamp head facing along `turn` (radians round y), hung at x, y, z */
@@ -61,4 +61,4 @@ function signal() { // arm reaches over the carriageway (+z), held by two rods f
 function signals() { // the pole, and the pedestrian head that faces along the street, which is hung on whichever side the junction is
   const B = b(), lens = k => [new T.SphereGeometry(.121, 14, 5, 0, 2 * Math.PI, 0, 1).scale(1, .5, 1).rotateX(Math.PI / 2), 0, .33 - k * .33, .053], ped = side => [{ x: 0, y: 2.55, z: .386, turn: 0, side, us: 1 }]; walk(B, 2.55, 0); const s = [{ g: signal(), m: 'metal2' }], p = [{ g: B.geo(), m: 'metal2' }]; s.lit = lit(HEADS, lens, ped(1)); p.lit = lit([], null, ped(0)); return { signal: s, signalped: p };
 }
-export const ironwork = () => { const o = (g, m = 'tint') => [{ g, m }]; return { escplat: o(platform()), escplat_lo: o(platform(1)), escstair: o(stair()), escstair_lo: o(stair(1)), escladder: o(ladder()), escladder_lo: o(ladder()), balcony: o(balcony()), balcony_lo: o(balcony(1)), lamp: o(lamp(), 'metal2'), ...signals() } };
+export const ironwork = () => { const o = (g, m = 'tint') => [{ g, m }]; return { escplat: o(platform()), escplat_lo: o(platform(1)), escstair: o(stair()), escstair_lo: o(stair(1)), escladder: o(ladder()), escladder_lo: o(ladder()), balcony: o(balcony()), balcony_lo: o(balcony(1)), lamp: o(lamp(), 'metal2'), siglamp: o(lamp(1), 'metal2'), ...signals() } };
