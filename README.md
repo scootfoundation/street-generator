@@ -68,7 +68,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - Known limits: bridges lie on the ground, tunnels are left out, roundabouts end the street, and courtyards are roofed over.
 
 ## Places and light rail
-- `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
+- `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials. `js/places/auckland-road.js` is the paint on the road: the painted median, right-turn bays, where bus lanes stop and start, no-stopping lines, and the cars waiting to turn.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).
 - `tools/stops.mjs` checks that everything at a tram stop fits on its platform; the placement and real-place checks both run it.
 - `tools/clashes.mjs` checks that no pole or standing person passes through a building or verandah. `node tools/check-clashes.mjs list` says where. Faults still being fixed are counted in `KNOWN`; lower the number when a fix lands.

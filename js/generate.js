@@ -1,5 +1,6 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
+import { kerbLine, through } from './places/auckland-road.js';
 import { TYPES, rng, armOf } from './model.js';
 import { builtNew } from './built.js';
 import { roadWear } from './roadwear.js';
@@ -523,6 +524,7 @@ export function generate(R) {
         });
       }
     }
+    if (cr && akl) through({ T, at, sa, sb, line });
     if (cr) {
       T.forEach((q, i) => {
         if (q.t === 'plat')
@@ -817,7 +819,11 @@ export function generate(R) {
         const x = s => e(s)[1],
           k = [q.t, p.t].sort().join(),
           opp = TYPES[q.t].dir && TYPES[p.t].dir && q.d !== p.d;
-        if ((k === 'lane,lane' && !opp) || k === 'bike,bike') {
+        if (k.includes('flush'));
+        else if (k === 'lane,peak')
+          // the painted median draws its own edges
+          kerbLine(line, R, x, sa, sb, q.d);
+        else if ((k === 'lane,lane' && !opp) || k === 'bike,bike') {
           for (let s = Math.ceil(M0 / 12) * 12; s < M1; s += 12) {
             const a = Math.max(M0, s),
               b = Math.min(M1, s + (k === 'bike,bike' ? 1.5 : 3));
@@ -1203,7 +1209,13 @@ export function generate(R) {
           if (c && !c.minor) {
             const x = E(s);
             if (x != null) {
-              placeSide(akl ? AKL.signal : 'signal', s, x, 0.15, side < 0 ? 1 : -1);
+              placeSide(
+                akl ? (side * d > 0 ? AKL.signal : 'signalnz0') : 'signal',
+                s,
+                x,
+                0.15,
+                side < 0 ? 1 : -1,
+              );
               placeSide('siglamp', s, x, 0.15, side < 0 ? 1 : -1);
               place(akl ? 'signalpednz' : 'signalped', s, x, 0.15, -d); // faces the people crossing the side street
               if (akl) aklNames(o, R, s, x, side);
@@ -1286,7 +1298,7 @@ export function generate(R) {
             grid(wheels(l, x + 0.24) ? 'white_old' : 'white', s, () => [x, x + 0.48], 0.007);
           }
         for (const q of l)
-          if (/lane|bus/.test(q.t) && q.d === -d)
+          if (/lane|bus|peak/.test(q.t) && q.d === -d)
             across(
               [Math.min(s1 + d * 1.1, s1 + d * 1.5), Math.max(s1 + d * 1.1, s1 + d * 1.5)],
               q.x0 + 0.1,

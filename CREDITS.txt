@@ -100,3 +100,6 @@ MapLibre GL JS 6.23.1, BSD 3-Clause (vendor/maplibre/LICENSE.txt). Clipper 6.4.2
 Shop sign fonts (assets/fonts), from Google Fonts, cut down to the letters used.
 SIL Open Font License 1.1: Pacifico, Lobster, Abril Fatface, Playfair Display, Anton, Bebas Neue, Josefin Sans, Righteous, Fredoka, Rye, Monoton, Ma Shan Zheng, Liu Jian Mao Cao, ZCOOL KuaiLe, Noto Serif TC, Noto Sans TC, Black Han Sans.
 Apache License 2.0: Permanent Marker, Special Elite, Yellowtail.
+
+Lane widths and markings on Dominion Road were measured from Auckland 0.075m Urban Aerial Photos (2024-2025),
+sourced from the LINZ Data Service and licensed by Auckland Council for reuse under CC BY 4.0. The photo itself is not included.

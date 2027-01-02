@@ -7,6 +7,7 @@ import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
 import { kin } from '../shops.js';
 import { rod } from '../lightrail.js';
+import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
@@ -21,17 +22,19 @@ const hex = h => {
 const H = a => a.map(hex),
   pick = (r, a) => a[Math.min(a.length - 1, (r() * a.length) | 0)];
 export const AKL_TYPES = {
-  peak: { name: 'Peak bus lane, parking', w: 3, min: 3, h: 0, c: '#6f8276', dir: 1 },
+  peak: { name: 'Peak bus lane, parking', w: 3, min: 2.6, h: 0, c: '#6f8276', dir: 1 },
+  flush: { name: 'Painted median, turn bays', w: 2.5, min: 1.2, h: 0, c: '#7d8184' },
   garden: { name: 'Planting and outdoor seating', w: 2, min: 1.4, h: 0.15, c: '#8fa86a' },
 };
 export const AKL_PRESETS = {
-  'Dominion Road shops today': 'foot3.85 peak3> lane3.2> lane3.2< peak3< foot3.85',
+  'Dominion Road shops today': 'foot3.3 peak3.1> lane3.2> flush1.3 lane3.1< peak2.8< foot3.3',
+  'Dominion Road junction today': 'foot2.6 peak2.9> lane3.1> flush2.7 lane3.15< peak3.05< foot2.6',
   'Light rail street': 'foot3.1 bike1.5> garden2.05 track3.4> track3.4< garden2.05 bike1.5< foot3.1',
   'Light rail stop': 'foot3.05 bike1.5> med.6 track3.4> plat3 track3.4< med.6 bike1.5< foot3.05',
   'Light rail, one traffic lane each way': 'foot3.45 lane3.2> track3.4> track3.4< lane3.2< foot3.45',
 };
 export const AKL_PATTERNS = { aklshops: 'Auckland shops', aklvilla: 'Auckland villas' };
-export const AKL_SURF = { peak: 'asphalt', garden: 'pavers' };
+export const AKL_SURF = { peak: 'asphalt', flush: 'asphalt', garden: 'pavers' };
 /** what is different about the street itself here */
 export const AKL = {
   signal: 'signalnz',
@@ -78,7 +81,12 @@ export function dominion(preset, id) {
     ],
     active: 'before',
     ver: {
-      before: [sec(-60, 'Dominion Road shops today')],
+      before: [
+        sec(-95, 'Dominion Road shops today'),
+        sec(-35, 'Dominion Road junction today'),
+        sec(35, 'Dominion Road junction today'),
+        sec(95, 'Dominion Road shops today'),
+      ],
       after: [
         sec(-75, 'Light rail street'),
         sec(-20, 'Light rail stop'),
@@ -136,6 +144,7 @@ export function aklBed({ o, W, grid, rnd }, a, b, x, h, big = 1) {
     }
 }
 export const AKL_STRIPS = {
+  flush,
   garden(c) {
     // beds and a tree, then a paved bay with tables under umbrellas
     const { at, i, sa, sb, W, near, rnd, st, placeSide, person, tree, bed } = c,
@@ -162,30 +171,25 @@ export const AKL_STRIPS = {
       e = s => at(s)[i],
       X = s => (e(s).x0 + e(s).x1) / 2,
       left = X((sa + sb) / 2) < 0;
+    const B = kerbLane(c.R, sa, sb, q.d);
     loop(
       6.1,
       2,
       s => {
-        if (rnd() < 0.72)
-          place(
-            parked(rnd() < 0.5 ? 'sedan' : rnd() < 0.85 ? 'suv' : 'van', s, X(s), true),
-            s,
-            X(s) + (left ? -0.35 : 0.35),
-            0,
-            q.d,
-            1,
-            hexCar(rnd()),
-          );
+        const here = rnd() < 0.72,
+          a = rnd() < 0.5 ? 'sedan' : rnd() < 0.85 ? 'suv' : 'van',
+          b = rnd();
+        if (here && B.free(s))
+          place(parked(a, s, X(s), true), s, X(s) + (left ? -0.35 : 0.35), 0, q.d, 1, hexCar(b));
       },
-      17,
+      8,
     );
-    // green patch and words where the lane starts again after a junction
-    const s0 = q.d > 0 ? (c0 ? sa + 7 : null) : c1 ? sb - 7 : null;
-    if (s0 != null && sb - sa > 30) {
-      const a = Math.min(s0, s0 + q.d * 9),
-        b = a + 9;
-      grid('bike', [a, (a + b) / 2, b], s => [e(s).x0 + 0.12, e(s).x1 - 0.12], 0.004);
-      const s = (a + b) / 2,
+    noStopping(B, c.line, s => (left ? e(s).x0 : e(s).x1), left ? 1 : -1, sa, sb);
+    for (const [a, b] of B.green) {
+      // green patch and words
+      greenBlock(B, grid, e, a, b, q.d, left, sa, sb);
+      if ((a + b) / 2 < sa || (a + b) / 2 >= sb) continue;
+      const s = (a + b) / 2 + q.d * 1.4,
         f = path.at(s),
         p = W(s, X(s), 0.014),
         fx = f.tx * q.d,
