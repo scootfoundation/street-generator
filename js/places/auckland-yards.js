@@ -81,7 +81,7 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
     tone = geo.lat ? 0.95 + hash(geo.lat * 100, geo.lon * 100) * 0.35 : 1,
     seal = [tone, tone, tone * 0.98];
   lay(o, 'asphalt', within(open, gap), fall, seal, 4);
-  lay(o, 'lawn', minus(open, gap, built), fall, [1, 1, 1], 4);
+  lay(o, 'turf', minus(open, gap, built), fall, [1, 1, 1], 4);
   let back = minus(both(VERGE, DEEP), own, keep, lanes, built, paving);
   if (zone.length) back = within(back, poly(zone));
   lay(o, 'asphalt', back, SEAL, seal);
