@@ -19,6 +19,7 @@ import { furnish } from './places/auckland-seats.js';
 import { inUse } from './inuse.js';
 import { join } from './edges.js';
 import { inStone, layStone } from './places/auckland-city-paving.js';
+import { cityStreet } from './places/auckland-city-street.js';
 import { junctions } from './street/junctions.js';
 import { shareStreet } from './street/shared.js';
 import { kerbside } from './street/kerbside.js';
@@ -380,7 +381,10 @@ export function generate(R) {
   slipLanes(o, R);
   leanAll(o);
   if (sealed(R)) sealFootpaths(o);
-  if (inStone(R)) layStone(o);
+  if (inStone(R)) {
+    layStone(o);
+    cityStreet(o, R);
+  }
   dropKerbs(dip, o);
   if (o.G) liftAll(o.G, o);
   restock(o, R);

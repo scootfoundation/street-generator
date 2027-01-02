@@ -52,6 +52,7 @@ for (let i = 0; i < p.length; i += 3) {
   if (near(y, 0.149)) top++;
 }
 ok(top > 50, 'stone level with the footpath');
+ok(!o.inst.bin && !o.inst.bench, 'no New York bins or benches');
 const veh = new Sim(R).veh.filter(v => v.t === 'slane');
 ok(veh.length > 1 && veh.every(v => v.k !== 'bus' && v.vm < 5), `${veh.length} slow cars and no buses`);
 console.log(bad ? `shared streets: ${bad} problems` : 'shared streets ok');
