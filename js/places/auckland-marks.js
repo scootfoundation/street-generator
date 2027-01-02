@@ -55,7 +55,11 @@ const CELL = { stop: 0, thirty: 1, hydrant: 2, point: 3 };
 /** lays one picture flat. f: the way up is on the ground, w across and l along, in metres */
 function lay(o, cell, p, f, w, l) {
   const r = [-f[1], f[0]];
-  const v = (a, b) => [p[0] + (r[0] * a * w + f[0] * b * l) / 2, p[1], p[2] + (r[1] * a * w + f[1] * b * l) / 2];
+  const v = (a, b) => [
+    p[0] + (r[0] * a * w + f[0] * b * l) / 2,
+    p[1],
+    p[2] + (r[1] * a * w + f[1] * b * l) / 2,
+  ];
   const u = CELL[cell] / 4;
   o.quad('aklpaint', v(-1, -1), v(1, -1), v(1, 1), v(-1, 1), UP, [u, 0, u + 0.25, 0, u + 0.25, 1, u, 1]);
 }
