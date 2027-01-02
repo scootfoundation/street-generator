@@ -20,7 +20,7 @@ function inTheWay(things, s, x, way) {
 }
 
 /** the clearest [s, x] within 9 m along the street, the nearest one if several are as clear. o: what generate() made; xs: how far across one may stand */
-export function clearSpot(o, path, s, xs, way) {
+export function clearSpot(o, path, s, xs, way, more = []) {
   const things = [];
   for (const k in REACH) {
     const M = o.inst[k]?.m || [];
@@ -29,12 +29,14 @@ export function clearSpot(o, path, s, xs, way) {
       if (Math.abs(q.s - s) < 20) things.push([q.s, q.x, REACH[k]]);
     }
   }
+  const still = [...(o.people || []).map(p => path.nearest(p.x, p.z)), ...more].filter(q => Math.abs(q.s - s) < 20); // people standing or sitting there, and more: { s, x } of those waiting to cross
+  for (const q of still) things.push([q.s, q.x, 0.6]);
   let best = [s, xs[0]];
   let least = Infinity;
   for (let j = 0; j <= 18; j++) {
     const at = s + Math.ceil(j / 2) * (j % 2 ? 1 : -1);
     for (const x of xs) {
-      const w = inTheWay(things, at, x, way) + Math.abs(at - s) * 0.3;
+      const w = inTheWay(things, at, x, way) + Math.abs(at - s) * 0.3 + 6 * still.filter(q => Math.hypot(q.s - at, q.x - x) < ((q.s - at) * way > 0 ? 3 : 1.8)).length;
       if (w < least) {
         least = w;
         best = [at, x];

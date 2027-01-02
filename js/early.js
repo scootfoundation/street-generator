@@ -25,9 +25,7 @@ export function streetProps() {
   return { ...props };
 }
 
-// as most streets use them
-const DRAWN = ['plaster', 'trim', 'stone', 'precast', 'lining', 'iron', 'track', 'sheet', 'weather', 'tactileY', 'tactile', 'tile'];
-const SCANNED = ['asphalt', 'white', 'bike', 'flags', 'brick', 'brick_r', 'brick_w', 'brick_painted', 'kerb', 'conc', 'roof', 'plaza', 'pavers'];
+const HERE = ['kerb', 'conc', 'roof']; // made from drawn textures, which a worker does not have
 
 const pause = () => new Promise(r => setTimeout(r));
 
@@ -36,9 +34,8 @@ export async function whileWaiting(as, scans, done) {
   const steps = [
     drawnTextures,
     ...PROPS.map(() => () => madeProps < PROPS.length && nextProps()),
-    ...DRAWN.map(k => () => skin(as, MATTER[k], drawnTextures())),
     null,
-    ...SCANNED.map(k => () => skin(as, MATTER[k], drawnTextures())),
+    ...HERE.map(k => () => skin(as, MATTER[k], drawnTextures())),
   ];
   for (const step of steps) {
     if (!step) {

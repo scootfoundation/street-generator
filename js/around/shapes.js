@@ -187,6 +187,6 @@ export function shapes() {
     tree_conifer: [conifer(36, 10, 26, 0.06), conifer(32, 9, 17, 0.085), conifer(18, 8, 6, 0.18), conifer(9, 5, 2, 0.34), conifer(6, 4, 1, 0.5)],
     tree_palm: [palm(26), palm(17), palm(11), palm(8), palm(5)],
   };
-  for (const k in LEAFY) S['tree_' + k] = [crown(LEAFY[k], 6400, 0.048, true), crown(LEAFY[k], 1900, 0.08, true), crown(LEAFY[k], 300, 0.17), crown(LEAFY[k], 64, 0.34), crown({ ...LEAFY[k], parts: LEAFY[k].parts.slice(0, 2).map(([x, y, z, r], i) => [x * 0.6, y, z * 0.6, i ? r : r * 1.25]) }, 22, 0.5)];
+  for (const k in LEAFY) S['tree_' + k] = [crown(LEAFY[k], 6400, 0.048, true), crown(LEAFY[k], 2600, 0.068, true, 0.25), crown(LEAFY[k], 640, 0.115, false, 0.5), crown(LEAFY[k], 130, 0.22, false, 0.6), crown({ ...LEAFY[k], parts: LEAFY[k].parts.slice(0, 2).map(([x, y, z, r], i) => [x * 0.6, y, z * 0.6, i ? r : r * 1.25]) }, 26, 0.42, false, 0.7)];
   return S;
 }

@@ -16,7 +16,7 @@ import { Sky } from './sky.js';
 import { tramBuild, tramPlace } from './tram.js';
 import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
-import { roomFor } from './elbow-room.js';
+import { openView, betweenLanes, insideOf, stepAside } from './elbow-room.js';
 import { riders } from './figures.js';
 import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
@@ -35,6 +35,7 @@ import { fetchSurvey } from './around/survey.js';
 import { groundPictures, level, plainLand, spread } from './around/ground-paint.js';
 import { Bounce, skyRadiance } from './gi.js';
 import { clearSpot, GAZE } from './clear-spot.js';
+import { startSkins, skinsReady } from './skinahead.js';
 import { drawnTextures, streetProps, whileWaiting } from './early.js';
 import { askForAll, noSurroundings } from './shaders.js';
 import { clearestSpot } from './first-look.js';
@@ -145,6 +146,7 @@ export async function loadAssets(progress) {
   let scansHere,
     allHere = false;
   const scans = new Promise(r => (scansHere = r));
+  startSkins();
   whileWaiting(out, scans, () => allHere).catch(e => console.error(e));
   await Promise.all([
     loadCars().then(cars => (out.cars = cars)),
@@ -275,6 +277,8 @@ export async function loadAssets(progress) {
     })(),
   ]);
   allHere = true;
+  performance.mark('street: files read');
+  await skinsReady();
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
   out.people.push(
     ...inOtherClothes(out.people, (canvas, like) => {
@@ -1152,6 +1156,11 @@ export class View {
     fr.setFromProjectionMatrix(
       new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse),
     );
+    const eye = this.cam.position,
+      low = eye.y - this.H(eye.x, eye.z) < 3,
+      aside = (x, z, fx, fz) => (low ? stepAside(x, z, fx, fz, eye.x, eye.z) : [x, z]);
+    for (const v of this.sim.veh)
+      v.off = v.hid || insideOf(S, v, [eye.x, eye.y, eye.z], this.H(...path.pos(v.s, v.x))); // never the inside of a bus
     for (const k in this.dyn) {
       const { l, im, lo, out, col } = this.dyn[k],
         c = this.cam.position,
@@ -1176,8 +1185,8 @@ export class View {
           return;
         const to = [im, lo, out][v.far],
           i = n[v.far]++;
-        set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1);
-        if (!v.hid && Math.hypot(p[0] - c.x, p[1] - c.z) < 45 * this.fine)
+        set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.off ? 0 : 1);
+        if (!v.off && Math.hypot(p[0] - c.x, p[1] - c.z) < 45 * this.fine)
           this.plates.add(k, m.elements, v.plate);
         if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3);
       });
@@ -1201,7 +1210,9 @@ export class View {
           p = path.pos(s, X + b * w.d),
           f = path.at(w.s),
           Y = this.step(p[0], Y0, p[1]);
-        const at = [p[0], Y, p[1], f.tx * w.d, f.tz * w.d],
+        const own = path.pos(w.s, this.sim.foot(w)[0]),
+          to = aside(...own, f.tx * w.d, f.tz * w.d); // it goes where its owner goes
+        const at = [p[0] + to[0] - own[0], Y, p[1] + to[1] - own[1], f.tx * w.d, f.tz * w.d],
           far = Math.hypot(p[0] - this.cam.position.x, p[1] - this.cam.position.z);
         set(im, i, ...(this.lapse ? this.lapse.stir({ w, r: w.r }, 0, far, ...at) : at));
       });
@@ -1248,7 +1259,7 @@ export class View {
           f0 = f1 = (o.sit ? 16 : 14) + (a.r > 0.5);
         } else if (a.v) {
           const v = a.v;
-          if (v.hid) continue;
+          if (v.off) continue;
           const f = path.at(v.s),
             p = path.pos(v.s, v.x);
           x = p[0];
@@ -1272,6 +1283,7 @@ export class View {
             y = Y;
             fx = f.tx * w.d;
             fz = f.tz * w.d;
+            [x, z] = aside(x, z, fx, fz);
             ph = w.ph;
             mv = w.go;
             if (w.k === 'chair') mv = 2;
@@ -1282,6 +1294,7 @@ export class View {
             x = p[0];
             z = p[1];
             y = c.y;
+            [x, z] = aside(x, z, -f.tz * c.D, f.tx * c.D);
             const th = (1 - c.turn) * Math.PI,
               ca = Math.cos(th) * c.D,
               sa = Math.sin(th) * c.D;
@@ -1306,7 +1319,7 @@ export class View {
         const look = () => {
           const d = Math.hypot(x - c.x, z - c.z);
           if (d > 170) return -1;
-          if (d < 0.8 && Math.abs(y + 0.9 - c.y) < 1.5) return -1; // the camera is inside them
+          if (d < (a.in ? 1.6 : 0.8) && Math.abs(y + 0.9 - c.y) < 1.5) return -1; // the camera is inside them, or right at the window they sit behind
           sp.center.set(x, y + 0.9, z);
           return d > 25 && !fr.intersectsSphere(sp) ? -1 : d;
         };
@@ -1591,15 +1604,32 @@ export class View {
       ({ p, t } = spots.length ? clearestSpot(this, spots) : spot(n, d, -d));
     } else if (kind === 'road') {
       const k = AKL.road;
-      p = W(n - d * k.back, d * k.x, k.y);
+      const from = n - d * k.back;
+      p = W(from, betweenLanes(S.layout(from), 0), k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
-    } else if (kind === 'eye' && !S.geo && S.st.place === 'auckland' && Math.abs(n - s) < 60) {
+    } else if (
+      kind === 'eye' &&
+      !S.geo &&
+      S.st.place === 'auckland' &&
+      c &&
+      !c.minor &&
+      Math.abs(n - s) < 60
+    ) {
       const k = AKL.eye;
       p = W(n - d * k.back, d * k.x, k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye') {
       const across = [0.65, 0.5, 0.35].map(k => d * (fw.x0 * (1 - k) + fw.x1 * k));
-      const [s1, x1] = this.out ? clearSpot(this.out, S.path, s - d * 6, across, d) : [s - d * 6, across[0]];
+      const [s1, x1] = this.out
+        ? clearSpot(
+            this.out,
+            S.path,
+            s - d * 6,
+            across,
+            d,
+            this.sim?.cross.map(c => this.sim.crosser(c)),
+          )
+        : [s - d * 6, across[0]];
       p = W(s1, x1, 1.75);
       t = W(s1 + d * GAZE, 0, 2.6);
     } else {
@@ -1610,7 +1640,8 @@ export class View {
     this.ctl.target.copy(t);
     this.wide = kind === 'road' ? AKL.road.fov : 0;
     this.lens();
-    if (this.sim) roomFor(this);
+    this.cam.lookAt(t); // who is in front depends on it
+    if (this.sim) openView(this);
     this.ctl.home = () => this.look(kind, at);
     this.ctl.update();
     this.moved = true;
