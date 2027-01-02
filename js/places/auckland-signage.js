@@ -29,6 +29,20 @@ export const CELLS = {
 };
 const nameCell = i => [(i % NAMES.row) * NAMES.w, Math.floor(i / NAMES.row) * NAMES.h, NAMES.w, NAMES.h];
 
+/** a motorway has no street names, so its direction signs take their place in the picture, each the size of two */
+export const GUIDE = { w: 512, h: 208, row: 4, most: 8 };
+/** the cell for a direction sign { to: [places], arrow }, as nameOf. Null once the picture is full */
+export function guideCell(o, sign) {
+  const all = (o.roadNames ||= []),
+    key = 'guide:' + JSON.stringify(sign);
+  let i = all.indexOf(key);
+  if (i < 0) {
+    if (all.length >= GUIDE.most) return null;
+    i = all.push(key) - 1;
+  }
+  return [(i % GUIDE.row) * GUIDE.w, Math.floor(i / GUIDE.row) * GUIDE.h, GUIDE.w, GUIDE.h];
+}
+
 const SHORT = {
   Road: 'Rd', Street: 'St', Avenue: 'Ave', Terrace: 'Tce', Place: 'Pl', Crescent: 'Cr', Drive: 'Dr', Lane: 'Ln', Parade: 'Pde',
   Boulevard: 'Bvd', Court: 'Ct', Grove: 'Gr', Highway: 'Hwy', Square: 'Sq', Close: 'Cl', Esplanade: 'Esp', Quay: 'Quay',
@@ -51,7 +65,7 @@ const SHAPE = {
   down: [[0, -0.5], [0.06, -0.47], [0.5, 0.42], [0.46, 0.5], [-0.46, 0.5], [-0.5, 0.42], [-0.06, -0.47]],
 };
 /** one sign. at = its middle, r = to the reader's right, n = out of its face, w and h in metres; both = the same on the back, otherwise bare metal */
-function plate(o, cell, at, r, n, w, h, { both = false, shape = 'rect' } = {}) {
+export function plate(o, cell, at, r, n, w, h, { both = false, shape = 'rect' } = {}) {
   const m = o.m('roadsign');
   const pts = SHAPE[shape];
   const uv = ([x, y, cw, ch], [a, b]) => [(x + 1 + (a + 0.5) * (cw - 2)) / SHEET.w, 1 - (y + 1 + (0.5 - b) * (ch - 2)) / SHEET.h];

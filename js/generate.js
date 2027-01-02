@@ -1,6 +1,7 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { AKL, AKL_STRIPS, aklBed } from './places/auckland.js';
+import { gantries } from './places/auckland-gantry.js';
 import { MWAY_STRIPS } from './places/auckland-motorway.js';
 import { isMotorway } from './places/auckland-motorway-types.js';
 import { ART_STRIPS, carryOver } from './places/auckland-arterial.js';
@@ -394,6 +395,7 @@ export function generate(R) {
           return a > -0.2 && a < w + 0.2 && b > -0.2 && b < d;
         }),
     ); // none inside a shop or its base
+  if (nz && isMotorway(R)) gantries(o, R);
   slipLanes(o, R);
   roundabouts(o, R);
   leanAll(o);

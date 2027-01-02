@@ -15,7 +15,7 @@ const take = (k, or) => {
 };
 const w = +take('--w', 1500);
 const h = +take('--h', Math.round((w * 2) / 3));
-const n = +take('--n', 16);
+const n = +take('--n', Math.max(4, Math.min(16, Math.round(24e6 / (w * h))))); // a large picture needs fewer for each dot: it is looked at from as far off
 const keep = take('--keep');
 const loud = args.includes('--say');
 const profile = args.includes('--profile');
