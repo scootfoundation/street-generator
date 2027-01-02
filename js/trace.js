@@ -2,41 +2,9 @@
 // sun and sky, and follows light from surface to surface. Needs WebGPU; loaded only when a render starts.
 import * as T from 'three';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
-import { surface, wear, plant, fbm, step, grime } from './surfaces.js';
+import { surface, wear, plant, step, grime } from './surfaces.js';
 import { SPECIES } from './trees.js';
 import { WebGPURenderer, WebGPUPathTracer, loadDenoiser, GenerateMeshBVHWorker } from '../vendor/pathtracer.js';
-
-/* ---- sky: light scattered by air and haze on its way through the atmosphere ---- */
-const RE = 6360e3, RA = 6420e3, BR = [5.8e-6, 13.5e-6, 33.1e-6], OZ = [.65e-6, 1.881e-6, .085e-6];
-const top = (y, dy) => { const b = y * dy, c = y * y - RA * RA; return -b + Math.sqrt(Math.max(0, b * b - c)) };
-function depth(h, mu, haze) { // optical depth from height h along a direction with cosine mu
-  const y = RE + h, l = top(y, mu), n = 12, o = [0, 0]; for (let i = 0; i < n; i++) { const t = (i + .5) / n * l, q = Math.sqrt(y * y + t * t + 2 * y * t * mu) - RE; o[0] += Math.exp(-q / 8000); o[1] += Math.exp(-q / 1200) } return [o[0] * l / n, o[1] * l / n] }
-const pass = (d, haze) => [0, 1, 2].map(k => Math.exp(-(BR[k] * d[0] + OZ[k] * d[0] * .9 + 4.4e-6 * haze * d[1])));
-export function sky({ sun, haze = 2.5, size = 3.5, strength = .5, w = 2048, clouds = .5 }) {
-  const h = w / 2, D = new Float32Array(w * h * 4), s = new T.Vector3(...sun).normalize(), g = .76, E = 20, sunT = pass(depth(10, Math.max(.01, s.y), haze), haze), r = size * Math.PI / 360, om = 2 * Math.PI * (1 - Math.cos(r)), d = new T.Vector3(), W2 = w / 8, H2 = h / 8, lo = new Float32Array(W2 * (H2 + 1) * 3), cl = [0, 0, 0];
-  const at = (o, i) => { const mu = Math.max(.004, d.y), y = RE + 10, l = top(y, mu), c = d.dot(s), pr = .0597 * (1 + c * c), pm = .0796 * (1 - g * g) * 1.5 * (1 + c * c) / ((2 + g * g) * (1 + g * g - 2 * g * c) ** 1.5) * 2; let a = 0, b = 0; const n = 20, S = [0, 0, 0];
-    for (let q = 0; q < n; q++) { const t0 = (q / n) ** 2 * l, t1 = ((q + 1) / n) ** 2 * l, t = (t0 + t1) / 2, dt = t1 - t0, ht = Math.sqrt(y * y + t * t + 2 * y * t * mu) - RE, er = Math.exp(-ht / 8000) * dt, em = Math.exp(-ht / 1200) * dt; a += er / 2; b += em / 2; const x = (t * mu + y) / (RE + ht), ms = Math.max(-.05, x * s.y + Math.sqrt(1 - Math.min(1, x * x)) * 0), ds = depth(ht, ms, haze), tr = pass([a + ds[0], b + ds[1]], haze); for (let k = 0; k < 3; k++) S[k] += tr[k] * (BR[k] * er * (pr + .035) + 4e-6 * haze * em * (pm + .03)); a += er / 2; b += em / 2 }
-    for (let k = 0; k < 3; k++) o[i + k] = S[k] * E };
-  for (let j = 0; j <= H2; j++) for (let i = 0; i < W2; i++) { const th = Math.min(.499, j / H2) * Math.PI, ph = (i / W2) * 2 * Math.PI; d.set(Math.cos(ph - Math.PI) * Math.sin(th), Math.cos(th), Math.sin(ph - Math.PI) * Math.sin(th)); if (j <= H2 / 2) at(lo, (j * W2 + i) * 3) }
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const th = (j + .5) / h * Math.PI, ph = (i + .5) / w * 2 * Math.PI, o = ((h - 1 - j) * w + i) * 4; d.set(Math.cos(ph - Math.PI) * Math.sin(th), Math.cos(th), Math.sin(ph - Math.PI) * Math.sin(th)); const fy = Math.min(H2 / 2 - .001, (j + .5) / 8), y0 = fy | 0, v = fy - y0, fx = (i + .5) / 8, x0 = fx | 0, u = fx - x0, x1 = (x0 + 1) % W2;
-    let cw = 0; if (clouds && d.y > .015) { const X = d.x / (d.y + .1) * 1.15 + 3.7, Y = d.z / (d.y + .1) * 1.15 + 1.9, n = fbm(X, Y * 1.25) + .22 * (fbm(X * 5.1, Y * 5.1) - .47), cover = .56 - clouds * .16; cw = step(cover, cover + .2, n) * step(.015, .16, d.y) * .92; if (cw > 0) { const lit = Math.min(1, Math.max(0, .5 + (fbm(X + s.x * .25, Y * 1.25 + s.z * .3) - n) * -2.6)), thick = step(cover + .05, cover + .4, n), near = Math.max(0, d.dot(s)) ** 6, b = E * strength * .16; for (let k = 0; k < 3; k++) cl[k] = b * sunT[k] * (.42 + .6 * lit + near * .9 * (1 - thick)) * (1 - thick * .35) + b * [.1, .13, .19][k] } }
-    for (let k = 0; k < 3; k++) { const q = (x, y) => lo[(y * W2 + x % W2) * 3 + k]; let c = (q(x0, y0) * (1 - u) + q(x1, y0) * u) * (1 - v) + (q(x0, y0 + 1) * (1 - u) + q(x1, y0 + 1) * u) * v; if (cw > 0) c = c * (1 - cw) + cl[k] * cw; if (d.y < 0) c *= 1 - .65 * step(0, .12, -d.y); if (d.angleTo(s) < r) c += E * sunT[k] * strength / om; D[o + k] = c } D[o + 3] = 1 }
-  const t = new T.DataTexture(D, w, h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
-}
-
-/** the sky at a time of day, in the units used for that time (see glow.js) */
-function heaven(v, tod, light) {
-  const d = v.sunDir.clone(); if (tod === 'day') return sky({ sun: d.toArray(), ...light });
-  // The only ambient light after dark, on the scale in glow.js. Dusk: sun about 4 degrees down, ground receives about 12 lux, nearly all of it
-  // blue from overhead, with a narrow warm band where the sun went. Night: about 0.15 lux from the glow of the city, a hundredth of the lamplight.
-  const w = 512, h = 256, D = new Float32Array(w * h * 4), az = Math.hypot(d.x, d.z) || 1, dusk = tod === 'dusk';
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const th = (j + .5) / h * Math.PI, ph = (i + .5) / w * 2 * Math.PI - Math.PI, y = Math.max(0, -Math.cos(th)), c = (Math.cos(ph) * d.x + Math.sin(ph) * d.z) / az, o = (j * w + i) * 4, under = Math.cos(th) > 0 ? Math.exp(-Math.cos(th) * 12) * .8 + .2 : 1;
-    if (dusk) { const e = Math.exp(-y * 2.6), g = Math.exp(-y / .1) * ((1 + c) / 2) ** 3, m = Math.exp(-y / .3) * ((1 + c) / 2) ** 2, b = Math.exp(-(((y - .14) / .12) ** 2)) * ((1 - c) / 2) ** 2; for (let k = 0; k < 3; k++) D[o + k] = under * ([.055, .1, .235][k] * (1 - e) + [.15, .2, .31][k] * e + [.95, .42, .13][k] * g + [.26, .13, .07][k] * m + [.07, .03, .03][k] * b) }
-    else { const e = Math.exp(-y * 4); for (let k = 0; k < 3; k++) D[o + k] = under * ([.0009, .0013, .0027][k] * (1 - e) + [.0062, .0052, .0049][k] * e) }
-    D[o + 3] = 1 }
-  const q = new T.DataTexture(D, w, h, T.RGBAFormat, T.FloatType); q.mapping = T.EquirectangularReflectionMapping; q.minFilter = q.magFilter = T.LinearFilter; q.wrapS = T.RepeatWrapping; q.needsUpdate = true; return q;
-}
 
 /* ---- scene ---- */
 /** lit signs: only the faces with a picture on them give off light, not their backs and edges */
@@ -111,11 +79,11 @@ function follow(S) { let c = 0; for (const [q, A, ix] of S.userData.from) { cons
 export async function trace(v, { width: W, height: H, samples = 64, shutter = 0, steps = 12, on, light = {}, tod = v.S.st.tod || 'day', exposure = 0, budget = 0, secs = 1e9, denoise = true, stop }) {
   const t0 = performance.now(), ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), requiredLimits = {}; for (const k of ['maxStorageBufferBindingSize', 'maxBufferSize', 'maxTextureDimension2D', 'maxStorageBuffersPerShaderStage', 'maxComputeWorkgroupStorageSize', 'maxComputeInvocationsPerWorkgroup']) requiredLimits[k] = ad.limits[k]; // the default limits are too small for a whole street
   const R = new WebGPURenderer({ canvas: new OffscreenCanvas(4, 4), antialias: false, trackTimestamp: true, powerPreference: 'high-performance', requiredLimits }); await R.init(); let lost = ''; R.backend.device.lost.then(i => { lost ||= i.message || i.reason || 'lost' }); R.backend.device.addEventListener('uncapturederror', e => { lost ||= e.error.message }); // a failed step would otherwise leave a black picture
-  const S = traceScene(v, tod); S.background = S.environment = heaven(v, tod, light); const t9 = performance.now(); S.updateMatrixWorld(true); const cam = v.cam.clone(); cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); const t1 = performance.now();
+  const S = traceScene(v, tod); const air = v.skyAt(tod, light); S.environment = air.light(); R.setClearColor(0, 0); const t9 = performance.now(); S.updateMatrixWorld(true); const cam = v.cam.clone(); cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); const t1 = performance.now();
   const N = shutter ? Math.min(steps, samples) : 1, per = Math.ceil(samples / N), P = new WebGPUPathTracer(R), rt = new T.RenderTarget(W, H, { type: T.FloatType, depthBuffer: false }), F = W * H * 4, sum = [0, 1, 2].map(() => new Float32Array(F));
   Object.assign(P, { maxBounces: 5, clampIndirect: 6, minSamples: 0, renderDelay: 0, fadeDuration: 0, dynamicLowRes: false, maxSamples: per, synchronizeRenderSize: false, renderToCanvas: false }); if (budget) { P.adaptiveFrameBudget = false; P.frameBudget = budget } P.setSize(W, H);
   P.setDenoiser({ useAuxiliaryBuffers: true, complete: true, running: false, texture: null, init() { }, reset() { }, update() { }, addEventListener() { }, removeEventListener() { } }); // keeps surface colour and direction for our own denoise at the end
-  P.setBVHWorker(BvhWorker); await P.setScene(S, cam); const t2 = performance.now(), read = async (i, k) => { const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H), s = sum[i]; for (let j = 0; j < F; j++) s[j] += p[j] * k }; let done = 0, moved = 0, late = false;
+  P.transmissiveBackground = 0; P.setBVHWorker(BvhWorker); await P.setScene(S, cam); const t2 = performance.now(), read = async (i, k) => { const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H), s = sum[i]; for (let j = 0; j < F; j++) s[j] += p[j] * k }; let done = 0, moved = 0, late = false;
   let step0 = 0; if (N > 1) Object.defineProperty(P._pathTracer, 'globalSeed', { get: () => step0, set() { } }); // otherwise every moment of the shutter repeats the same random samples
   for (let f = 0; f < N && !late; f++) {
     step0 = f;
@@ -126,6 +94,7 @@ export async function trace(v, { width: W, height: H, samples = 64, shutter = 0,
   for (const s of sum) for (let j = 0; j < F; j++) s[j] /= done; const t3 = performance.now(); let px = sum[0];
   if (denoise) { const d = await loadDenoiser(new URL('../vendor/denoise.tza', import.meta.url), { hdr: true }), im = data => ({ data, width: W, height: H }); px = (await d.denoise({ color: im(sum[0]), albedo: im(sum[1]), normal: im(sum[2]) })).output.data; d.dispose() }
   if (lost) throw Error('graphics card stopped: ' + lost);
+  { const a = sum[0], b = air.seen(cam, W, H); for (let i = 0; i < F; i += 4) { const k = 1 - Math.min(1, a[i + 3]); if (k > 0) for (let c = 0; c < 3; c++) px[i + c] += b[i + c] * k } } // the sky behind the street, drawn sharp instead of traced
   const free = () => { P.dispose(); rt.dispose(); R.dispose(); R.backend.device.destroy?.() };
   return { px, free, raw: sum, image: develop(px, W, H, { exposure, tod, glare: tod === 'day' ? .02 : .06, local: { day: .2, dusk: .12, night: .2 }[tod] }), P, R, S, develop, times: [t1 - t0, t2 - t1, t3 - t2, performance.now() - t3] };
 }
