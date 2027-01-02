@@ -31,6 +31,10 @@ export default {
   plaque: 'auckland', // names and dates of real buildings
   casement: 'nz', // with leaded lights above
   leadlight: 'nz',
+  sashbars: 'nz', // small panes in the top half of a sash
+  steelwin: 'nz', // 1930s
+  urn: 'nz', // on a parapet
+  boss: 'nz', // a round of plaster
   lantern: 'auckland', // hung along Dominion Road
   cone: 'auckland', // a volcano
   skydish: 'nz',

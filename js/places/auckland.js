@@ -13,6 +13,7 @@ import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { gardenTree, distant } from './auckland-planting.js';
 import { plate, sunk, casement, casements, dateFor } from './auckland-fronts.js';
+import { faceOf, faceUpper, faceCrown } from './auckland-faces.js';
 import { grown, upperLife } from './auckland-upper.js';
 import { BUILDINGS, ROADS } from './valley-road-map.js';
 import { siteOf } from '../real/landmarks.js';
@@ -245,41 +246,74 @@ export const AKL_LOTS = {
       V(-118.3, -113.8, 1, 'plaster', { c: '#a9473a', sig: [2] }),
       V(-113.8, -102, 2, 'mission', { c: '#f2ebdc', t: '#f7f3ea', vf: '#2f5a50', plq: 7, sig: [8, 1] }),
       V(-102, -87.5, 2, 'plaster', { c: '#d7a98c', ped: 'tri', sig: [14, 2, 7] }),
-      V(-87.5, -57.2, 2, 'plaster', {
-        cols: ['#e3d6b8', '#c9d3cb', '#dcb25a', '#e9dfe0', '#5f7f86', '#d7a98c'],
-        t: '#efe8d8',
-        ped: 'tri',
-        sig: [1, 7, 14, 0, 9, 11],
+      V(-87.5, -76.6, 2, 'plaster', { c: '#efece2', t: '#dcd8cc', face: 'shallow', sig: [1, 7] }),
+      V(-76.6, -57.2, 2, 'plaster', {
+        c: '#8f9fac',
+        t: '#86b3b0',
+        pier: '#8f9fac',
+        face: 'gablets',
+        yr: 3,
+        sig: [14, 0, 9, 11],
       }),
-      V(-57.2, -41, 2, 'deco', { c: '#e4d3ae', t: '#8a5a3c', vf: '#eeeae0', plq: 11, sig: [7, 5, 12] }),
-      V(-39.7, -24.6, 2, 'plaster', { c: '#dfe0d8', t: '#7c8a86', ped: 'arch', sig: [15, 6, 9] }),
-      V(-24.6, -8.7, 2, 'brick', {
-        c: '#8d5140',
-        t: '#e9dfc8',
-        vf: '#7a211c',
+      V(-57.2, -41, 2, 'plaster', {
+        c: '#e3e1d9',
+        t: '#f6f5f0',
+        face: 'long',
         fr: 1,
-        ped: 'arch',
+        plq: 11,
+        sig: [7, 5, 12],
+      }),
+      V(-39.7, -24.6, 1, 'infill', { c: '#4a5055', t: '#8b9196', face: 'barrels', sig: [15, 6, 9] }),
+      V(-24.6, -8.7, 2, 'brick', {
+        c: '#bf6a4c',
+        t: '#d9d3c4',
+        vf: '#eeeae0',
+        accent: '#b9b09f',
+        fr: 1,
+        face: 'bands',
         sp: 2.6,
         rich: 1,
-        plq: 9,
-        yr: 14,
+        plq: 14,
         sig: [4, 1, 0],
       }),
       V(13.9, 35.5, 2, 'plaster', {
-        c: '#efe9da',
-        t: '#35584b',
-        vf: '#1f3b35',
+        c: '#a9b9bd',
+        t: '#c9d3d4',
+        vf: '#7a2f2b',
         fr: 1,
-        ped: 'tri',
+        face: 'urns',
         sp: 2.4,
+        rich: 1,
         plq: 13,
         sig: [5, 9, 13, 15],
       }),
-      V(35.5, 50.5, 1, 'infill', { c: '#d8d3c6', sig: [3, 8, 5] }),
-      V(53.6, 66.4, 2, 'plaster', { c: '#d9a98e', t: '#efe8d8', ped: 'arch', plq: 12, sig: [4, 11] }),
-      V(66.4, 85.7, 1, 'infill', { c: '#b6b2a8', sig: [3, 5, 2] }),
-      V(96.5, 108.8, 2, 'infill', { c: '#dedbd2', sig: [5, 9] }),
-      V(108.8, 130.3, 2, 'infill', { c: '#c4c9c9', sig: [14, 6, 10] }),
+      V(35.5, 50.5, 1, 'infill', { c: '#3c4044', t: '#5a5f63', vf: '#e3e1d9', face: 'low', sig: [3, 8, 5] }),
+      V(53.6, 66.4, 2, 'plaster', {
+        c: '#b8ab98',
+        t: '#a3988a',
+        vf: '#39402f',
+        accent: '#3b3835',
+        face: 'stepped',
+        sig: [4, 11],
+      }),
+      V(66.4, 73, 1, 'infill', { c: '#4a5564', sig: [3] }),
+      V(73, 85.7, 1, 'infill', {
+        c: '#96503c',
+        t: '#d2c6ac',
+        vf: '#33363a',
+        accent: '#a0543c',
+        pier: '#33363a',
+        face: 'box',
+        sig: [5, 2],
+      }),
+      V(96.5, 108.8, 1, 'infill', {
+        c: '#a8262b',
+        t: '#5d6166',
+        accent: '#27408a',
+        face: 'metal',
+        sig: [5, 9],
+      }),
+      V(108.8, 130.3, 2, 'infill', { c: '#4b555e', t: '#777f85', face: 'ribbon', sig: [14, 6, 10] }),
       V(136, 147, 1, 'plaster', {}),
       V(194, 211, 2, 'flats', { c: '#d8d3c6' }),
     ],
@@ -288,40 +322,80 @@ export const AKL_LOTS = {
       V(-152.7, -147.7, 1, 'plaster', { c: '#5c6367' }),
       V(-147.7, -129.1, 2, 'plaster', { c: '#efe6d2', t: '#6f3b2c', ped: 'arch', sig: [7, 0, 5] }),
       V(-129.1, -111.4, 1, 'deco', { c: '#d9a93a', t: '#a8231d', vf: '#a8231d', sig: [10] }),
-      V(-80.7, -64.7, 1, 'infill', { c: '#c9c5b8', sig: [2, 15, 5] }),
+      V(-80.7, -64.7, 2, 'infill', { c: '#465663', t: '#31383e', face: 'shed', fr: 1, sig: [2, 15, 5] }),
       V(-64.7, -42.3, 2, 'plaster', {
-        c: '#e8d6a6',
-        t: '#7b2d26',
-        vf: '#7b2d26',
-        ped: 'tri',
+        c: '#d6d4ca',
+        t: '#c5c5bd',
+        face: 'shallow',
         plq: 10,
         sig: [0, 4, 13, 7],
       }),
-      V(-42.3, -33.4, 2, 'plaster', { c: '#c9d3cb', t: '#f1eee6', ped: 'arch', plq: 6, sig: [1, 12] }),
-      V(-33.4, -24, 2, 'brick', { c: '#9c4f3b', ped: 'tri', sig: [15, 9] }),
-      V(-24, -10.1, 1, 'timber', { c: '#dfe5e3', t: '#f4f2ea', vf: '#33475a', sig: [30, 2, 14] }),
-      V(10.3, 34.6, 2, 'plaster', {
-        c: '#ead9b4',
-        t: '#fbf8f0',
-        vf: '#22384a',
+      V(-42.3, -37.9, 2, 'plaster', { c: '#3a3d42', t: '#4a4e54', fr: 1, face: 'sliver', sig: [1] }),
+      V(-37.9, -33.4, 2, 'plaster', {
+        c: '#b8242f',
+        t: '#c23a42',
+        vf: '#a31f1a',
         fr: 1,
-        ped: 'arch',
+        accent: '#3d5f9e',
+        face: 'sliver',
+        sig: [12],
+      }),
+      V(-33.4, -24, 2, 'brick', {
+        c: '#8f4436',
+        t: '#5a5550',
+        pier: '#4b4845',
+        vf: '#eeeae0',
+        fr: 1,
+        face: 'frames',
+        sig: [15, 9],
+      }),
+      V(-24, -10.1, 2, 'infill', {
+        c: '#3f444a',
+        t: '#5b6167',
+        vf: '#2a2c2e',
+        face: 'ribbon',
+        sig: [30, 2, 14],
+      }),
+      V(10.3, 26.2, 2, 'brick', {
+        c: '#8fab97',
+        t: '#e6eae2',
+        vf: '#8fa595',
+        fr: 1,
+        face: 'swept',
+        painted: 1,
         sp: 3,
         rich: 1,
         plq: 8,
-        yr: 15,
-        sig: [14, 1, 5, 11, 0],
+        sig: [14, 1, 5],
       }),
-      V(35.9, 45.4, 1, 'timber', { c: '#e2c98f', t: '#f4f2ea', vf: '#5b1f1c', sig: [6, 2] }),
-      V(51.3, 62.8, 2, 'plaster', {
-        c: '#b8c7c4',
-        t: '#f1eee6',
-        vf: '#eeeae0',
-        ped: 'tri',
-        yr: 5,
+      V(26.2, 34.6, 2, 'timber', {
+        c: '#eeeeea',
+        t: '#e2e3e0',
+        fr: 1,
+        accent: '#7f868c',
+        face: 'arches',
+        sig: [11, 0],
+      }),
+      V(35.9, 45.4, 2, 'timber', { c: '#c3c9c9', t: '#e6e8e6', vf: '#2a2c2e', face: 'boards', sig: [6, 2] }),
+      V(51.3, 62.8, 2, 'infill', {
+        c: '#e9ecec',
+        t: '#f2f1ec',
+        vf: '#2a2c2e',
+        accent: '#26282b',
+        face: 'name',
+        plq: 12,
         sig: [15, 9],
       }),
-      V(65.9, 100.6, 1, 'infill', { c: '#a9a79e', sig: [10, 6, 2, 5] }),
+      V(65.9, 78.4, 2, 'infill', {
+        c: '#cdbb93',
+        t: '#eceae3',
+        vf: '#2f3236',
+        accent: '#6d7a86',
+        face: 'panels',
+        sig: [10, 6],
+      }),
+      V(78.4, 89.6, 1, 'infill', { c: '#e4e5e2', t: '#c9cbc9', face: 'metal', sig: [2] }),
+      V(89.6, 100.6, 1, 'infill', { c: '#34548c', t: '#c9cbc9', face: 'metal', sig: [5] }),
       V(104.8, 118.1, 1, 'deco', { c: '#c8cfd6', sig: [15, 5] }),
       V(174, 196, 2, 'flats', { c: '#d8d3c6' }),
     ],
@@ -595,7 +669,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     G = 3.95,
     fh = 3.35 + more.storey,
     n = q.n || Math.max(1, Math.round(w / 5.2)),
-    st = q.style,
+    face = faceOf(q, O),
+    st = face?.style || q.style,
     brick = st === 'brick',
     mission = st === 'mission',
     timber = st === 'timber',
@@ -604,7 +679,12 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     flat = st === 'infill' || st === 'flats',
     hung = !casements(O, st, q.rich);
   const r = seeded(...O),
-    lay = c => bricks({ r, tone: c, scan: q.scan || (q.c || r() < 0.6 ? 'brick_r' : 'brick'), age: 'old' }),
+    lay = c =>
+      bricks(
+        q.painted
+          ? { r, paint: c, age: 'old' }
+          : { r, tone: c, scan: q.scan || (q.c || r() < 0.6 ? 'brick_r' : 'brick'), age: 'old' },
+      ),
     mat = brick ? lay(BRICK[0]).m : timber ? 'weather' : 'plaster',
     whole = rnd() < 0.45,
     base = (c => (brick ? lay(c).c : paint(c)))(
@@ -628,7 +708,9 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     );
   const H0 = Y + G,
     top = H0 + (q.fl - 1) * fh,
-    par = top + (flat ? 0.7 : st === 'deco' ? 1.25 : 1.35) + more.parapet,
+    par =
+      top +
+      (face ? face.par + more.parapet * 0.4 : (flat ? 0.7 : st === 'deco' ? 1.25 : 1.35) + more.parapet),
     frame = q.fr || rnd() < 0.7 ? WHITE : DARK,
     vf = q.vf ? hex(q.vf) : pick(rnd, VFAS),
     winK = rnd() < 0.5 ? 2 : 3,
@@ -1034,7 +1116,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       const u = Math.min(W - 0.25, Math.max(0.25, (i * W) / k));
       rod(
         o,
-        P(f, u, Math.min(H0 + 1.25, par - 0.2), 0.02),
+        P(f, u, Math.min(H0 + (face?.rod ?? 1.25), par - 0.2), 0.02),
         P(f, u, Y + VY + 0.55, dep - 0.1),
         0.035,
         [0.16, 0.17, 0.17],
@@ -1285,9 +1367,47 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       uz = (b[1] - a[1]) / l;
     sides.push([{ ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux }, l, 1, 1]);
   }
+  const front = face && {
+    face,
+    mat,
+    base,
+    trim,
+    H0,
+    top,
+    par,
+    fh,
+    fl: q.fl,
+    far,
+    plq: q.plq,
+    year: q.yr ?? dateFor((hash2(uo, 77) * 8) | 0, true),
+    brick: c => bricks({ r, tone: c, scan: 'brick_r', age: 'old' }),
+    sign: (f, u, v, n, W, H) => {
+      const c = P(f, u, v, n);
+      addSign(
+        o,
+        'akl',
+        'long',
+        unlike(o, 'long', (hash2(uo, u) * 16) | 0, c),
+        c,
+        [f.ux, 0, f.uz],
+        [f.nx, 0, f.nz],
+        W,
+        H,
+        0.06,
+      );
+    },
+    frame: face.dark ? DARK : face.dark === 0 || q.fr ? WHITE : frame,
+    accent: q.accent && paint(hex(q.accent)),
+    pier: q.pier && paint(hex(q.pier)),
+  };
   for (const [f, W, k, cut] of sides) {
     ground(f, W, k, cut);
     if (!cut) verandah(f, W, k);
+    if (face) {
+      faceUpper(o, K, front, f, W, k, cut);
+      faceCrown(o, K, front, f, W, k, cut);
+      continue;
+    }
     upper(f, W, k);
     crown(f, W, k, cut);
   }
@@ -1303,6 +1423,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       flat,
       corner: openL || openR,
       floors: q.fl,
+      pumps: !face?.rod && face?.pumps !== 0,
+      stacks: !timber,
       tone: brick ? base : BRICK[0],
     });
   if (sp) {
@@ -1388,14 +1510,15 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         : hash2(uo, 32) < 0.6
           ? bricks({ r, paint: base.map(v => v * 0.8 + 0.05), age: 'old' })
           : bricks({ r, tone: BRICK[0], scan: 'brick', age: 'old' }),
+    sidePar = face?.side ? top + face.side : par,
     sm = side ? side.m : mat,
     wc = side ? side.c : brick ? base : base.map(v => v * 0.8 + 0.05),
     Lf = { ...L, ox: L.ox - D[0] * (d - dr), oz: L.oz - D[1] * (d - dr) },
     back = { ...B, ox: B.ox - D[0] * (d - dr), oz: B.oz - D[1] * (d - dr) };
-  if (!openR) quad(sm, R, 0, 0, dr, par - 0.25, 0, wc);
-  if (!openL) quad(sm, Lf, 0, 0, dr, par - 0.25, 0, wc);
-  if (!openR) box(R, dr / 2, par - 0.27, -0.22, dr, 0.12, 0.24, trim);
-  if (!openL) box(Lf, dr / 2, par - 0.27, -0.22, dr, 0.12, 0.24, trim); // the open sides have a parapet of their own
+  if (!openR) quad(sm, R, 0, 0, dr, sidePar - 0.25, 0, wc);
+  if (!openL) quad(sm, Lf, 0, 0, dr, sidePar - 0.25, 0, wc);
+  if (!openR) box(R, dr / 2, sidePar - 0.27, -0.22, dr, 0.12, 0.24, trim);
+  if (!openL) box(Lf, dr / 2, sidePar - 0.27, -0.22, dr, 0.12, 0.24, trim); // the open sides have a parapet of their own
   if (!far)
     for (const [f, open, g] of [
       [R, openR, 1],
@@ -1406,7 +1529,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         const z = j => hash2(uo + g * 3.1, j),
           X = a => (g === 1 ? a : dr - a),
           pale = wc.map(v => v * 0.7 + 0.12),
-          pv = par - 0.3,
+          pv = sidePar - 0.3,
           x = X(dr * (0.55 + z(1) * 0.2)),
           dull = [0.3, 0.31, 0.3],
           up = q.fl > 1 ? H0 + 0.9 : Y + 1.2;
@@ -1546,8 +1669,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       mat,
       c(w1, top - 0.2),
       c(w0, top - 0.2),
-      c(w0, par),
-      c(w1, par),
+      c(w0, sidePar),
+      c(w1, sidePar),
       [-F.nx, 0, -F.nz],
       [0, 0, w, 0, w, 1.3, 0, 1.3],
       wc.map(v => v * 0.85),
@@ -1562,7 +1685,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     }
   if (!flat)
     for (let i = 1; i < n; i++)
-      if (rnd() < 0.6) {
+      if (rnd() < 0.6 && !timber && hash2(uo, i + 90) < 0.4) {
         box(F, (i * w) / n, top, -dr * 0.45, 0.55, 2.3, 1, brick ? base : BRICK[0]);
         box(F, (i * w) / n, top + 2.3, -dr * 0.45 - 0.05, 0.65, 0.12, 1.1, trim);
       }
@@ -2029,7 +2152,19 @@ export function aklBackdrop(o, R, r) {
       const a = c.arms[x < 0 ? 0 : 1];
       return a && Math.abs(s - c.s - a.o - a.k * (Math.abs(x) - bl)) < a.hw + 0.5;
     });
-  neighbourhood(o, R, rec, (x, z, size) => {
+  // a mapped building behind the shops can be long enough to come out through their fronts
+  const through = b =>
+    (b.parts || []).some(([u, v, w, d]) =>
+      [-0.5, 0, 0.5].some(i =>
+        [-0.5, 0, 0.5].some(j => {
+          const [e, g] = [u + i * w, v + j * d];
+          const q = path.nearest(b.x + b.c * e - b.s * g, b.z + b.s * e + b.c * g);
+          return q.s > -R.ext[0] && q.s < L + R.ext[1] && shops(q.s, q.x) && Math.abs(q.x) < bl + 11;
+        }),
+      ),
+    );
+  const behind = map ? { ...rec, bld: rec.bld.filter(b => !through(b)) } : rec;
+  neighbourhood(o, R, behind, (x, z, size) => {
     if (
       size === 0 &&
       near.get(Math.floor(x / 10) + ',' + Math.floor(z / 10))?.some(d => Math.hypot(d[0] - x, d[1] - z) < 7)
