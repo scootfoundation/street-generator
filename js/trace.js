@@ -1,6 +1,6 @@
 // Path-traced still: turns the live scene into plain meshes and materials, lights it with one physical
 // sun and sky, and follows light from surface to surface. Needs WebGPU; loaded only when a render starts.
-import { SHOP, shopCell, repaint } from './shops.js';
+import { SHOP, TRADES, shopCell, roomOf, repaint } from './shops.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
@@ -405,12 +405,10 @@ export function traceScene(v, tod = 'day') {
         q = M.get(key);
         g = geo(m.geometry);
       } else if (k === 'shopglass') {
-        const t = c % 16,
-          turned = c % 32 >= 16,
-          hue = c >> 5,
-          { box, lamps, layers } = (rooms[t + 16 * hue] ||= shopRoom(t, hue));
+        const { t, turned, hue } = roomOf(c),
+          { box, lamps, layers } = (rooms[t + 32 * hue] ||= shopRoom(t, hue));
         inst(geo(box, null, 'room'), rw, a, ix.length);
-        inst(geo(lamps, null, 'room'), t === 14 ? rw : rl, a, ix.length);
+        inst(geo(lamps, null, 'room'), TRADES[t][0] === 'closed' ? rw : rl, a, ix.length);
         inst(geo(m.geometry), pane, a, ix.length);
         if (!M.has('shopwall')) {
           const p = map(m.material.map);
