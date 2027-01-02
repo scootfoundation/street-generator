@@ -42,6 +42,7 @@ const ALL = [
   ['tangents'],
   ['glare'],
   ['arterial'],
+  ['roundabouts'],
   ['credits'],
   ['where'],
   ['area'],

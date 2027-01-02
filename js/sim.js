@@ -4,6 +4,7 @@ import { mixed } from './fleet.js';
 import { TRUCKS } from './truck-sizes.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
+import { roundX } from './street/roundabouts.js';
 import { slips } from './street/slip-lanes.js';
 import { waitingToTurn } from './places/auckland-arterial.js';
 import { pairUp, ways, giveWay } from './people.js';
@@ -367,14 +368,14 @@ export class Sim {
     let l = B.find(a => a.t === 'foot') || B[0];
     const w = l.x1 - l.x0,
       m = Math.min(0.45, w * 0.2);
-    const f = q.f + (q.ox || 0) / Math.max(1, w - 2 * m),
-      x = Math.max(
-        l.x0 + 0.3,
-        Math.min(
-          l.x1 - 0.3,
-          l.x0 + (this.ways ? this.ways(q.side, q.s, f) : m + (w - 2 * m) * f) + (q.dodge || 0),
-        ),
-      );
+    const f = q.f + (q.ox || 0) / Math.max(1, w - 2 * m);
+    let x = Math.max(
+      l.x0 + 0.3,
+      Math.min(
+        l.x1 - 0.3,
+        l.x0 + (this.ways ? this.ways(q.side, q.s, f) : m + (w - 2 * m) * f) + (q.dodge || 0),
+      ),
+    );
     const c = this.R.cross.find(c => {
       const a = armOf(c, q.side);
       return a && Math.abs(q.s - c.s - a.o) < a.hw + 0.5;
@@ -385,6 +386,7 @@ export class Sim {
         d = a.hw + 0.1 - Math.abs(q.s - c.s - a.o);
       y = d > 0 ? Math.max(0, 0.15 - d * 0.5) : 0.15;
     }
+    x = roundX(this.R, q.s, x, 0).x;
     if (slips(this.R)?.at(...this.R.path.pos(q.s, x))) y = 0;
     return [x, y];
   }
