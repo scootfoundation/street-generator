@@ -52,7 +52,7 @@ fn on_card(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Option<Traced
     }
     let (colour, guides) = e.picture();
     let (world, fov) = e.first_camera();
-    let sky = behind(&mut e.parts, &world, fov, o);
+    let sky = behind(&mut e.parts, &colour, &world, fov, o);
     Some((colour, guides, sky))
 }
 
@@ -67,15 +67,18 @@ fn on_processor(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Option<T
     }
     let world: [f32; 16] = std::array::from_fn(|i| e.scene["world"][i].as_f64().unwrap() as f32);
     let fov = e.scene["fov"].as_f64().unwrap() as f32;
-    let sky = behind(&mut e.parts, &world, fov, o);
-    Some((e.sheet(1).to_vec(), e.sheet(24).to_vec(), sky))
+    let colour = e.sheet(1).to_vec();
+    let sky = behind(&mut e.parts, &colour, &world, fov, o);
+    Some((colour, e.sheet(24).to_vec(), sky))
 }
 
 /// the sky as this camera sees it: drawn here if the page only described it, otherwise from the page's picture of it all round
-fn behind(parts: &mut Parts, world: &[f32; 16], fov: f32, o: &Order) -> Vec<f32> {
+fn behind(parts: &mut Parts, colour: &[u32], world: &[f32; 16], fov: f32, o: &Order) -> Vec<f32> {
     let (w, h) = (o.w as usize, o.h as usize);
     if let Some(about) = parts.maybe("sky.about") {
-        return Sky::read(&about).0.seen(w, h);
+        let mut seen = vec![f32::NAN; w * h * 4]; // none of it is drawn yet
+        Sky::read(&about).0.finish(&mut seen, w, h, |i| f32::from_bits(colour[3 * w * h + i]) >= 1.0);
+        return seen;
     }
     let round: Vec<f32> = parts.words("sky").into_iter().map(f32::from_bits).collect();
     finish::sky_seen(&round, (round.len() as f32 / 2.0).sqrt() as usize, world, fov, w, h)

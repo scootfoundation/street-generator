@@ -126,7 +126,9 @@ fn reply(app: &App, path: &str, query: &str, body: &[u8]) -> Answer {
         }
         _ => {
             if let Some(name) = path.strip_prefix("/hand/") {
-                return if desk.give(name, query == "more", body) { done() } else { Response::builder().status(410).body(Cow::Borrowed(&b""[..])).unwrap() };
+                let of = query.split('&').find_map(|q| q.strip_prefix("job=")?.parse().ok());
+                let more = query.split('&').any(|q| q == "more");
+                return if desk.give(of, name, more, body) { done() } else { Response::builder().status(410).body(Cow::Borrowed(&b""[..])).unwrap() };
             }
             let Some((what, id)) = path[1..].split_once('/').and_then(|(w, id)| Some((w, id.parse::<u32>().ok()?))) else { return nothing() };
             match what {

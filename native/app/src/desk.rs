@@ -113,9 +113,13 @@ impl Desk {
         ask.to_string()
     }
 
-    /// a piece of a street. False: it is no longer wanted, and the builder can stop
-    pub fn give(&self, name: &str, more: bool, body: &[u8]) -> bool {
+    /// a piece of a street. of: the job it belongs to, if it has one. False: it is no longer wanted, and the builder can stop.
+    /// Several pieces are on their way at once, so when a street is stopped some still arrive after the next has begun: those must not get into it
+    pub fn give(&self, of: Option<u32>, name: &str, more: bool, body: &[u8]) -> bool {
         let mut s = self.shared.0.lock().unwrap();
+        if of != s.doing.as_ref().map(|j| j.id) {
+            return false;
+        }
         if let Some(j) = &s.doing {
             let stale = if j.picture { s.is(j.id, "stopped") } else { s.street.is_some() };
             if stale {
@@ -151,7 +155,9 @@ impl Desk {
 
     /// the builder could not do it
     pub fn failed(&self, why: &str) {
-        say!("NOT BUILT {why}");
+        if !why.is_empty() {
+            say!("NOT BUILT {why}");
+        }
         self.change(|s| {
             let Some(j) = s.doing.take() else { return };
             if j.picture {

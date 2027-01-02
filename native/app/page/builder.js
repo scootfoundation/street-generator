@@ -17,7 +17,7 @@ const send = async (path, body) => {
   if (!r.ok) throw Error(`The renderer did not take ${path}`);
   return r;
 };
-const to = (name, bytes, more) => send(`/hand/${name}${more ? '?more' : ''}`, bytes);
+const giver = id => (name, bytes, more) => send(`/hand/${name}?job=${id}${more ? '&more' : ''}`, bytes);
 const drawn = async about => (await send('/sky', about)).arrayBuffer();
 
 /** handing over listens in on the browser's graphics calls. This puts them back however it ends, or the next street would be listened to twice */
@@ -47,7 +47,7 @@ async function build(view, job) {
       people: job.people || undefined,
       fov: job.fov,
       tod: job.tod,
-      native: handOver(to, slow && job.picture && (sky => skyFrom(sky, drawn))),
+      native: handOver(giver(job.id), slow && job.picture && (sky => skyFrom(sky, drawn))),
     });
   } finally {
     putBack();
@@ -67,8 +67,9 @@ for (;;) {
   if (!job) await wait(500);
   if (!job?.id) continue;
   await build(view, job).catch(e => {
-    if (!(e instanceof Unwanted)) console.error(e);
+    const body = e instanceof Unwanted ? '' : e.stack || String(e);
+    if (body) console.error(e);
     view.forKey = null;
-    return fetch('/failed', { method: 'POST', body: e.stack || String(e) });
+    return fetch('/failed', { method: 'POST', body }); // no reason: it was stopped
   });
 }
