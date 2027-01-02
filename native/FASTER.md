@@ -18,7 +18,9 @@ The benchmark, always the same and timed from start to saved picture:
 | 6 | Small shapes that stand still are in one search tree, not 26,000; big arrays in large pages | 4.4 a sample | 3.3 |
 | 7 | After half the samples, the rest go where the samples round a pixel show different things: edges, leaves, glass | error¹ 32.0 | 33.0 |
 | 8 | The light from the sky is drawn while surfaces are made; pictures are not sent in batches | street ready at 35 | 29 |
-| | Now, with 8 samples | | 60 |
+| 9 | The browser has one thread to itself while the sky is drawn, which stops when the street is there: the rest is drawn only where no building hides it | street ready at 29 | 27 |
+| 10 | The table of light that rough surfaces lose is a file now. The software graphics card made it again each time, and everything waited | street ready at 27 | 23 |
+| | Now, with 8 samples | | 57 |
 
 ¹ Against 160 samples, in decibels: higher is better. 4 samples spread evenly 29.8, by need 30.8. 8 by need look the same to the eye, apart from mirrored scenes in the tram's side windows, which are still softer.
 
@@ -27,6 +29,7 @@ The benchmark, always the same and timed from start to saved picture:
 - 4: the sheet of pictures took 9 s of the 29 s handover there.
 
 ## What did not help
+- Leaving all of the sky until the street is there: the browser is 2 s quicker, and the sky then takes 6.
 - Search trees of higher quality (spatial splits): 2 s longer to make, no quicker to trace.
 - Judging each pixel by its own few samples alone: those that happened to agree got no more, and the tram's windscreen looked like frost. Its surroundings of 7 × 7 decide now.
 - Putting the sky behind before the grain is cleaned: straight edges come out the same, and palm leaves smear.

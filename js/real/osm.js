@@ -926,6 +926,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(b.h ? { h: r1(b.h) } : {}),
       ...(sure ? { k: 1 } : {}),
       ...(shop ? { shop: 1 } : {}),
+      ...(/^~?\d{4}/.test(b.t.start_date || '') ? { yr: +b.t.start_date.match(/\d{4}/)[0] } : {}),
       ...(useOf(b.t) ? { use: useOf(b.t) } : {}),
       ...(b.t.building === 'supermarket' ||
       b.t.shop === 'supermarket' ||
