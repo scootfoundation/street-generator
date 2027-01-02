@@ -6,12 +6,11 @@ import { layOut } from '../carpark/plan.js';
 import { area, box, inside, minus, plus, poly, rings, tris } from '../real/geom.js';
 import { hash } from '../noise.js';
 import { addSign } from '../signs.js';
-import { drivesOf, layDrives, yardBeside } from '../street/drives.js';
+import { yardBeside } from '../street/yard-drives.js';
 import { PARKED, TRUCKS } from '../truck-sizes.js';
 import { H } from './auckland-kit.js';
-import { kerbAt } from './auckland-signage.js';
 
-const VERGE = 2.9, // metres of grass and fence between the footpath and the yard
+const VERGE = 2.5, // metres of grass and fence between the footpath and the yard
   DEEP = 75, // how far back from the street yards are drawn in full
   PATH = 0.145,
   SEAL = 0.012,
@@ -51,7 +50,7 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
   const { path, bl, L, geo, cross } = R,
     lo = -R.ext[0],
     hi = L + R.ext[1],
-    drives = drivesOf(R),
+    drives = (R.drives || []).map(d => ({ ...d, half: d.w / 2 })),
     strip = (side, v0, v1, s0 = lo, s1 = hi) => {
       const n = Math.max(1, Math.ceil((s1 - s0) / 3)),
         a = [],
@@ -86,7 +85,6 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
   let back = minus(both(VERGE, DEEP), own, keep, lanes, built, paving);
   if (zone.length) back = within(back, poly(zone));
   lay(o, 'asphalt', back, SEAL, seal);
-  layDrives(o, R, kerbAt);
 
   /* ---- what is free ---- */
   const held = [], // boxes already standing: [x, z, ux, uz, half length, half width]

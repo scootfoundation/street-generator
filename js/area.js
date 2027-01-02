@@ -7,6 +7,7 @@
 //   R.area.at(x, z)         any spot, in metres from the middle of the map
 //   R.area.share(kind)      how much of both sides of the street is of that kind, 0 to 1
 //   R.area.road             the street itself: 'big' (a state highway, or four lanes and up), 'through' or 'local'
+//   R.area.quiet            a back street of houses: few cars, hardly anyone on foot, no bus and no centre line
 //
 // To label an asset with the kinds of area it suits, add @suburb and so on to its line in js/suits/.
 // tools/check-area.mjs builds a small town with each kind in it: add to it when a real place comes out wrong.
@@ -82,7 +83,7 @@ export function areaOf({ path, L, bl, where }, geo) {
     if (!where.nzKit) return 'centre';
     return path.nearest(x, z).d < bl + 45 ? 'shops' : 'suburb'; // a made-up Auckland street: shops, and houses behind them
   };
-  const beside = (s, side) => at(...path.pos(s, side * (bl + deep)));
+  const beside = (s, side) => (geo ? at(...path.pos(s, side * (bl + deep))) : where.nzKit ? 'shops' : 'centre'); // also past the ends of a made-up street
   const count = () => {
     if (votes) return votes;
     votes = {};
@@ -97,6 +98,9 @@ export function areaOf({ path, L, bl, where }, geo) {
     at,
     beside,
     road: !geo ? 'through' : geo.road || 'local',
+    get quiet() {
+      return this.road === 'local' && this.kind === 'suburb';
+    },
     get kind() {
       const all = count();
       return Object.keys(all).sort((a, b) => all[b] - all[a])[0] || at(0, 0);

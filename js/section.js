@@ -39,6 +39,8 @@ function fig(q, x0) {
       for (let i = x0 + 1; i < x0 + w - 0.7; i += 2) s += P.table(i);
       return s;
     }
+    case 'berm':
+      return w > 2 ? P.tree(x, 4.6) : '';
     case 'green':
       return P.tree(x, 5.8) + P.shrub(x0, w);
     case 'gmed':

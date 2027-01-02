@@ -413,8 +413,9 @@ export function traceScene(v, tod = 'day', lite = false) {
             geo(m.geometry),
             k,
             v.cam.position,
-            /^(flags|footseal|slab|pavers|plaza|kerb|edge|tactile|service|repair|decal|aklpaint)/.test(k) &&
-              v.S.dip
+            /^(flags|footseal|slab|pavers|plaza|kerb|edge|tactile|service|repair|turf|drive|decal|aklpaint)/.test(
+              k,
+            ) && v.S.dip
               ? (x, z, y) => onRamp(v.H(x, z), v.S.dip(x, z), y)
               : (x, z) => v.H(x, z),
           ),

@@ -1,6 +1,6 @@
 // What a street of yards and factories has less of than a shopping street, and more of: fewer people on foot, no café
 // tables or planted tubs, buses now and then, and trucks in the traffic. Every other street is as busy as its own setting says.
-import { works } from './street/drives.js';
+import { works } from './street/yard-drives.js';
 
 /** how many people are about, as a share of what a street of shops has */
 export const crowd = R => (works(R) ? 0.08 : 1);

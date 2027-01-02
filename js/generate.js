@@ -15,11 +15,13 @@ import { clutter } from './places/auckland-clutter.js';
 import { company } from './people.js';
 import { cutAtRails } from './rail-gap.js';
 import { dropKerbs } from './ramps.js';
-import { onDrive } from './street/drives.js';
+import { onDrive } from './street/yard-drives.js';
 import { furnish } from './places/auckland-seats.js';
 import { inUse } from './inuse.js';
 import { join } from './edges.js';
 import { junctions } from './street/junctions.js';
+import { layDrives } from './street/driveways.js';
+import { layYards } from './places/homes/yard.js';
 import { kerbside } from './street/kerbside.js';
 import { leanAll } from './offtrue.js';
 import { liftAll, makeGround } from './ground.js';
@@ -348,6 +350,8 @@ export function generate(R) {
     kerbside({ ...piece, blocks, loop });
   }
   junctions({ ...tools, S0, S1 });
+  layDrives(tools);
+  layYards(o, R);
   R.sky = skyline(R);
   if (R.geo) city(o, R);
   else buildingRows({ ...tools, S0, S1 });

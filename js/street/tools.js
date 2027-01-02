@@ -7,6 +7,7 @@ import { RAIL_SURF } from '../lightrail.js';
 import { armOf } from '../model.js';
 import { builtNew } from '../built.js';
 import { drains, gutter } from '../edges.js';
+import { planDrives } from './driveways.js';
 
 export function makeTools(o, R, rnd) {
   const { path, L, cross, bl, layout, breaks, st } = R,
@@ -27,6 +28,7 @@ export function makeTools(o, R, rnd) {
     akl = R.where.nzKit,
     nz = R.where.nz,
     kcol = akl ? AKL.kerb : undefined;
+  R.drives = planDrives(R);
   const dip = (R.dip = dropped(R)),
     folds = (a, b, k, e) =>
       FOLDS.map(f => k + e * f).filter(v => v > Math.min(a, b) + 0.02 && v < Math.max(a, b) - 0.02); // dropped kerbs, and where surfaces need points to follow them
@@ -104,6 +106,7 @@ export function makeTools(o, R, rnd) {
     stop: 'flags',
     dine: 'wood',
     med: 'conc',
+    berm: 'turf',
     bike: 'bike',
     bus: 'bus',
     lane: 'asphalt',
@@ -248,7 +251,8 @@ export function makeTools(o, R, rnd) {
       [0.85 + rnd() * 0.35, 0.88 + rnd() * 0.24, 0.8 + rnd() * 0.35],
     );
   };
-  const lampAt = (s, x, side) => placeSide(nz ? 'lampnz' : 'lamp', s, x, 0.15, side > 0 ? -1 : 1);
+  const lampAt = (s, x, side) =>
+    placeSide(nz ? 'lampnz' : 'lamp', s, x, 0.15, side > 0 ? -1 : 1, R.area.quiet ? 0.68 : 1);
   const tools = {
     FAR,
     L,

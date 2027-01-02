@@ -147,6 +147,27 @@ const DRAW = {
       return [.94 + (lot(k + 5) - .5) * .05 + (grain - .5) * .04 + (a[i] - .5) * .03 - groove * .36 - end * .25, 0, .56 + (b[i] - .5) * .16 + (grain - .5) * .1, (grain - .5) * .35 - groove * 3.5 - end * 1.5 + (lot(k + 9) - .5) * .6];
     });
   },
+  /** mown grass: blades too fine to see one by one, tufts, clover and dry straw. Brings its own colour */
+  turf(size) {
+    const N = 1024, a = noise(N, 4, 81), b = noise(N, 22, 82), c = noise(N, 120, 83), d = noise(N, 420, 84), e = noise(N, 60, 85);
+    return drawn(N, size, (u, v, i) => {
+      const blade = d[i] * .6 + c[i] * .4, tuft = ss(.5, .8, b[i]), dry = ss(.55, .8, a[i] * .6 + e[i] * .4), clover = ss(.62, .72, e[i] * .7 + c[i] * .3) * (1 - dry);
+      const k = .58 + blade * .7 - tuft * .1, mix3 = (p, q, t) => p.map((w, j) => w + (q[j] - w) * t);
+      const col = mix3(mix3([103, 117, 66], [139, 133, 88], dry * .75), [74, 102, 54], clover * .6);
+      return [col.map(w => w * k), 0, .93, blade * 9 + tuft * 12];
+    });
+  },
+  /** roof tiles in courses 330 mm deep: a rounded roll and a flat pan, each lower edge over the tile below, lichen where it stays damp */
+  pantile(size) {
+    const N = 1024, n = 10, m = 11, a = noise(N, 6, 91), b = noise(N, 40, 92), c = noise(N, 200, 93);
+    const lot = (i, j) => Math.abs(Math.sin(i * 31.7 + j * 57.1 + 3) * 7919.3) % 1;
+    return drawn(N, size, (u, v, i) => {
+      const y = v / size * n, r = y | 0, t = y - r, x = u / size * m, k = x | 0, f = x - k;
+      const roll = Math.sin(f * 6.2832) * .5 + .5, lap = ss(.1, .0, t), moss = ss(.62, .82, a[i] * .5 + b[i] * .5), side = ss(.035, .0, Math.min(f, 1 - f));
+      const tone = .86 + (lot(r, k) - .5) * .12 + roll * .07 - lap * .42 - side * .12 + (c[i] - .5) * .1 - moss * .12;
+      return [tone, moss * -.02 + (a[i] - .5) * .04, .78 + c[i] * .15, roll * 16 + (1 - t) * 14 - side * 3 + (c[i] - .5) * .8];
+    });
+  },
   iron(size) { return metal(size, 40) },
   sheet(size) { return metal(size, 0) },
 };
