@@ -21,15 +21,17 @@ for (const k of ['hybrid', 'sedan', 'suv', 'pickup', 'van', 'truck', 'taxi', 'ca
 
 for (const [name, car] of Object.entries(info.cars)) {
   const seen = { headF: 0, tailB: 0, plateF: 0, plateB: 0 };
-  let low = Infinity, n = 0;
+  let low = Infinity, n = 0, flat = 0;
   for (const { v, i } of car.parts) {
     const ix = take(Uint16Array, i, 1);
     const P = take(Int16Array, v, 3);
-    take(Int16Array, v, 3);
+    const N = take(Int16Array, v, 3);
     const C = take(Int16Array, v, 1);
     n += i / 3;
     if (ix.some(a => a >= v)) bad.push(name + ' is garbled');
     for (let a = 0; a < v; a++) {
+      // a corner with no direction is an undefined colour on a real graphics card, which can black out the whole view
+      if (Math.hypot(N[a * 3], N[a * 3 + 1], N[a * 3 + 2]) < 100) flat++;
       const z = P[a * 3 + 2];
       low = Math.min(low, P[a * 3 + 1] / 4000);
       if (C[a] === head && z > 0) seen.headF++;
@@ -37,6 +39,7 @@ for (const [name, car] of Object.entries(info.cars)) {
       if (C[a] === plate) seen[z > 0 ? 'plateF' : 'plateB']++;
     }
   }
+  if (flat) bad.push(`${name} has ${flat} corners with no direction`);
   const far = name.endsWith('_lo');
   for (const q in seen) if (!seen[q]) bad.push(`${name} has no ${q}`);
   if (Math.abs(low) > 0.05) bad.push(`${name} stands ${low.toFixed(2)} m off the road`);

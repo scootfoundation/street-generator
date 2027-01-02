@@ -31,6 +31,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/eats.js`: what is behind the glass of restaurants, tea shops and bakeries; the other shops are in `js/shops.js`.
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
 - `js/basket.js`: hanging flower baskets.
+- `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
+- `js/chalk.js`: what is chalked on the boards outside shops, to suit the shop.
 - `js/wardrobe.js`: the same people again in other colours, so fewer look alike.
 - `js/people.js`: where people stand and why (queues, windows, groups talking), the lines walkers take round furniture, and how they step aside for each other.
 - `js/poses.js`, `js/carried.js`: extra poses bent from the ones each person comes with, and what people carry (bags, phones, cups, helmets, dog leads).
@@ -46,7 +48,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.
 - `js/view3d.js` the live three.js view. `js/still.js` finished pictures, for the Render button and `trace.html` alike; `js/trace.js` the path tracing itself. `js/open.js` opens one street for the test pages. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
-- `js/sky.js` the clouds and sky. `js/sun.js` where the sun is. `js/glow.js` how bright and what colour each lamp is. `js/gi.js` bounced daylight in the live view.
+- `js/sky.js` the clouds and sky. `js/sun.js` where the sun is. `js/glow.js` how bright and what colour each lamp is. `js/gi.js` bounced daylight in the live view, and `js/litlive.js` its verandah lights. `js/sound-pixels.js` stops one bad pixel blacking out the live view.
 - `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens (see below).
 - `vendor/` three.js r187 (three.module.js, three.core.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.

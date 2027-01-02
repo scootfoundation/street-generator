@@ -1,5 +1,6 @@
 // The 3D view. Live mode is a light real-time picture; render() is a slow, separate step that
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
+import { soundPixels } from './sound-pixels.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
 import { thin, shadowed, sparser, tris, before, after } from './thin.js';
@@ -24,8 +25,10 @@ import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
 import { sunOver, sunsetOver } from './sun.js';
+import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
+import { clearSpot, GAZE } from './clear-spot.js';
 import { inOtherClothes } from './wardrobe.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
@@ -39,14 +42,12 @@ T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragmen
   `vec3 CustomToneMapping( vec3 color ) { vec3 x=max(color,0.)*toneMappingExposure; float m=max(x.r,max(x.g,x.b)); x=mix(x,vec3(dot(x,vec3(.3,.6,.1))),smoothstep(1.2,7.,m)*.6);
   vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.012,.001,.009)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); return pow(clamp(g,0.,1.),vec3(2.2)); }`,
 );
-// One undefined pixel in the reflection picture would spread to every surface, so drop any that appear.
-T.ShaderChunk.opaque_fragment =
-  'if(!(dot(outgoingLight,vec3(1.))<1e4))outgoingLight=vec3(.2);\n' + T.ShaderChunk.opaque_fragment;
+soundPixels(T);
 // Street-scale light volumes (gi.js): sky seen from each place, and sunlight bounced off walls and ground.
 T.ShaderChunk.lights_pars_begin =
   `uniform highp sampler3D giSky,giSun;uniform vec3 giO,giN,giOut;uniform float giC,giK;uniform vec3 giS;uniform mat4 giCam;uniform sampler2D giH;uniform vec4 giHr;
-vec3 giVol(highp sampler3D t,vec3 g,vec3 n){vec3 w=n*n;vec2 c=g.xy/giN.xy;float z=clamp(g.z,.5,giN.z-.5)/giN.z;vec3 s=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);return texture(t,vec3(c,(s.x+z)/6.)).rgb*w.x+texture(t,vec3(c,(s.y+z)/6.)).rgb*w.y+texture(t,vec3(c,(s.z+z)/6.)).rgb*w.z;}
-vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y);if(e<=0.)return a*giK+a*.3;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e);}
+${LAMPS}vec3 giVol(highp sampler3D t,vec3 g,vec3 n){vec3 w=n*n;vec2 c=g.xy/giN.xy;float z=clamp(g.z,.5,giN.z-.5)/giN.z;vec3 s=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);return texture(t,vec3(c,(s.x+z)/6.)).rgb*w.x+texture(t,vec3(c,(s.y+z)/6.)).rgb*w.y+texture(t,vec3(c,(s.z+z)/6.)).rgb*w.z;}
+vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y),b=giTube(p,n);if(e<=0.)return a*giK+a*.3+b;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e)+b;}
 ` + T.ShaderChunk.lights_pars_begin;
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(
   'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',
@@ -357,6 +358,7 @@ export class View {
       giH: { value: null },
       giHr: { value: new T.Vector4(0, 0, 1, 1) },
       giS: this.skyU.sunDir,
+      ...lampUniforms(),
     };
     this.tx = textures();
     this.props = makeProps();
@@ -742,6 +744,7 @@ export class View {
           if (/^far/.test(k)) im.castShadow = false;
         }
     }
+    lampMap(this.gi, o.inst.box, (x, z) => this.H(x, z));
     // the lit lenses of the traffic lights, one set for each phase
     this.lights = [[], [], [], []];
     for (const k in o.inst) {
@@ -1528,8 +1531,10 @@ export class View {
       p = W(n - d * k.back, d * k.x, k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye') {
-      p = W(s - d * 6, d > 0 ? fw.x0 * 0.35 + fw.x1 * 0.65 : -fw.x0 * 0.3 - fw.x1 * 0.7, 1.75);
-      t = W(s + d * 24, 0, 2.6);
+      const across = [0.65, 0.5, 0.35].map(k => d * (fw.x0 * (1 - k) + fw.x1 * k));
+      const [s1, x1] = this.out ? clearSpot(this.out, S.path, s - d * 6, across, d) : [s - d * 6, across[0]];
+      p = W(s1, x1, 1.75);
+      t = W(s1 + d * GAZE, 0, 2.6);
     } else {
       p = W(s - d * 62, d * 6, 66);
       t = W(s + d * 6, 0, 0);
