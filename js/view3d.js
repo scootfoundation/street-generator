@@ -6,7 +6,7 @@ import { getFile, keepTrying } from './keep-trying.js';
 import { soundPixels } from './sound-pixels.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
-import { thin, shadowed, sparser, tris, before, after } from './thin.js';
+import { copied, thin, shadowed, sparser, tris, before, after } from './thin.js';
 import { generate } from './generate.js';
 import { Sim } from './sim.js';
 import { wrap } from './textures.js';
@@ -404,6 +404,7 @@ export class View {
     }
     this.propsR = this.props; // solid things only: poles and frames would vanish
     this.mats();
+    this.own = new Set();
     this.motion = true;
     this.clock = {
       t: performance.now(),
@@ -448,6 +449,7 @@ export class View {
       q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(col), 3);
     if (cell) {
       q.geometry = g.clone();
+      this.own.add(q.geometry);
       q.geometry.setAttribute('aCell', new T.InstancedBufferAttribute(new Float32Array(cell), 1));
     }
     q.castShadow = q.receiveShadow = true;
@@ -587,6 +589,11 @@ export class View {
       if (c.isInstancedMesh) c.dispose();
       else c.geometry?.dispose();
     }
+    // Copies made for this street alone go too, each with its stand-in, which uses the same numbers. Shapes that every street
+    // shares stay: letting one go while another shape uses its numbers would leave that one blank.
+    for (const [, g, light] of this.dual || []) if (this.own.has(g)) light.dispose();
+    for (const g of this.own) g.dispose();
+    this.own.clear();
     this.S = null;
     const o = generate(S),
       sim = new Sim(S);
@@ -911,8 +918,11 @@ export class View {
       c.p.g.userData.shade = 0.055;
       const mk = g => {
         const f = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+        const first = g;
         g = g.clone();
         g.setAttribute('aF', f);
+        this.own.add(g);
+        if (g.userData.shade) copied(g, first, g.userData.shade);
         const im = this.mkInst(g, c.p.mat, n);
         im.customDepthMaterial = c.p.depth;
         return [im, f];

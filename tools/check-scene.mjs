@@ -2,18 +2,8 @@
 // It catches what the other checks cannot see: an error while building, a shader that no longer compiles, a picture
 // without its skyline, and light stand-in shapes left in a picture. It does not judge how anything looks.
 // `check-scene.mjs first` or `check-scene.mjs dominion` opens only that street; GitHub runs the two on separate machines.
-import http from 'node:http';
-import fs from 'node:fs';
-import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { launch, serve } from './browser.mjs';
 
-const need = createRequire(import.meta.url);
-let pw;
-try { pw = need('playwright-core') } catch { pw = need('playwright') }
-
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const PAGE = `<!doctype html><div style="width:320px;height:200px"><canvas id=c></canvas></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script>globalThis.bareDrawing = true</script>
@@ -21,6 +11,7 @@ const PAGE = `<!doctype html><div style="width:320px;height:200px"><canvas id=c>
 import { openStreet } from './js/open.js';
 import { traceScene } from './js/trace.js';
 import { SEATS } from './js/tables.js';
+import { resolve } from './js/model.js';
 const HALF = { tram: 1.3, bus: 1.25 }; // half their width, less the skin
 const times = {}, lap = name => { const t = performance.now(); times[name] = Math.round(t - lap.t); lap.t = t }; lap.t = 0;
 const v = await openStreet(c, new URLSearchParams(location.search)); lap('open');
@@ -93,7 +84,18 @@ for (const { p, l } of v.crowd)
     const P = p.pt.image.data, n = p.m.v, pose = q.in.sit ? 16 : 14, k = (0.96 + q.r * 0.07) * (q.in.size || 1), c = Math.cos(q.in.face), s = Math.sin(q.in.face);
     for (let i = pose * n; i < (pose + 2) * n; i++) poke = Math.max(poke, Math.abs(q.x + ((P[i * 4] * c + P[i * 4 + 2] * s) / 1e4) * k) - HALF[q.v.k]);
   }
+const left = v.dual.filter(([q, g]) => q.geometry !== g).length;
+// build the street again, twice: a shape left on the graphics card each time would fill it up while somebody edits
+v.fine = 1;
+const held = [0, 1].map(() => {
+  v.S.st.seed++;
+  v.build(resolve(v.S.st));
+  v.draw();
+  return v.R.info.memory.geometries;
+});
+lap('again');
 window.result = {
+  piled: held[1] - held[0],
   glowing,
   close,
   riding,
@@ -105,35 +107,26 @@ window.result = {
   meshes: S.children.length,
   skyline: S.userData.far.length,
   light, // stand-ins in the live view, which are meant to be there
-  left: v.dual.filter(([q, g]) => q.geometry !== g).length, // and those still there in a picture
+  left, // and those still there in a picture
 };
 </script>`;
 
-const server = http.createServer((q, r) => {
-  const name = new URL(q.url, 'http://x').pathname;
-  if (name === '/scene') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(PAGE) }
-  const f = path.join(ROOT, path.normalize(name));
-  fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); r.end(d) });
-}).listen(0, '127.0.0.1');
-await new Promise(r => server.once('listening', r));
-
-const browser = await pw.chromium.launch({
-  ...(process.env.CI ? { channel: 'chrome' } : {}),
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
+const site = await serve(undefined, { '/scene': PAGE });
+const browser = await launch();
 
 async function check(name, query, skyline) {
   const t = performance.now(), faults = [], page = await browser.newPage({ viewport: { width: 320, height: 200 } });
   page.on('pageerror', e => faults.push(e.stack || e.message));
   page.on('console', m => { if (/no geometry for|no skyline|WebGLProgram|Shader Error/.test(m.text())) faults.push(m.text().slice(0, 1500)) });
   page.on('response', r => { if (r.status() > 399 && !/favicon/.test(r.url())) faults.push(`${r.status()} ${r.url()}`) });
-  await page.goto(`http://127.0.0.1:${server.address().port}/scene?${query}`, { waitUntil: 'commit' }); // building the street holds up the load event, sometimes past its 30 s
+  await page.goto(`${site.url}/scene?${query}`, { waitUntil: 'commit' }); // building the street holds up the load event, sometimes past its 30 s
   const failed = new Promise(r => page.once('pageerror', () => r(null)));
   const got = await Promise.race([failed, page.waitForFunction('window.result', null, { timeout: 120000 }).then(h => h.jsonValue(), e => { faults.push(e.message.split('\n')[0]); return null })]);
   if (got) {
     if (got.meshes < 100) faults.push(`only ${got.meshes} meshes in the picture`);
     if (skyline && !got.skyline) faults.push('the skyline is missing from the picture');
     if (!got.light) faults.push('the live view has no lighter shapes, so this check no longer tests anything');
+    if (got.piled > 40) faults.push(`${got.piled} shapes are left on the graphics card each time the street is built again (own in js/view3d.js)`);
     if (got.glowing) faults.push(`${got.glowing} things away from the street give off light in the picture`);
     if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
     if (got.black > 10) faults.push(`${got.black}% of the live view is black: something in it has no direction or an undefined colour (js/sound-pixels.js)`);
@@ -157,6 +150,6 @@ try {
   for (const q of run) bad += await check(...q); // one at a time: side by side they fight over the processor
 } finally {
   await browser.close();
-  server.close();
+  site.close();
 }
 process.exit(bad ? 1 : 0);
