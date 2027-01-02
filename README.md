@@ -15,6 +15,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/matter.js` what walls are made of: one entry per material with its scan, real size, roughness and weathering. Generators ask for a surface (`brick({ tone, paint, age })`) and get a material name and colour; the live view (`materials.js`) and path-traced pictures (`surfaces.js`) are both built from the same entry. Change a material here, not in a place's own file.
 - `js/skins.js` the pictures for those materials: colour, roughness and relief, from a scan or drawn in code.
 - `js/roadwear.js` repair patches, sealed cracks and manholes, placed by position along the street so Today and Proposed match. `WEAR` in `matter.js` sets how worn everything is.
+- `js/edges.js` where two surfaces meet: gutters, kerb faces, wall feet and drains. Each join gets a strip of dirt and damage from one picture (`edge` in `textures.js`).
 - `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
