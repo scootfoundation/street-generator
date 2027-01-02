@@ -58,6 +58,11 @@ export default {
   plant_shrub: 'anywhere',
   plant_fern: 'anywhere',
   plant_trail: 'anywhere',
+  plant_flax: 'nz', // harakeke
+  plant_flaxlow: 'nz', // wharariki, mountain flax
+  plant_rengarenga: 'nz',
+  plant_oioi: 'nz', // a reed
+  plant_creeper: 'nz', // ground cover with small glossy leaves
   weed: 'anywhere',
   leafline: 'anywhere',
   leafspot: 'anywhere',

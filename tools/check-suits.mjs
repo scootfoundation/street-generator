@@ -1,5 +1,7 @@
 // Every asset says which places it is right for (js/suits.js), and every label belongs to something that exists.
 import { assets } from './assets.mjs';
+import { generate } from '../js/generate.js';
+import { resolve, sample } from '../js/model.js';
 import { AREAS, FILES, LABELS, NEEDS, around, labelOf, standing } from '../js/suits.js';
 
 const bad = [];
@@ -22,6 +24,14 @@ for (const place of [...Object.keys(AREAS), 'fr', 'br']) {
   const n = Object.values(standing(place)).flat().length;
   const due = Object.values(NEEDS).filter(([, where]) => around(place).includes(where)).length;
   if (n !== due) bad.push(`${place} reports ${n} needs out of ${due}`);
+}
+// Auckland's beds once grew New York's flowers
+for (const [name, place] of [['dominion', 'auckland'], ['first', 'nyc']]) {
+  const st = sample(name);
+  st.active = 'after';
+  const grown = Object.keys(generate(resolve(st)).inst).filter(k => k.startsWith('plant_'));
+  if (!grown.length) bad.push(`nothing is planted in ${name}`);
+  for (const k of grown) if ((place === 'auckland') !== (labelOf(k).areas[0][0] === 'nz')) bad.push(`${k} grows in a street bed in ${name}`);
 }
 console.log(bad.length ? bad.join('\n') : `${found.size} assets, ${LABELS.size} labels: every asset has one`);
 if (bad.length) process.exit(1);

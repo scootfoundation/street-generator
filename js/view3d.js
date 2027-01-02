@@ -41,6 +41,8 @@ import { drawnTextures, streetProps, whileWaiting } from './early.js';
 import { askForAll, noSurroundings } from './shaders.js';
 import { clearestSpot } from './first-look.js';
 import { inOtherClothes } from './wardrobe.js';
+import { flowers } from './drift.js';
+import { boxful } from './places/auckland-flax.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
 T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars_fragment.replace(
@@ -656,27 +658,21 @@ export class View {
       I.canopy.cell.forEach((c, i) => add('canopy' + c, I.canopy.m.slice(i * 16, i * 16 + 16), [1, 1, 1]));
       delete I.canopy;
     }
-    if (I.planter)
+    if (I.planter) {
+      const fill = S.geo?.cc === 'nz' || (S.st.place === 'auckland' && !S.geo) ? boxful : flowers;
       for (let i = 0; i < I.planter.cell.length; i++)
         for (const [e, d] of [-0.5, -0.27, 0, 0.26, 0.5].entries()) {
           const m = I.planter.m.slice(i * 16, i * 16 + 16),
-            t = 0.6 + ((i * 7 + e * 3) % 5) * 0.06;
+            [kind, size] = fill(i)[e],
+            t = (0.6 + ((i * 7 + e * 3) % 5) * 0.06) * size;
           m[12] += m[0] * d;
           m[14] += m[2] * d;
           m[13] += 0.46;
           for (const j of [0, 2, 8, 10]) m[j] *= t;
           m[5] = t * 1.05;
-          add(
-            'plant_' +
-              [
-                ['shrub', 'daisy', 'shrub', 'mound', 'shrub'],
-                ['sedge', 'spike', 'grass', 'spike', 'mound'],
-                ['mound', 'daisy', 'mound', 'daisy', 'sedge'],
-              ][i % 3][e],
-            m,
-            [1, 1, 1],
-          );
+          add('plant_' + kind, m, [1, 1, 1]);
         }
+    }
     settle(I, this.props, add, S.ver === 'after');
     for (const k in I) {
       const q = I[k],
