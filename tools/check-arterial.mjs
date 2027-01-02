@@ -4,6 +4,7 @@ import { Sim } from '../js/sim.js';
 import { addPlace } from '../js/real/store.js';
 import { readPlace } from '../js/real/osm.js';
 import { joinArms } from '../js/real/side-roads.js';
+import { slips } from '../js/street/slip-lanes.js';
 import { widened } from '../js/real/turning.js';
 import { resolve, width } from '../js/model.js';
 
@@ -63,6 +64,7 @@ way({ ...big, lanes: '2' }, [7, -430], [7, -60]);
 way({ ...big, lanes: '3', 'turn:lanes': 'through|through|right' }, [7, -60], [7, -7], [7, 7]);
 way({ ...big, lanes: '2' }, [7, 7], [7, 430]);
 way({ highway: 'secondary', name: 'Cross Road', lanes: '2' }, [-200, 0], [-7, 0], [7, 0], [200, 0]);
+way({ highway: 'secondary_link', oneway: 'yes', lanes: '1' }, [-7, 52], [-14, 36], [-24, 20], [-38, 7], [-52, 0]);
 way({ highway: 'residential', name: 'Small Street' }, [-200, -150], [-7, -150]);
 els.push({ type: 'node', id: n++, ...g([0, 0]), tags: { highway: 'traffic_signals' } });
 
@@ -82,6 +84,22 @@ for (const k of ['pohutukawa', 'titoki', 'planetree'])
     const q = R.path.nearest(m[i + 12], m[i + 14]), A = R.layout(q.s), on = A.find(l => q.x >= l.x0 && q.x < l.x1);
     if (on && Math.abs(q.x) < R.bl && q.s > 0 && q.s < R.L) ok(on.h, `a ${k} stands in the road at ${q.s.toFixed(0)} m`);
   }
+// the slip lane is cut through the footpath, with nothing raised or standing in it, and its island stays
+const slip = slips(R);
+ok(slip?.lanes.length === 1, `${slip?.lanes.length || 0} slip lanes, not one`);
+const inLane = [], beside = [];
+for (const k of ['flags', 'lawn', 'kerb', 'pavers', 'conc'])
+  for (let i = 0, m = o.mesh[k] || { i: [] }; i < m.i.length; i += 3) {
+    const [x, y, z] = [0, 1, 2].map(d => (m.p[m.i[i] * 3 + d] + m.p[m.i[i + 1] * 3 + d] + m.p[m.i[i + 2] * 3 + d]) / 3);
+    if (y > 0.1 && y < 0.5 && slip.at(x, z)) inLane.push(k);
+    const q = R.path.nearest(x, z);
+    if (k !== 'kerb' && y > 0.1 && y < 0.2 && Math.abs(q.s - c.s) > 8 && slip.at(x - 7, z) && !slip.at(x, z)) beside.push(k);
+  }
+ok(inLane.length < 4, `${inLane.length} pieces of ${[...new Set(inLane)]} are left in the slip lane`);
+ok(beside.length, 'the slip lane has no island');
+for (const k in o.inst)
+  for (let i = 0, m = o.inst[k].m; i < m.length; i += 16) ok(m[i + 13] < 0.05 || m[i + 13] > 12 || !slip.at(m[i + 12], m[i + 14]), `a ${k} stands in the slip lane`);
+ok(!o.people.some(p => slip.at(p.x, p.z)), 'somebody stands in the slip lane');
 const sim = new Sim(R, 0), waiting = sim.veh.filter(q => q.t === 'turn');
 for (const q of waiting) ok(R.layout(q.s).some(l => l.t === 'turn' && q.x > l.x0 && q.x < l.x1), 'a car waiting to turn is outside its lane');
 console.log(bad ? `big roads: ${bad} problems` : 'big roads ok');

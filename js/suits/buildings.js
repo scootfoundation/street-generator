@@ -21,6 +21,7 @@ export default {
   'signs:akl.hang': ['auckland', 'signs'],
   'signs:akl.tall': ['auckland', 'signs'],
   'signs:akl.round': ['auckland', 'signs'],
+  'signs:retail.long': ['nz', 'bigsigns', 'big stores, rows of shops and shopping centres, all invented'],
   'signs:ny.long': ['nyc', 'signs'],
   'signs:ny.hang': ['nyc', 'signs'],
   'signs:ny.tall': ['nyc', 'signs'],
@@ -83,6 +84,8 @@ export default {
   'surface:stone': 'anywhere',
   'surface:trim': 'anywhere',
   'surface:precast': 'anywhere',
+  'surface:tiltslab': 'anywhere', // painted concrete panels of stores and factories
+  'surface:tray': 'anywhere', // metal sheet on the walls of the same
   'surface:weather': 'anywhere',
   'surface:tile': 'anywhere',
   'surface:lining': 'anywhere',

@@ -12,6 +12,7 @@ import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
 import { isHome, yardTree } from '../places/homes/plan.js';
 import { carparkLand, carparks } from '../carpark/places.js';
+import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
     const n = parseInt(h.slice(1), 16),
@@ -519,6 +520,22 @@ export function city(o, R) {
             return a + p[0] * q[1] - q[0] * p[1];
           }, 0) / 2,
         ) / c.A;
+    const sort = storeKind(b, R);
+    if (sort) {
+      const made = store(o, { b, kind: sort, ring, faces, geo, near: dist < L / 2 + 170 });
+      if (fill > 0.8)
+        o.boxes.push({
+          x: c.x - (c.c * c.w) / 2 - (c.s * c.d) / 2,
+          z: c.z - (c.s * c.w) / 2 + (c.c * c.d) / 2,
+          ux: c.c,
+          uz: c.s,
+          w: c.w,
+          d: c.d,
+          h: made.h,
+          c: made.c.map(v => v * 0.7),
+        });
+      return;
+    }
     if (reg === 'nz' && R.area.at(c.x, c.z) === 'industrial') {
       const near = f => roadFrom(f.ox + (f.ux * f.W) / 2, f.oz + (f.uz * f.W) / 2, f),
         blocked = f => other(f.ox + (f.ux * f.W) / 2 + f.nx * 1.5, f.oz + (f.uz * f.W) / 2 + f.nz * 1.5, b);

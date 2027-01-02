@@ -301,7 +301,7 @@ export function materials(view) {
       return f;
     })(),
   );
-  for (const k of ['akl', 'ny', 'ind']) M['signs_' + k] = std({ vertexColors: true, roughness: 0.42 });
+  for (const k of ['akl', 'ny', 'retail', 'ind']) M['signs_' + k] = std({ vertexColors: true, roughness: 0.42 });
   for (const f of [railMats, aklMats, gritMats, billMats, plateMats]) f({ M, std, G, wall, cell, t, a });
   tramFinish(M);
   const thin = T.ShaderChunk.lights_physical_pars_fragment
