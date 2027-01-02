@@ -6,6 +6,7 @@
 //   inner     which of its edges is nearest the carriageway: 0 or 1
 //   loop(g, from, f, m)   calls f(s, k) every g metres, keeping m metres clear of junctions
 // Light rail has its own in lightrail.js, and Auckland in places/auckland.js.
+import { outside } from '../street-life.js';
 import { CARS, SHED, hex } from './out.js';
 import { chance } from '../strewn.js';
 import { drift } from '../drift.js';
@@ -121,11 +122,11 @@ export const STREET_STRIPS = {
     loop(7.6, 3, s => tree(s, X(s), 0.1, 0.95), 5.5);
   },
   foot(c) {
-    const { T, X, bl, i, loop, nz, person, placeSide, plantAt, r, rnd, side, st } = c;
+    const { R, T, X, bl, i, loop, nz, person, placeSide, plantAt, r, rnd, side, st } = c;
     const B = f => X(s0, side > 0 ? 1 - f : f);
     let s0 = 0;
     const edge = i === 0 || i === T.length - 1;
-    if (edge) {
+    if (edge && outside(R)) {
       loop(
         7.5,
         2.5,

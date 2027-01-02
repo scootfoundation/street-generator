@@ -5,6 +5,7 @@
 //   R.area.kind             the whole street: one of KINDS
 //   R.area.beside(s, side)  one side of it (-1 left, 1 right), s metres along
 //   R.area.at(x, z)         any spot, in metres from the middle of the map
+//   R.area.share(kind)      how much of both sides of the street is of that kind, 0 to 1
 //   R.area.road             the street itself: 'big' (a state highway, or four lanes and up), 'through' or 'local'
 //
 // To label an asset with the kinds of area it suits, add @suburb and so on to its line in js/suits/.
@@ -75,26 +76,34 @@ function readLand(geo) {
 /** R: a street as resolve() lays it out. geo: its map data, or nothing for one that is made up */
 export function areaOf({ path, L, bl, where }, geo) {
   const deep = 12; // metres in from the building line, to be well inside the land beside the road
-  let land, whole;
+  let land, votes;
   const at = (x, z) => {
     if (geo) return (land ||= readLand(geo))(x, z);
     if (!where.nzKit) return 'centre';
     return path.nearest(x, z).d < bl + 45 ? 'shops' : 'suburb'; // a made-up Auckland street: shops, and houses behind them
   };
   const beside = (s, side) => at(...path.pos(s, side * (bl + deep)));
+  const count = () => {
+    if (votes) return votes;
+    votes = {};
+    for (let s = 10; s < L; s += 20)
+      for (const side of [-1, 1]) {
+        const k = beside(s, side);
+        votes[k] = (votes[k] || 0) + 1;
+      }
+    return votes;
+  };
   return {
     at,
     beside,
     road: !geo ? 'through' : geo.road || 'local',
     get kind() {
-      if (whole) return whole;
-      const votes = {};
-      for (let s = 10; s < L; s += 20)
-        for (const side of [-1, 1]) {
-          const k = beside(s, side);
-          votes[k] = (votes[k] || 0) + 1;
-        }
-      return (whole = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0] || at(0, 0));
+      const all = count();
+      return Object.keys(all).sort((a, b) => all[b] - all[a])[0] || at(0, 0);
+    },
+    share(kind) {
+      const all = count();
+      return (all[kind] || 0) / (Object.values(all).reduce((a, n) => a + n, 0) || 1);
     },
   };
 }

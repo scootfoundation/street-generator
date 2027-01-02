@@ -275,7 +275,7 @@ export function industrial(o, R, b, a) {
       if (near) trims(g, f, S, top, holes, role, lip, level);
     }
   });
-  return { front, doors, h: lip, plan: S };
+  return { front, doors, h: lip, plan: S, units: S.units };
 }
 
 /** the wall itself: panels, sheets over a concrete base, or brick */

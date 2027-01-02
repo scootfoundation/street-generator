@@ -4,6 +4,8 @@ import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland-buildings.js';
 import { industrial } from '../places/auckland-sheds.js';
+import { works } from '../street/drives.js';
+import { yards } from '../places/auckland-yards.js';
 import { inCentre } from '../places/auckland-city.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
@@ -225,7 +227,9 @@ export function city(o, R) {
       (Math.PI * 220 * 220) <
     0.24;
   sheet(o, 'pavers', P, R.leafy ? 0.04 : 0.148); // pedestrian streets are level with the footways they meet
-  if (!R.leafy) {
+  const yard = works(R), // yards take the place of paving
+    sheds = [];
+  if (!R.leafy && !yard) {
     const n = Math.ceil((hi - lo) / 3),
       a = [],
       b = [],
@@ -516,18 +520,16 @@ export function city(o, R) {
     if (reg === 'nz' && R.area.at(c.x, c.z) === 'industrial') {
       const near = f => roadFrom(f.ox + (f.ux * f.W) / 2, f.oz + (f.uz * f.W) / 2, f),
         blocked = f => other(f.ox + (f.ux * f.W) / 2 + f.nx * 1.5, f.oz + (f.uz * f.W) / 2 + f.nz * 1.5, b);
-      if (
-        industrial(o, R, b, {
-          ring,
-          faces,
-          stand,
-          r: br,
-          dist: Math.abs(b.q.x) + Math.max(0, -b.q.s, b.q.s - L),
-          road: near,
-          blocked,
-        })
-      )
-        return;
+      const shed = industrial(o, R, b, {
+        ring,
+        faces,
+        stand,
+        r: br,
+        dist: Math.abs(b.q.x) + Math.max(0, -b.q.s, b.q.s - L),
+        road: near,
+        blocked,
+      });
+      if (shed) return void sheds.push({ ...shed, ring, faces, c });
     }
     if (front && front.q.s > -115 && front.q.s < L + 115 && front.W > 2.6) {
       // on the street: full detail
@@ -637,6 +639,16 @@ export function city(o, R) {
       console.warn('left out one building', e);
     }
   }); // one odd outline on the map must not cost the whole street
+  if (yard)
+    yards(o, R, {
+      own,
+      keep: plus(C, F, P, T, G0, K),
+      lanes: S,
+      sheds,
+      built: poly(B.map(b => b.p)),
+      lat,
+      other,
+    });
   function rear(b, faces, ring, O, N, U, br) {
     // what stands behind a shop front
     const big = 400,

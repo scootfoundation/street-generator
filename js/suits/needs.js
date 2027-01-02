@@ -46,6 +46,7 @@ export const NEEDS = {
   lots: ['car parks with their lights and trolley bays', 'anywhere'],
   shops: ['older shop buildings', 'anywhere'],
   signs: ['shop signs', 'anywhere'],
+  yards: ['fences and goods in yards', 'nz @industrial'],
   sheds: ['warehouses, factories and workshops', 'nz @industrial'],
   houses: ['houses', 'anywhere'],
   blocks: ['tall and modern buildings', 'anywhere'],

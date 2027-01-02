@@ -1,21 +1,23 @@
 // Dropped kerbs. At every crossing with somewhere to go the footpath ramps down to the road, so wheels can get across. Streets are generated
 // with a footpath of one height; afterwards everything standing or lying on it near a crossing is lowered by what this says. No renderer in here.
 import { armOf } from './model.js';
+import { drivesOf } from './street/drives.js';
 /** how far the kerb drops (level with the road to within 6 mm, so wheels don't catch), how deep the ramp is, and half the width of its full part and of each flared side: metres. It starts where the rounded corner ends. 1 in 10, as in the New Zealand and New York rules */
 export const DROP = .148, RUN = 1.5, HALF = 1.1, FLARE = .6;
 /** where a grid must have points for the ramp's folds to fall on them: metres from the corner, for a crossing in its usual place */
 export const FOLDS = [0, .25, .5, .75, 1].map(f => 3.5 - HALF - FLARE * (1 - f)).concat([0, .25, .5, .75, 1].map(f => 3.5 + HALF + FLARE * f));
 /** how much of the drop is left at q along and v away from the kerb. Flat planes only (the ramp and a triangle at each side), so a surface cut along the folds follows it exactly */
-const fall = (q, v) => 1 - v / RUN - Math.max(0, q - HALF) / FLARE;
+const fall = (q, v, half = HALF) => 1 - v / RUN - Math.max(0, q - half) / FLARE;
 /** the folds: each is 0 along one line */
-const LINES = [(q, v) => v - RUN, (q, v) => q - HALF, (q, v) => q + HALF, (q, v) => fall(q, v), (q, v) => fall(-q, v)];
+const linesFor = half => [(q, v) => v - RUN, (q, v) => q - half, (q, v) => q + half, (q, v) => fall(q, v, half), (q, v) => fall(-q, v, half)];
+const LINES = linesFor(HALF);
 /**
  * Returns dip(x, z, over): metres to go down at a place in the scene. over: also count the strip of road just outside the kerb, for
  * people stepping off it. Each ramp is measured from its own kerb: along (q) and away from the road (v).
  */
 export function dropped(R) {
   const { path, bl, layout } = R, all = [], kerbs = l => { let a = -bl, b = bl, i = 0; while (i < l.length && l[i].h) a = l[i++].x1; i = l.length - 1; while (i >= 0 && l[i].h) b = l[i--].x0; return [a, b] };
-  const add = (s, x, at) => { const p = path.pos(s, x); all.push({ x: p[0], z: p[1], at }) };
+  const add = (s, x, at, half = HALF) => { const p = path.pos(s, x); all.push({ x: p[0], z: p[1], at, half }) };
   /** where the road ends on one side of a junction: crossings of the side street are set out from it */
   const kerb = (c, side) => { const i = side < 0 ? 0 : 1; return Math[side < 0 ? 'max' : 'min'](kerbs(layout(c.s - c.hw - .05))[i], kerbs(layout(c.s + c.hw + .05))[i]) };
   for (const c of R.cross) {
@@ -24,12 +26,13 @@ export function dropped(R) {
     for (const side of [-1, 1]) { const A = armOf(c, side); if (!A) continue; const k = kerb(c, side), m = k + side * 3.5; if (R.geo && Math.abs(m) + HALF + FLARE > bl) continue; // beyond the building line a real place has its own footpaths
       for (const e of [-1, 1]) { const on = x => c.s + A.o + e * A.hw + A.k * Math.max(0, Math.abs(x) - bl); add(on(m), m, (s, x) => [x - m, (s - on(x)) * e]) } } // and over the side street
   }
+  for (const { s: m, side, half } of drivesOf(R)) { const e = kerbs(layout(m))[side < 0 ? 0 : 1]; if (bl - Math.abs(e) > RUN + .3) add(m, e, (s, x) => [s - m, (x - e) * side], half) } // where vehicles cross into a yard
   const exact = (x, z) => { let { s } = path.nearest(x, z), f; for (let i = 0; i < 2; i++) { f = path.at(s); s += (x - f.x) * f.tx + (z - f.z) * f.tz } f = path.at(s); return { s, x: -(x - f.x) * f.tz + (z - f.z) * f.tx } }; // nearest() is only good to the spacing of its points
   const cell = 8, near = new Map(); for (const r of all) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = Math.floor(r.x / cell) + i + ',' + (Math.floor(r.z / cell) + j); (near.get(k) || near.set(k, []).get(k)).push(r) }
   let ci = NaN, cj, list; // neighbouring places are asked for one after another
   const dip = (x, z, over) => {
     const i = Math.floor(x / cell), j = Math.floor(z / cell); if (i !== ci || j !== cj) { ci = i; cj = j; list = near.get(i + ',' + j) } if (!list) return 0; let most = 0, p;
-    for (const r of list) { if ((r.x - x) ** 2 + (r.z - z) ** 2 > 9) continue; p ||= exact(x, z); const [q, v] = r.at(p.s, p.x); if (v < (over ? -.4 : -.012) || v > RUN) continue; most = Math.max(most, DROP * fall(Math.abs(q), Math.max(0, v))) }
+    for (const r of list) { if ((r.x - x) ** 2 + (r.z - z) ** 2 > (r.half === HALF ? 9 : (r.half + FLARE) ** 2 + 4)) continue; p ||= exact(x, z); const [q, v] = r.at(p.s, p.x); if (v < (over ? -.4 : -.012) || v > RUN) continue; most = Math.max(most, DROP * fall(Math.abs(q), Math.max(0, v), r.half)) }
     return most;
   };
   /** where a place is on each ramp: along and away from its kerb */
@@ -45,7 +48,6 @@ function lower(dip, m) {
   const { p, n, uv, c } = m;
   const count = p.length / 3;
   const w = Array.from({ length: count }, (_, i) => +(p[i * 3 + 1] > LOW && p[i * 3 + 1] < HIGH)); // how much of the drop each corner takes: the foot of a kerb stays where it is
-  const reach = Math.hypot(HALF + FLARE, RUN) + .1;
   const made = new Map();
   /** a new corner part of the way from one to another */
   const between = (a, b, t) => {
@@ -61,6 +63,7 @@ function lower(dip, m) {
   let tris = [];
   for (let i = 0; i < m.i.length; i += 3) tris.push(m.i.slice(i, i + 3));
   for (const r of dip.all) {
+    const reach = Math.hypot(r.half + FLARE, RUN) + .1, lines = r.half === HALF ? LINES : linesFor(r.half);
     const place = new Map(), at = i => place.get(i) || place.set(i, dip.on(r, p[i * 3], p[i * 3 + 2])).get(i);
     const near = t => {
       if (!w[t[0]] && !w[t[1]] && !w[t[2]]) return false;
@@ -73,7 +76,7 @@ function lower(dip, m) {
     const keep = [];
     let mine = [];
     for (const t of tris) (near(t) ? mine : keep).push(t);
-    for (const line of LINES) {
+    for (const line of lines) {
       const next = [];
       for (const t of mine) {
         const g = t.map(i => { const e = line(...at(i)); return Math.abs(e) < 2e-3 ? 0 : e });
