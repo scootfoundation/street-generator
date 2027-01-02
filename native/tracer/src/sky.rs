@@ -3,6 +3,10 @@ use crate::cpu;
 use libloading::Library;
 use rayon::prelude::*;
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
+const PASSES: i32 = 4;
 
 const HEAD: &str = r#"#include "cpu.h"
 using namespace metal;
@@ -98,10 +102,10 @@ fn program(glsl: &str) -> String {
     format!("{HEAD}{globals}{}
 struct Told {{ const float* v; const uint8_t *g, *b; const float4* air; int n, w, h; }};
 /// every row is told all of it again: another sky may be drawn at the same time
-extern \"C\" void sky_row(const Told& it, float* to, int w, int h, int y, int passes) {{
+extern \"C\" void sky_row(const Told& it, float* to, int w, int h, int y, int x0, int x1, int passes) {{
   N_g = {{it.g, it.n}}; N_b = {{it.b, it.n}}; C = {{it.air, it.w, it.h}};
   const float* v = it.v;
-{sets}  for (int x = 0; x < w; x++) {{
+{sets}  for (int x = x0; x < x1; x++) {{
     vec3 s(0.f);
     for (int i = 0; i < passes; i++) {{
       JIT = vec2{{(fract(i * .7549f + .25f) - .5f) / w, (fract(i * .5698f + .25f) - .5f) / h}};
@@ -127,11 +131,13 @@ struct Told {
 // Safety: only ever read
 unsafe impl Sync for Told {}
 
+type Row = unsafe extern "C" fn(&Told, *mut f32, i32, i32, i32, i32, i32, i32);
+
 fn rows(lib: &Library, told: &Told, w: usize, h: usize, passes: u32) -> Vec<f32> {
     let mut o = vec![0f32; w * h * 4];
     // Safety: made by program(), and each row writes only its own part
-    let row = unsafe { lib.get::<unsafe extern "C" fn(&Told, *mut f32, i32, i32, i32, i32)>(b"sky_row").unwrap() };
-    o.par_chunks_exact_mut(w * 4).with_max_len(1).enumerate().for_each(|(y, r)| unsafe { row(told, r.as_mut_ptr(), w as i32, h as i32, y as i32, passes as i32) });
+    let row = unsafe { lib.get::<Row>(b"sky_row").unwrap() };
+    o.par_chunks_exact_mut(w * 4).with_max_len(1).enumerate().for_each(|(y, r)| unsafe { row(told, r.as_mut_ptr(), w as i32, h as i32, y as i32, 0, w as i32, passes as i32) });
     o
 }
 
@@ -166,14 +172,47 @@ impl Sky {
         (Sky { lib: cpu::made("sky", &program(text("code"))), values, noise: grown(text("grow"), n("noise")), air, size: ["noise", "aw", "ah"].map(|k| n(k) as i32) }, v)
     }
 
-    /// four numbers a dot, lowest row first
-    pub fn draw(&self, w: usize, h: usize, passes: u32) -> Vec<f32> {
-        let [n, aw, ah] = self.size;
-        rows(&self.lib, &Told { v: self.values.as_ptr(), g: self.noise[0].as_ptr(), b: self.noise[1].as_ptr(), air: self.air.as_ptr(), n, w: aw, h: ah }, w, h, passes)
+    fn told(&self) -> Told {
+        let [n, w, h] = self.size;
+        Told { v: self.values.as_ptr(), g: self.noise[0].as_ptr(), b: self.noise[1].as_ptr(), air: self.air.as_ptr(), n, w, h }
     }
 
-    /// what the camera sees of it, highest row first
-    pub fn seen(&self, w: usize, h: usize) -> Vec<f32> {
-        self.draw(w, h, 4).chunks_exact(w * 4).rev().flatten().copied().collect()
+    /// four numbers a dot, lowest row first
+    pub fn draw(&self, w: usize, h: usize, passes: u32) -> Vec<f32> {
+        rows(&self.lib, &self.told(), w, h, passes)
+    }
+
+    /// what the camera sees of it, highest row first, as far as it gets before it is told to stop. The rest is NaN
+    pub fn begin(&self, w: usize, h: usize, stop: &AtomicBool) -> Vec<f32> {
+        let mut o = vec![f32::NAN; w * h * 4];
+        let next = Mutex::new(o.chunks_exact_mut(w * 4).enumerate());
+        let (told, row) = (self.told(), unsafe { self.lib.get::<Row>(b"sky_row").unwrap() });
+        // the browser needs some of the processor too
+        std::thread::scope(|s| {
+            for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get() - 1).max(1) {
+                s.spawn(|| {
+                    while !stop.load(Ordering::Relaxed) {
+                        let Some((y, r)) = next.lock().unwrap().next() else { break };
+                        // Safety: as in rows()
+                        unsafe { row(&told, r.as_mut_ptr(), w as i32, h as i32, (h - 1 - y) as i32, 0, w as i32, PASSES) };
+                    }
+                });
+            }
+        });
+        o
+    }
+
+    /// draws what is still missing of it, where the street does not hide it
+    pub fn finish(&self, seen: &mut [f32], w: usize, h: usize, hidden: impl Fn(usize) -> bool + Sync) {
+        let (told, row) = (self.told(), unsafe { self.lib.get::<Row>(b"sky_row").unwrap() });
+        seen.par_chunks_exact_mut(w * 4).with_max_len(1).enumerate().for_each(|(y, r)| {
+            let wanted = |x: &usize| r[x * 4].is_nan() && !hidden(y * w + x);
+            let (first, last) = ((0..w).find(wanted), (0..w).rfind(wanted));
+            if let (Some(a), Some(b)) = (first, last) {
+                // Safety: as in rows()
+                unsafe { row(&told, r.as_mut_ptr(), w as i32, h as i32, (h - 1 - y) as i32, a as i32, b as i32 + 1, PASSES) };
+            }
+            r.iter_mut().filter(|v| v.is_nan()).for_each(|v| *v = 0.0);
+        });
     }
 }

@@ -31,7 +31,7 @@ export function kerbside(c) {
     strew,
     tree,
   } = c;
-  if (akl) medianSignals(c, 'signalnz0', s => poleColour(...W(s, 0, 0).filter((_, i) => i !== 1), nz));
+  if (akl) medianSignals(c, 'signalmid', s => poleColour(...W(s, 0, 0).filter((_, i) => i !== 1), nz));
   for (const side of [-1, 1]) {
     // street lights, always present
     const E = s => {
