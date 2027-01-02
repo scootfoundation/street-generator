@@ -23,6 +23,7 @@ import { Plates } from './plates.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
+import { sunOver, sunsetOver } from './sun.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
 
@@ -876,14 +877,8 @@ export class View {
     return C[(r * 9.99) | 0];
   }
   setSun(u) {
-    const f = this.S.path.at(this.S.L / 2),
-      az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6,
-      el = 0.28 + Math.sin(u * Math.PI) * 0.78,
-      d = (this.sunDir = new T.Vector3(
-        Math.sin(az) * Math.cos(el),
-        Math.sin(el),
-        Math.cos(az) * Math.cos(el),
-      ));
+    const d = (this.sunDir = new T.Vector3(...sunOver(this.S, u)));
+    const el = Math.asin(d.y);
     this.skyU.sunDir.value.copy(d);
     const w = (this.warm = clampI((0.62 - el) / 0.34, 0, 1));
     this.sun.color.setRGB(1, 0.9 - w * 0.16, 0.74 - w * 0.3);
@@ -897,7 +892,7 @@ export class View {
     this.skyGen ||= new Sky(this.R);
     const nz = this.S.st.place === 'auckland';
     return this.skyGen.set({
-      sun: this.sunDir.toArray(),
+      sun: tod === 'dusk' ? sunsetOver(this.S, this.sunDir.toArray()) : this.sunDir.toArray(),
       tod,
       cover: nz ? 0.56 : 0.5,
       haze: nz ? 0.9 : 1.4,
