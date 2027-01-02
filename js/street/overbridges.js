@@ -2,9 +2,10 @@
 // deck itself, with its parapets and piers. The map says where a bridge is and not how high, so it clears the street by what is usual.
 // In metres. No renderer in here.
 import { hash } from '../noise.js';
+import { underneath } from './on-bridge.js';
 import { inside, poly, ribbons, rings } from '../real/geom.js';
 
-const CLEAR = 5.3, // under the deck. A guess from what is usual over a motorway, not from a standard
+export const CLEAR = 5.3, // under the deck. A guess from what is usual over a motorway, not from a standard
   DEEP = 1.1, // the deck from top to bottom
   TOP = CLEAR + DEEP;
 const SPAN = 32; // between the columns of a viaduct
@@ -16,7 +17,7 @@ const CONC = [0.78, 0.77, 0.74],
   STEEL = [0.6, 0.63, 0.66],
   KERB = [0.34, 0.35, 0.36];
 const UP = [0, 1, 0];
-const smooth = (a, b, v) => {
+export const smooth = (a, b, v) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
@@ -28,6 +29,9 @@ export function overbridges(R) {
     reach = R.bl + BANK + 1,
     out = [];
   for (const r of all) delete r.over;
+  const U = underneath(R); // where the street is a bridge, others there are level with it unless the map has them higher still
+  for (const r of U?.beside || []) r.over = 1;
+  const level = (r, s) => U && r.bridge < 2 && s > U.a - 12 && s < U.b + 12;
   const lat = p => R.path.nearest(...p);
   const meets = new Map(),
     key = p => p.map(v => v.toFixed(1)).join();
@@ -39,7 +43,7 @@ export function overbridges(R) {
         f = R.path.at(q.s),
         along =
           Math.abs((p[0] - b[0]) * f.tx + (p[1] - b[1]) * f.tz) / (Math.hypot(p[0] - b[0], p[1] - b[1]) || 1);
-      if (along > 0.85) return false; // it runs beside the street, on the same bridge
+      if (along > 0.85 || level(r, q.s)) return false; // it runs beside the street, on the same bridge
       return (
         Math.abs(q.x) < R.bl && q.d < Math.abs(q.x) + 1 && q.s > -R.ext[0] + 8 && q.s < R.L + R.ext[1] - 8
       );
@@ -50,6 +54,7 @@ export function overbridges(R) {
     for (const r of all)
       if (
         !on.includes(r) &&
+        !U?.beside.includes(r) &&
         [r.p[0], r.p.at(-1)].some(p => [on[i].p[0], on[i].p.at(-1)].some(q => key(p) === key(q)))
       )
         on.push(r);
@@ -75,7 +80,7 @@ export function overbridges(R) {
   }
   return (R.over = out);
 }
-const dense = p => {
+export const dense = p => {
   const out = [p[0]];
   for (let i = 1; i < p.length; i++) {
     const [a, b] = [p[i - 1], p[i]],
@@ -84,7 +89,7 @@ const dense = p => {
   }
   return out;
 };
-const gap = (p, x, z) => {
+export const gap = (p, x, z) => {
   let m = 1e9;
   for (let i = 1; i < p.length; i++) {
     const [a, b] = [p[i - 1], p[i]],
@@ -133,7 +138,21 @@ export function risen(R, land, off, line) {
 }
 /** the raised land with the ramps laid through it: level from side to side, no steeper than a car can take, and low where a bridge passes over */
 function ramped(R, B, up, land, off) {
-  const ramps = (R.geo?.roads || []).filter(r => r.slip > 1 && !r.bridge);
+  const ramps = (R.geo?.roads || []).filter(r => r.slip > 1 && !r.bridge),
+    under = (p, half) =>
+      B.some(b => gap(b.p, ...p) < b.r.w / 2 + 3) || Math.abs(R.path.nearest(...p).x) < R.bl + half;
+  return levels(
+    ramps,
+    up,
+    (x, z, half) => (under([x, z], half) ? land(x, z) : up(x, z)),
+    (x, z, at) => {
+      const l = land(x, z);
+      return l + (at - l) * smooth(R.bl, R.bl + 3, off(x, z)); // the street itself stays where it is
+    },
+  );
+}
+/** the land up(x, z) with ramps laid level through it. want(x, z, half): how high one would like to be, bed: its height once it is there */
+export function levels(ramps, up, want, bed = (x, z, at) => at) {
   if (!ramps.length) return up;
   const all = new Map(), // one height for each place, so that ramps drawn in several pieces join
     key = p => p.map(v => v.toFixed(1)).join();
@@ -142,11 +161,7 @@ function ramped(R, B, up, land, off) {
       P = dense(r.p),
       H = P.map(p => {
         const k = key(p);
-        if (!all.has(k)) {
-          const under =
-            B.some(b => gap(b.p, ...p) < b.r.w / 2 + 3) || Math.abs(R.path.nearest(...p).x) < R.bl + half;
-          all.set(k, { h: under ? land(...p) : up(...p) });
-        }
+        if (!all.has(k)) all.set(k, { h: want(...p, half) });
         return all.get(k);
       }),
       x = P.map(p => p[0]),
@@ -184,9 +199,8 @@ function ramped(R, B, up, land, off) {
     }
     const h = up(x, z);
     if (best >= half + BANK) return h;
-    const l = land(x, z),
-      bed = l + (at - l) * smooth(R.bl, R.bl + 3, off(x, z)); // the street itself stays where it is
-    return bed + (h - bed) * smooth(half, half + BANK, best);
+    const b = bed(x, z, at);
+    return b + (h - b) * smooth(half, half + BANK, best);
   };
 }
 
@@ -202,11 +216,14 @@ export function drawOverbridges(o, R) {
 }
 /** nothing that stands by the street may stick up through a deck */
 function under(o, b) {
-  const hit = (x, z) => gap(b.p, x, z) < b.r.w / 2 + 2.6;
+  take(o, (k, x, z) => gap(b.p, x, z) < b.r.w / 2 + 2.6);
+}
+/** takes away every copy of a model k that stands at x, z for which hit(k, x, z) holds */
+export function take(o, hit) {
   for (const k in o.inst) {
     const q = o.inst[k],
       stay = [];
-    for (let i = 0; i < q.cell.length; i++) if (!hit(q.m[i * 16 + 12], q.m[i * 16 + 14])) stay.push(i);
+    for (let i = 0; i < q.cell.length; i++) if (!hit(k, q.m[i * 16 + 12], q.m[i * 16 + 14])) stay.push(i);
     if (stay.length === q.cell.length) continue;
     q.m = stay.flatMap(i => q.m.slice(i * 16, i * 16 + 16));
     q.c = stay.flatMap(i => q.c.slice(i * 3, i * 3 + 3));
@@ -215,11 +232,13 @@ function under(o, b) {
   }
 }
 
-function deck(o, R, b, B) {
+/** the deck of bridge b. own(x, z): is this spot on the street itself, where the street is the bridge and this one joins it */
+export function deck(o, R, b, B, own) {
   const P = dense(b.p),
     car = b.r.k !== 'path',
     half = b.r.w / 2 + (car ? 0 : 0.2),
     y = b.y;
+  const gone = own && P.map(p => own(...p));
   // which way is across, at each point
   const N = P.map((p, i) => {
     const a = P[Math.max(0, i - 1)],
@@ -236,7 +255,7 @@ function deck(o, R, b, B) {
       up = (w1 - w0) / l,
       out = -(h1 - h0) / l;
     for (let i = 1; i < P.length; i++) {
-      if (skip?.[i]) continue;
+      if (skip?.[i] || (gone?.[i] && gone[i - 1])) continue;
       const v = [at(i - 1, w0, h0), at(i - 1, w1, h1), at(i, w1, h1), at(i, w0, h0)],
         n = [N[i][0] * out, up, N[i][1] * out];
       solid(o, mat, v, n, [0, len[i - 1], l, len[i - 1], l, len[i], 0, len[i]], col);
@@ -254,7 +273,9 @@ function deck(o, R, b, B) {
     // where another road joins or leaves on the bridge, nothing stands between the two
     const open = P.map((_, i) => {
       const [x, , z] = at(i, e * (w + 0.1), 0);
-      return B.some(q => q !== b && q.r.k !== 'path' && car && q.area.some(r => inside(r, x, z)));
+      return (
+        own?.(x, z) || B.some(q => q !== b && q.r.k !== 'path' && car && q.area.some(r => inside(r, x, z)))
+      );
     });
     const skip = open.map((v, i) => v || open[i - 1]);
     const S = (mat, a, c, col) =>
@@ -301,7 +322,7 @@ function deck(o, R, b, B) {
           UP,
           [0, 0, 0.12, 0, 0.12, 2, 0, 2],
         );
-  piers(o, R, { P, N, at, edge, y });
+  if (!own) piers(o, R, { P, N, at, edge, y });
   // and every so often where it is a viaduct
   for (let i = 8, last = -99; i < P.length - 8; i++) {
     const [x, , z] = at(i, 0, 0),
@@ -319,7 +340,7 @@ function deck(o, R, b, B) {
   if (car) traffic(o, R, b, { P, N, at, half, y });
 }
 /** a quad turned so that it is seen from the side n points to */
-function solid(o, mat, v, n, uv, col) {
+export function solid(o, mat, v, n, uv, col) {
   const e = (p, q) => [0, 1, 2].map(j => q[j] - p[j]),
     a = e(v[0], v[2]),
     b = e(v[1], v[3]),
@@ -334,7 +355,7 @@ function solid(o, mat, v, n, uv, col) {
   o.quad(mat, ...v, n, uv, col);
 }
 /** a square bar from a to b, t thick */
-function bar(o, a, b, t, col) {
+export function bar(o, a, b, t, col) {
   const d = [0, 1, 2].map(j => b[j] - a[j]),
     flat = Math.hypot(d[0], d[2]),
     s = flat < 0.01 ? [1, 0, 0] : [-d[2] / flat, 0, d[0] / flat],
@@ -405,7 +426,7 @@ function row(R, { P, N, edge }, x) {
     feet: Array.from({ length: n }, (_, j) => spot(w0 + ((w1 - w0) * (j + 0.5)) / n)),
   };
 }
-function column(o, [x, , z], y0, y1, r) {
+export function column(o, [x, , z], y0, y1, r) {
   const M = 14,
     v = i => [Math.cos((i / M) * 2 * Math.PI), Math.sin((i / M) * 2 * Math.PI)];
   for (let i = 0; i < M; i++) {
