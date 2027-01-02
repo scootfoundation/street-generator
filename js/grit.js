@@ -2,6 +2,8 @@
 // Sizes in metres. Names ending _lo are lighter copies for the distance. strewn.js decides where leaves and rubbish lie.
 import * as T from 'three';
 import { Bld } from './geoms.js';
+import { canvas, noise } from './textures.js';
+import { chance } from './strewn.js';
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z), IRON = '#1b1d1e', one = (g, m = 'plain') => [{ g, m }];
 const lathe = (pts, n) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 
@@ -56,5 +58,28 @@ function stoop(lo) {
   const D = new Bld(); D.box(0, H + 1.08, .03, 1.02, 2.16, .06, '#3a2018'); if (!lo) for (const s of [-1, 1]) for (const [y, h] of [[.5, .62], [1.35, .8]]) D.box(s * .24, H + y, .064, .34, h, .014, '#4d2b20').box(s * .24, H + y, .07, .26, h - .1, .012, '#32190f'); D.box(.06, H + 1, .08, .03, .03, .05, '#b99745'); B.box(0, H + 2.3, .05, 1.5, .22, .2, '#fff').box(-.63, H + 1.1, .04, .2, 2.2, .1, '#fff').box(.63, H + 1.1, .04, .2, 2.2, .1, '#fff').box(0, H + 2.46, .1, 1.75, .1, .34, '#fff');
   return [{ g: B.geo(), m: 'tint' }, { g: I.geo(), m: 'gloss' }, { g: D.geo(), m: 'plain' }];
 }
-export const grit = () => ({ leafline: one(gutter(), 'foliage'), leafline_lo: one(gutter(1), 'foliage'), leafspot: one(scatter(), 'foliage'), leafspot_lo: one(scatter(1), 'foliage'), treeguard: one(guard(), 'gloss'), treeguard_lo: one(guard(1), 'gloss'),
+/** a weed in a joint: a tuft of blades, some gone dry, over a few flat leaves */
+function weed() {
+  const r = rng(53), P = [], N = [], C = [], U = [], I = [], blade = (a, l, w, up, x, z, c) => { const ca = Math.cos(a), sa = Math.sin(a), b = P.length / 3, k = new T.Color(c).multiplyScalar(.8 + r() * .4); for (const [t, s] of [[0, -1], [0, 1], [.55, -.8], [.55, .8], [1, 0]]) { const d = l * t * (1 - up * .55), y = l * up * Math.sin(Math.min(1, t * 1.15) * 1.57) - t * t * l * (1 - up) * .1; P.push(x + ca * d - sa * s * w, Math.max(.003, y), z + sa * d + ca * s * w); N.push(ca * .3, 1, sa * .3); const q = .55 + t * .6; C.push(k.r * q, k.g * q, k.b * q); U.push(0, 0) } I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4) };
+  for (let i = 0; i < 22; i++) blade(r() * 6.283, .06 + r() * .11, .0035, .5 + r() * .45, (r() - .5) * .05, (r() - .5) * .14, r() < .25 ? '#a39457' : '#5c7434'); for (let i = 0; i < 9; i++) blade(i * 2.4, .05 + r() * .04, .012, .16 + r() * .15, 0, .05, '#4c6a2e');
+  const g = new T.BufferGeometry(); for (const [k, v, m] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, m)); g.setIndex(I); return g;
+}
+/* ---- where things meet the ground ---- */
+const STAND = /^(lamp|signal|signalnz|post|bin|mailbox|hydrant|kiosk|cabinet|planter|bench|rack|board|powerpole|pot|tramsign|tramtkt|dock|treeguard|rubbish2?|stoop)$/, FIRM = /^(lamp|signal|signalnz|post|mailbox|hydrant|kiosk|cabinet|powerpole|tramsign|tramtkt|stoop)$/, feet = new WeakMap();
+/** the patch of ground a model stands on: middle and half-size across x and z, from its lowest 12 cm */
+const foot = P => { if (!feet.has(P)) { const b = [9, -9, 9, -9]; for (const { g } of P) { const a = g.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) < .12) { const x = a.getX(i), z = a.getZ(i); b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], z); b[3] = Math.max(b[3], z) } } feet.set(P, b[1] > b[0] ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[1] - b[0]) / 2, (b[3] - b[2]) / 2] : null) } return feet.get(P) };
+/** soil the ground under everything that stands on it, with a weed at some of the fixed ones. I: what is placed where; add(kind, matrix, colour) */
+export function settle(I, props, add) {
+  for (const k of Object.keys(I)) { const F = STAND.test(k) && props[k] && foot(props[k]); if (!F) continue; const m = I[k].m, [cx, cz, hx, hz] = F;
+    for (let i = 0; i < m.length; i += 16) { const M = m.slice(i, i + 16), on = (x, z, y) => [M[12] + M[0] * x + M[8] * z, M[13] + y, M[14] + M[2] * x + M[10] * z], a = chance(M[12], M[14], 61), t = a < .5 ? 1 : -1, w = .22 + .26 * chance(M[12], M[14], 62), X = (hx + w) * 2 * t, Z = (hz + w) * 2 * t, d = .7 + .3 * chance(M[12], M[14], 63);
+      add('grime', [M[0] * X, 0, M[2] * X, 0, 0, 1, 0, 0, M[8] * Z, 0, M[10] * Z, 0, ...on(cx, cz, .004), 1], [d, d, d]);
+      if (FIRM.test(k) && chance(M[12], M[14], 64) < .4) { const s = chance(M[12], M[14], 65) < .5 ? 1 : -1, z = (chance(M[12], M[14], 66) - .5) * 1.4 * hz; const q = .7 + .6 * chance(M[12], M[14], 67); add('weed', [q, 0, 0, 0, 0, q, 0, 0, 0, 0, q, 0, ...on(cx + s * hx, cz + z, 0), 1], [1, 1, 1]) } } }
+}
+/** soft ragged dirt: darkest under the object, breaking up towards the edge */
+export function gritMats({ M }) {
+  const S = 256, A = noise(S, 7, 3), B = noise(S, 24, 8), D = noise(S, 80, 5), c = canvas(S, S, x => { const d = x.createImageData(S, S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const u = Math.abs(i / S - .5) * 2, v = Math.abs(j / S - .5) * 2, n = j * S + i, e = 1 - (u ** 4 + v ** 4) ** .25, k = Math.max(0, Math.min(1, (e - .02) * 2.1 + (A[n] - .5) * 1.1 + (B[n] - .5) * .7 - .08)), fade = Math.min(1, e * 9); d.data.set([58, 54, 49, 255 * .76 * k * Math.max(0, fade) * (.72 + .28 * D[n])], n * 4) } x.putImageData(d, 0, 0) }), map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  M.grime = new T.MeshStandardMaterial({ map, transparent: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, depthWrite: false });
+}
+const patch = () => { const g = new T.PlaneGeometry(1, 1); return g.rotateX(-Math.PI / 2) };
+export const grit = () => ({ grime: one(patch(), 'grime'), weed: one(weed(), 'foliage'), leafline: one(gutter(), 'foliage'), leafline_lo: one(gutter(1), 'foliage'), leafspot: one(scatter(), 'foliage'), leafspot_lo: one(scatter(1), 'foliage'), treeguard: one(guard(), 'gloss'), treeguard_lo: one(guard(1), 'gloss'),
   rubbish: one(rubbish(0, heap, 5, 1), 'gloss'), rubbish_lo: one(rubbish(1, heap, 5, 1), 'gloss'), rubbish2: one(rubbish(0, pair, 9), 'gloss'), rubbish2_lo: one(rubbish(1, pair, 9), 'gloss'), hydrant: one(hydrant(), 'gloss'), hydrant_lo: one(hydrant(1), 'gloss'), stoop: stoop(), stoop_lo: stoop(1) });
