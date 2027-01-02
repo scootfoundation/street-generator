@@ -3,5 +3,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700;800&display=swap">
 <div style="position:fixed;left:-700px;width:600px;height:400px"><canvas id="c"></canvas></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+  // well before the rest is here: the surfaces are painted by workers, and the street waits for them
+  import { startSkins } from './js/skinahead.js';
+  startSkins();
+</script>
 <script type="module" src="./builder.js"></script>
 </html>
