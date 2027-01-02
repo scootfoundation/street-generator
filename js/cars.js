@@ -87,6 +87,15 @@ function word(k, t, z0, y0, h, w, col = '#131417') { for (const s of [1, -1]) [.
 function badge(k, z, y, r) { const ring = []; for (let i = 0; i < 20; i++) ring.push([z + Math.cos(i * .314) * r, y + Math.sin(i * .314) * r]); k.sides(ring, 'plain', '#131417', .006); k.sides(k.ribbon([[z - r * .54, y + r * .35], [z + r * .54, y + r * .35]], r * .28), 'paint', 0, .009); k.sides(k.ribbon([[z, y + r * .35], [z, y - r * .6]], r * .28), 'paint', 0, .009) }
 
 const RED = '#740a08', TRIM = '#121416', LINE = '#08090a', HEAD = '#f1f4f4', CHROME = '#c9cdd0', PLATE = '#e9e2c4';
+const mid = p => [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length];
+const shrink = (p, x, y, dx = 0, dy = 0) => { const m = mid(p); return p.map(q => [m[0] + dx + (q[0] - m[0]) * x, m[1] + dy + (q[1] - m[1]) * y]) };
+/** a headlamp on both front corners: smoked lens, a silver bowl in it, and the lamp itself, which is the part that lights up (glow.js knows it by HEAD) */
+const headlamp = (corner, shape, G, lo) => {
+  corner('nose', shape, G, '#4b545a', 0.009);
+  if (!lo) corner('nose', shrink(shape, 0.84, 0.74), G, '#aab2b6', 0.011);
+  if (!lo) corner('nose', shrink(shape, 0.66, 0.5), G, '#30363b', 0.013);
+  corner('nose', shrink(shape, 0.44, lo ? 0.5 : 0.36), G, HEAD, 0.015);
+};
 /** what shows through the windows: a dark lining, seats, dashboard and wheel; in taxis (driver) people ride in the back */
 function cabin(k, { rows, y, dash, roof, wall, driver }) { const { plain: X } = k.out, D = '#1d1e21', S = '#33353a'; if (k.lo) return; k.shell(.035); const hw = k.hw;
   rows.forEach((z, i) => { for (const x of i ? [-.37, 0, .37] : [-.37, .37]) { const w = i ? .37 : .48; X.box(x, y, z, w, .14, .5, S).box(x, y + .32, z - .27, w * .96, .56, .12, S, -.2).box(x, y + .68, z - .345, .25, .15, .08, S, -.12) } });
@@ -114,8 +123,8 @@ function hatch(o = {}) {
   wide('top', [[0, -1.03], [.47, -1.07], [.505, -1.12], [.55, -1.71], [.51, -1.755], [0, -1.78]], [[0, -.98], [.5, -1.02], [.555, -1.1], [.6, -1.74], [.55, -1.8], [0, -1.83]]);
   wide('back', [[0, 1.11], [.55, 1.09], [.6, 1.06], [.585, .99], [.53, .97], [0, .96]], [[0, 1.135], [.61, 1.115], [.665, 1.07], [.645, .975], [.56, .945], [0, .935]]);
   // tail lights: tall, on the corners, wrapping onto the side
-  corner('tail', spline([[.72, 1.095, 1], [1, 1.085], [1.19, .99], [1.13, .84], [.98, .71], [.9, .645, 1], [.72, .655, 1], [.73, .8], [.75, .95]], 4, true), 'gloss', '#c3b1ae', .009); corner('tail', fillet([[.76, 1.075], [.99, 1.065], [1.05, .93], [.77, .92]], .03), 'gloss', RED, .013); corner('tail', fillet([[.76, .74], [.97, .74], [.89, .665], [.745, .67]], .02), 'gloss', RED, .013);
-  corner('nose', spline([[.6, .66, 1], [.72, .755], [1.05, .86], [1.42, .905, 1], [1.28, .8], [1, .7], [.75, .625, 1]], 4, true), 'gloss', HEAD, .009); corner('nose', spline([[.82, .735], [.95, .785], [1.08, .775], [.97, .725]], 4, true), 'gloss', '#30363b', .013);
+  corner('tail', spline([[.72, 1.095, 1], [1, 1.085], [1.19, .99], [1.13, .84], [.98, .71], [.9, .645, 1], [.72, .655, 1], [.73, .8], [.75, .95]], 4, true), 'gloss', '#8a4a44', .009); corner('tail', fillet([[.76, 1.075], [.99, 1.065], [1.05, .93], [.77, .92]], .03), 'gloss', RED, .013); corner('tail', fillet([[.76, .74], [.97, .74], [.89, .665], [.745, .67]], .02), 'gloss', RED, .013);
+  headlamp(corner, spline([[.6, .66, 1], [.72, .755], [1.05, .86], [1.42, .905, 1], [1.28, .8], [1, .7], [.75, .625, 1]], 4, true), 'gloss', o.lo);
   // bumpers, sills and grille in dark trim
   half('back', [[0, .31], [.5, .31], [.62, .285], [.64, .22], [0, .2]], 'gloss', TRIM, .004); half('front', [[0, .47], [.62, .44], [.7, .34], [.55, .26], [0, .25]], 'gloss', TRIM, .005); half('front', [[0, .63], [.4, .625], [.44, .595], [0, .58]], 'gloss', TRIM, .005); sides([[.93, .33], [-.96, .33], [-.96, .235], [.93, .235]], 'gloss', TRIM, .005); sides(ribbon([[.86, .47], [-.9, .5]], .045), 'gloss', o.taxi ? TRIM : '#26292b', .008);
   // panel gaps
@@ -127,7 +136,7 @@ function hatch(o = {}) {
   const { paint: P, gloss: G, plain: X } = k.out; // spoiler, mirrors, aerial, wipers
   { const pts = [], n = 20, sec = [[-.045, 0], [.02, .034], [.07, .022], [.06, -.012], [-.02, -.022]]; for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, x = u * .655, z = -1.845 + .06 * u * u, y = 1.205 - .075 * x * x - .03 * u ** 8; pts.push(sec.map(([a, b]) => [x, y + b, z - a])) } const g = new T.BufferGeometry(), p = [], ix = []; pts.forEach(r => r.forEach(q => p.push(...q))); const m = sec.length; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + (j + 1) % m; ix.push(a, b, a + m, b, b + m, a + m) } g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); P.add(g, '#ffffff'); G.box(0, 1.186, -1.915, .3, .014, .012, RED) }
   for (const s of [-1, 1]) { P.add(new T.SphereGeometry(1, 12, 9), '#ffffff', new T.Matrix4().compose(new T.Vector3(s * .945, 1.06, .7), new T.Quaternion(), new T.Vector3(.105, .07, .065))); G.box(s * .945, 1.06, .645, .165, .1, .02, '#20262a'); X.box(s * .85, 1.03, .7, .1, .035, .05, TRIM) }
-  X.box(0, 1.53, -1.02, .05, .035, .15, TRIM); X.box(0, 1.03, -2.0, .36, .014, .014, LINE, 0, 0, .05); for (const s of [0, 1]) X.box(-.1 - s * .1 + s * .5, 1.09 - s * .005, .98, .6, .012, .012, LINE, 0, .08);
+  X.box(0, 1.46, -1.02, .05, .05, .15, TRIM); X.box(0, 1.03, -2.0, .36, .014, .014, LINE, 0, 0, .05); for (const s of [0, 1]) X.box(-.1 - s * .1 + s * .5, 1.09 - s * .005, .98, .6, .012, .012, LINE, 0, .08);
   if (o.taxi && !o.lo) { // roof light with its number, door lettering
     X.box(0, 1.515, -.12, .5, .05, .2, '#1b1c1e').box(0, 1.585, -.12, .58, .1, .13, '#1b1c1e'); G.box(0, 1.59, -.12, .42, .115, .15, '#f5f2e2'); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) X.box(-.12 + i * .08, 1.59, -.12 + s * .077, .045, .07, .004, '#1b1c1e');
     word(k, 'NYC', .33, .62, .15, .034); badge(k, -.58, .7, .13);
@@ -186,8 +195,7 @@ function auto(kind, o = {}) {
   const pane = (v, p, r = .05) => { for (const s of [1, -1]) { const m = v === 'side' ? p : p.map(([x, y]) => [x * s, y]); k.glaze(v, v === 'side' ? s : 1, fillet(m, r), fillet(grow(m, .035), r)) } }, bow = ([a, b, c, d]) => [a, [b[0] / 2, a[1] + (b[1] - a[1]) * .27], b, c, [c[0] / 2, d[1] + (c[1] - d[1]) * .27], d], screen = (v, p) => { p = bow(p); const g = grow(mirror(p), .035); k.glaze(v, 1, mirror(p), g) };
   if (c.band) { const l = c.panes.map(p => fillet(p, .045)); sides([...spline(c.band[0], 6), ...spline(c.band[1], 6)], 'plain', TRIM, .006, c.lo ? [] : l); for (const p of l) for (const s of [1, -1]) k.glaze('side', s, p) } else for (const p of c.panes) pane('side', p);
   screen('top', c.screen); if (c.frontPane) screen('front', c.frontPane); if (c.rearTop) screen('top', c.rearTop); if (c.rearBack) screen('back', c.rearBack); if (c.rearPair) pane('back', c.rearPair);
-  const mid = p => [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length], shrink = (p, x, y, dx = 0, dy = 0) => { const m = mid(p); return p.map(q => [m[0] + dx + (q[0] - m[0]) * x, m[1] + dy + (q[1] - m[1]) * y]) };
-  corner('tail', fillet(c.tail, .03), G, RED, .009); if (!c.lo) corner('tail', fillet(shrink(c.tail, .8, .24, 0, -.03), .01), G, '#d8cfca', .013); corner('nose', fillet(c.lamp, .03), G, HEAD, .009); if (!c.lo) corner('nose', fillet(shrink(c.lamp, .5, .45), .02), G, '#30363b', .013);
+  corner('tail', fillet(c.tail, .03), G, RED, .009); if (!c.lo) corner('tail', fillet(shrink(c.tail, .8, .24, 0, -.03), .01), G, '#d8cfca', .013); headlamp(corner, fillet(c.lamp, .03), G, c.lo);
   half('front', c.grille, G, TRIM, .006); half('front', [[0, c.low], [.6, c.low], [.7, c.low - .08], [.6, c.low - .14], [0, c.low - .15]], G, TRIM, .006); half('back', [[0, c.low + .02], [hw * .82, c.low + .02], [hw * .84, c.low - .12], [0, c.low - .14]], G, TRIM, .006); const [f, b] = c.ax, sl = c.low - (c.clad ? 0 : .05); sides([[f - c.r - .08, sl], [b + c.r + .08, sl], [b + c.r + .08, sl - .12], [f - c.r - .08, sl - .12]], G, TRIM, .006);
   if (c.clad && !c.lo) for (const z of c.ax) { const a = []; for (let i = 0; i <= 14; i++) { const t = .05 + i / 14 * (Math.PI - .1); a.push([z + Math.cos(t) * (c.r + .09), c.r + Math.sin(t) * (c.r + .09)]) } sides(ribbon(a, .055), 'plain', '#1a1c1e', .008) }
   for (const d of c.doors) gap(sides, d); if (c.bonnet) gap(top, c.bonnet); gap(back, [[.01, c.low + .16], [hw * .78, c.low + .16]]); if (c.split) gap(back, [[.012, 2.1], [.012, c.low + .05]], .016); if (!c.lo) { sides(ribbon([[f - .5, c.line], [b + .35, c.line + .02]], .01), 'plain', '#4b4f51', .004); for (const z of c.hand) { const y = c.line + .05; sides(fillet([[z, y + .04], [z - .18, y + .045], [z - .18, y], [z, y]], .015), 'paint', 0, .018); sides(ribbon([[z, y - .008], [z - .18, y - .004]], .012), 'plain', LINE, .006) } }

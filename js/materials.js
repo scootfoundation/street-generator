@@ -257,11 +257,7 @@ export function materials(view) {
             '#include <uv_vertex>',
             '#include <uv_vertex>\n{vec3 u=(modelMatrix*vec4(instanceMatrix[0].xyz,0.)).xyz,w=(modelMatrix*vec4(instanceMatrix[2].xyz,0.)).xyz;rS=vec2(length(u),length(instanceMatrix[1].xyz));vec3 wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz,d=wp-cameraPosition;rP=vec3(position.x*rS.x,position.y*rS.y,0.);rV=vec3(dot(d,u)/rS.x,d.y,dot(d,w)/length(w));rC=aCell;}',
           );
-        const room = TRADES.map(([, , w, , sh]) => {
-            const c = new T.Color(w);
-            return `vec4(${[c.r, c.g, c.b, sh].map(v => v.toFixed(3))})`;
-          }),
-          floor = TRADES.map(t => {
+        const floor = TRADES.map(t => {
             const c = new T.Color(t[3]);
             return `vec3(${[c.r, c.g, c.b].map(v => v.toFixed(3))})`;
           }),
@@ -269,12 +265,14 @@ export function materials(view) {
         s.fragmentShader = s.fragmentShader
           .replace(
             '#include <common>',
-            `#include <common>\nvarying vec3 rP,rV;varying vec2 rS;flat varying float rC;const vec4 rW[${TRADES.length}]=vec4[${TRADES.length}](${room});const vec3 rF[${TRADES.length}]=vec3[${TRADES.length}](${floor});`,
+            `#include <common>\nvarying vec3 rP,rV;varying vec2 rS;flat varying float rC;const vec3 rF[${TRADES.length}]=vec3[${TRADES.length}](${floor});`,
           )
           .replace(
             '#include <map_pars_fragment>',
             `#include <map_pars_fragment>
-        vec4 lay(float t,float l,float flip,vec3 h,float lod){vec2 q=vec2(h.x/rS.x+.5,h.y/rS.y);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return vec4(0.);if(flip>.5)q.x=1.-q.x;q=clamp(q,.006,.994);return textureLod(map,(vec2(mod(t,5.)*2.+mod(l,2.),${SHOP.N - 1}.-floor((t+.5)/5.)*2.-floor(l/2.))+q)/${SHOP.N}.,lod);}`,
+        vec4 lay(float t,float l,float flip,vec3 h,float lod){vec2 q=vec2(h.x/rS.x+.5,h.y/rS.y);if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return vec4(0.);if(flip>.5)q.x=1.-q.x;q=clamp(q,.006,.994);return textureLod(map,(vec2(mod(t,5.)*2.+mod(l,2.),${SHOP.ROWS - 1}.-floor((t+.5)/5.)*2.-floor(l/2.))+q)/vec2(${SHOP.COLS}.,${SHOP.ROWS}.),lod);}
+        // a side wall, see sides.js: q runs 0-1 from left to right as you face it
+        vec3 beside(float t,vec2 q,float lod){q=clamp(q,.006,.994);return textureLod(map,(vec2(mod(t,10.),${SHOP.ROWS - 11}.-floor((t+.5)/10.))+q)/vec2(${SHOP.COLS}.,${SHOP.ROWS}.),lod).rgb;}`,
           )
           .replace(
             '#include <map_fragment>',
@@ -282,7 +280,7 @@ export function materials(view) {
         #define LOD(Q) clamp(log2(max(px*(1.-(Q)*i.b),.001))-.3,0.,5.)
         if(k==tz)c=lay(t,0.,fl,h,LOD(b.z)).rgb;
         else if(k==ty){if(d.y>0.){vec2 g=abs(fract(vec2(h.x/1.5,h.z/1.4))-.5);c=vec3(.45)+vec3(1.9,1.7,1.35)*step(g.x,.3)*step(g.y,.07);}else{vec2 g=fract(h.xz/.6);c=rF[ti]*(.85+.15*step(.03,min(g.x,g.y)));}}
-        else{c=rW[ti].rgb;if(rW[ti].w>.5&&h.y<2.1&&h.z<-.7){float r=fract(sin(dot(floor(vec2(h.z/.16,h.y/.42)),vec2(12.9,78.2)))*43758.5),y=fract(h.y/.42);c=y<.08?c*.5:y<.55+.3*r?mix(c,vec3(.12+.45*r,.1+.26*fract(r*7.3),.08+.24*fract(r*3.1)),.7)*.8:c*.22;}}
+        else{float w=-h.z/b.z;c=beside(t,vec2(d.x<0.?w:1.-w,h.y/rS.y),clamp(log2(max(px*(1.-h.z*-i.z)*sqrt(max(1.,abs(d.z*i.x))),.001))-.3,0.,5.));}
         if(k!=ty){if(pv>1.5)c=c*vec3(.4,.5,.5)+vec3(.3,.27,.22);else if(pv>.5)c=vec3(c.b*.8+c.g*.2,c.r*.45+c.g*.4,c.g*.6+c.b*.4);}
         float e1=${D[1]},k1=-e1*i.z,e2=${D[2]},k2=-e2*i.z,dp=exp(max(h.z,-9.)*.13);
         if(k1<k){vec4 q=lay(t,1.,fl,rP+d*k1,LOD(e1));c=q.rgb+c*(1.-q.a);dp=mix(dp,.8,q.a);}

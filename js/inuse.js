@@ -32,7 +32,7 @@ export function inUse(o, R) {
       let j = 0;
       for (const a of spot) if (j < many && Math.abs(a - door) > 1.3 && free(at(a, .36), 1)) put(trade === 'market' ? G[j] : k, a, .36, (c(7 + j++) - .5) * .07);
     }
-    if (BOARD.test(trade) && wide > 2.7 && c(9) < .55) { const a = door + side * (.9 + c(10) * .5), d = .75 + c(11) * .35; if (free(at(a, d), .75)) put('board', a, d, Math.PI / 2 + (c(12) - .5) * .7, .92) }
+    if (BOARD.test(trade) && wide > 2.7 && c(9) < .55) { const a = door + side * (.9 + c(10) * .5), d = .75 + c(11) * .35; if (free(at(a, d), .75) && !near('board', ...at(a, d), 3.5)) put('board', a, d, Math.PI / 2 + (c(12) - .5) * .7, .92) }
   }
   // chalk on every sandwich board, both sides
   { const M = o.inst.board?.m || []; for (let i = 0; i < M.length; i += 16) { const g = (x, y, z, w = 1) => [0, 1, 2].map(j => M[i + j] * x + M[i + 4 + j] * y + M[i + 8 + j] * z + w * M[i + 12 + j]), k = chance(M[i + 12], M[i + 14], 84) * 4 | 0; for (const s of [1, -1]) paste(o, 'chalk', k, g(0, .52, s * .205), g(s, 0, 0, 0), g(0, .2, s * .98, 0), .5, .8, { up: g(0, .98, -s * .2, 0) }) } }
