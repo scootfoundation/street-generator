@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { chance } from './strewn.js';
 import { canvas } from './textures.js';
-const N = 8;
+const N = 20; // 400 plates, so that no two vehicles in sight share one
+const TAXI = N * N - 2 * N; // the last two rows are taxis'
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const PLATE = new T.Color('#e9e2c4');
 const text = (i, nz) => {
@@ -10,10 +11,10 @@ const text = (i, nz) => {
   const abc = [0, 1, 2].map(k => LETTERS[pick(k, 24)]).join('');
   const num = (from, n) => [...Array(n)].map((_, k) => pick(from + k, 10)).join('');
   if (nz) return abc.replace(/^./, 'CDEFGHJKLMNPQR'[pick(0, 14)]) + num(3, 3);
-  return i >= 56 ? pick(3, 10) + LETTERS[pick(4, 24)] + num(5, 2) : abc + '·' + num(3, 4);
+  return i >= TAXI ? pick(3, 10) + LETTERS[pick(4, 24)] + num(5, 2) : abc + '·' + num(3, 4);
 };
 function sheet(nz) {
-  const W = 128;
+  const W = 128; // pixels
   const H = nz ? 48 : 64;
   const map = new T.CanvasTexture(
     canvas(W * N, H * N, x => {
@@ -22,7 +23,7 @@ function sheet(nz) {
       for (let i = 0; i < N * N; i++) {
         const X = (i % N) * W;
         const Y = ((i / N) | 0) * H;
-        const cab = !nz && i >= 56;
+        const cab = !nz && i >= TAXI;
         x.fillStyle = nz ? '#e9ebe6' : cab ? '#e8b53a' : '#e9ebe6';
         x.fillRect(X, Y, W, H);
         x.strokeStyle = nz ? '#6b6f70' : '#33467a';
@@ -76,6 +77,7 @@ export class Plates {
     const g = new T.PlaneGeometry(1, 1);
     this.at = {};
     this.props = view.props;
+    this.nz = nz;
     this.wide = nz ? 0.335 : 0.3;
     this.im = view.mkInst(g, view.M[nz ? 'plates_nz' : 'plates_us'], max * 2, null, null, new Float32Array(max * 2));
     this.im.castShadow = false;
@@ -89,7 +91,7 @@ export class Plates {
   /** put plates on a vehicle that stands at matrix e; id says which number it has */
   add(k, e, id) {
     const spots = (this.at[k] ||= blanks(this.props[k] || []));
-    const cell = k === 'taxi' || k === 'cab' ? 56 + (id % 8) : (id * 23) % 56;
+    const cell = k === 'taxi' || k === 'cab' ? TAXI + (id % (2 * N)) : id % (this.nz ? N * N : TAXI);
     for (const { way, y, h, top, low } of spots) {
       if (this.im.count >= this.max) return;
       const lean = Math.atan2(low - top, h * 2);
