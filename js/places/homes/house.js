@@ -32,7 +32,7 @@ export function choose(b, style) {
     chimney: r() < style.chimney,
     flip: r() < 0.5,
     fence: weighted(r, style.fence),
-    lv: b.known ? Math.min(3, Math.max(1, b.lv)) : r() < style.two ? 2 : 1, // the map seldom says
+    lv: b.known ? Math.min(3, Math.max(1, b.lv)) : b.area > 62 && r() < style.two ? 2 : 1, // the map seldom says
   };
 }
 
