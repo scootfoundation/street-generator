@@ -43,6 +43,7 @@ Each new strip type also needs a surface in `SURF` and any objects in `generate.
 - `packages.js` fits a package to the width there is, and reports what had to be left out.
 - `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
 - `fetch.js` the only file that goes online. Map data: ovp.dresel.systems, then overpass.private.coffee. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
+- `landmarks.js` the skyline: some 1,200 well-known tall buildings worldwide in their mapped shapes, at their true position, height and bearing, up to 20 km off. A place draws those that would stand out most from the street; one that is close by replaces the plain building on its spot. Dominion Road gets the Sky Tower and central Auckland this way. The shapes are in `assets/landmarks`, made by `tools/make-landmarks.py`, so nothing is fetched from elsewhere. Bridges are left out, as are landmarks whose shape the map does not hold (the script lists them).
 - `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
 - `st.tails` holds the real street past each end of the part being designed; `R.ext` is how far the scene runs there.
 - Known limits: bridges lie on the ground, tunnels are left out, roundabouts end the street, and courtyards are roofed over.

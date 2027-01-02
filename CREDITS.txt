@@ -93,6 +93,7 @@ Real places
 Map data (streets, buildings, trees, parks) (c) OpenStreetMap contributors, Open Database Licence 1.0, https://www.openstreetmap.org/copyright. Read through the Overpass API at ovp.dresel.systems and overpass.private.coffee. Place search by Nominatim.
 Globe and street map: OpenFreeMap, (c) OpenMapTiles, data from OpenStreetMap.
 Ground heights: Terrain Tiles, Mapzen, hosted on AWS Open Data. Sources and credits: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Skyline landmarks (assets/landmarks): shapes (c) OpenStreetMap contributors, Open Database Licence 1.0, made available under the same licence. Which buildings are well known, and their heights: Wikidata (CC0).
 MapLibre GL JS 6.23.1, BSD 3-Clause (vendor/maplibre/LICENSE.txt). Clipper 6.4.2, Boost Software License 1.0. earcut 3.3.0, ISC.
 
 
