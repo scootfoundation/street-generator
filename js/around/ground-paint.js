@@ -2,7 +2,8 @@
 // trees, drawn from the record (record.js) and laid over the land. Two of them: a sharp one close in, a coarse one beyond.
 import * as T from 'three';
 import { look } from './regions.js';
-import { bays } from './around.js';
+import { spaces } from './around.js';
+import { corners } from '../carpark/plan.js';
 import { REACH } from './record.js';
 
 export const NEAR = 400; // half the side of the sharp one, a whole number of 40 m ground squares
@@ -137,12 +138,17 @@ function paint(rec, half) {
     g.strokeStyle = '#d2d1ca';
     g.lineWidth = 0.18;
     g.beginPath();
-    for (const q of bays(l.p))
+    for (const q of spaces(l))
       for (const e of [-1.27, 1.27]) {
         g.moveTo(q.x - q.s * e - q.c * 2.4, q.z + q.c * e - q.s * 2.4);
         g.lineTo(q.x - q.s * e + q.c * 2.4, q.z + q.c * e + q.s * 2.4);
       }
     g.stroke();
+    g.fillStyle = '#59613f';
+    for (const q of l.plan?.isles || []) {
+      ring(corners(q));
+      g.fill();
+    }
   }
   g.lineCap = 'round';
   roads(cars, r => r.w, '#64656a');

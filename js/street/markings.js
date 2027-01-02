@@ -2,6 +2,7 @@
 import { AKL } from '../places/auckland.js';
 import { RAIL_STRIPS } from '../lightrail.js';
 import { TYPES } from '../model.js';
+import { turnLine } from '../places/auckland-arterial.js';
 import { kerbLine } from '../places/auckland-road.js';
 
 export function markings(c) {
@@ -55,6 +56,7 @@ export function markings(c) {
         k = [q.t, p.t].sort().join(),
         opp = TYPES[q.t].dir && TYPES[p.t].dir && q.d !== p.d;
       if (k.includes('flush'));
+      else if (k.includes('turn')) turnLine(line, x, M0, M1, q.t === 'turn' ? q.d : p.d, opp);
       else if (k === 'lane,peak')
         // the painted median draws its own edges
         kerbLine(line, R, x, sa, sb, q.d);

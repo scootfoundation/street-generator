@@ -6,6 +6,7 @@
 import { wings } from './wings.js';
 import { look } from './regions.js';
 import { plant } from './plant.js';
+import { plansFor } from '../carpark/places.js';
 
 export const REACH = 1640; // how far surroundings are drawn, which is how far the real ground is known
 
@@ -21,6 +22,7 @@ function raise(w, lv, h, big, L, r) {
 /** geo: what osm.js read round a pin. drawn: which of geo.bld something else draws */
 export function fromMap(geo, reg, rnd, drawn = () => false) {
   const L = look(reg),
+    plans = plansFor(geo),
     bld = [];
   for (const b of geo.bld) {
     const w = wings(b.p);
@@ -34,7 +36,7 @@ export function fromMap(geo, reg, rnd, drawn = () => false) {
     land: [
       ...geo.green.map(g => ({ k: g.wood ? 'wood' : 'park', p: g.p })),
       ...geo.water.map(g => ({ k: 'water', p: g.p })),
-      ...(geo.lots || []).map(g => ({ k: g.k, p: g.p })),
+      ...(geo.lots || []).map((g, i) => ({ k: g.k, p: g.p, plan: plans[i] })),
     ],
     bld,
     trees: geo.trees.map(([x, z]) => ({ x, z, h: L.tall * (0.9 + rnd() * 0.5), r: 2.6 + rnd() * 1.6, tone: 1, warm: 1 })),
@@ -78,7 +80,7 @@ export function carryOn(rec, side, from) {
       for (const [list, to] of [[roads, out.roads], [land, out.land]])
         for (const r of list) {
           const p = r.p.map(q => [X(q[0]), Z(q[1])]);
-          if (p.some(q => lies(...q))) to.push({ ...r, p, echo: 1 });
+          if (p.some(q => lies(...q))) to.push({ ...r, p, echo: 1, plan: undefined });
         }
     }
   return out;

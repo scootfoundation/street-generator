@@ -4,6 +4,7 @@ import { mixed } from './fleet.js';
 import { TRUCKS } from './truck-sizes.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
+import { waitingToTurn } from './places/auckland-arterial.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { bikeLine } from './bike-line.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
@@ -167,6 +168,7 @@ export class Sim {
     if (R.geo) this.spread();
     seedTrams(this);
     this.veh.push(...waiting(R));
+    this.veh.push(...waitingToTurn(R));
   }
   /** the opening picture of a real street: a red light upstream can leave the whole view empty, above all on one-way streets, so vehicles from the longest queues are moved into the gaps */
   spread() {
