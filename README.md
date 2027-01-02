@@ -28,6 +28,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/shops.js`: what is inside each kind of shop, drawn in four layers and chosen from the words on its sign.
 - `js/sides.js`: the side walls of those shops, which are most of what shows when you look along the street.
 - `js/fleet.js`, `js/plates.js`: which model and colour each car is, so that no two beside each other match, and their number plates. What share of cars are utes, hatchbacks and so on is set here, with a list of its own for New Zealand. `generate.js` only says where a car stands.
+- `js/same.js` keeps what stands outside the designed street the same in today and the proposal: random numbers that depend on the place, not on the design. `tools/check-same.mjs` compares the two.
 - `js/eats.js`: what is behind the glass of restaurants, tea shops and bakeries; the other shops are in `js/shops.js`.
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
 - `js/basket.js`: hanging flower baskets.
