@@ -53,6 +53,7 @@ export default {
   leafspot: 'anywhere',
   grime: 'anywhere',
 
+  goods_cone: ['nz', 'signs', 'the big plastic ice cream outside a dairy'],
   goods_fruit: 'anywhere',
   goods_flowers: 'anywhere',
   goods_books: 'anywhere',

@@ -6,6 +6,16 @@ export const SEATS = [
   [0.079, 0.503, -2.79],
   [-0.016, -0.527, -0.148],
 ];
+/** the model came with seats 0.36 m off the ground, like a child's. This makes it as tall as the people who sit on it need: p, n: its points and normals */
+const TALLER = 1.33;
+export function raiseSet(p, n) {
+  for (let i = 0; i < p.count; i++) {
+    p.setY(i, p.getY(i) * TALLER);
+    const [x, y, z] = [n.getX(i), n.getY(i) / TALLER, n.getZ(i)];
+    const l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(i, x / l, y / l, z / l);
+  }
+}
 const HALF = [0.4, 0.86];
 /** half the size of what a set can run into: [across, along its own z] */
 const SOLID = {
@@ -30,6 +40,7 @@ const SOLID = {
   rack: [0.34, 0.06],
   stoop: [0.91, 2.5],
   goods_fruit: [0.85, 0.35],
+  goods_cone: [0.3, 0.3],
   goods_flowers: [0.78, 0.31],
   goods_books: [0.58, 0.25],
   goods_rail: [0.63, 0.3],
