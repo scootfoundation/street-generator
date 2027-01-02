@@ -7,6 +7,7 @@
 mod live;
 
 use live::{Camera, Live};
+use street_render::say;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use tao::{
@@ -71,7 +72,7 @@ fn reply(live: &Live, web: &Path, path: &str, query: &str, body: &[u8]) -> Answe
         }
         "/save" => answer("text/plain", live.save().into_bytes()),
         "/note" => {
-            println!("{}", String::from_utf8_lossy(body));
+            say!("{}", String::from_utf8_lossy(body));
             answer("text/plain", &b""[..])
         }
         _ => match path.strip_prefix("/hand/") {
@@ -94,7 +95,7 @@ fn heard(live: &Live, text: &str) {
 /// the same page for a browser on this computer. Only for testing: no other site may ask it for anything
 fn serve(live: Live, web: PathBuf, port: u16) {
     let server = tiny_http::Server::http(("127.0.0.1", port)).unwrap();
-    println!("http://127.0.0.1:{port}/");
+    say!("http://127.0.0.1:{port}/");
     let own = format!("127.0.0.1:{port}");
     for mut q in server.incoming_requests() {
         let head = |k: &str| q.headers().iter().find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(k)).map(|h| h.value.to_string());

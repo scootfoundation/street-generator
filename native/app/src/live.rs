@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use street_render::engine::{Engine, Parts};
+use street_render::say;
 use street_render::finish::{self, Denoiser, For, How};
 
 const AIM: f32 = 0.055; // seconds for each picture while moving
@@ -172,8 +173,7 @@ impl Live {
 
 /// in the person's own Pictures folder, under a name that is free
 fn keep(s: &Shot) -> String {
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from).unwrap_or_default();
-    let dir = [home.join("Pictures"), home].into_iter().find(|d| d.is_dir()).unwrap_or_default();
+    let dir = [dirs::picture_dir(), dirs::home_dir()].into_iter().flatten().find(|d| d.is_dir()).unwrap_or_default();
     let f = (1..).map(|n| dir.join(format!("Street {n}.png"))).find(|f| !f.exists()).unwrap();
     finish::save(&f.to_string_lossy(), s.w as usize, s.h as usize, &s.rgb);
     format!("Saved as {}", f.display())
@@ -205,8 +205,8 @@ impl View {
     pub fn open(parts: Parts) -> Self {
         let mut engine = Engine::open(parts, false, 640, 400);
         let round = engine.parts.maybe("sky").unwrap_or_else(|| engine.parts.take("sky-round.bin")).chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
-        let cleaner = Denoiser::new().map_err(|e| println!("NO DENOISER: {e}")).ok();
-        println!("grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
+        let cleaner = Denoiser::new().map_err(|e| say!("NO DENOISER: {e}")).ok();
+        say!("grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
         View { engine, cleaner, round, sky: vec![], halfway: None, camera: None, scale: 0.5, moving: (0, 0), took: vec![], say: false, exposure: None }
     }
 
@@ -223,7 +223,7 @@ impl View {
     fn shoot(&mut self, t: Instant, what: For) -> Shot {
         let (colour, guides) = self.engine.picture();
         if self.say {
-            println!("         traced and brought back: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
+            say!("         traced and brought back: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
         }
         let (w, h) = (self.engine.w, self.engine.h);
         let how = How { w: w as usize, h: h as usize, halfway: self.halfway.as_deref(), sky: &self.sky, what, held: self.exposure };
@@ -288,7 +288,7 @@ pub fn measure(dir: &str, small: bool) {
     let (world, fov) = v.engine.first_camera();
     let (sizes, turns) = if small { (vec![(960, 640)], 3) } else { (vec![(1500, 1000), (1920, 1080)], 90) };
     for (w, h) in sizes {
-        println!("\nwindow {w} x {h}");
+        say!("\nwindow {w} x {h}");
         let mut c = Camera { world, fov, w, h };
         let mut all = vec![];
         for i in 0..turns {
@@ -301,21 +301,21 @@ pub fn measure(dir: &str, small: bool) {
             v.say = i == turns - 1;
             let s = v.quick(&c);
             if i % 15 == 0 || i == turns - 1 {
-                println!("moving, picture {i}: {} x {}, {:.0} ms", s.w, s.h, s.secs * 1000.0);
+                say!("moving, picture {i}: {} x {}, {:.0} ms", s.w, s.h, s.secs * 1000.0);
                 finish::save(&format!("moving-{h}-{i}.png"), s.w as usize, s.h as usize, &s.rgb);
             }
             all.push(s.secs * 1000.0);
         }
         let mut l = all[turns / 3..].to_vec();
         l.sort_by(f32::total_cmp);
-        println!("moving, once settled: {:.0} ms in the middle, {:.0} ms at the slowest", l[l.len() / 2], l[l.len() - 1]);
+        say!("moving, once settled: {:.0} ms in the middle, {:.0} ms at the slowest", l[l.len() / 2], l[l.len() - 1]);
         let t = Instant::now();
         v.say = true;
         v.stand(&c);
         while let Some(s) = v.sharper(&|| true) {
-            println!("still, {} samples: shown {:.2} s after stopping", v.engine.done, t.elapsed().as_secs_f32());
+            say!("still, {} samples: shown {:.2} s after stopping", v.engine.done, t.elapsed().as_secs_f32());
             finish::save(&format!("still-{h}-{}.png", v.engine.done), s.w as usize, s.h as usize, &s.rgb);
         }
     }
-    println!("most memory of its own {}", street_render::memory::most());
+    say!("most memory of its own {}", street_render::memory::most());
 }

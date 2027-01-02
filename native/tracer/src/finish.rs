@@ -418,7 +418,7 @@ pub fn picture(colour: &[u32], ends: &[u32], how: &How, cleaner: Option<&mut Den
     let mut t = Instant::now();
     let mut lap = |what: &str| {
         if say {
-            println!("         {what}: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
+            say!("         {what}: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
         }
         t = Instant::now();
     };
@@ -448,7 +448,7 @@ pub fn picture(colour: &[u32], ends: &[u32], how: &How, cleaner: Option<&mut Den
     }
     if let Some(c) = cleaner {
         if let Err(e) = c.run(&mut px, &albedo, &normal, w, h, how.what) {
-            println!("GRAIN NOT CLEANED: {e}");
+            say!("GRAIN NOT CLEANED: {e}");
         }
     }
     lap("grain cleaned");

@@ -10,7 +10,7 @@ pub fn settings(d: &mut [u8], w: u32, h: u32) {
     put(20, 5u32.to_le_bytes()); // as the app has it. The capture switches programs, which puts this back to 15
     put(44, 0u32.to_le_bytes());
     let n = |at: usize| u32::from_le_bytes(d[at..at + 4].try_into().unwrap());
-    println!("bounces {}, through see-through things {}, seed {}", n(20), n(24), n(16));
+    say!("bounces {}, through see-through things {}, seed {}", n(20), n(24), n(16));
 }
 
 pub fn format(s: &str) -> wgpu::TextureFormat {

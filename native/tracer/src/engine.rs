@@ -60,7 +60,7 @@ impl Engine {
     pub fn open(mut parts: Parts, bvh: bool, w: u32, h: u32) -> Self {
         let t0 = Instant::now();
         let lap = |what: &str, since: Instant| {
-            println!("{:7.2}s  {what}: {:.2}s   ({})", t0.elapsed().as_secs_f32(), since.elapsed().as_secs_f32(), memory::now());
+            say!("{:7.2}s  {what}: {:.2}s   ({})", t0.elapsed().as_secs_f32(), since.elapsed().as_secs_f32(), memory::now());
         };
         let scene: Value = serde_json::from_slice(&parts.take("scene.json")).unwrap();
 
@@ -76,9 +76,9 @@ impl Engine {
         }))
         .expect("no graphics card");
         let info = adapter.get_info();
-        println!("card: {} | {:?} | {} {}", info.name, info.backend, info.driver, info.driver_info);
+        say!("card: {} | {:?} | {} {}", info.name, info.backend, info.driver, info.driver_info);
         let has = adapter.features().contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY);
-        println!("ray tracing hardware open to us: {has}");
+        say!("ray tracing hardware open to us: {has}");
         let mut features = wgpu::Features::FLOAT32_FILTERABLE | wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES | wgpu::Features::CLEAR_TEXTURE;
         if !bvh {
             features |= wgpu::Features::EXPERIMENTAL_RAY_QUERY;

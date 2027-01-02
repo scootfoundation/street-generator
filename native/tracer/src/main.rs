@@ -2,7 +2,7 @@
 //! but finding what each ray hits with the graphics card's own ray tracing hardware (or, with `--bvh`, as the browser does).
 //!   street-render <folder> [--w 1500] [--n 160] [--bvh] [--still] [--out <folder>]
 use std::time::Instant;
-use street_render::{engine::{Engine, Parts}, finish, memory, words};
+use street_render::{engine::{Engine, Parts}, finish, memory, say, words};
 
 fn main() {
     let (mut dir, mut out, mut w, mut n, mut bvh, mut still) = (String::new(), String::new(), 1500u32, 160u32, false, false);
@@ -46,12 +46,12 @@ fn main() {
         }
         e.wait();
         if m == 0 || (m + 1) % 10 == 0 {
-            println!("         {} samples, {:.2}s", (m + 1) * per, t.elapsed().as_secs_f32());
+            say!("         {} samples, {:.2}s", (m + 1) * per, t.elapsed().as_secs_f32());
         }
     }
-    println!("{:7.2}s  traced {w} x {h}, {} samples: {:.2}s   ({})", t0.elapsed().as_secs_f32(), per * moments, t.elapsed().as_secs_f32(), memory::now());
+    say!("{:7.2}s  traced {w} x {h}, {} samples: {:.2}s   ({})", t0.elapsed().as_secs_f32(), per * moments, t.elapsed().as_secs_f32(), memory::now());
     if let Some(r) = e.device.generate_allocator_report() {
-        println!("         on the card: {} MB in use, {} MB set aside", r.total_allocated_bytes >> 20, r.total_reserved_bytes >> 20);
+        say!("         on the card: {} MB in use, {} MB set aside", r.total_allocated_bytes >> 20, r.total_reserved_bytes >> 20);
     }
 
     let t = Instant::now();
@@ -68,12 +68,12 @@ fn main() {
         })
         .collect();
     drop(e);
-    let mut cleaner = finish::Denoiser::new().map_err(|e| println!("NO DENOISER: {e}")).ok();
-    println!("         grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
+    let mut cleaner = finish::Denoiser::new().map_err(|e| say!("NO DENOISER: {e}")).ok();
+    say!("         grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
     let how = finish::How { w: w as usize, h: h as usize, halfway: Some(&halfway), sky: &sky, what: finish::For::Good, held: None };
     let (rgb, exposure) = finish::picture(&colour, &guides, &how, cleaner.as_mut(), true);
-    println!("         exposure {exposure:.3}");
+    say!("         exposure {exposure:.3}");
     finish::save(&format!("{out}/native.png"), w as usize, h as usize, &rgb);
-    println!("{:7.2}s  finished and saved: {:.2}s   ({})", t0.elapsed().as_secs_f32(), t.elapsed().as_secs_f32(), memory::now());
-    println!("total {:.1}s, most memory of its own {}", t0.elapsed().as_secs_f32(), memory::most());
+    say!("{:7.2}s  finished and saved: {:.2}s   ({})", t0.elapsed().as_secs_f32(), t.elapsed().as_secs_f32(), memory::now());
+    say!("total {:.1}s, most memory of its own {}", t0.elapsed().as_secs_f32(), memory::most());
 }
