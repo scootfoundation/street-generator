@@ -157,6 +157,20 @@ function finish(m, k, map, tex, dark) {
 }
 
 /* ---- wear: large surfaces get their unevenness, stains and dirt from a fine mesh of colours ---- */
+const KNOTS = 65536,
+  knotX = new Float64Array(KNOTS).fill(NaN),
+  knotY = new Float64Array(KNOTS),
+  knotV = new Float64Array(KNOTS);
+/** hash() of whole numbers. The same few are asked for over and over, so they are kept: a sine takes ten times as long */
+const knot = (i, j) => {
+  const k = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 16;
+  if (knotX[k] !== i || knotY[k] !== j) {
+    knotX[k] = i;
+    knotY[k] = j;
+    knotV[k] = hash(i, j);
+  }
+  return knotV[k];
+};
 export const hash = (x, y) => {
     const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
     return s - Math.floor(s);
@@ -169,8 +183,8 @@ export const hash = (x, y) => {
       u = f * f * (3 - 2 * f),
       w = g * g * (3 - 2 * g);
     return (
-      (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) +
-      (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w
+      (knot(i, j) * (1 - u) + knot(i + 1, j) * u) * (1 - w) +
+      (knot(i, j + 1) * (1 - u) + knot(i + 1, j + 1) * u) * w
     );
   },
   fbm = (x, y) => {
@@ -190,6 +204,32 @@ export const hash = (x, y) => {
   };
 const FLOOR = /^(buslane|aklpaint|track|tactile|tactileY)$/,
   LAID = /^(tar|wear|decal|service|groove|rail|edge)$/; // LAID: thin things on the road that keep their own colour
+/** a list of numbers that grows: a plain one takes several times the room and time */
+class Long {
+  constructor(Kind) {
+    this.a = new Kind(4096);
+    this.n = 0;
+  }
+  room(k) {
+    if (this.n + k <= this.a.length) return;
+    const was = this.a;
+    this.a = new was.constructor(was.length * 2);
+    this.a.set(was);
+  }
+  add(x) {
+    this.room(1);
+    this.a[this.n++] = x;
+  }
+  add3(x, y, z) {
+    this.room(3);
+    this.a[this.n++] = x;
+    this.a[this.n++] = y;
+    this.a[this.n++] = z;
+  }
+  all() {
+    return this.a.subarray(0, this.n);
+  }
+}
 export function wear(g, k, eye, H) {
   const age = MATTER[k]?.age || 1,
     wall = !!MATTER[k] && !MATTER[k].lies;
@@ -197,128 +237,144 @@ export function wear(g, k, eye, H) {
   const A = g.attributes,
     ix = g.index ? g.index.array : null,
     n = ix ? ix.length : A.position.count,
-    has = ['position', 'normal', 'uv', 'color'],
-    out = { position: [], normal: [], uv: [], color: [], up: [] },
-    size = Object.fromEntries(has.map(q => [q, A[q].itemSize]));
-  const get = i => {
-      const r = {};
-      for (const q of has) {
-        const a = A[q].array,
-          s = size[q];
-        r[q] = Array.from(a.subarray(i * s, i * s + s));
+    P = A.position.array,
+    N0 = A.normal.array,
+    U = A.uv.array,
+    C = A.color.array,
+    tint = A.color.itemSize;
+  // corners being worked on, one row each: position, normal, uv, height above the ground, colour. At most 3, and one more for every cut
+  const ROW = 9 + tint,
+    V = new Float64Array(ROW * 24),
+    from = new Int32Array(24); // which corner of the shape it is, or -1 for one made by cutting
+  const get = (r, i) => {
+      const o = r * ROW;
+      for (let q = 0; q < 3; q++) {
+        V[o + q] = P[i * 3 + q];
+        V[o + 3 + q] = N0[i * 3 + q];
       }
-      r.i = i;
-      r.up = r.position[1] - H(r.position[0], r.position[2], r.position[1]);
-      return r;
+      V[o + 6] = U[i * 2];
+      V[o + 7] = U[i * 2 + 1];
+      V[o + 8] = V[o + 1] - H(V[o], V[o + 2], V[o + 1]);
+      for (let q = 0; q < tint; q++) V[o + 9 + q] = C[i * tint + q];
+      from[r] = i;
     },
-    mid = (a, b) => {
-      const r = { up: (a.up + b.up) / 2 };
-      for (const q of has) r[q] = a[q].map((v, i) => (v + b[q][i]) / 2);
-      return r;
+    mid = (r, a, b) => {
+      for (let q = 0, o = r * ROW, i = a * ROW, j = b * ROW; q < ROW; q++)
+        V[o + q] = (V[i + q] + V[j + q]) / 2;
+      from[r] = -1;
     },
-    d2 = (a, b) =>
-      (a.position[0] - b.position[0]) ** 2 +
-      (a.position[1] - b.position[1]) ** 2 +
-      (a.position[2] - b.position[2]) ** 2;
-  const plain = LAID.test(k),
-    shade = v => {
-      if (plain) return v.color;
-      const [x, y, z] = v.position,
-        c = v.color.slice();
-      let m,
-        warm = 0;
-      if (wall) {
-        [m, warm] = weather(x + z * 1.07, y, y - H(x, z), age, fbm);
-      } else {
-        [m, warm] = groundWeather(x, z, fbm);
-      }
-      c[0] *= m * (1 + warm * 0.5);
-      c[1] *= m;
-      c[2] *= m * (1 - warm);
-      return c;
+    d2 = (a, b) => {
+      const x = V[a * ROW] - V[b * ROW],
+        y = V[a * ROW + 1] - V[b * ROW + 1],
+        z = V[a * ROW + 2] - V[b * ROW + 2];
+      return x * x + y * y + z * z;
     };
-  const coarse = k === 'trim' ? 3 : 1,
-    order = [],
-    kept = new Map(); // mouldings are long thin strips: cut finely they make a million slivers
-  let count = 0; // corners of pieces small enough to leave whole are shared, as mouldings have a great many
-  const put = (a, b, c) => {
-    for (const v of [a, b, c]) {
-      if (v.i != null) {
-        if (kept.has(v.i)) {
-          order.push(kept.get(v.i));
-          continue;
-        }
-        kept.set(v.i, count);
-      }
-      order.push(count++);
-      for (const q of ['position', 'normal', 'uv']) out[q].push(...v[q]);
-      out.up.push(v.up);
-      out.color.push(...shade(v));
+  const plain = LAID.test(k),
+    coarse = k === 'trim' ? 3 : 1, // mouldings are long thin strips: cut finely they make a million slivers
+    out = {
+      position: new Long(Float64Array),
+      normal: new Long(Float64Array),
+      uv: new Long(Float32Array),
+      color: new Long(Float32Array),
+      up: new Long(Float64Array),
+    },
+    order = new Long(Uint32Array),
+    seen = new Int32Array(A.position.count).fill(-1); // corners of pieces small enough to leave whole are shared, as mouldings have a great many
+  let count = 0;
+  const give = r => {
+    const o = r * ROW,
+      x = V[o],
+      y = V[o + 1],
+      z = V[o + 2];
+    out.position.add3(x, y, z);
+    out.normal.add3(V[o + 3], V[o + 4], V[o + 5]);
+    out.uv.add(V[o + 6]);
+    out.uv.add(V[o + 7]);
+    out.up.add(V[o + 8]);
+    if (plain) {
+      for (let q = 0; q < tint; q++) out.color.add(V[o + 9 + q]);
+      return count++;
     }
+    const [m, warm] = wall ? weather(x + z * 1.07, y, y - H(x, z), age, fbm) : groundWeather(x, z, fbm);
+    out.color.add3(V[o + 9] * (m * (1 + warm * 0.5)), V[o + 10] * m, V[o + 11] * (m * (1 - warm)));
+    for (let q = 3; q < tint; q++) out.color.add(V[o + 9 + q]);
+    return count++;
+  };
+  const put = r => {
+    const i = from[r];
+    if (i < 0) order.add(give(r));
+    else order.add(seen[i] < 0 ? (seen[i] = give(r)) : seen[i]);
   };
   const cut = (a, b, c, depth) => {
-    const e = [d2(a, b), d2(b, c), d2(c, a)],
-      w = e[0] > e[1] ? (e[0] > e[2] ? 0 : 2) : e[1] > e[2] ? 1 : 2,
-      L = Math.sqrt(e[w]),
-      P = a.position,
-      far = Math.max(0, Math.hypot(P[0] - eye.x, P[1] - eye.y, P[2] - eye.z) - L),
+    const ab = d2(a, b),
+      bc = d2(b, c),
+      ca = d2(c, a),
+      w = ab > bc ? (ab > ca ? 0 : 2) : bc > ca ? 1 : 2,
+      L = Math.sqrt(w === 0 ? ab : w === 1 ? bc : ca),
+      o = a * ROW,
+      far = Math.max(0, Math.hypot(V[o] - eye.x, V[o + 1] - eye.y, V[o + 2] - eye.z) - L),
       lim = coarse * Math.max(0.6, far * 0.035);
-    if (L <= lim || depth > 15) return put(a, b, c);
+    if (L <= lim || depth > 15) {
+      put(a);
+      put(b);
+      put(c);
+      return;
+    }
+    const m = depth + 3;
     if (w === 0) {
-      const m = mid(a, b);
+      mid(m, a, b);
       cut(a, m, c, depth + 1);
       cut(m, b, c, depth + 1);
     } else if (w === 1) {
-      const m = mid(b, c);
+      mid(m, b, c);
       cut(a, b, m, depth + 1);
       cut(a, m, c, depth + 1);
     } else {
-      const m = mid(c, a);
+      mid(m, c, a);
       cut(a, b, m, depth + 1);
       cut(m, b, c, depth + 1);
     }
   };
   // most pieces need no cutting: measure them straight from the arrays and make each corner once
-  const Q = A.position.array,
-    seen = new Int32Array(A.position.count).fill(-1),
-    long = (i, j) => {
-      const x = Q[i] - Q[j],
-        y = Q[i + 1] - Q[j + 1],
-        z = Q[i + 2] - Q[j + 2];
-      return x * x + y * y + z * z;
-    };
+  const long = (i, j) => {
+    const x = P[i] - P[j],
+      y = P[i + 1] - P[j + 1],
+      z = P[i + 2] - P[j + 2];
+    return x * x + y * y + z * z;
+  };
   for (let i = 0; i < n; i += 3) {
-    const t = [0, 1, 2].map(j => (ix ? ix[i + j] : i + j)),
-      [a, b, c] = t.map(v => v * 3),
-      L = Math.sqrt(Math.max(long(a, b), long(b, c), long(c, a)));
+    const a = ix ? ix[i] : i,
+      b = ix ? ix[i + 1] : i + 1,
+      c = ix ? ix[i + 2] : i + 2,
+      o = a * 3,
+      L = Math.sqrt(Math.max(long(o, b * 3), long(b * 3, c * 3), long(c * 3, o)));
     if (
       L >
-      coarse * Math.max(0.6, (Math.hypot(Q[a] - eye.x, Q[a + 1] - eye.y, Q[a + 2] - eye.z) - L) * 0.035)
+      coarse * Math.max(0.6, (Math.hypot(P[o] - eye.x, P[o + 1] - eye.y, P[o + 2] - eye.z) - L) * 0.035)
     ) {
-      cut(...t.map(get), 0);
+      get(0, a);
+      get(1, b);
+      get(2, c);
+      cut(0, 1, 2, 0);
       continue;
     }
-    for (const v of t) {
+    for (let q = 0; q < 3; q++) {
+      const v = q === 0 ? a : q === 1 ? b : c;
       if (seen[v] < 0) {
-        seen[v] = kept.get(v) ?? -1;
-        if (seen[v] < 0) {
-          const q = get(v);
-          kept.set(v, (seen[v] = count++));
-          for (const k of ['position', 'normal', 'uv']) out[k].push(...q[k]);
-          out.up.push(q.up);
-          out.color.push(...shade(q));
-        }
+        get(0, v);
+        seen[v] = give(0);
       }
-      order.push(seen[v]);
+      order.add(seen[v]);
     }
   }
   // the live view keeps layers on the road up to 27 mm apart so they don't flicker; seen from low down in a picture each would be a raised sheet
   // with a dark gap under it. Here they lie within about 1 mm of each other, and further apart only where that is too small to see.
-  const O = out.position,
-    N = out.normal;
+  const O = out.position.all(),
+    N = out.normal.all(),
+    high = out.up.all();
   for (let i = 0; i < O.length; i += 3) {
     if (N[i + 1] < 0.9) continue; // sides
-    const up = out.up[i / 3],
+    const up = high[i / 3],
       path = up > 0.14 && up < 0.17,
       on = path && (plain || /^tactile/.test(k)) ? 0.15 : 0,
       paint = /^(white|yellow)/.test(k) ? 0.00025 : 0, // clear of the dust at the gutter: at one height, rays slip between the two and the line turns black
@@ -339,8 +395,11 @@ export function wear(g, k, eye, H) {
           );
   }
   const r = new T.BufferGeometry();
-  for (const q of has) r.setAttribute(q, new T.BufferAttribute(Float32Array.from(out[q]), size[q]));
-  r.setIndex(new T.BufferAttribute(Uint32Array.from(order), 1));
+  r.setAttribute('position', new T.BufferAttribute(new Float32Array(O), 3));
+  r.setAttribute('normal', new T.BufferAttribute(new Float32Array(N), 3));
+  r.setAttribute('uv', new T.BufferAttribute(out.uv.all().slice(), 2));
+  r.setAttribute('color', new T.BufferAttribute(out.color.all().slice(), tint));
+  r.setIndex(new T.BufferAttribute(order.all().slice(), 1));
   return r;
 }
 
