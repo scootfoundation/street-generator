@@ -8,7 +8,8 @@ import { Sim } from './sim.js';
 import { textures, wrap } from './textures.js';
 import { loadSignFonts, sheet } from './signs.js';
 import { makeProps } from './geoms.js';
-import { materials, SKYF } from './materials.js';
+import { materials } from './materials.js';
+import { Sky } from './sky.js';
 import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
@@ -83,9 +84,9 @@ export class View {
     this.ctl = new OrbitControls(this.cam, canvas); Object.assign(this.ctl, { enableDamping: true, dampingFactor: .12, maxPolarAngle: 1.56, minDistance: 2, maxDistance: 420, zoomToCursor: true }); this.ctl.addEventListener('change', () => { this.moved = true });
     this.sun = new T.DirectionalLight(0xfff0d8, 4.6); this.sky = new T.DirectionalLight(0xffffff, 0); for (const [l, n] of [[this.sun, R.capabilities.maxTextureSize >= 8192 ? 4096 : 2048], [this.sky, 2048]]) { l.castShadow = true; l.shadow.mapSize.set(n, n); l.shadow.bias = -.00012; l.shadow.normalBias = .07; this.scene.add(l, l.target) } this.sky.visible = false;
     this.hemi = new T.HemisphereLight(0xbfd6f5, 0x9a8f80, 1.7); this.scene.add(this.hemi);
-    this.skyU = { sunDir: { value: new T.Vector3(0, 1, 0) }, warm: { value: 0 } };
-    this.dome = new T.Mesh(new T.SphereGeometry(1100, 40, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;uniform vec3 sunDir;uniform float warm;${SKYF}
-      void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec3 c=mix(mix(vec3(.72,.84,1.),vec3(1.,.83,.66),warm),vec3(.16,.36,.82),pow(h,.5));float s=max(dot(v,sunDir),0.);c+=vec3(1.,.85,.6)*(pow(s,8.)*.16+pow(s,350.)*3.);vec2 p=v.xz/(v.y+.12)*1.5;float k=smoothstep(.5,.82,fbm(p+vec2(3.,1.)));c=mix(c,vec3(1.05,1.03,1.),k*.75*smoothstep(.02,.22,v.y));gl_FragColor=vec4(c*1.05,1.);
+    this.skyU = { map: { value: null }, k: { value: .5 }, sunDir: { value: new T.Vector3(0, 1, 0) } }; // the live view's sun is .56 of the strength the sky is worked out for
+    this.dome = new T.Mesh(new T.SphereGeometry(1100, 40, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;uniform sampler2D map;uniform float k;
+      void main(){vec3 v=normalize(d);float a=atan(v.z,v.x)/6.2831853+.5;gl_FragColor=vec4(textureGrad(map,vec2(a,sqrt(max(v.y,0.))),vec2(0.),vec2(0.)).rgb*k*(1.-.65*smoothstep(0.,.12,-v.y)),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` })); this.dome.frustumCulled = false; this.dome.renderOrder = -1; this.scene.add(this.dome);
@@ -117,7 +118,7 @@ export class View {
     for (const c of [...this.world.children]) { this.world.remove(c); if (c.isInstancedMesh) c.dispose(); else c.geometry?.dispose() } this.S = null; const o = generate(S), sim = new Sim(S); this.out = o; this.sim = sim; this.S = S; this.props = S.st.drive === 'left' ? this.propsL ||= otherSide(this.propsR) : this.propsR; this.lod = []; this.dual = []; this.full = undefined;
     const G = this.G = S.ground, gg = G ? new T.BufferGeometry() : new T.PlaneGeometry(3000, 3000, 40, 40).rotateX(-Math.PI / 2).translate(0, -.08, 0); if (G) { const q = G.sheet(); gg.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); gg.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); gg.setIndex(q.ix); gg.computeVertexNormals() } else gg.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(gg.attributes.position.count * 3).fill(1), 3));
     { const t = new T.DataTexture(G ? Uint16Array.from(G.data, T.DataUtils.toHalfFloat) : new Uint16Array(1), G ? G.nx : 1, G ? G.nz : 1, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; this.gi.giH.value?.dispose(); this.gi.giH.value = t; if (G) this.gi.giHr.value.set(G.x0 - G.cell / 2, G.z0 - G.cell / 2, 1 / (G.nx * G.cell), 1 / (G.nz * G.cell)) }
-    this.scene.fog.density = G?.real ? .0007 : .0015;
+    this.scene.fog.density = G?.real ? .0004 : .0008;
     const gnd = new T.Mesh(gg, this.gndM ||= this.lit(new T.MeshStandardMaterial({ color: '#8b8c8a', roughness: 1, vertexColors: true }))); gnd.receiveShadow = true; this.gndM.color.set((S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a'); this.world.add(gnd);
     for (const k of ['akl', 'ny']) { const m = this.M['signs_' + k]; if (o.mesh['signs_' + k] && !m.map) { m.map = sheet(k, wrap); m.needsUpdate = true } }
     for (const k in o.mesh) { const q = o.mesh[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); g.setIndex(q.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.i, 1) : new T.Uint16BufferAttribute(q.i, 1)); const m = new T.Mesh(g, this.M[k]); m.receiveShadow = true; m.castShadow = !/white|yellow|repair|tar$|edge|decal|tactile|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(k); this.world.add(m) }
@@ -151,7 +152,12 @@ export class View {
     this.bounceStart(); this.setSun(S.st.sun); this.placeMoving(); this.cull(true); this.capture(); this.moved = true;
   }
   carCol(r) { const C = [[.78, .79, .78], [.012, .013, .016], [.2, .22, .24], [.48, .5, .52], [.035, .055, .12], [.24, .015, .02], [.82, .81, .77], [.05, .06, .065], [.1, .2, .32], [.02, .03, .035]]; return C[r * 9.99 | 0] }
-  setSun(u) { const f = this.S.path.at(this.S.L / 2), az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6, el = .28 + Math.sin(u * Math.PI) * .78, d = this.sunDir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); this.skyU.sunDir.value.copy(d); const w = this.warm = clampI((.62 - el) / .34, 0, 1); this.skyU.warm.value = w * .7; this.sun.color.setRGB(1, .9 - w * .16, .74 - w * .3); this.relight(); this.moved = true }
+  setSun(u) { const f = this.S.path.at(this.S.L / 2), az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6, el = .28 + Math.sin(u * Math.PI) * .78, d = this.sunDir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); this.skyU.sunDir.value.copy(d); const w = this.warm = clampI((.62 - el) / .34, 0, 1); this.sun.color.setRGB(1, .9 - w * .16, .74 - w * .3); this.relight(); this.skyDraw(); this.moved = true }
+  /** the sky over this street at a time of day; the same clouds every time, so today and proposed compare fairly */
+  skyAt(tod = 'day', o = {}) { this.skyGen ||= new Sky(this.R); const nz = this.S.st.place === 'auckland'; return this.skyGen.set({ sun: this.sunDir.toArray(), tod, cover: nz ? .56 : .5, haze: nz ? .9 : 1.4, seed: 2, ...o }) }
+  /** the live sky: a small one at once, then a sharp one in strips over the next frames */
+  skyDraw() { const a = this.skyAt(), lo = this.skyLo ||= a.target(1024, 192, T.HalfFloatType); a.draw(lo, 0, 1); this.skyU.map.value = lo.texture; this.skyRow = 0; this.scene.fog.color.setRGB(...a.edge.map(c => c * .44)) }
+  skyStep() { if (this.skyRow == null || this.rendering) return; const a = this.skyGen, hi = this.skyHi ||= a.target(Math.min(globalThis.skyWidth || 4096, this.R.capabilities.maxTextureSize), 768, T.HalfFloatType), n = 64; if (!this.skyRow || a.tod !== 'day') this.skyAt(); a.draw(hi, 0, 2, null, [this.skyRow, this.skyRow + n]); this.skyRow += n; if (this.skyRow >= hi.height) { this.skyRow = null; this.skyU.map.value = hi.texture; this.moved = true } }
   /** light volumes: traced once per street, relit whenever the sun moves */
   bounceStart() { const p = this.S.path, L = this.S.L, bl = this.S.bl, P = []; for (let s = -70; s <= L + 70; s += 5) P.push(p.pos(s, 0)); const m = bl + 9, xs = P.map(q => q[0]), zs = P.map(q => q[1]); this.bn = new Bounce(this.out.boxes, (x, z) => P.some(q => Math.hypot(q[0] - x, q[1] - z) < m + 2), [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m]); this.bnT = this.bn.trace(); this.bnL = null }
   relight() { this.bnL = null; this.bnNext = true }
@@ -193,7 +199,7 @@ export class View {
   resize() { const c = this.R.domElement, p = c.parentElement, w = p.clientWidth, h = p.clientHeight; if (!w || !h || this.rendering) return; const r = Math.min(devicePixelRatio || 1, [1.75, 1.25, 1][this.q]); if (this.w !== w || this.h !== h || this.pr !== r) { this.w = w; this.h = h; this.pr = r; this.R.setPixelRatio(r); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 60 : 45; this.cam.updateProjectionMatrix(); this.moved = true } }
   frame() {
     if (!this.S || this.rendering || this.hidden || this.paused) { this.clock.getDelta(); return } this.resize(); if (!this.w) return; this.bounceStep(8); const raw = this.clock.getDelta(), dt = Math.min(.05, raw); this.pace(raw); this.ctl.update(); { const c = this.cam.position, y = this.H(c.x, c.z) + .6; if (c.y < y) c.y = y } if (!this.motion && !this.moved) return;
-    if (this.motion) { this.sim.step(dt); } this.placeMoving(); if (this.moved) { this.cull(); this.onmove?.() } const mv = this.moved; this.moved = false; this.live(); this.R.shadowMap.autoUpdate = !this.q || mv || !(this.fc++ % 3); this.draw();
+    this.skyStep(); if (this.motion) { this.sim.step(dt); } this.placeMoving(); if (this.moved) { this.cull(); this.onmove?.() } const mv = this.moved; this.moved = false; this.live(); this.R.shadowMap.autoUpdate = !this.q || mv || !(this.fc++ % 3); this.draw();
   }
   /** live picture: drawn in high dynamic range, then contact shade (from depth), glow and the film curve */
   draw() {
