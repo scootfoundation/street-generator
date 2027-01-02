@@ -1,9 +1,10 @@
-// A street that is itself a bridge over a motorway. The street stays where it is, and the land falls away beside and under it to let the
-// motorway through (see ground.js). Here are the deck's sides, the columns, and the motorway underneath. In metres. No renderer in here.
+// A street that is itself a bridge over a motorway, a railway or a stream. The street stays where it is, and the land falls away beside and under it to let the
+// motorway through (see ground.js). Here are the deck's sides, the columns, and the motorway underneath; the railway and the stream are drawn in below-bridge.js. In metres. No renderer in here.
 import { armOf } from '../model.js';
 import { hash } from '../noise.js';
 import { objectOf } from '../objects.js';
 import { poly, ribbons, rings } from '../real/geom.js';
+import { drawBelow } from './below-bridge.js';
 import { bar, column, DEEP, deck, dense, gap, levels, smooth, solid, take, TOP } from './overbridges.js';
 
 const BANK = 13, // the slope beside the motorway
@@ -15,15 +16,25 @@ const CONC = [0.78, 0.77, 0.74],
 const UP = [0, 1, 0];
 const LANE = 3.1; // as the map's roads are drawn
 
+// how what passes under is laid out: level ground beside it, the slope beside that, how much further below the street than a road it lies, and where along it the
+// land starts to come up and is back to where the map has it. All guesses from what is usual
+const ROAD = { edge: EDGE, bank: BANK, more: 0, near: NEAR, far: FAR };
+const KINDS = {
+  rail: { edge: 2.5, bank: 11, more: 0, near: NEAR, far: FAR },
+  water: { edge: 0.6, bank: 8, more: -2.2, near: 30, far: 130 },
+};
+const valley = new WeakMap(); // a stream: as KINDS has it, but as wide and as deep as the bridge over it is long
+const kind = r => valley.get(r) || KINDS[r.k] || ROAD;
+
 /** what passes under street R, worked out once: { at: [where], low: [roads that are lowered], ramps, a, b: the deck's ends } or null */
 export function underneath(R) {
   if (R.under !== undefined) return R.under;
-  const roads = R.geo?.roads || [],
+  const roads = (R.geo?.roads || []).concat(R.geo?.below || []),
     decks = R.geo?.decks || [];
   if (!decks.length) return (R.under = null);
   const at = [];
   for (const r of roads) {
-    if (!r.fast || r.bridge) continue;
+    if (!KINDS[r.k] && (!r.fast || r.bridge)) continue;
     const P = dense(r.p),
       Q = P.map(p => R.path.nearest(...p));
     for (let i = 1; i < P.length; i++)
@@ -40,10 +51,20 @@ export function underneath(R) {
       }
   }
   if (!at.length) return (R.under = null);
+  for (const q of at) {
+    if (q.r.k !== 'water') continue;
+    const S = decks
+      .map(d => d.map(p => R.path.nearest(...p).s))
+      .find(v => Math.min(...v) < q.s + 2 && Math.max(...v) > q.s - 2);
+    const half = S ? (Math.max(...S) - Math.min(...S)) / 2 : 0,
+      K = KINDS.water,
+      bank = Math.min(28, Math.max(K.bank, half - q.r.w / 2 - K.edge));
+    valley.set(q.r, { ...K, bank, more: Math.min(0, Math.max(K.more, half * 0.16 - 5)) });
+  }
   const crosses = new Set(at.map(q => q.r)),
-    low = roads.filter(r => r.fast && !r.bridge && (!r.link || crosses.has(r))),
+    low = roads.filter(r => (KINDS[r.k] ? true : r.fast && !r.bridge && (!r.link || crosses.has(r)))),
     U = { at, low, ramps: roads.filter(r => r.link && !r.bridge && !crosses.has(r)) };
-  const edge = q => q.r.w / 2 + EDGE + BANK;
+  const edge = q => q.r.w / 2 + kind(q.r).edge + kind(q.r).bank;
   U.a = Math.max(3, Math.min(...at.map(q => q.s - edge(q))));
   U.b = Math.min(R.L - 3, Math.max(...at.map(q => q.s + edge(q))));
   U.box = [-1, 1].flatMap(e =>
@@ -78,17 +99,22 @@ export function sunk(R, land, line) {
     }
     const h = land(x, z);
     if (c > FAR) return h;
-    let d = 1e9;
+    let most = 0;
     U.low.forEach((r, i) => {
       const b = box[i],
-        m = r.w / 2 + EDGE + BANK;
-      if (x > b[0] - m && x < b[1] + m && z > b[2] - m && z < b[3] + m)
-        d = Math.min(d, gap(r.p, x, z) - r.w / 2);
+        { edge, bank, more, near, far } = kind(r),
+        m = r.w / 2 + edge + bank;
+      if (c > far || x < b[0] - m || x > b[1] + m || z < b[2] - m || z > b[3] + m) return;
+      const d = gap(r.p, x, z) - r.w / 2;
+      if (d > edge + bank) return;
+      most = Math.min(
+        most,
+        Math.min(0, line(s) - TOP - more - h) *
+          (1 - smooth(near, far, c)) *
+          (1 - smooth(edge, edge + bank, d)),
+      );
     });
-    if (d > EDGE + BANK) return h;
-    return (
-      h + Math.min(0, line(s) - TOP - h) * (1 - smooth(NEAR, FAR, c)) * (1 - smooth(EDGE, EDGE + BANK, d))
-    );
+    return h + most;
   };
   return levels(U.ramps, down, down);
 }
@@ -112,8 +138,14 @@ export function drawUnder(o, R) {
   const U = underneath(R);
   if (!U) return;
   pave(o, R, U);
+  slivers(o, R, U);
   o.fixed(0, () => {
     motorway(o, R, U);
+    drawBelow(
+      o,
+      U.low.filter(r => KINDS[r.k]),
+      U.at,
+    );
     sides(o, R, U);
     columns(o, R, U);
     const B = U.beside.map(r => {
@@ -160,6 +192,34 @@ function pave(o, R, U) {
     m.i = stay;
   }
 }
+/** lawns are cut into triangles, some long and thinner than a hand along the deck. Once the land falls those would hang there as a curtain */
+function slivers(o, R, U) {
+  for (const k of ['lawn', 'turf', 'flags']) {
+    const m = o.mesh[k];
+    if (!m) continue;
+    const stay = [];
+    for (let i = 0; i < m.i.length; i += 3) {
+      const t = m.i.slice(i, i + 3),
+        [a, b, c] = t.map(v => [m.p[v * 3], m.p[v * 3 + 2]]),
+        long = Math.max(
+          ...[
+            [a, b],
+            [b, c],
+            [c, a],
+          ].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1])),
+        ),
+        thin = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / (long || 1);
+      const hangs =
+        thin < 0.35 &&
+        long > 1.5 &&
+        [a, b, c]
+          .map(p => R.path.nearest(...p))
+          .every(q => q.s > U.a - 15 && q.s < U.b + 15 && Math.abs(q.x) > R.bl && Math.abs(q.x) < R.bl + 3);
+      if (!hangs) stay.push(...t);
+    }
+    m.i = stay;
+  }
+}
 /** makes a bridge longer until both of its ends are on land */
 function reach(o, b) {
   for (const end of [0, 1]) {
@@ -177,6 +237,7 @@ function reach(o, b) {
 /** the lanes where they pass under the street, and their lines and traffic for as far as they can be seen from it */
 function motorway(o, R, U) {
   for (const r of U.low) {
+    if (KINDS[r.k]) continue;
     const P = dense(r.p),
       n = Math.max(1, Math.round(r.w / LANE)),
       wide = (r.w - 0.4) / n,
@@ -278,7 +339,7 @@ function sides(o, R, U) {
 function columns(o, R, U) {
   const done = [];
   for (const { r } of U.at)
-    for (const e of [-1, 1]) {
+    for (const e of r.k === 'water' && r.w < 12 ? [] : [-1, 1]) {
       let last = -99;
       const P = dense(r.p);
       for (let i = 1; i < P.length; i++) {

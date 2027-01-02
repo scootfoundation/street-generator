@@ -1,6 +1,7 @@
 // The front of every section along an Auckland suburban street: lawn, driveway, fence or hedge, letterbox, shrubs and the car at
 // home. Where each goes is worked out in plan.js; which kind of fence suits which house is in styles.js. No renderer in here.
 import { paved, planHomes } from './plan.js';
+import { underneath } from '../../street/on-bridge.js';
 import { lin } from '../../around/regions.js';
 
 const CARS = ['#d8d9d8', '#e9e8e4', '#b9bdc0', '#7c8186', '#40464a', '#1c1d20', '#33415c', '#7d1f22', '#5c7d99'].map(lin);
@@ -18,10 +19,11 @@ const hash = (x, z, k = 0) => {
 export function layYards(o, R) {
   const { lots } = planHomes(R),
     { path, bl } = R;
+  const edge = underneath(R) ? bl + 0.14 : bl; // beside a bridge the yards lie on the land below, not on its deck
   for (const l of lots) {
     const u = k => hash(l.b.x, l.b.z, k),
       P = (s, x, y = 0) => {
-        const p = path.pos(s, x * l.side);
+        const p = path.pos(s, Math.max(x, edge) * l.side);
         return [p[0], y, p[1]];
       },
       /** a flat piece from a to b along the street and from x0 to x1 back from it */

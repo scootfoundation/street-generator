@@ -22,7 +22,7 @@ const LEFT = new Set(
 export const drivesLeft = cc => LEFT.has(cc);
 export const query = (lat, lon, r = RADIUS) => {
   const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
-  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity~"^(parking|fuel)$"];way${a}[natural~"^(water|wood)$"];way${a}[shop=car][!building];node${a}[traffic_calming];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food|fuel)$"];node${a}[highway=traffic_signals];node${a}[highway=bus_stop];way${a}[man_made=pier];way(around:2400,${lat.toFixed(6)},${lon.toFixed(6)})[natural=coastline];);out body geom;`;
+  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[railway=rail];way${a}[waterway~"^(stream|river|canal|ditch|drain)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity~"^(parking|fuel)$"];way${a}[natural~"^(water|wood)$"];way${a}[shop=car][!building];node${a}[traffic_calming];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food|fuel)$"];node${a}[highway=traffic_signals];node${a}[highway=bus_stop];way${a}[man_made=pier];way(around:2400,${lat.toFixed(6)},${lon.toFixed(6)})[natural=coastline];);out body geom;`;
 };
 
 const CAR = {
@@ -257,6 +257,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     fuel = [],
     roofs = [],
     decks = [],
+    below = [], // railways and streams, which a street may cross as a bridge
     yards = [], // where cars are sold
     calm = [], // speed humps and raised tables
     towers = [];
@@ -317,7 +318,15 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (p.length > 3) bld.push({ r: p.slice(0, -1), t });
     } else if (t.shop === 'car') continue;
     else if (t.highway) ways.push({ id: e.id, n: e.nodes || [], p, t });
-    else if (t.railway) {
+    else if (t.railway === 'rail' || t.waterway) {
+      const open = v => !v || v === 'no';
+      if (open(t.tunnel) && open(t.bridge) && open(t.covered) && p.length > 1)
+        below.push({
+          p,
+          k: t.railway ? 'rail' : 'water',
+          w: t.railway ? 3.4 : num(t.width) || (t.waterway === 'river' ? 10 : 3),
+        });
+    } else if (t.railway) {
       if (!hidden(t)) rail.push({ p, t });
     } else if (
       p.length > 3 &&
@@ -979,6 +988,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     };
   const flown = kiwi && !mway ? ways.filter(w => ids.has(w.id) && w.t.bridge && w.t.bridge !== 'no') : [];
   if (flown.length) geo.decks = flown.map(w => rd(thin(w.p, 0.15))); // where the street is a bridge itself
+  if (flown.length && below.length) {
+    const near = below
+      .map(q => ({ ...q, p: rd(thin(q.p, 0.15)) }))
+      .filter(q => geo.decks.some(d => d.some(v => dist(q.p, ...v) < 260)));
+    if (near.length) geo.below = near;
+  }
   for (const w of ways) {
     if (hidden(w.t)) continue;
     const h = w.t.highway,

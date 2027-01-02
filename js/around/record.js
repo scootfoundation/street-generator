@@ -36,6 +36,7 @@ export function fromMap(geo, reg, rnd, drawn = () => false, isShed = () => false
     reg,
     half: 520,
     roads: geo.roads,
+    decks: geo.decks || [], // where the street is a bridge, so nothing is painted on the land below
     land: [
       ...(town ? [{ k: 'paved', p: town }] : []), // hardly anything is left open between the buildings there
       ...(geo.sea || []).map(g => ({ k: 'water', p: g.p })),
