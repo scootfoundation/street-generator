@@ -17,7 +17,7 @@ export default {
   'plates:nz': ['nz', 'plates', 'three letters and three numbers, the national format since 2001'],
   bus: ['nyc', 'buses', 'New York blue with a light blue and gold stripe'],
   busL: ['nowhere', 'buses', 'the New York bus with its doors on the left'],
-  busnz: ['auckland', 'buses', "navy and yellow, after Auckland Transport's bus services design guide"],
+  busnz: ['auckland', 'buses', "navy with a silver skirt and pillars, dark glass and yellow mirrors, after Auckland Transport's bus services design guide"],
   busnz2: ['auckland', 'buses', 'the double decker'],
   'mark:bus-stop-sign': ['nz', 'stops', 'sign RP-5 on a post, with the times in Auckland navy below'],
   shelter: ['anywhere?', 'shelters', 'plain glass and steel'],
