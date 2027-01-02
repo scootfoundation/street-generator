@@ -67,6 +67,16 @@ const ESTATE = {
   seats: seats([0.1, 0.24], [0.12, -0.77]),
 };
 
+/** one of the ten cars in Comrade1280's pack, on the saloon's wheels */
+const packed = (among, turn, l, more) => ({
+  file: '20f9af9b8a404d5cb022ac6fe87f21f5', among, turn, l,
+  wheel: /^Whe/, wheels: 'sedan', inside: /nothing/, bright: 0.3,
+  mats: { Optics: 'lamp', Glass: 'glass', Body: 'hue' },
+  ...more,
+});
+const maroon = (r, g, b) => r > g * 1.5 && r > b * 1.3;
+const MOVER = { sill: 1.05, plates: [0.48, 0.62], hue: maroon };
+
 export const CARS = {
   sedan: SALOON,
   taxi: { ...SALOON, seats: seats([0.04, 0.14], [0.04, -0.86], 1), extra: taxi({ sign: -0.1, name: [0.42, 0.62], mark: [-0.58, 0.7, 0.13] }) },
@@ -95,5 +105,31 @@ export const CARS = {
     wheel: /RIM|TIRE/, inside: /^interior/, plates: [0.55, 0.62],
     mats: { RIM: 'rim', TIRE: '-#17181a', VOID: '-#1d1f21', BODY: 'paint', LIGHTS_GLASS: 'glass', LIGHT: 'lamp', GLASS: 'glass', BOTTOM: 'dull', PLASTIC: '-#17191b', METALL: 'own', '07': '-#101112' },
     seats: seats([0.5, 2.27]),
+  },
+  // the ones below are for New Zealand
+  compact: packed(/^Compact Body/, 216.8, 3.72, {
+    sill: 0.92, tread: 0.9, plates: [0.42, 0.66], hue: (r, g, b) => b > r * 1.3,
+    seats: seats([0.12, 0.05], [0.12, -0.8]),
+  }),
+  wagon: packed(/^Wagon Body/, 144.7, 4.6, {
+    sill: 0.9, plates: [0.42, 0.55], hue: (r, g, b) => b > r * 1.25,
+    seats: seats([0.05, 0.1], [0.05, -0.8]),
+  }),
+  mover: packed(/^minivan body/, -71.3, 4.7, { ...MOVER, seats: seats([0.25, 0.55], [0.25, -0.4]) }),
+  // the people mover as a tradesperson's van: longer and taller, no rails, and panels where its back windows were
+  workvan: packed(/^minivan body/, -71.3, 4.95, {
+    ...MOVER, wheels: 'suv', tall: 1.06, loose: b => b.min.y > 1.6 && b.max.z - b.min.z > 1,
+    look: t => (Math.abs(t.n[0][0]) > 0.6 && t.p.every(p => p[1] > 0.95 && p[2] < 0.3) && !/Optics/.test(t.mat) ? 'paint' : null),
+    seats: seats([0.28, 0.58]),
+  }),
+  // the pickup with a ute's proportions: more cab, less tray, narrower and taller, and a plain dark grille
+  ute: {
+    file: '20f9af9b8a404d5cb022ac6fe87f21f5', among: /^Pickup Body/, turn: 0, l: 5.3, sill: 1.1, wide: 0.93, tall: 1.06,
+    along: [[-2.65, -2.65], [-1.96, -2.1], [-1.07, -1.21], [-0.72, -0.97], [0, -0.1], [1.2, 1.2], [2.65, 2.65]],
+    wheel: /^Wheel/, wheels: 'suv', tyre: 0.38, inside: /nothing/, plates: [0.62, 0.66],
+    hue: (r, g, b, t) => g > r * 1.5 || (t.n[0][2] < -0.8 && t.p[0][2] < -2.3 && t.p[0][1] > 0.75),
+    look: t => (/Body/.test(t.mat) && t.srgb && !(t.srgb[1] > t.srgb[0] * 1.5) && t.p.every(p => p[2] > 2.2 && Math.abs(p[0]) < 0.6 && p[1] > 0.66) ? '#15171a' : null),
+    mats: { Optics: 'lamp', Glass: 'glass', Body: 'hue' },
+    seats: seats([0.33, 0.42], [0.33, -0.42]),
   },
 };

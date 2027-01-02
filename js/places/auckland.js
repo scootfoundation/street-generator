@@ -4,7 +4,6 @@
 import { lean, LEAN } from '../offtrue.js';
 import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
-import { parked } from '../strewn.js';
 import { kin, SIGHT } from '../shops.js';
 import { paste } from '../inuse.js';
 import { wallName } from '../wallname.js';
@@ -186,8 +185,7 @@ export const AKL_STRIPS = {
         const here = rnd() < 0.72,
           a = rnd() < 0.5 ? 'sedan' : rnd() < 0.85 ? 'suv' : 'van',
           b = rnd();
-        if (here && B.free(s))
-          place(parked(a, s, X(s), true), s, X(s) + (left ? -0.35 : 0.35), 0, q.d, 1, hexCar(b));
+        if (here && B.free(s)) place(a, s, X(s) + (left ? -0.35 : 0.35), 0, q.d, 1, hexCar(b));
       },
       8,
     );

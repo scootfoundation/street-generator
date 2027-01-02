@@ -91,7 +91,7 @@ export class Sim {
               j: 0,
             });
           }
-    mixed(this.veh, akl || R.geo?.cc === 'nz');
+    mixed(R, this.veh);
     const n = Math.round((hi - lo) * (0.2 + busy * 0.62));
     for (let i = 0; i < n; i++)
       this.walk.push({
@@ -222,6 +222,7 @@ export class Sim {
   }
   /** let people on foot walk round what stands on the footways of scene o, and round each other */
   steer(o) {
+    mixed(this.R, this.veh, o.cars); // again, now that the parked cars and those waiting to turn are known
     this.ways = ways(o, this.R, this.lo - 1, this.hi + 1);
     for (let i = 0; i < 40; i++) giveWay(this.walk, q => this.foot(q)[0], 0.1, this.ways);
   }

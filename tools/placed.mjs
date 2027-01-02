@@ -1,7 +1,7 @@
 // Every pole, bin, tree, bench and standing person must be on a raised surface, clear of the road,
 // bike lanes and the landing of each crossing. Returns { 'what and why': how many }.
 import { stopFaults } from './stops.mjs';
-const MOVING = /^(sedan|hybrid|suv|van|pickup|post|leafline|leafspot|weed)$/ /* or blown about */, FAC = /^(box|win|win2|glass|shop|sign|door|shopdoor|awning|ac|esc\w*|balcony|stoop|hvac|tank|blob|fartower|farhouse|cone)$/;
+const MOVING = /^(sedan|hybrid|suv|van|compact|wagon|mover|workvan|ute|pickup|post|leafline|leafspot|weed)$/ /* or blown about */, FAC = /^(box|win|win2|glass|shop|sign|door|shopdoor|awning|ac|esc\w*|balcony|stoop|hvac|tank|blob|fartower|farhouse|cone)$/;
 export function misplaced(R, o, list) {
   const T = {}; const test = (k, x, z, r) => {
     const q = R.path.nearest(x, z), f = R.path.at(q.s); q.s += (x - f.x) * f.tx + (z - f.z) * f.tz; if (Math.abs(q.x) > R.bl || q.s < -150 || q.s > R.L + 150 || q.s < .5 && 0) return; let why;
