@@ -6,6 +6,7 @@ import { aklBuild } from '../places/auckland-buildings.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
+import { carparkLand, carparks } from '../carpark/places.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] }, H = a => a.map(hex), pick = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 const WALL = { us: H(['#9c5f4a', '#85503f', '#a98468', '#a8957e', '#c9bda8', '#917463', '#d5cbb8', '#8a8176']), gb: H(['#a98468', '#8a6a55', '#9c5f4a', '#b79f80', '#d9d2c2', '#cfc4b0', '#77706a']), nz: H(['#ece5d3', '#d9d4c8', '#c9cdca', '#b8bcb9', '#a9a79e', '#d8cfbd', '#8d9496', '#a65a42']), asia: H(['#dcdad3', '#c9c9c4', '#b9b4a8', '#e6e2d8', '#a8a39a', '#9a8878', '#c2b8a8']), eu: H(['#e2d3b6', '#d8c4a0', '#e6dcc8', '#cdbfa6', '#d9b99a', '#c9c3b6', '#e8e0d0', '#b9a88c']) };
@@ -47,15 +48,17 @@ export function city(o, R) {
   // a lane that only just shows past the edge of the designed street is paved over, or it reads as a hole in the footpath
   const C = whole(cut(all));
   const wide = plus(C, own);
-  const S = whole(minus(ribbons(svc), own, wide));
+  const K = carparkLand(geo, R);
+  const S = whole(minus(ribbons(svc), own, wide, K));
   const F = minus(grow(all, 2.8), wide, own);
   const P = minus(ribbons(ped), wide, own);
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
   sheet(o, 'asphalt', C, -.012); sheet(o, 'asphalt', S, .01); sheet(o, 'flags', minus(F, S), .15); sheet(o, 'pavers', T, .03);
+  carparks(o, R, own, wide);
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : []; R.leafy = geo.bld.reduce((a, b) => a + (from(...b.p[0]) < 220 ? Math.abs(area(b.p)) : 0), 0) / (Math.PI * 220 * 220) < .24;
   sheet(o, 'pavers', P, R.leafy ? .04 : .148); // pedestrian streets are level with the footways they meet
-  if (!R.leafy) { const n = Math.ceil((hi - lo) / 3), a = [], b = [], e = bl + 15; for (let i = 0; i <= n; i++) { const s = lo + (hi - lo) * i / n; a.push(path.pos(s, -e)); b.push(path.pos(s, e)) } sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0), .145) } // paving up to buildings that stand back a little
-  if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S), .02, { max: 20 }); if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), .03, { max: 30 });
+  if (!R.leafy) { const n = Math.ceil((hi - lo) / 3), a = [], b = [], e = bl + 15; for (let i = 0; i <= n; i++) { const s = lo + (hi - lo) * i / n; a.push(path.pos(s, -e)); b.push(path.pos(s, e)) } sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0, K), .145) } // paving up to buildings that stand back a little
+  if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S, K), .02, { max: 20 }); if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), .03, { max: 30 });
   const arm = q => R.cross.some(c => { const a = armOf(c, q.x < 0 ? -1 : 1); return a && Math.abs(q.s - c.s - a.o) < a.hw + .6 }), paved = (x, z) => geo.roads.some(r => r.k === 'car' && r.p.some((b, i) => { if (!i) return false; const a = r.p[i - 1], dx = b[0] - a[0], dz = b[1] - a[1], f = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z) - r.w / 2; return d > .05 && d < 2.8 })); // where the land beside a lane is raised footway
   for (const [lane, r] of [...rings(C).map(r => [0, r]), ...rings(S).map(r => [1, r])]) for (let i = 0; i < r.length; i++) { // kerbs
     const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) continue; const q = lat((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (from(a[0], a[1]) > 330 || q.in && Math.abs(q.x) < bl + .15 && arm(q)) continue; const nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l, n = Math.ceil(l / 12); if (lane && !(q.in && Math.abs(q.x) < bl + .15) && !paved((a[0] + b[0]) / 2 + nx * .3, (a[1] + b[1]) / 2 + nz * .3)) continue;

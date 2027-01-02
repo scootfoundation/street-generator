@@ -15,9 +15,10 @@ import road from './suits/road.js';
 import vehicles from './suits/vehicles.js';
 import footpath from './suits/footpath.js';
 import buildings from './suits/buildings.js';
+import carparks from './suits/carparks.js';
 
 export { AREAS, NEEDS, around };
-export const FILES = { poles, road, vehicles, footpath, buildings };
+export const FILES = { poles, road, vehicles, footpath, buildings, carparks };
 
 /** every label, read: { name, areas: [[area, sure]], need, note } */
 export const LABELS = new Map();

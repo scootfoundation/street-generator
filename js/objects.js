@@ -59,6 +59,13 @@ export const OBJECTS = {
   bike: { far: 400, room: 1.05, solid: [0.31, 0.88] },
   dock: { far: 150 },
 
+  // car parks
+  lotlamp: { far: 400, room: 0.5, solid: [0.27, 0.27] },
+  trolleybay: { far: 250, room: 2 },
+  trolleys: { far: 170, near: 30, r: 1.3, shade: 0.06, room: 1.35 },
+  wheelstop: { far: 90, r: 1, shadow: false },
+  bollard: { far: 150, r: 1, room: 0.5, solid: [0.06, 0.06] },
+
   // trees, plants and the footpath
   pohutukawa: { far: 900, near: 62, r: 7, room: 0.5 },
   titoki: { far: 900, near: 62, r: 7, room: 0.5 },

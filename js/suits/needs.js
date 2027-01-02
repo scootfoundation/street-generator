@@ -41,6 +41,7 @@ export const NEEDS = {
   guards: ['tree guards', 'nyc'],
   bags: ['rubbish bags at the kerb', 'nyc'],
 
+  lots: ['car parks with their lights and trolley bays', 'anywhere'],
   shops: ['older shop buildings', 'anywhere'],
   signs: ['shop signs', 'anywhere'],
   houses: ['houses', 'anywhere'],
