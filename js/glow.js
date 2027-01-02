@@ -24,9 +24,15 @@ export function glowing(g) {
 }
 /** whether the room behind a window is lit, 0 if dark: the same answer for the same window every time */
 export const litRoom = (x, y, z, tod) => { const t = at(tod); if (!t) return 0; const r = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1; return r < [0, .26, .3][t] ? .5 + r * 2.4 % 1 : 0 };
+/** do these corners turn the way that makes N the front? */
+const facing = ([a, b, c], N) => {
+  const u = b.map((v, i) => v - a[i]);
+  const w = c.map((v, i) => v - a[i]);
+  return (u[1] * w[2] - u[2] * w[1]) * N[0] + (u[2] * w[0] - u[0] * w[2]) * N[1] + (u[0] * w[1] - u[1] * w[0]) * N[2] > 0;
+};
 /** a shop for the path tracer, 1 wide and 1 high: { box: floor, walls, ceiling and any side shelves, lamps, layers: [back wall, furniture, window display, on the glass] } (see shops.js) */
 export function shopRoom(t, hue = 0) {
-  const D = DEPTH[0], [, , wc, fc, side] = TRADES[t], hex = c => new T.Color(c).toArray(), mk = () => ({ p: [], n: [], u: [], c: [] }), A = mk(), L = mk(), quad = (o, P, N, c, uv = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { for (const i of [0, 1, 2, 0, 2, 3]) { o.p.push(...P[i]); o.n.push(...N); o.u.push(...uv[i]); o.c.push(...c, 1) } };
+  const D = DEPTH[0], [, , wc, fc, side] = TRADES[t], hex = c => new T.Color(c).toArray(), mk = () => ({ p: [], n: [], u: [], c: [] }), A = mk(), L = mk(), quad = (o, P, N, c, uv = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { for (const i of facing(P, N) ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { o.p.push(...P[i]); o.n.push(...N); o.u.push(...uv[i]); o.c.push(...c, 1) } };
   const wall = repaint(hue, hex(wc)), board = wall.map(v => v * .45); quad(A, [[-.5, .002, 0], [.5, .002, 0], [.5, .002, -D], [-.5, .002, -D]], [0, 1, 0], hex(fc)); quad(A, [[-.5, .99, 0], [.5, .99, 0], [.5, .99, -D], [-.5, .99, -D]], [0, -1, 0], [.62, .6, .56]);
   for (const s of [-1, 1]) { const x = s * .497; quad(A, [[x, 0, 0], [x, 0, -D], [x, 1, -D], [x, 1, 0]], [-s, 0, 0], wall); if (!side) continue; for (let r = 0; r < 5; r++) { const y = .03 + r * .15, b = s * .43; quad(A, [[x, y, -.7], [b, y, -.7], [b, y, -D + .2], [x, y, -D + .2]], [0, 1, 0], board); quad(A, [[b, y - .012, -.7], [b, y, -.7], [b, y, -D + .2], [b, y - .012, -D + .2]], [-s, 0, 0], board); for (let k = 0; k < 15; k++) { const h = Math.abs(Math.sin(k * 91.7 + r * 37.1 + s * 5 + t) * 9973) % 1, z = -.75 - k * .165, e = y + .05 + h * .05, x2 = s * (.44 + h * .01), c = [.1 + h * .5, .1 + h * 7 % 1 * .42, .08 + h * 13 % 1 * .4]; quad(A, [[x2, y, z], [x2, e, z], [x2, e, z - .12], [x2, y, z - .12]], [-s, 0, 0], c); quad(A, [[x2, y, z], [x2, e, z], [x, e, z], [x, y, z]], [0, 0, 1], c.map(v => v * .8)); quad(A, [[x2, e, z], [x2, e, z - .12], [x, e, z - .12], [x, e, z]], [0, 1, 0], c) } } }
   for (const z of [-.8, -1.5, -2.8]) for (const x of [-.24, .24]) quad(L, [[x - .1, .982, z - .09], [x + .1, .982, z - .09], [x + .1, .982, z + .09], [x - .1, .982, z + .09]], [0, -1, 0], [1, 1, 1]);

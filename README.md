@@ -27,6 +27,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
 - `js/people.js`: where people stand and why (queues, windows, groups talking), the lines walkers take round furniture, and how they step aside for each other.
 - `js/poses.js`, `js/carried.js`: extra poses bent from the ones each person comes with, and what people carry (bags, phones, cups, helmets, dog leads).
+- `js/tables.js`, `js/crossing.js`, `js/backpack.js`: where the seats are at a café table and keeping tables clear of other things, who walks where at the lights, and the backpack.
 - `js/figures.js` where drivers and passengers sit and stand in vehicles. They are the same people as on the pavement.
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.

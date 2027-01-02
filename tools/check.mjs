@@ -12,6 +12,7 @@ const ALL = [
   ['real', 'rest'],
   ['placement'],
   ['clashes'],
+  ['crossers'],
   ['generate'],
   ['traffic'],
   ['view'],
