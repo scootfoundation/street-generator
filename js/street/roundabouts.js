@@ -72,6 +72,8 @@ export function roundabouts(o, R) {
     for (const e of [-1, 1]) giveWay(o, R, q, e, 0);
     for (const e of [-1, 1]) if (armOf(q.c, e)) giveWay(o, R, q, 0, e);
     island(o, R, q);
+    for (const e of [-1, 1]) splitter(o, R, q, e, 0);
+    for (const e of [-1, 1]) if (armOf(q.c, e)) splitter(o, R, q, 0, e);
   }
 }
 const circle = (q, r) =>
@@ -172,6 +174,54 @@ function quadUp(o, mat, v, col) {
     v.flatMap(p => [p[0], p[2]]),
     col,
   );
+}
+
+/**
+ * the small island between the traffic coming in and going out, where the road is not divided already. Cars have begun to swing round by
+ * then (roundX), so it is widest at the round road
+ */
+function splitter(o, R, q, along, across) {
+  const A = across && armOf(q.c, across);
+  if (along) {
+    const at = q.s + along * (q.R + 4);
+    if (at < 2 || at > R.L - 2) return;
+    const L = R.layout(at),
+      two = [1, -1].every(d => L.some(v => v.t === 'lane' && v.d === d));
+    if (!two || L.some(v => v.x0 < 0.3 && v.x1 > -0.3 && v.t !== 'lane')) return;
+  } else if (A.hw / A.m < 2.9 || A.cw) return;
+  const out = outward(R, q, along, across),
+    side = [-out[1], out[0]],
+    // on the street it follows the line between the lanes, which can miss the middle of the roundabout by a little
+    p = (u, t) =>
+      along
+        ? R.path.pos(q.s + along * u, t)
+        : [q.x + out[0] * u + side[0] * t, q.z + out[1] * u + side[1] * t],
+    near = q.R + 0.5,
+    end = q.R + 6.5,
+    half = u => 0.85 - (0.6 * (u - near)) / (end - near),
+    outline = [
+      p(near, -half(near)),
+      p(near + 0.25, 0),
+      p(near, half(near)),
+      p(end - 0.2, half(end)),
+      p(end, 0),
+      p(end - 0.2, -half(end)),
+    ];
+  for (let i = 0; i < outline.length; i++) {
+    const [a, b] = [outline[i], outline[(i + 1) % outline.length]],
+      mid = p((near + end) / 2, 0),
+      n = unit([-(b[1] - a[1]), b[0] - a[0]]),
+      inward = (mid[0] - a[0]) * n[0] + (mid[1] - a[1]) * n[1] > 0 ? n : n.map(v => -v);
+    kerb(o, a, b, inward, 0.15, -0.02, PALE);
+  }
+  const [a, b, c, d, e, f] = outline.map(v => at3(v, 0.149));
+  quadUp(o, 'conc', [a, b, e, f]);
+  quadUp(o, 'conc', [b, c, d, e]);
+  const k = R.st.drive === 'left' ? 'keepleft' : null;
+  if (k) {
+    const [x, z] = p(end - 0.7, 0);
+    o.at(k, x, 0.14, z, out[0], out[1]);
+  }
 }
 
 /** the middle: a low apron that long vehicles can run over, then a kerb, and grass with a tree where there is room */
