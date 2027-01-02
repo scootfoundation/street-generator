@@ -40,7 +40,7 @@ class Mesh { p = []; n = []; c = []; u = []; i = []; vert(p, n, c) { this.p.push
 
 const WHITE = [1, 1, 1], lin = h => new T.Color(h).toArray();
 /** builder for one car: body, then outlines laid on it */
-function make(c) {
+export function make(c) {
   const f = solid(c), e = .012, out = { paint: new Mesh(), vglass: new Mesh(), vpane: new Mesh(), gloss: new Mesh(), plain: new Mesh() }, L = c.l / 2;
   const nrm = (x, y, z) => { const a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), d = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, d) || 1; return [a / l, b / l, d / l] };
   const hit = (o, d, far) => { let a = 0, b = far; o = o.slice(); for (let i = 0; i < 25 && f(o[0], o[1], o[2]) > -.002; i++) { if (Math.abs(d[0]) < .9) o[0] *= .985; else o[1] += (c.core - o[1]) * .03; if (i === 24) return null } // an outline that runs past the edge stops at the edge
@@ -83,15 +83,15 @@ function wheel(X, G, x, z, r, spokes, lo, rim = '#9ba0a4') {
 }
 
 /** lettering on both sides, reading the right way round */
-function word(k, t, z0, y0, h, w, col = '#131417') { for (const s of [1, -1]) [...t].forEach((ch, i) => { for (const [a, b, d, e] of GLYPH[ch] || []) { const u = h / 6, at = (x, y) => [z0 - s * ((i * 5.6 + x - (t.length * 5.6 - 1.6) / 2) * u), y0 + y * u]; k.lay('side', s, k.ribbon([at(a, b), at(d, e)], w), 'plain', col, .006) } }) }
+export function word(k, t, z0, y0, h, w, col = '#131417') { for (const s of [1, -1]) [...t].forEach((ch, i) => { for (const [a, b, d, e] of GLYPH[ch] || []) { const u = h / 6, at = (x, y) => [z0 - s * ((i * 5.6 + x - (t.length * 5.6 - 1.6) / 2) * u), y0 + y * u]; k.lay('side', s, k.ribbon([at(a, b), at(d, e)], w), 'plain', col, .006) } }) }
 
 const RED = '#740a08', TRIM = '#121416', LINE = '#08090a', HEAD = '#f1f4f4', PLATE = '#e9e2c4';
-function finish(k, c) { // body, wheels, wells, underside, plates
+export function finish(k, c) { // body, wheels, wells, underside, plates
   k.shell();
   const { out: { gloss: G, plain: X } } = k, hw = c.w / 2; for (const s of [-1, 1]) for (const z of c.ax) { wheel(X, G, s * (hw - .125), z, c.r, c.spokes || 5, c.lo); const w = new T.CylinderGeometry(c.r + .057, c.r + .057, .3, 20, 1, true, .06, Math.PI - .12); w.index.array.reverse(); { const n = w.attributes.normal.array; for (let i = 0; i < n.length; i++) n[i] *= -1 } w.rotateZ(Math.PI / 2); X.add(w, '#0a0b0c', new T.Matrix4().makeTranslation(s * (hw - .2), c.r, z)); X.add(new T.CircleGeometry(c.r + .057, 20, -.15, Math.PI + .3), '#0a0b0c', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (hw - .34), c.r, z)) }
   X.box(0, .2, 0, hw * 1.5, .06, c.l * .82, '#0b0c0d');
 }
-const done = k => Object.entries(k.out).filter(([, m]) => m.i.length).map(([m, g]) => ({ g: g.geo(), m }));
+export const done = k => Object.entries(k.out).filter(([, m]) => m.i.length).map(([m, g]) => ({ g: g.geo(), m }));
 
 const grow = (p, d) => { const a = Math.sign(T.ShapeUtils.area(p.map(q => new T.Vector2(...q)))), n = p.length; return p.map((b, i) => { const u = p[(i + n - 1) % n], v = p[(i + 1) % n], e = (s, t) => { const x = t[0] - s[0], y = t[1] - s[1], l = Math.hypot(x, y); return [y / l * a, -x / l * a] }, m = e(u, b), o = e(b, v), k = d / Math.max(.4, 1 + m[0] * o[0] + m[1] * o[1]); return [b[0] + (m[0] + o[0]) * k, b[1] + (m[1] + o[1]) * k] }) };
 /* ---- 12 m low-floor electric bus. door: the side its doors are on, 1 for x > 0 ---- */
@@ -99,26 +99,34 @@ const BUS = { l: 12.1, w: 2.55, r: .48, ax: [3.5, -2.8], belt: 1.4, taper: 0, cr
   side: [[5.7, .3], [5.95, .38], [6.03, .6], [6.05, 1.1], [5.99, 1.6], [5.83, 2.5], [5.72, 2.92], [5.5, 3.06], [5, 3.11], [-5.6, 3.11], [-5.9, 3.05], [-6, 2.9], [-6.05, 1.5], [-6.05, .7], [-5.98, .4], [-5.8, .3], [0, .29]],
   plan: [[0, 6.05], [.6, 6.02], [1, 5.86], [1.2, 5.5], [1.27, 5], [1.275, 4], [1.275, -5.5], [1.26, -5.85], [1.15, -6], [.8, -6.05], [0, -6.05]],
   front: [[0, .12], [1.15, .12], [1.25, .32], [1.275, .7], [1.275, 1.4], [1.25, 2.4], [1.22, 2.85], [1.1, 3.25], [0, 3.35]] };
-function bus(o = {}) {
+/** colours of our own bus. An operator's colours (c.look) replace them, and draw(k, c) draws what is painted on its sides */
+const OURS = { back: '#152c70', skirt: '#10193a', seams: '#0d1a44', pods: '#1f3678', vents: '#142a66', grille: '#0b1534', seat: '#2c4f9e' };
+export function bus(o = {}) {
+  const look = { ...OURS, ...o.look };
   const c = { ...BUS, ...o }, k = make(c), { sides, corner, half, pair, ribbon, fillet, lay } = k, G = 'gloss', { gloss: Q, plain: X } = k.out, D = c.door, rect = (a, y, b, z) => [[a, y], [b, y], [b, z], [a, z]];
   const holes = { 1: [], [-1]: [] }; // panes, set into one dark glazed band
   const pane = (s, a, b, y0 = 1.32, y1 = 2.58) => { const p = fillet(rect(a, y0, b, y1), .05); holes[s].push(p); k.glaze('side', s, p) };
   const doors = [[4.95, 3.9 + .2], [.62, -.72]]; for (const s of [-1, 1]) { const stops = s === D ? [[3.95, 2.35], [2.28, .72], [-.82, -2.1], [-2.17, -3.6], [-3.67, -5.4]] : [[5.38, 4.1], [4.02, 2.5], [2.43, .92], [.85, -.66], [-.73, -2.24], [-2.31, -3.82], [-3.89, -5.4]]; for (const [a, b] of stops) pane(s, a, b); if (s === D) { pane(s, 5.4, 5.02);
       for (const [a, b] of doors) { const m = (a + b) / 2, l = [[a - .05, m + .03], [m - .03, b + .05]].map(([p, q]) => fillet(rect(p, .5, q, 2.55), .06)); lay('side', s, rect(a, .36, b, 2.7), 'plain', '#0d0f12', .008, c.lo ? [] : l); for (const p of l) { holes[s].push(p); k.glaze('side', s, p) } if (!c.lo) for (const q of [m + .09, m - .09]) lay('side', s, rect(q + .015, .9, q - .015, 1.9), G, '#c9a93a', .018) } } const top = [[5.5, 1.24], [5.5, 2.66], [-5.55, 2.66], [-5.55, 1.24]]; lay('side', s, fillet(top, .12), 'plain', '#0d0f12', .005, c.lo ? [] : holes[s].map(p => p.map(([z, y]) => [z, Math.max(y, 1.26)]))) }
   // livery: sky and gold swoosh towards the back, lettering in white
-  const sw = (z, w, col) => sides([[z, .36], [z - w, .36], [z - w - .78, 1.23], [z - .78, 1.23]], G, col, .006); sw(-3.42, .22, '#6fb4e6'); sw(-3.72, .34, '#e59a2c'); sw(-4.14, .1, '#e9edf0'); if (!c.lo) { word(k, 'ELECTRIC', 1.8, .84, .2, .036, '#f0f3f5'); word(k, 'BUS', 1.8, .54, .2, .036, '#9fd0f2') } sides(rect(5.45, 2.76, -5.5, 2.79), G, '#6fb4e6', .005);
+  if (look.draw) look.draw(k, c);
+  else {
+    const sw = (z, w, col) => sides([[z, .36], [z - w, .36], [z - w - .78, 1.23], [z - .78, 1.23]], G, col, .006); sw(-3.42, .22, '#6fb4e6'); sw(-3.72, .34, '#e59a2c'); sw(-4.14, .1, '#e9edf0'); if (!c.lo) { word(k, 'ELECTRIC', 1.8, .84, .2, .036, '#f0f3f5'); word(k, 'BUS', 1.8, .54, .2, .036, '#9fd0f2') }
+    sides(rect(5.45, 2.76, -5.5, 2.79), G, '#6fb4e6', .005);
+  }
   // front: one big screen with the route above it, lights, bumper
-  k.glaze('front', 1, mirror([[0, 2.55], [1.06, 2.52], [1.11, 1.3], [1.02, 1.2], [0, 1.17]]), mirror([[0, 2.98], [1.02, 2.94], [1.17, 2.75], [1.19, 1.22], [1.1, 1.12], [0, 1.08]])); half('front', [[0, 2.88], [.82, 2.86], [.82, 2.66], [0, 2.67]], 'plain', '#101113', .012); for (let i = 0; i < 9; i++) if (i !== 2) lay('front', 1, [[.66 - i * .15, 2.83], [.56 - i * .15, 2.83], [.56 - i * .15, 2.7], [.66 - i * .15, 2.7]], G, '#ffb52e', .016);
+  k.glaze('front', 1, mirror([[0, 2.55], [1.06, 2.52], [1.11, 1.3], [1.02, 1.2], [0, 1.17]]), mirror([[0, 2.98], [1.02, 2.94], [1.17, 2.75], [1.19, 1.22], [1.1, 1.12], [0, 1.08]])); half('front', [[0, 2.88], [.82, 2.86], [.82, 2.66], [0, 2.67]], 'plain', '#101113', .012); if (look.route) look.route(k);
+  else for (let i = 0; i < 9; i++) if (i !== 2) lay('front', 1, [[.66 - i * .15, 2.83], [.56 - i * .15, 2.83], [.56 - i * .15, 2.7], [.66 - i * .15, 2.7]], G, '#ffb52e', .016);
   if (!c.lo) for (const x of [-.55, .35]) lay('front', 1, ribbon([[x, 1.2], [x + .5, 1.42]], .025), 'plain', LINE, .02); corner('nose', fillet([[.0 + .78, .98], [1.02, 1], [1.05, .78], [.8, .74]], .03), G, HEAD, .01); corner('nose', fillet([[.82, .69], [1.02, .7], [1.02, .62], [.82, .6]], .02), G, '#e59a2c', .01); half('front', rect(0, .56, .95, .36), G, TRIM, .008); half('front', rect(0, .74, .2, .62), G, PLATE, .012);
   // back: engine grille, window, lamps
-  k.glaze('back', 1, mirror([[0, 2.56], [.94, 2.56], [.94, 2.01], [0, 2.01]]), mirror([[0, 2.62], [1, 2.62], [1, 1.95], [0, 1.95]])); half('back', [[0, 1.75], [.78, 1.75], [.78, .95], [0, .95]], G, '#152c70', .006); if (!c.lo) for (let i = 0; i < 8; i++) half('back', rect(0, 1.69 - i * .09, .72, 1.66 - i * .09), 'plain', '#0b1534', .01); for (const [y, col] of [[1.62, RED], [1.38, '#e59a2c'], [1.14, RED]]) pair('back', fillet([[.95, y + .09], [1.13, y + .09], [1.13, y - .09], [.95, y - .09]], .04), G, col, .01); half('back', rect(0, .6, 1.05, .4), G, TRIM, .008); half('back', rect(0, .8, .2, .68), G, PLATE, .012);
-  sides(rect(3.5 - .62, .46, -2.8 + .62, .33), G, '#10193a', .006); if (!c.lo) { for (const z of [5.2, 2.6, .8, -1.2, -3.95, -5.2]) sides(ribbon([[z, 1.22], [z, .4]], .012), 'plain', '#0d1a44', .005); for (const z of [4.6, -1.6, -4.9]) sides(rect(z, .66, z - .09, .62), G, '#e59a2c', .01) }
+  k.glaze('back', 1, mirror([[0, 2.56], [.94, 2.56], [.94, 2.01], [0, 2.01]]), mirror([[0, 2.62], [1, 2.62], [1, 1.95], [0, 1.95]])); half('back', [[0, 1.75], [.78, 1.75], [.78, .95], [0, .95]], G, look.back, .006); if (!c.lo) for (let i = 0; i < 8; i++) half('back', rect(0, 1.69 - i * .09, .72, 1.66 - i * .09), 'plain', look.grille, .01); for (const [y, col] of [[1.62, RED], [1.38, '#e59a2c'], [1.14, RED]]) pair('back', fillet([[.95, y + .09], [1.13, y + .09], [1.13, y - .09], [.95, y - .09]], .04), G, col, .01); half('back', rect(0, .6, 1.05, .4), G, TRIM, .008); half('back', rect(0, .8, .2, .68), G, PLATE, .012);
+  sides(rect(3.5 - .62, .46, -2.8 + .62, .33), G, look.skirt, .006); if (!c.lo) { for (const z of [5.2, 2.6, .8, -1.2, -3.95, -5.2]) sides(ribbon([[z, 1.22], [z, .4]], .012), 'plain', look.seams, .005); for (const z of [4.6, -1.6, -4.9]) sides(rect(z, .66, z - .09, .62), G, '#e59a2c', .01) }
   // roof: battery pod with a sloped lid and the air conditioner
-  const pod = (z, l, w, h, col) => { const g = new T.BoxGeometry(w, h, l, 1, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * .86); p.setZ(i, p.getZ(i) - Math.sign(p.getZ(i)) * .25) } const f = g.toNonIndexed(); f.computeVertexNormals(); Q.add(f, col, new T.Matrix4().makeTranslation(0, 3.08 + h / 2, z)) }; pod(1.3, 4.6, 2, .2, '#1f3678'); pod(-3.2, 2.8, 1.9, .28, '#c9ced1'); if (!c.lo) { for (const z of [-3.9, -3.2, -2.5]) X.add(new T.CylinderGeometry(.24, .24, .02, 18), '#2a2e31', new T.Matrix4().makeTranslation(0, 3.37, z)); for (const z of [.2, 1.3, 2.4]) X.box(0, 3.325, z, 1.7, .006, .02, '#142a66'); X.box(0, 3.13, 4.7, .7, .05, .7, '#1f3678') }
+  const pod = (z, l, w, h, col) => { const g = new T.BoxGeometry(w, h, l, 1, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * .86); p.setZ(i, p.getZ(i) - Math.sign(p.getZ(i)) * .25) } const f = g.toNonIndexed(); f.computeVertexNormals(); Q.add(f, col, new T.Matrix4().makeTranslation(0, 3.08 + h / 2, z)) }; pod(1.3, 4.6, 2, .2, look.pods); pod(-3.2, 2.8, 1.9, .28, '#c9ced1'); if (!c.lo) { for (const z of [-3.9, -3.2, -2.5]) X.add(new T.CylinderGeometry(.24, .24, .02, 18), '#2a2e31', new T.Matrix4().makeTranslation(0, 3.37, z)); for (const z of [.2, 1.3, 2.4]) X.box(0, 3.325, z, 1.7, .006, .02, look.vents); X.box(0, 3.13, 4.7, .7, .05, .7, look.pods) }
   for (const s of [-1, 1]) { X.add(new T.TubeGeometry(new T.CatmullRomCurve3([[1.12, 2.86, 5.5], [1.3, 2.9, 5.85], [1.42, 2.72, 6.02]].map(([x, y, z]) => new T.Vector3(s * x, y, z))), 8, .022, 6), '#15181c'); Q.add(new T.SphereGeometry(1, 12, 8), '#15181c', new T.Matrix4().compose(new T.Vector3(s * 1.43, 2.42, 6.02), new T.Quaternion(), new T.Vector3(.11, .28, .08))) }
   if (!c.lo) { // inside: pale lining, floor, lights, seats in pairs, poles, passengers and the driver
     k.shell(.04); X.box(0, .42, 0, 2.3, .04, 11.6, '#4b5056'); for (const s of [-1, 1]) X.box(s * .5, 2.78, 0, .12, .02, 10.5, '#f5f2df');
-    for (let z = -5; z < 3.3; z += .82) for (const s of [-1, 1]) { if (s === D && doors.some(([a, b]) => z < a + .35 && z > b - .5)) continue; const y = z < -1.6 ? .95 : .85; for (const q of [.55, .98]) { X.box(s * q, y, z, .41, .09, .42, '#2c4f9e').box(s * q, y + .36, z - .22, .41, .66, .06, '#2c4f9e', -.12).box(s * q, y - .22, z, .06, .4, .3, '#777d81'); place(X, s * q, y - .42, z - .03, 1, .32) } X.add(new T.CylinderGeometry(.016, .016, 1.9, 6), '#e0b52c', new T.Matrix4().makeTranslation(s * .33, 1.75, z - .25)) }
+    for (let z = -5; z < 3.3; z += .82) for (const s of [-1, 1]) { if (s === D && doors.some(([a, b]) => z < a + .35 && z > b - .5)) continue; const y = z < -1.6 ? .95 : .85; for (const q of [.55, .98]) { X.box(s * q, y, z, .41, .09, .42, look.seat).box(s * q, y + .36, z - .22, .41, .66, .06, look.seat, -.12).box(s * q, y - .22, z, .06, .4, .3, '#777d81'); place(X, s * (q - .14), y - .42, z - .03, 1, .32, 0, .94) } X.add(new T.CylinderGeometry(.016, .016, 1.9, 6), '#e0b52c', new T.Matrix4().makeTranslation(s * .33, 1.75, z - .25)) }
     X.box(0, 1.02, 5.35, 2.2, .3, .5, '#1d1f22').box(.62, 1, 4.55, .5, .1, .48, '#26282c').box(.62, 1.36, 4.3, .5, .7, .1, '#26282c').box(.62, 1.5, 4.05, 1, 1.6, .03, '#55595d'); X.add(new T.TorusGeometry(.23, .018, 6, 20), '#101113', new T.Matrix4().makeRotationX(-1.05).setPosition(.62, 1.26, 5.02)); place(X, .62, .6, 4.58) }
   finish(k, { ...c, spokes: 10 }); return done(k);
 }

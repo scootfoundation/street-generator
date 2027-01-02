@@ -4,6 +4,8 @@ import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland.js';
 import { taken } from './landmarks.js';
+import { fromMap } from '../around/record.js';
+import { neighbourhood } from '../around/around.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] }, H = a => a.map(hex), pick = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 const WALL = { us: H(['#9c5f4a', '#85503f', '#a98468', '#a8957e', '#c9bda8', '#917463', '#d5cbb8', '#8a8176']), gb: H(['#a98468', '#8a6a55', '#9c5f4a', '#b79f80', '#d9d2c2', '#cfc4b0', '#77706a']), nz: H(['#ece5d3', '#d9d4c8', '#c9cdca', '#b8bcb9', '#a9a79e', '#d8cfbd', '#8d9496', '#a65a42']), asia: H(['#dcdad3', '#c9c9c4', '#b9b4a8', '#e6e2d8', '#a8a39a', '#9a8878', '#c2b8a8']), eu: H(['#e2d3b6', '#d8c4a0', '#e6dcc8', '#cdbfa6', '#d9b99a', '#c9c3b6', '#e8e0d0', '#b9a88c']) };
@@ -48,19 +50,18 @@ export function city(o, R) {
     for (let k = 0; k < n; k++) { const A = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], B = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n], w = .17, v = (p, y, e = 0) => [p[0] + nx * e, y, p[1] + nz * e], m = l / n; o.quad('kerb', v(B, -.02), v(A, -.02), v(A, .154), v(B, .154), [-nx, 0, -nz], [0, m, 0, 0, .17, 0, .17, m], [.34, .35, .36]); o.quad('kerb', v(B, .154), v(A, .154), v(A, .154, w), v(B, .154, w), UP, [0, m, 0, 0, w, 0, w, m], [.34, .35, .36]) } }
   // centre lines, parked cars and street trees, clear of the junctions
   const segs = []; for (const r of car) for (let i = 1; i < r.p.length; i++) segs.push([r, r.p[i - 1], r.p[i]]); const clear = (r, x, z, m) => !segs.some(([q, a, b]) => { if (q === r) return false; const dx = b[0] - a[0], dz = b[1] - a[1], f = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), px = a[0] + dx * f - x, pz = a[1] + dz * f - z; return px * px + pz * pz < (q.w / 2 + m) ** 2 && !(Math.abs(dx * (r.tz || 0) - dz * (r.tx || 0)) < .35 * Math.hypot(dx, dz) && Math.hypot(px, pz) < 1.5) });
-  const CARS = H(['#d8d9d8', '#1c1d20', '#7c8186', '#b9bdc0', '#33415c', '#7d1f22', '#e9e8e4', '#40464a', '#5c7d99']), some = geo.trees.length > 120, leaf = (x, z, y, k, far) => { const a = rnd() * 6.3; if (far || from(x, z) > 230) { const t = 2 * k + rnd() * 1.6; o.at('blob', x, y, z, Math.sin(a), Math.cos(a), [t, t * (1 + rnd() * .4), t], [.85 + rnd() * .35, .95 + rnd() * .2, .75 + rnd() * .35]) } else { const h = (.5 + rnd() * .22) * k; o.at(rnd() < .4 ? 'locustA' : rnd() < .6 ? 'locustB' : 'oakA', x, y, z, Math.sin(a), Math.cos(a), [h * .9, h, h * .9], [.86 + rnd() * .28, .92 + rnd() * .16, .8 + rnd() * .3]) } };
+  const CARS = H(['#d8d9d8', '#1c1d20', '#7c8186', '#b9bdc0', '#33415c', '#7d1f22', '#e9e8e4', '#40464a', '#5c7d99']);
   for (const r of car) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 2 || from(...a) > 340) continue; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, at = (u, v) => [a[0] + ux * u - uz * v, a[1] + uz * u + ux * v]; r.tx = ux; r.tz = uz; const open = (p, m) => { const q = lat(...p); return !(q.in && Math.abs(q.x) < bl + m + 2) && clear(r, p[0], p[1], m) };
     if (r.mid) for (let u = 2; u < l - 3; u += 9) { if (!open(at(u + 1.5, 0), 4)) continue; const v = (d, e) => { const p = at(u + d, e); return [p[0], .006, p[1]] }; o.quad('white', v(0, -.06), v(0, .06), v(3, .06), v(3, -.06), UP, [0, 0, 1, 0, 1, 1, 0, 1]) }
     if (r.w > 7 && r.rank < 5) for (const e of [-1, 1]) for (let u = 4; u < l - 4; u += 6.1) { const p = at(u, e * (r.w / 2 - 1.05)); if (from(...p) > 210 || rnd() > .62 || !open(p, 6)) continue; const d = r.mid ? (st.drive === 'left' ? -e : e) : 1; o.at(rnd() < .45 ? 'hybrid' : rnd() < .5 ? 'sedan' : 'suv', p[0], 0, p[1], ux * d, uz * d, 1, pick(rnd, CARS)) }
-    if (!some) for (const e of [-1, 1]) for (let u = 6; u < l - 5; u += 13) { const p = at(u, e * (r.w / 2 + .9)); if (rnd() < .5 && open(p, 6)) leaf(p[0], p[1], .15, .8) } }
-  for (const [x, z] of geo.trees) { const q = lat(x, z); if (q.in && Math.abs(q.x) < bl + .8) continue; leaf(x, z, .05, 1) }
-  for (const g of geo.green) if (g.wood) { const b = box(g.p); if (b) for (let i = 0; i < Math.min(160, b.A / 60); i++) { const u = (rnd() - .5) * b.w, v = (rnd() - .5) * b.d, x = b.x + u * b.c - v * b.s, z = b.z + u * b.s + v * b.c; if (inside(g.p, x, z) && !(Math.abs(lat(x, z).x) < bl + 2 && lat(x, z).in)) leaf(x, z, 0, 1.15) } }
+  }
 
   /* ---- buildings ---- */
   // sheds and kiosks under 16 m² are left out: the map says nothing of their look, and a bare box beside the footpath reads as a blank panel
-  const B = geo.bld.map(b => { const c = box(b.p); if (!c || c.A < 16 || taken(R.sky, c.x, c.z)) return null; let n = b.p; if (n.reduce((a, p, i) => { const q = n[(i + 1) % n.length]; return a + p[0] * q[1] - q[0] * p[1] }, 0) > 0) n = n.slice().reverse(); return { ...b, p: n, c, rad: Math.hypot(c.w, c.d) / 2, q: lat(c.x, c.z) } }).filter(Boolean);
+  const B = geo.bld.map(b => { const c = box(b.p); if (!c || c.A < 16 || taken(R.sky, c.x, c.z)) return null; let n = b.p; if (n.reduce((a, p, i) => { const q = n[(i + 1) % n.length]; return a + p[0] * q[1] - q[0] * p[1] }, 0) > 0) n = n.slice().reverse(); return { ...b, src: b, p: n, c, rad: Math.hypot(c.w, c.d) / 2, q: lat(c.x, c.z) } }).filter(Boolean);
   const cell = 24, grid = new Map(), key = (x, z) => Math.floor(x / cell) + ',' + Math.floor(z / cell); for (const b of B) { const xs = b.p.map(p => p[0]), zs = b.p.map(p => p[1]); for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++) for (let k = Math.floor(Math.min(...zs) / cell); k <= Math.floor(Math.max(...zs) / cell); k++) { const q = i + ',' + k; (grid.get(q) || grid.set(q, []).get(q)).push(b) } }
   const other = (x, z, me) => (grid.get(key(x, z)) || []).find(b => b !== me && inside(b.p, x, z)), onRoad = (x, z) => segs.some(([q, a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], f = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z) < q.w / 2 + 2 });
+  const plain = new Set();
   const one = (b, n) => {
     const br = rng(st.seed * 131 + n * 7 + 1), reach = Math.abs(b.q.x) - b.rad < bl + 16 && b.q.s > lo - 30 && b.q.s < hi + 30; let ring = b.p;
     if (reach) { const cutd = rings(minus(poly([b.p]), own)).filter(r => box(r)).sort((p, q) => box(q).A - box(p).A)[0]; if (!cutd || box(cutd).A < 14) return; ring = cutd; let a = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; a += p[0] * q[1] - q[0] * p[1] } if (a > 0) ring.reverse(); ring = ring.filter((p, i) => Math.hypot(p[0] - ring[(i + 1) % ring.length][0], p[1] - ring[(i + 1) % ring.length][1]) > .12) }
@@ -77,7 +78,7 @@ export function city(o, R) {
     }
     // everything further off: real outline and height, plain walls
     const h = Math.max(2.5, b.h || fl * 3.2 + .4), low1 = h < 9 && c.A < 320 && fill > .6 && c.w < 26, house = low1 && (b.home || R.leafy || reg === 'nz') && reg !== 'asia', wall = pick(br, WALL[reg]), D = dist < 120;
-    if (house) { const t = br(), al = c.w < c.d, w = al ? c.d : c.w, d = al ? c.w : c.d, nx = al ? c.c : -c.s, nz = al ? c.s : c.c; o.at('farhouse', c.x, 0, c.z, nx, nz, [w * .98, Math.max(.8, h / (h > 5 ? 6 : 5)), d * .98], pick(br, ROOF[reg])); return }
+    if (house) return void plain.add(b.src); // drawn with the rest of the neighbourhood, below
     stand(() => { const fk = h > 40 && br() < .6 ? 'far2' : br() < .5 ? 'far' : 'far1', v = Math.max(1, Math.round(h / 3.2)); for (const f of faces) { if (f.W < .3) continue; if (dist < 260 && f.W > 1 && other(f.ox + f.ux * f.W / 2 + f.nx * .8, f.oz + f.uz * f.W / 2 + f.nz * .8, b)?.lv >= fl) continue; const n = Math.max(f.W < 2 ? 0 : 1, Math.round(f.W / 3.2)), s = Math.round(br() * 5), A = [f.ox, 0, f.oz], Z = [f.ox + f.ux * f.W, 0, f.oz + f.uz * f.W]; o.quad(n && h > 3 ? fk : 'plaster', A, Z, [Z[0], h, Z[2]], [A[0], h, A[2]], [f.nx, 0, f.nz], n ? [s, 0, s + n, 0, s + n, v, s, v] : [0, 0, f.W, 0, f.W, h, 0, h], wall.map(v => v * .92)) } roof(h, 'roof', br() < .5 ? [.34, .34, .35] : pick(br, ROOF[reg])) });
     if (Math.abs(b.q.x) < bl + 70 && b.q.s > -80 && b.q.s < L + 80) o.boxes.push({ x: c.x - c.c * c.w / 2 - -c.s * c.d / 2 * 1, z: c.z - c.s * c.w / 2 + c.c * c.d / 2, ux: c.c, uz: c.s, w: c.w, d: c.d, h, c: wall.map(v => v * .7) });
   };
@@ -86,6 +87,14 @@ export function city(o, R) {
     const big = 400, d = 13, at = (u, v) => [O[0] + U[0] * u - N[0] * v, O[1] + U[1] * u - N[1] * v], back = rings(minus(poly([ring]), poly([[at(-big, -big), at(big, -big), at(big, d), at(-big, d)]])))[0]; if (!back || box(back).A < 20) return; const h = Math.max(3.4, (b.lv - .4) * 3.3), c = pick(br, WALL.nz), fn = () => { let a = 0; for (let i = 0; i < back.length; i++) { const p = back[i], q = back[(i + 1) % back.length]; a += p[0] * q[1] - q[0] * p[1] } if (a > 0) back.reverse(); for (let i = 0; i < back.length; i++) { const p = back[i], q = back[(i + 1) % back.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > .2) o.quad('plaster', [p[0], -1, p[1]], [q[0], -1, q[1]], [q[0], h, q[1]], [p[0], h, p[1]], [-(q[1] - p[1]) / l, 0, (q[0] - p[0]) / l], [0, 0, l, 0, l, h, 0, h], c) } sheet(o, 'roof', poly([back]), h, { max: 60, col: pick(br, ROOF.nz) }) }; o.G ? o.fixed(o.G.H(...O), fn) : fn();
   }
 
-  /* ---- past the edge of the map data: a rough continuation, thinning out ---- */
-  const tall = B.length ? B.reduce((a, b) => a + b.lv, 0) / B.length * 3.2 : 8, n = Math.min(4200, B.length * 2.2); for (let i = 0; i < n; i++) { const a = rnd() * 6.283, d = 500 + rnd() ** 1.3 * 900, x = Math.cos(a) * d, z = Math.sin(a) * d; if (o.G && o.G.sea(x, z)) continue; const e = Math.floor(rnd() * 2) * 1.571 + (B[i % B.length] ? Math.atan2(B[i % B.length].c.s, B[i % B.length].c.c) : 0), w = 9 + rnd() * (R.leafy ? 6 : 14), l = 9 + rnd() * (R.leafy ? 6 : 16); if (R.leafy || tall < 9) o.at('farhouse', x, 0, z, Math.sin(e), Math.cos(e), [w, 1 + (rnd() < .2 ? .7 : 0), l], pick(rnd, ROOF[reg])); else o.at('fartower', x, -3, z, Math.sin(e), Math.cos(e), [w, 3 + tall * (.5 + rnd() * rnd() * 2), l], pick(rnd, WALL[reg]).map(v => v * .8)); if (rnd() < (R.leafy ? .9 : .3)) { const t = 2.4 + rnd() * 3; o.at('farblob', x + 12, 0, z + 9, 0, 1, [t, t * 1.2, t], [.8 + rnd() * .5, .9 + rnd() * .3, .7 + rnd() * .4]) } }
+  /* ---- houses, trees and everything past the edge of the map data ---- */
+  neighbourhood(
+    o,
+    R,
+    fromMap(geo, reg, rnd, b => !plain.has(b)),
+    (x, z, r) => {
+      const q = lat(x, z);
+      return (q.in && Math.abs(q.x) < bl + 0.8 + r * 0.3) || (r === 0 && taken(R.sky, x, z));
+    },
+  );
 }

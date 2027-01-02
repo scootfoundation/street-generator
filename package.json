@@ -1,1 +1,1 @@
-{"name":"street-generator","private":true,"type":"module","scripts":{"start":"npx http-server . -p 8123 -c-1","check:save":"node tools/check-save.mjs","check":"node tools/check.mjs","check:scene":"node tools/check-scene.mjs"}}
+{"name":"street-generator","private":true,"type":"module","scripts":{"start":"npx http-server . -p 8123 -c-1","check:save":"node tools/check-save.mjs","check":"node tools/check.mjs","check:scene":"node tools/check-scene.mjs","check:trace":"node tools/check-trace.mjs"}}

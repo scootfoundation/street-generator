@@ -62,7 +62,7 @@ export function fell(S, P) {
 
 const PIECE = 16 * 2 ** 20;
 /** copies numbers to the card a piece at a time. In one go, the browser would hold them twice more on the way */
-async function send(R, a, keep) {
+async function send(R, a) {
   const { device } = R.backend,
     { buffer, byteOffset, byteLength } = a.array,
     S = GPUBufferUsage,
@@ -76,14 +76,23 @@ async function send(R, a, keep) {
     if (at % (PIECE * 4) === 0) await device.queue.onSubmittedWorkDone();
   }
   R.backend.get(a).buffer = there; // three.js makes its own only when it finds none
-  if (!keep) empty(a);
+  empty(a);
 }
 
-/** gives the card the packed shapes, and where everything is, and lets the page's copies go. still: nothing will move */
-export async function handOver(R, P, still) {
-  const { geometry, nodes } = P._bvhData.storage;
-  await send(R, geometry.proxyNode.value);
-  await send(R, nodes.proxyNode.value, !still);
+/**
+ * Gives the card the packed shapes and where everything is, and lets the page's copies go. Returns what to call each time
+ * something has moved. That needs only the top of the search tree, which says where each thing is.
+ */
+export async function handOver(R, P) {
+  const { bvh, storage } = P._bvhData,
+    nodes = storage.nodes.proxyNode.value,
+    top = bvh._roots.reduce((n, r) => n + (r.byteLength / 32) * 64, 0); // 64 bytes a node on the card, 32 here
+  await send(R, storage.geometry.proxyNode.value);
+  const kept = nodes.array.slice(0, top / 4);
+  await send(R, nodes);
+  nodes.array = kept;
+  const there = R.backend.get(nodes).buffer;
+  return () => R.backend.device.queue.writeBuffer(there, 0, nodes.array);
 }
 
 const BATCH = 48 * 2 ** 20;

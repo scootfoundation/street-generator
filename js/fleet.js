@@ -77,8 +77,17 @@ export function restock(o, R) {
   o.cars = cars;
 }
 
+/** is this street in Auckland? Its buses run nowhere else */
+const inAuckland = R => R.st.place === 'auckland' && (!R.geo || (Math.abs(R.geo.lat + 36.9) < 0.7 && Math.abs(R.geo.lon - 174.8) < 0.7));
+/** the buses of an Auckland street in its own colours, drawn in places/auckland-bus.js: two in five are double deckers */
+function localBuses(R, veh) {
+  if (!inAuckland(R)) return;
+  for (const v of veh) if (v.k === 'bus') v.k = (v.r * 97) % 1 < 0.4 ? 'busnz2' : 'busnz';
+}
+
 /** the moving cars, which must also differ from those parked beside them when the picture opens */
 export function mixed(R, veh, parked = []) {
+  localBuses(R, veh);
   const cars = veh.filter(v => isCar(v.k)).sort((a, b) => a.s - b.s);
   const seen = new Map();
   for (const q of parked) note(seen, q);

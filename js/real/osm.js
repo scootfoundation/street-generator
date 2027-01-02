@@ -8,7 +8,7 @@ export const RADIUS = 520; // metres of map read around the pin
 const TAIL = 190; // the scene carries on this far past each end of the editable street
 const LEFT = new Set('gb ie im je gg au nz jp in id my sg th hk mo za ke tz ug zm zw bw na mz mw ls sz cy mt lk bd np bt pk mv jm tt bb bs gy sr fj pg mu sc bn tl ws to sb'.split(' '));
 export const drivesLeft = cc => LEFT.has(cc);
-export const query = (lat, lon, r = RADIUS) => { const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`; return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery)$"];way${a}[natural~"^(water|wood)$"];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food)$"];node${a}[highway=traffic_signals];);out body geom;` };
+export const query = (lat, lon, r = RADIUS) => { const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`; return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity=parking];way${a}[natural~"^(water|wood)$"];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food)$"];node${a}[highway=traffic_signals];);out body geom;` };
 
 const CAR = { motorway: 7, trunk: 6, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 2, busway: 2, living_street: 1, pedestrian: 1, road: 2 };
 const rank = t => CAR[(t.highway || '').replace('_link', '')] || 0;
@@ -59,12 +59,12 @@ const sum = a => a.reduce((n, q) => n + q.w, 0), r2 = v => Math.round(v * 100) /
 /** els: Overpass elements. Returns { error } or { st, geo, info }. */
 export function readPlace(els, { lat, lon, cc = '', name = '', place = '', length = 360 }) {
   const kx = 111320 * Math.cos(lat * Math.PI / 180), kz = 110540, xz = p => [(p.lon - lon) * kx, (lat - p.lat) * kz], left = drivesLeft(cc);
-  const ways = [], bld = [], green = [], water = [], rail = [], trees = [], shops = [], signals = [];
+  const ways = [], bld = [], green = [], lots = [], water = [], rail = [], trees = [], shops = [], signals = [];
   for (const e of els) {
     const t = e.tags || {}; if (e.type === 'node') { const p = xz(e); if (t.natural === 'tree') trees.push(p); else if (t.highway === 'traffic_signals') signals.push(p); else if (t.shop || t.amenity) shops.push(p); continue }
     if (e.type === 'relation') { for (const m of e.members || []) if (m.role === 'outer' && m.geometry?.length > 3) { const r = m.geometry.filter(Boolean).map(xz), a = r[0], b = r.at(-1); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .5) bld.push({ r: r.slice(0, -1), t }) } continue }
     const g = e.geometry?.filter(Boolean); if (!g || g.length < 2) continue; const p = g.map(xz);
-    if (t.building) { if (p.length > 3) bld.push({ r: p.slice(0, -1), t }) } else if (t.highway) ways.push({ id: e.id, n: e.nodes || [], p, t }); else if (t.railway) { if (!hidden(t)) rail.push({ p, t }) } else if (p.length > 3) (t.natural === 'water' ? water : green).push({ p: p.slice(0, -1), wood: /wood|forest/.test(t.natural || t.landuse || '') });
+    if (t.building) { if (p.length > 3) bld.push({ r: p.slice(0, -1), t }) } else if (t.highway) ways.push({ id: e.id, n: e.nodes || [], p, t }); else if (t.railway) { if (!hidden(t)) rail.push({ p, t }) } else if (p.length > 3 && (t.amenity === 'parking' || /^(retail|commercial|industrial)$/.test(t.landuse || '')) && !/underground|multi-storey|rooftop/.test(t.parking || '')) lots.push({ k: t.amenity ? 'parking' : 'paved', p: p.slice(0, -1) }); else if (p.length > 3 && !t.amenity) (t.natural === 'water' ? water : green).push({ p: p.slice(0, -1), wood: /wood|forest/.test(t.natural || t.landuse || '') });
   }
 
   /* ---- which street is the pin on? ---- */
@@ -150,7 +150,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   cross.sort((a, b) => a.u - b.u); const ends = cross.map(c => [c.c0, c.c1]); for (const c of cross) { delete c.c0; delete c.c1; delete c.s }
 
   /* ---- the surroundings ---- */
-  const rd = p => p.map(q => [r1(q[0]), r1(q[1])]), geo = { v: 1, lat, lon, cc, name: plain(name0) || name || 'Unnamed street', place, half: r2(half), roads: [], bld: [], trees: [], green: green.map(g => ({ p: rd(thin(g.p, .3)), ...(g.wood ? { wood: 1 } : {}) })), water: water.map(g => ({ p: rd(thin(g.p, .5)) })), heights: null };
+  const rd = p => p.map(q => [r1(q[0]), r1(q[1])]), geo = { v: 1, lat, lon, cc, name: plain(name0) || name || 'Unnamed street', place, half: r2(half), roads: [], bld: [], trees: [], green: green.map(g => ({ p: rd(thin(g.p, .3)), ...(g.wood ? { wood: 1 } : {}) })), water: water.map(g => ({ p: rd(thin(g.p, .5)) })), lots: lots.map(g => ({ k: g.k, p: rd(thin(g.p, .5)) })), heights: null };
   for (const w of ways) { if (hidden(w.t)) continue; const h = w.t.highway, k = rank(w.t) ? h === 'pedestrian' ? 'ped' : 'car' : h === 'service' ? 'svc' : /^(footway|path|cycleway|steps)$/.test(h) && !/sidewalk|crossing|link/.test(w.t.footway || '') && !/crossing/.test(w.t.path || w.t.cycleway || '') ? 'path' : ''; if (!k) continue; const [f, b] = lanes(w.t); geo.roads.push({ p: rd(thin(w.p, .15)), w: r1(Math.min(30, k === 'path' ? 2 : roadWidth(w.t))), k, ...(f && b && k === 'car' && rank(w.t) > 1 ? { mid: 1 } : {}), ...(k === 'car' ? { rank: rank(w.t) } : {}) }) }
   const level = t => { const h = num(t.height), l = +t['building:levels']; return { lv: l > 0 ? Math.max(1, Math.round(l)) : 0, h: h > 2 ? h : 0 } }, known = []; for (const b of walls) { Object.assign(b, level(b.t)); const c = box(b.r); b.c = [c.x, c.z]; b.house = /^(house|detached|semidetached_house|bungalow|terrace)$/.test(b.t.building); if (b.lv || b.h) known.push(b) }
   const typical = known.length ? med(known.map(b => b.lv || b.h / 3.3)) : 0; let hash = s => { const x = Math.sin(s[0] * 12.9 + s[1] * 78.2) * 43758.5; return x - Math.floor(x) };

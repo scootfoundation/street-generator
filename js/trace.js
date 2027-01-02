@@ -5,6 +5,8 @@ import { AWAY } from './lapse.js';
 import { isCar } from './fleet.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
+import { keep } from './keep.js';
+import { stage, watch } from './ledger.js';
 import { park, shed, fell, handOver, half, release, inBatches } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
@@ -361,7 +363,8 @@ export function traceScene(v, tod = 'day', lite = false) {
     for (const [kind, g] of parts(m.geometry, k))
       if (glow(kind, tod).power && !(parked.has(m) && /^(head|tail|cab)$/.test(kind)))
         from.push([inst(geo(g, null, 'glow'), bulb(kind), A, n), A]);
-    if (k === 'tint' && C) {
+    if (k === 'tint' && C && !m.userData.around) {
+      // a very bright copy is a fluorescent tube, but not among the surroundings, where it is a pale tree
       const on = [],
         off = [];
       for (let i = 0; i < n; i++) (C[i * 3] > 1.3 ? on : off).push(i);
@@ -451,7 +454,8 @@ export function traceScene(v, tod = 'day', lite = false) {
             f = lu > 0.3 ? [45, 45, 45] : [246, 244, 235];
           for (let y = 0; y < p.length; y += 4) {
             const t = p[y] / 255;
-            for (let b = 0; b < 3; b++) p[y + b] = o[b] + (f[b] - o[b]) * t;
+            const lit = (p[y + 1] / 127.5) ** (1 / 2.2); // raised edges, see drawPlates in auckland-front-props.js
+            for (let b = 0; b < 3; b++) p[y + b] = (o[b] + (f[b] - o[b]) * t) * lit;
           }
           x.putImageData(im, 0, 0);
           const t = new T.CanvasTexture(e);
@@ -926,6 +930,8 @@ async function draw(
     requiredLimits,
   });
   await R.init();
+  watch(R.backend.device);
+  stage('start');
   card.device = R.backend.device;
   card.things.push(R);
   let lost = '';
@@ -948,6 +954,7 @@ async function draw(
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
   const t1 = performance.now();
+  stage('street made into plain shapes');
   const few = v.lapse ? v.lapse.n : shutter ? Math.min(steps, samples) : 1,
     per = Math.ceil(samples / few),
     N = v.lapse ? Math.ceil(samples / per) : few,
@@ -985,13 +992,18 @@ async function draw(
   }); // keeps surface colour and direction for our own denoise at the end
   P.transmissiveBackground = 0;
   P.setBVHWorker(BvhWorker);
+  const still = N === 1 && !v.lapse;
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
   const pictures = inBatches(R, P);
   await P.setScene(S, cam);
+  stage('search trees built and packed');
+  if (!still) keep(P);
   fell(S, P);
   await pictures();
-  await handOver(R, P, N === 1);
+  stage('surface pictures on the card');
+  const carry = await handOver(R, P);
+  stage('shapes on the card, compiling next');
   const t2 = performance.now(),
     read = async (i, k) => {
       const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
@@ -1011,6 +1023,7 @@ async function draw(
       v.placeMoving();
       moved = follow(S);
       P.updateTransforms();
+      carry();
       P.reset();
     }
     if (v.lapse) {
@@ -1019,6 +1032,7 @@ async function draw(
       v.placeMoving();
       follow(S, 1e9);
       P.updateTransforms();
+      carry();
       P.reset();
     }
     let n = 0,
@@ -1034,6 +1048,7 @@ async function draw(
       if (!(k++ % 6)) {
         await R.backend.device.queue.onSubmittedWorkDone();
         const s = await P.getSampleCountsAsync();
+        if (!n && s.min) stage('first sample of moment ' + (f + 1));
         n = s.min || 0;
         on?.((f + Math.min(1, s.avg / per)) / N, {
           compiling: P.compiling,
@@ -1062,10 +1077,12 @@ async function draw(
   }
   for (const s of sum) for (let j = 0; j < F; j++) s[j] /= done;
   const t3 = performance.now();
+  stage('traced');
   if (lost) throw Error('graphics card stopped: ' + lost);
   const sky = air.seen(cam, W, H);
   // cleaning up needs a good deal of the card itself, so the street goes first
   card.free();
+  stage('card cleared');
   let px = sum[0];
   if (denoise) {
     const d = await loadDenoiser(new URL('../vendor/denoise.tza', import.meta.url), { hdr: true }),
@@ -1080,9 +1097,11 @@ async function draw(
           for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
       }
   }
+  let street = 0; // how much of the picture is street, not sky, from 0 to 1
   {
     const a = sum[0],
       b = sky;
+    for (let i = 3; i < F; i += 4) street += Math.min(1, a[i]) / (W * H);
     for (let i = 0; i < F; i += 4) {
       const k = 1 - Math.min(1, a[i + 3]);
       if (k > 0) for (let c = 0; c < 3; c++) px[i + c] += b[i + c] * k;
@@ -1090,6 +1109,7 @@ async function draw(
   } // the sky behind the street, drawn sharp instead of traced
   return {
     px,
+    street,
     image: develop(px, W, H, {
       exposure,
       tod,

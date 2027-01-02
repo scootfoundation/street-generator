@@ -29,7 +29,7 @@ const KIND = {
   },
 };
 
-function crown({ parts, flat, leaf, bloom }, clumps, size, near) {
+export function crown({ parts, flat, leaf, bloom }, clumps, size, near) {
   const r = rand(clumps),
     pos = [], nor = [], col = [],
     c = new T.Color(),

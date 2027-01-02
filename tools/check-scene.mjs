@@ -47,6 +47,15 @@ S.traverse(m => {
     if (up < -.0025 && up > -.006) sunk++;
   }
 });
+// Fluorescent tubes hang over the street. One further out is something pale taken for a tube.
+let glowing = 0;
+S.traverse(m => {
+  if (!m.isInstancedMesh || !(m.material.emissiveIntensity > 20) || m.material.emissive.getHex() === 0) return;
+  for (let i = 0; i < m.count; i++) {
+    const q = v.S.path.nearest(m.instanceMatrix.array[i * 16 + 12], m.instanceMatrix.array[i * 16 + 14]);
+    if (q.d > 60) glowing++;
+  }
+});
 // how high the seat of a café chair is off the ground: they were once too low for the people on them
 const tops = [];
 const [seatX, seatZ] = SEATS[0];
@@ -56,6 +65,7 @@ for (const part of v.as.cafe) {
   for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - seatX, p.getZ(i) - seatZ) < 0.17) tops.push(p.getY(i));
 }
 window.result = {
+  glowing,
   seat: +Math.max(...tops).toFixed(2),
   black,
   sunk,
@@ -92,6 +102,7 @@ async function check(name, query, skyline) {
     if (got.meshes < 100) faults.push(`only ${got.meshes} meshes in the picture`);
     if (skyline && !got.skyline) faults.push('the skyline is missing from the picture');
     if (!got.light) faults.push('the live view has no lighter shapes, so this check no longer tests anything');
+    if (got.glowing) faults.push(`${got.glowing} things away from the street give off light in the picture`);
     if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
     if (got.black > 10) faults.push(`${got.black}% of the live view is black: something in it has no direction or an undefined colour (js/sound-pixels.js)`);
     if (got.seat < .44 || got.seat > .56) faults.push(`the seats of café chairs are ${got.seat} m high, so people float above them or sink in`);

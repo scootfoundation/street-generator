@@ -5,6 +5,7 @@ import { Section } from './section.js';
 import { hasRealGround } from './ground.js';
 import { panel } from './share.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
+import { fetchSurvey } from './around/survey.js';
 import { fetchHorizon } from './real/horizon.js';
 import { regionAt, noteFor } from './real/regions.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
@@ -497,7 +498,7 @@ function build3d() {
     if (at && !known(at) && asked !== k) {
       if (waiting === k) return;
       waiting = k;
-      return fetchLandmarks(at).then(() => {
+      return Promise.all([fetchLandmarks(at), fetchSurvey(at)]).then(() => {
         asked = k;
         if (waiting === k) {
           waiting = '';
@@ -512,7 +513,11 @@ function build3d() {
   const note = app.R.geo && noteFor(regionAt(app.R.geo.lat, app.R.geo.lon));
   $('osm').textContent =
     'Map data © OpenStreetMap contributors. ' +
-    (app.R.geo ? 'Heights: Terrain Tiles' : app.st.lots ? 'Heights © LINZ, CC BY 3.0 NZ' : '') +
+    (app.R.geo
+      ? 'Heights: Terrain Tiles'
+      : app.st.lots
+        ? 'Heights © LINZ, CC BY 3.0 NZ. Roofs and trees © LINZ, Auckland Council, CC BY 4.0'
+        : '') +
     (note ? '. ' + note : '');
   if (view.rendering) return void (view.stale = true);
   view.resize();
@@ -549,6 +554,7 @@ async function start3d() {
     const as = await loadAssets(p => {
       $('lb').style.width = p * 92 + '%';
     });
+    performance.mark('street: files here');
     await font;
     if (direct) {
       $('lt').textContent = 'Reading the map for this place';
@@ -557,11 +563,13 @@ async function start3d() {
     $('lt').textContent = 'Building the street';
     await new Promise(r => setTimeout(r, 30));
     view = new View($('gl'), as);
+    performance.mark('street: view made');
     view.onmove = () => plan.draw();
     view.onland = () => build3d();
     app.view = view;
     view.hidden = !visible();
     await build3d();
+    performance.mark('street: ready');
     $('load').hidden = !flow?.waiting;
     window.appReady = app;
     sessionStorage.removeItem('parts-missing');
