@@ -107,6 +107,8 @@ Real places
 Map data (streets, buildings, trees, parks) (c) OpenStreetMap contributors, Open Database Licence 1.0, https://www.openstreetmap.org/copyright. Read through the Overpass API at ovp.dresel.systems and overpass.private.coffee. Place search by Nominatim.
 Globe and street map: OpenFreeMap, (c) OpenMapTiles, data from OpenStreetMap.
 Ground heights: Terrain Tiles, Mapzen, hosted on AWS Open Data. Sources and credits: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+  New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved). CC BY 3.0 NZ.
+  United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 Skyline landmarks (assets/landmarks): shapes (c) OpenStreetMap contributors, Open Database Licence 1.0, made available under the same licence. Which buildings are well known, and their heights: Wikidata (CC0).
 MapLibre GL JS 6.23.1, BSD 3-Clause (vendor/maplibre/LICENSE.txt). Clipper 6.4.2, Boost Software License 1.0. earcut 3.3.0, ISC.
 
@@ -119,6 +121,8 @@ Lane widths and markings on Dominion Road were measured from Auckland 0.075m Urb
 sourced from the LINZ Data Service and licensed by Auckland Council for reuse under CC BY 4.0. The photo itself is not included.
 
 Neighbourhood around Dominion Road (assets/around/valley-road.json): height, roof colour, size and position of buildings and trees, measured from
-Auckland LiDAR 1m DEM and DSM (2024) and Auckland 0.075m Urban Aerial Photos (2024), LINZ and Auckland Council, CC BY 4.0,
+Auckland LiDAR 1m DEM and DSM (2024) and Auckland 0.075m Urban Aerial Photos (2024), LINZ and Auckland Council, CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Contains data sourced from the LINZ Data Service licensed for reuse under CC BY 4.0. Changed: simplified to
+outlines, heights and colours. Neither endorses this app.
 https://registry.opendata.aws/nz-elevation and https://registry.opendata.aws/nz-imagery. The photos themselves are not included.
 Streets, land use and building outlines in the same file (c) OpenStreetMap contributors, Open Database Licence 1.0, made available under the same licence.

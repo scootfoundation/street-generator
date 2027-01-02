@@ -4,6 +4,7 @@ import { Plan } from './plan.js';
 import { Section } from './section.js';
 import { hasRealGround } from './ground.js';
 import { panel } from './share.js';
+import { creditBar, creditLink, creditText, toSave } from './credits.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
 import { fetchSurvey } from './around/survey.js';
 import { startSkins } from './skinahead.js';
@@ -483,6 +484,8 @@ function junctions({ cross, L }) {
     .sort((a, b) => Math.abs(a - L / 2) - Math.abs(b - L / 2));
   return l.length ? l : [L / 2];
 }
+/** what a real place borrows from elsewhere, or '' */
+const placeNote = () => (app.R.geo ? noteFor(regionAt(app.R.geo.lat, app.R.geo.lon)) : '');
 /** build the street on show. The skyline of a new place is fetched first (under a second), as a landmark close by would otherwise mean building everything twice */
 let waiting = '',
   asked = '';
@@ -510,16 +513,7 @@ function build3d() {
     waiting = '';
   }
   view.stale = false;
-  $('osm').hidden = !app.st.lots && !app.R.geo && app.st.place !== 'auckland';
-  const note = app.R.geo && noteFor(regionAt(app.R.geo.lat, app.R.geo.lon));
-  $('osm').textContent =
-    'Map data © OpenStreetMap contributors. ' +
-    (app.R.geo
-      ? 'Heights: Terrain Tiles'
-      : app.st.lots
-        ? 'Heights © LINZ, CC BY 3.0 NZ. Roofs and trees © LINZ, Auckland Council, CC BY 4.0'
-        : '') +
-    (note ? '. ' + note : '');
+  creditLink($('osm'), app.st, placeNote());
   if (view.rendering) return void (view.stale = true);
   view.resize();
   if (!make(app.R)) return;
@@ -807,14 +801,16 @@ function show(list, o) {
     p.onpointerdown = null;
   }
   const nm = slug(),
+    credit = creditText(app.st),
     sv = (k, b) => {
       b.onclick = async () => {
         await keep(
           `${nm}-${k === 'before' ? 'today' : 'proposed'}${o.traced && o.tod !== 'day' ? '-' + o.tod : ''}.png`,
-          shots[k].blob,
+          await toSave(shots[k].blob, credit),
         );
       };
     };
+  creditBar($('ocr'), credit);
   $('os').hidden = !canSave();
   sv(list.at(-1), $('os'));
   $('os2').hidden = !canSave() || list.length < 2;
@@ -833,7 +829,7 @@ function show(list, o) {
         ...shots,
         name: app.st.name,
         slug: nm,
-        credit: $('osm').hidden ? '' : $('osm').textContent,
+        credit: [credit, placeNote()].filter(Boolean).join('. '),
         keep: canSave() ? keep : null,
       });
   };
@@ -841,6 +837,7 @@ function show(list, o) {
 const sharing = on => {
   $('share').hidden = !on;
   $('pic').hidden = on;
+  $('ocr').hidden = on;
   $('osh').textContent = on ? 'Back to the slider' : 'Share';
   if (!on) onresize?.();
 };
