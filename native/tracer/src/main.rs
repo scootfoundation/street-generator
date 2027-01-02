@@ -114,7 +114,7 @@ fn last(colour: &[u32], guides: &[u32], halfway: &[u32], sky: &[f32], w: u32, h:
     let t = Instant::now();
     let mut cleaner = finish::Denoiser::new().map_err(|e| say!("NO DENOISER: {e}")).ok();
     say!("         grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
-    let how = finish::How { w: w as usize, h: h as usize, halfway: Some(halfway), sky, what: finish::For::Good, held: None };
+    let how = finish::How { w: w as usize, h: h as usize, halfway: std::env::var("OLD").is_ok().then_some(halfway), sky, what: finish::For::Good, held: None };
     let (rgb, exposure) = finish::picture(colour, guides, &how, cleaner.as_mut(), true);
     say!("         exposure {exposure:.3}");
     finish::save(&format!("{out}/native.png"), w as usize, h as usize, &rgb);

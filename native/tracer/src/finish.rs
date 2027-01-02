@@ -154,6 +154,33 @@ impl Denoiser {
     }
 }
 
+impl Denoiser {
+    /// one guide with its own grain cleaned away. what: c"albedo" or c"normal"
+    pub fn guide(&mut self, px: &mut [Rgb], what: &CStr, w: usize, h: usize) -> Result<(), String> {
+        // Safety: as above. It reads and writes where the picture already is, and is done with it before this returns
+        unsafe {
+            let filter = call!(self.lib, b"oidnNewFilter", unsafe extern "C" fn(P, *const c_char) -> P)(self.device, c"RT".as_ptr());
+            let size = w * h * 12;
+            let b = call!(self.lib, b"oidnNewBuffer", unsafe extern "C" fn(P, usize) -> P)(self.device, size);
+            call!(self.lib, b"oidnWriteBuffer", unsafe extern "C" fn(P, usize, usize, *const c_void))(b, 0, size, px.as_ptr().cast());
+            let image = call!(self.lib, b"oidnSetFilterImage", unsafe extern "C" fn(P, *const c_char, P, i32, usize, usize, usize, usize, usize));
+            for k in [what, c"output"] {
+                image(filter, k.as_ptr(), b, 3, w, h, 0, 0, 0);
+            }
+            call!(self.lib, b"oidnSetFilterInt", unsafe extern "C" fn(P, *const c_char, i32))(filter, c"maxMemoryMB".as_ptr(), 1200);
+            call!(self.lib, b"oidnCommitFilter", unsafe extern "C" fn(P))(filter);
+            call!(self.lib, b"oidnExecuteFilter", unsafe extern "C" fn(P))(filter);
+            let mut why: *const c_char = std::ptr::null();
+            let bad = call!(self.lib, b"oidnGetDeviceError", unsafe extern "C" fn(P, *mut *const c_char) -> i32)(self.device, &mut why) != 0;
+            let said = if bad { Err(CStr::from_ptr(why).to_string_lossy().into_owned()) } else { Ok(()) };
+            call!(self.lib, b"oidnReadBuffer", unsafe extern "C" fn(P, usize, usize, *mut c_void))(b, 0, size, px.as_mut_ptr().cast());
+            call!(self.lib, b"oidnReleaseFilter", unsafe extern "C" fn(P))(filter);
+            call!(self.lib, b"oidnReleaseBuffer", unsafe extern "C" fn(P))(b);
+            said
+        }
+    }
+}
+
 impl Drop for Denoiser {
     fn drop(&mut self) {
         (0..3).for_each(|i| self.free(i));
@@ -422,14 +449,14 @@ fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) 
 pub struct How<'a> {
     pub w: usize,
     pub h: usize,
-    pub halfway: Option<&'a [u32]>, // the guides with half the samples
+    pub halfway: Option<&'a [u32]>, // the guides with half the samples. Without them the cleaner goes over the guides too
     pub sky: &'a [f32],             // behind the street: 4 numbers a pixel, top row first
     pub what: For,
     pub held: Option<f32>,
 }
 
 /// from light to a picture, 3 bytes a pixel, and the exposure it was given
-pub fn picture(colour: &[u32], ends: &[u32], how: &How, cleaner: Option<&mut Denoiser>, say: bool) -> (Vec<u8>, f32) {
+pub fn picture(colour: &[u32], ends: &[u32], how: &How, mut cleaner: Option<&mut Denoiser>, say: bool) -> (Vec<u8>, f32) {
     let (w, h) = (how.w, how.h);
     let n = w * h;
     let mut t = Instant::now();
@@ -448,6 +475,13 @@ pub fn picture(colour: &[u32], ends: &[u32], how: &How, cleaner: Option<&mut Den
         normal = steady(&normal, &normal0, w, h);
     }
     normal.par_iter_mut().for_each(|n| *n = n.map(|v| v * 2.0 - 1.0)); // kept as 0 to 1 until here
+    if let (None, For::Good, Some(c)) = (how.halfway, how.what, cleaner.as_mut()) {
+        for (px, what) in [(&mut albedo, c"albedo"), (&mut normal, c"normal")] {
+            if let Err(e) = c.guide(px, what, w, h) {
+                say!("GUIDE NOT CLEANED: {e}");
+            }
+        }
+    }
     lap("guides ready");
     let mut px = raw.clone();
     let sky = |px: &mut Vec<Rgb>| {
