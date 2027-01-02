@@ -3,6 +3,7 @@ import { generate } from '../js/generate.js';
 import { Sim } from '../js/sim.js';
 import { addPlace } from '../js/real/store.js';
 import { readPlace } from '../js/real/osm.js';
+import { joinArms } from '../js/real/side-roads.js';
 import { widened } from '../js/real/turning.js';
 import { resolve, width } from '../js/model.js';
 
@@ -37,6 +38,16 @@ for (const [usual, a, d, want] of [
   if (r) ok(Math.abs(width(r) - width(u)) < 0.02, `${usual} grows from ${width(u)} to ${width(r)} m`);
 }
 
+// the two carriageways of a side road are one arm, and its slip lanes none
+const arm = (s, out, tags) => ({ s, k: 0, cw: 6.2, name: tags.name || '', rank: 4, out, way: { highway: 'secondary', oneway: 'yes', lanes: '2', ...tags } });
+const read = { oneway: t => (t.oneway === 'yes' ? 1 : 0), lanes: t => [+t.lanes, 0] };
+const both = [arm(-7, 1, { name: 'Side Drive' }), arm(7, -1, { name: 'Side Drive', lanes: '3' }), arm(-20, 1, { highway: 'secondary_link', lanes: '1' })];
+const one = joinArms(both, read);
+ok(one.length === 1 && one[0].parts?.length === 2, 'a divided side road is not one arm');
+ok(Math.abs(one[0].cw - (14 + 3.1 + 4.65)) < 0.1, `a divided side road is ${one[0].cw} m wide`);
+ok(joinArms([both[2]], read).length === 1, 'a slip lane on its own is left out');
+ok(joinArms([arm(-7, 1, { name: 'A' }), arm(7, -1, { name: 'B' })], read).length === 2, 'two different streets are taken for one');
+
 // a made-up divided road with lights at a cross road, and a small street that only meets one side
 const lat = -36.95, lon = 174.9, kx = 111320 * Math.cos((lat * Math.PI) / 180);
 const g = ([x, z]) => ({ lat: lat - z / 110540, lon: lon + x / kx });
@@ -65,7 +76,7 @@ ok(!st.cross.find(c => c.name === 'Cross Road')?.shut, 'the median blocks the cr
 st.real = addPlace('check-arterial', geo);
 const R = resolve(st), o = generate(R), c = R.cross.find(c => !c.minor);
 for (const d of [1, -1]) ok(R.layout(c.s - d * (c.hw + 10)).filter(q => q.t === 'turn' && q.d === d && q.w > 3).length === 1, `one turning lane towards ${d}`);
-ok(o.inst.signalnz0.m.length / 16 >= 4, 'no signals on the median');
+ok(o.inst.signalmid?.m.length / 16 >= 2, 'no signals on the median');
 for (const k of ['pohutukawa', 'titoki', 'planetree'])
   for (let i = 0, m = o.inst[k]?.m || []; i < m.length; i += 16) {
     const q = R.path.nearest(m[i + 12], m[i + 14]), A = R.layout(q.s), on = A.find(l => q.x >= l.x0 && q.x < l.x1);
