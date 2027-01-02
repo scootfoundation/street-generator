@@ -63,7 +63,8 @@ export function gantries(o, R) {
       outer = side > 0 ? own.at(-1).x1 : own[0].x0,
       inner = side > 0 ? own[0].x0 : own.at(-1).x1,
       verge = L.filter(q => q.t === 'mverge' && (q.x0 + q.x1) * side > 0).at(side > 0 ? -1 : 0),
-      bar = L.find(q => q.t === 'mbar'),
+      // the one between the two directions, not the one beside a busway
+      bar = L.find((q, i) => q.t === 'mbar' && L.slice(0, i).some(v => v.t === 'lane') && L.slice(i).some(v => v.t === 'lane')),
       x0 = verge ? (side > 0 ? verge.x0 : verge.x1) + side * 1.3 : outer + side * 4,
       x1 = bar ? (bar.x0 + bar.x1) / 2 : inner - side * 1.2,
       top = UNDER + PANEL[1] + 0.25;

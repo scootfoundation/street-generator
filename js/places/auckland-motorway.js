@@ -64,12 +64,14 @@ export const MWAY_STRIPS = {
       const [a, , b] = W(s, x, 0);
       return slips(R)?.at(a, b);
     };
-    const edges = [i > 0 && [0, 1], i < T.length - 1 && [1, -1]].filter(Boolean); // the sides that traffic passes, and which way is away from it
+    const open = q => q && !/^(mbar|bplat)$/.test(q.t),
+      inside = i > 0 && i < T.length - 1;
+    const edges = [open(T[i - 1]) && [0, 1], open(T[i + 1]) && [1, -1]].filter(Boolean); // the sides that traffic passes, and which way is away from it
     for (const [k, away] of edges) {
       const x = s => (k ? r(s).x1 : r(s).x0) + away * RAIL;
       for (const S of stretches(sa, sb, 2, s => ![-2, 0, 2].some(e => ramp(s + e, x(s))))) guardrail(o, W, S, x, -away);
     }
-    if (edges.length > 1) return; // grass in the middle
+    if (inside || T[i + side]?.t === 'bplat' || T[i - side]?.t === 'bplat') return; // grass in the middle, or the way in to a station
     const out = s => (side < 0 ? r(s).x0 + 0.5 : r(s).x1 - 0.5);
     for (const S of stretches(sa, sb, PANEL, s => R.area?.beside(s, side) === 'suburb' && ![-4, 0, 4].some(e => ramp(s + e, out(s)))))
       wall(o, W, S, out);

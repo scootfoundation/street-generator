@@ -5,6 +5,7 @@ import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland-buildings.js';
 import { industrial, shedAt } from '../places/auckland-sheds.js';
+import { overbridges } from '../street/overbridges.js';
 import { works } from '../street/yard-drives.js';
 import { yards } from '../places/auckland-yards.js';
 import { inCentre } from '../places/auckland-city.js';
@@ -280,7 +281,8 @@ export function city(o, R) {
     const shut = grow(grow(plus(G0, hard), 1.2), -1.2);
     sheet(o, 'lawn', minus(plus(G0, minus(near, minus(near, shut))), hard), 0.02, { max: 20 });
   }
-  if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: 30 });
+  if (geo.water.length)
+    sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: overbridges(R).length ? 6 : 30 });
   harbour(o, R, { sheet, poly, paved: R.area.kind === 'centre' });
   const arm = q =>
       R.cross.some(c => {

@@ -75,6 +75,8 @@ export default {
   'strip:cmed': 'nz',
   'strip:shoul': 'anywhere',
   'strip:mbar': ['nz', null, 'concrete barrier between the two sides of a motorway'],
+  'strip:busway': ['anywhere', null, 'a road for buses alone, as beside the Northern Motorway'],
+  'strip:bplat': ['nz', null, 'platform of a busway station, with a long canopy'],
   'strip:mverge': ['nz', null, 'grass beside a motorway, with a guardrail, and a noise wall where there are houses'],
   'strip:turn': 'nz',
 };

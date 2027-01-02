@@ -56,6 +56,7 @@ function fig(q, x0) {
     case 'park':
       return P.car(x, '#8f979b');
     case 'bus':
+    case 'busway':
       return P.bus(x);
     case 'buf':
       return `<path d="M${x}-.95V0" stroke="#eee" stroke-width=".1"/>`;
