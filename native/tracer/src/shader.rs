@@ -1,0 +1,210 @@
+//! Small changes to the browser's tracing program, which is otherwise used word for word, so that pictures look the same.
+
+/** the numbers the program is told each time: the size of the picture, drawn in one piece, and no limit on samples */
+pub fn settings(d: &mut [u8], w: u32, h: u32) {
+    let mut put = |at: usize, v: [u8; 4]| d[at..at + 4].copy_from_slice(&v);
+    put(0, 0f32.to_le_bytes());
+    put(4, 0f32.to_le_bytes());
+    put(8, (w.div_ceil(8) as f32 * 8.0).to_le_bytes());
+    put(12, (h.div_ceil(8) as f32 * 8.0).to_le_bytes());
+    put(20, 5u32.to_le_bytes()); // as the app has it. The capture switches programs, which puts this back to 15
+    put(44, 0u32.to_le_bytes());
+    let n = |at: usize| u32::from_le_bytes(d[at..at + 4].try_into().unwrap());
+    println!("bounces {}, through see-through things {}, seed {}", n(20), n(24), n(16));
+}
+
+pub fn format(s: &str) -> wgpu::TextureFormat {
+    use wgpu::TextureFormat::*;
+    match s {
+        "rgba8unorm" => Rgba8Unorm,
+        "rgba8unorm-srgb" => Rgba8UnormSrgb,
+        "rgba32float" => Rgba32Float,
+        "rgba32uint" => Rgba32Uint,
+        "rg32uint" => Rg32Uint,
+        "rgba16float" => Rgba16Float,
+        "r32float" => R32Float,
+        "r32uint" => R32Uint,
+        "r16float" => R16Float,
+        "r8unorm" => R8Unorm,
+        "rg16float" => Rg16Float,
+        "rg32float" => Rg32Float,
+        _ => panic!("no such format here: {s}"),
+    }
+}
+
+fn line(wgsl: &str, b: u32) -> &str {
+    wgsl.lines().find(|l| l.starts_with(&format!("@binding( {b} )"))).unwrap_or("")
+}
+pub fn is_array(wgsl: &str, b: u32) -> bool {
+    line(wgsl, b).contains("2d_array")
+}
+pub fn is_volume(wgsl: &str, b: u32) -> bool {
+    line(wgsl, b).contains("_3d")
+}
+
+/** cuts out a whole function, and puts another in its place */
+fn swap(s: &str, name: &str, with: &str) -> String {
+    let at = s.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("no {name} in the program"));
+    let open = at + s[at..].find('{').unwrap();
+    let mut deep = 0;
+    for (i, c) in s[open..].char_indices() {
+        match c {
+            '{' => deep += 1,
+            '}' => {
+                deep -= 1;
+                if deep == 0 {
+                    return format!("{}{with}{}", &s[..at], &s[open + i + 1..]);
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("{name} never ends")
+}
+
+/** only takes out an extension that nothing in it uses */
+pub fn as_is(wgsl: &str) -> String {
+    wgsl.replace("enable subgroups;", "").replace(",\n\t@builtin( subgroup_size ) subgroupSize : u32", "")
+}
+
+/** which places for buffers and pictures the program really uses */
+pub fn used(wgsl: &str) -> Vec<u32> {
+    (0..64)
+        .filter(|&b| {
+            let l = line(wgsl, b);
+            let name = if let Some(v) = l.find(" var ") {
+                l[v + 5..].split_whitespace().next().unwrap().to_string()
+            } else if !l.is_empty() {
+                let at = wgsl.find(l).unwrap() + l.len();
+                let v = at + wgsl[at..].find('>').unwrap() + 1;
+                wgsl[v..].trim_start().split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap().to_string()
+            } else {
+                return false;
+            };
+            wgsl.matches(&name).count() > 1 + usize::from(wgsl.contains(&format!("{name}_sampler")) && !name.ends_with("_sampler"))
+        })
+        .collect()
+}
+
+/** where each number of the program's Material record is, counted in numbers, and how many there are */
+pub fn material(wgsl: &str, field: &str) -> (usize, usize) {
+    let at = wgsl.find("struct Material {").unwrap();
+    let body = &wgsl[at + 17..at + wgsl[at..].find("};").unwrap()];
+    let (mut n, mut found) = (0usize, None);
+    for l in body.split(",\n") {
+        let Some((name, ty)) = l.trim().split_once(':') else { continue };
+        let (size, align) = match ty.trim() {
+            "f32" | "i32" | "u32" => (1, 1),
+            "vec2f" | "vec2<f32>" => (2, 2),
+            "vec3f" | "vec3<f32>" => (3, 4),
+            "vec4f" | "vec4<f32>" => (4, 4),
+            "mat3x3f" | "mat3x3<f32>" => (12, 4),
+            t => panic!("{t}"),
+        };
+        n = n.div_ceil(align) * align;
+        if name.trim() == field {
+            found = Some(n);
+        }
+        n += size;
+    }
+    (found.unwrap_or_else(|| panic!("no {field}")), n.div_ceil(4) * 4)
+}
+
+/** the same program, with the card's hardware finding what each ray hits */
+pub fn with_hardware(wgsl: &str) -> String {
+    let s = as_is(wgsl);
+    let s = swap(&s, "raycastFirstHit", FIRST);
+    let s = swap(&s, "raycastShadow", SHADOW);
+    let s = swap(&s, "raycastVolumeHit", "fn raycastVolumeHit( shape: Ray, result: ptr<function, VolumeHit> ) -> bool { return false; }");
+    let at = s.find("struct bvh_nodesStruct").unwrap();
+    let end = at + s[at..].find("bvh_nodes : bvh_nodesStruct;").unwrap() + 28;
+    format!("enable wgpu_ray_query;\n{}@binding( 3 ) @group( 0 ) var street : acceleration_structure;\n{}", &s[..at], &s[end..])
+}
+
+const FIRST: &str = "
+fn faceOf( indices: vec3u, attributesOffset: u32 ) -> vec3f {
+	let a = bvh_getVertexPosition( indices.x, attributesOffset );
+	return cross( bvh_getVertexPosition( indices.y, attributesOffset ) - a, bvh_getVertexPosition( indices.z, attributesOffset ) - a );
+}
+fn sideOf( toLocal: mat4x4f, direction: vec3f, face: vec3f ) -> f32 {
+	return sign( - dot( ( toLocal * vec4f( direction, 0.0 ) ).xyz, face ) );
+}
+fn raycastFirstHit( shape: Ray, result: ptr<function, PathTracerIntersectionResult> ) -> bool {
+	var rq: ray_query;
+	rayQueryInitialize( &rq, street, RayDesc( 0u, 0xFFu, 0.0, select( 1e30, shape.maxDist, shape.maxDist > 0.0 ), shape.origin, shape.direction ) );
+	while ( rayQueryProceed( &rq ) ) {
+		let c = rayQueryGetCandidateIntersection( &rq );
+		let id = c.instance_custom_data;
+		let attributes = bvh_objects.value[ id ].attributesOffset;
+		let material = bvh_objects.value[ id ].materialIndex;
+		let indices = bvh_getTriangleIndices( c.primitive_index, bvh_objects.value[ id ].indexOffset );
+		var side = 0.0;
+		if ( bvh_materials.value[ material ].side != 0.0 ) {
+			side = sideOf( bvh_objects.value[ id ].inverseMatrixWorld, shape.direction, faceOf( indices, attributes ) );
+		}
+		let at = vec3f( 1.0 - c.barycentrics.x - c.barycentrics.y, c.barycentrics );
+		if ( getHitOpacity( material, bvh_objects.value[ id ].color.a, indices, attributes, at, side ) > 0.0 ) {
+			rayQueryConfirmIntersection( &rq );
+		}
+	}
+	let hit = rayQueryGetCommittedIntersection( &rq );
+	if ( hit.kind == RAY_QUERY_INTERSECTION_NONE ) { return false; }
+	let id = hit.instance_custom_data;
+	let indices = bvh_getTriangleIndices( hit.primitive_index, bvh_objects.value[ id ].indexOffset );
+	let face = faceOf( indices, bvh_objects.value[ id ].attributesOffset );
+	let toLocal = bvh_objects.value[ id ].inverseMatrixWorld;
+	result.didHit = true;
+	result.dist = hit.t;
+	result.side = sideOf( toLocal, shape.direction, face );
+	result.normal = normalize( ( transpose( toLocal ) * vec4f( result.side * normalize( face ), 0.0 ) ).xyz );
+	result.barycoord = vec3f( 1.0 - hit.barycentrics.x - hit.barycentrics.y, hit.barycentrics );
+	result.indices = vec4u( indices, hit.primitive_index );
+	result.objectIndex = id;
+	return true;
+}
+";
+
+const SHADOW: &str = "
+fn raycastShadow( shape: Ray, result: ptr<function, PathTracerIntersectionResult> ) -> bool {
+	var rq: ray_query;
+	rayQueryInitialize( &rq, street, RayDesc( 0x4u, 0xFFu, 0.0, select( 1e30, shape.maxDist, shape.maxDist > 0.0 ), shape.origin, shape.direction ) );
+	while ( rayQueryProceed( &rq ) ) {
+		let c = rayQueryGetCandidateIntersection( &rq );
+		let id = c.instance_custom_data;
+		let attributes = bvh_objects.value[ id ].attributesOffset;
+		let material = bvh_objects.value[ id ].materialIndex;
+		let indices = bvh_getTriangleIndices( c.primitive_index, bvh_objects.value[ id ].indexOffset );
+		let at = vec3f( 1.0 - c.barycentrics.x - c.barycentrics.y, c.barycentrics );
+		let alpha = bvh_objects.value[ id ].color.a;
+		let opacity = getHitOpacity( material, alpha, indices, attributes, at, 0.0 );
+		if ( opacity <= 0.0 ) { continue; }
+		if ( bvh_objects.value[ id ].visibleToShadowRays == 0u ) {
+			let side = sideOf( bvh_objects.value[ id ].inverseMatrixWorld, shape.direction, faceOf( indices, attributes ) );
+			let sideOpacity = getHitOpacity( material, alpha, indices, attributes, at, side );
+			result.skippedOcclusion += ( 1.0 - result.skippedOcclusion ) * sideOpacity * ( 1.0 - getHitTransmission( material, indices, attributes, at ) );
+			continue;
+		}
+		if ( opacity < 1.0 ) {
+			result.occlusion += ( 1.0 - result.occlusion ) * opacity;
+			continue;
+		}
+		rayQueryConfirmIntersection( &rq );
+	}
+	return rayQueryGetCommittedIntersection( &rq ).kind != RAY_QUERY_INTERSECTION_NONE;
+}
+";
+
+/** the shapes in two halves, for cards (and the stand-in without a card) that cannot hand a program this much at once */
+pub fn in_halves(s: &str, half: usize) -> String {
+    let at = s.find("@binding( 6 )").unwrap();
+    let mut out = s.replace("let attributes = &bvh_geometry.value;", "");
+    for from in ["bvh_geometry.value[", "( *attributes )["] {
+        while let Some(i) = out.find(from) {
+            let end = i + out[i..].find(']').unwrap();
+            out.replace_range(end..end + 1, ")");
+            out.replace_range(i..i + from.len(), "numberAt(");
+        }
+    }
+    out.insert_str(at, &format!("@binding( 40 ) @group( 0 ) var<storage, read> bvh_geometry2 : bvh_geometryStruct;\nfn numberAt( i: u32 ) -> u32 {{ if ( i < {half}u ) {{ return bvh_geometry.value[ i ]; }} return bvh_geometry2.value[ i - {half}u ]; }}\n"));
+    out
+}

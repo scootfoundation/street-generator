@@ -1,0 +1,91 @@
+<!doctype html><div style="width:600px;height:400px"><canvas id=c></canvas></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import { openStreet } from './js/open.js';
+import { traced } from './js/still.js';
+const q = new URLSearchParams(location.search), at = `http://127.0.0.1:${q.get('box')}/`;
+const save = async (name, a, more = false) => { // in small pieces: Playwright keeps a copy of all that is sent
+  const u = typeof a === 'string' ? new TextEncoder().encode(a) : new Uint8Array(a.buffer ?? a, a.byteOffset ?? 0, a.byteLength);
+  for (let i = 0; i < u.length || !i; i += 2 ** 24) await fetch(at + name + (i || more ? '?more' : ''), { method: 'POST', body: u.slice(i, i + 2 ** 24) });
+};
+// notes what is made on the card, and lets all of it be read back
+const wrap = (C, k, f) => { const was = C.prototype[k]; C.prototype[k] = function (...a) { return f.call(this, was, ...a); }; };
+wrap(GPUDevice, 'createBuffer', function (was, d) { const b = was.call(this, { ...d, usage: d.usage & GPUBufferUsage.MAP_READ || d.usage & GPUBufferUsage.MAP_WRITE ? d.usage : d.usage | GPUBufferUsage.COPY_SRC }); return b; });
+wrap(GPUDevice, 'createTexture', function (was, d) { const t = was.call(this, { ...d, usage: d.usage | GPUTextureUsage.COPY_SRC }); return t; });
+wrap(GPUTexture, 'createView', function (was, d) { const v = was.call(this, d); v.of = this; v.d = { ...d }; return v; });
+wrap(GPUDevice, 'createSampler', function (was, d) { const s = was.call(this, d); s.d = { ...d }; return s; });
+wrap(GPUDevice, 'createBindGroup', function (was, d) { const g = was.call(this, d); g.d = { layout: d.layout, entries: [...d.entries].map(e => ({ binding: e.binding, resource: e.resource.buffer ? { buffer: e.resource.buffer, offset: e.resource.offset } : e.resource })) }; return g; }); // three.js empties its own lists once it has asked
+wrap(GPUDevice, 'createBindGroupLayout', function (was, d) { const g = was.call(this, d); g.d = { entries: [...d.entries].map(e => ({ ...e })) }; return g; });
+wrap(GPUDevice, 'createShaderModule', function (was, d) { const g = was.call(this, d); g.code_ = d.code; return g; });
+for (const k of ['createComputePipeline', 'createComputePipelineAsync'])
+  wrap(GPUDevice, k, function (was, d) { const r = was.call(this, d), note = p => { p.code_ = d.compute.module.code_; p.d = d; return p; }; return r.then ? r.then(note) : note(r); });
+let pipe, groups = [], hit;
+wrap(GPUCommandEncoder, 'beginComputePass', function (was, ...a) { groups = []; return was.call(this, ...a); });
+wrap(GPUComputePassEncoder, 'setPipeline', function (was, p) { pipe = p; return was.call(this, p); });
+wrap(GPUComputePassEncoder, 'setBindGroup', function (was, i, g, ...a) { groups[i] = g; return was.call(this, i, g, ...a); });
+wrap(GPUComputePassEncoder, 'dispatchWorkgroups', function (was, ...a) { if (/auxTarget|globalSeed/.test(pipe.code_) && /maxTransparentBounces/.test(pipe.code_) && !hit) hit = { pipe, groups: [...groups], n: a }; if (!hit || pipe !== hit.pipe || q.get('draw')) return was.call(this, ...a); });
+
+const BPP = { rgba8unorm: 4, 'rgba8unorm-srgb': 4, rgba32float: 16, rgba32uint: 16, rg32uint: 8, rgba16float: 8, r32float: 4, r32uint: 4, r16float: 2, r8unorm: 1, rg16float: 4, rg32float: 8 };
+globalThis.captured = async (R, P, o) => {
+  const dev = R.backend.device, { v, N, per, S, pose, follow, air, W, H, cam, F } = o;
+  const read = async (size, copy) => {
+    const b = dev.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), e = dev.createCommandEncoder();
+    copy(e, b); dev.queue.submit([e.finish()]);
+    await b.mapAsync(GPUMapMode.READ); const a = b.getMappedRange().slice(0); b.destroy(); return a;
+  };
+  // the sky as the camera sees it, which goes behind the street at the end
+  const sky = air.seen(cam, +q.get('w'), Math.round(+q.get('w') * +(q.get('a') || 2 / 3)));
+  await save('sky.bin', sky);
+  for (let i = 0; i < 4000 && !hit; i++) { P.renderSample(); await new Promise(f => setTimeout(f, 20)); }
+  console.log('found the program', !!hit, hit?.pipe.code_.length);
+  await dev.queue.onSubmittedWorkDone();
+  await save('tracer.wgsl', hit.pipe.code_);
+  const list = [], objects = P._bvhData.storage.objects.proxyNode.value, kept = new Map();
+  for (const [g, group] of hit.groups.entries()) for (const e of group.d.entries) {
+    const r = e.resource, lay = group.d.layout.d?.entries.find(l => l.binding === e.binding), it = { group: g, binding: e.binding, lay };
+    if (r.buffer) {
+      const b = r.buffer; it.kind = 'buffer'; it.label = b.label; it.size = b.size; it.offset = r.offset || 0;
+      it.objects = R.backend.get(objects).buffer === b;
+      if (kept.has(b)) it.file = kept.get(b); else {
+        it.file = `b${g}_${e.binding}.bin`; kept.set(b, it.file); let first = true;
+        for (let p = 0; p < b.size; p += 2 ** 26) { const n = Math.min(2 ** 26, b.size - p), a = await read(n, (c, to) => c.copyBufferToBuffer(b, p, to, 0, n)); await save(it.file, a, !first); first = false; }
+      }
+    } else if (r.of || r instanceof GPUTexture) {
+      const t = r.of || r, bpp = BPP[t.format]; Object.assign(it, { kind: 'texture', label: t.label, format: t.format, w: t.width, h: t.height, layers: t.depthOrArrayLayers, mips: t.mipLevelCount, view: r.d });
+      if (!bpp) console.log('NO SIZE FOR', t.format);
+      if (!lay?.storageTexture) {
+        it.file = `t${g}_${e.binding}.bin`; let first = true;
+        for (let m = 0; m < t.mipLevelCount; m++) for (let l = 0; l < t.depthOrArrayLayers; l++) {
+          const w = Math.max(1, t.width >> m), h = Math.max(1, t.height >> m), row = Math.ceil(w * bpp / 256) * 256, a = new Uint8Array(await read(row * h, (c, to) => c.copyTextureToBuffer({ texture: t, mipLevel: m, origin: [0, 0, l] }, { buffer: to, bytesPerRow: row }, [w, h]))), d = new Uint8Array(w * bpp * h);
+          for (let y = 0; y < h; y++) d.set(a.subarray(y * row, y * row + w * bpp), y * w * bpp);
+          await save(it.file, d, !first); first = false;
+        }
+      }
+    } else { it.kind = 'sampler'; it.d = r.d; }
+    console.log(JSON.stringify({ ...it, lay: undefined, view: undefined }).slice(0, 250)); list.push(it);
+  }
+  // where everything is at each moment: only what differs from the first
+  const len = objects.array.length / objects.count, moments = [];
+  let base;
+  const bits = () => new Uint32Array(objects.array.buffer, objects.array.byteOffset, objects.array.length);
+  for (let f = 0; f < N; f++) {
+    if (v.lapse) { pose(S, f); v.lapse.at(f); v.placeMoving(); follow(S, 1e9); P.updateTransforms(); }
+    const now = bits().slice();
+    const ids = [];
+    if (!base) { base = now; await save('objects0.bin', base); }
+    else for (let i = 0; i < objects.count; i++) for (let k = 0; k < len; k++) if (now[i * len + k] !== base[i * len + k]) { ids.push(i); break; }
+    const rows = new Uint32Array(ids.length * (len + 1));
+    ids.forEach((i, j) => { rows[j * (len + 1)] = i; rows.set(now.subarray(i * len, i * len + len), j * (len + 1) + 1); });
+    await save(`moment${f}.bin`, rows); moments.push(ids.length);
+  }
+  console.log('moments', N, 'objects', objects.count, 'numbers each', len, 'moved', moments.slice(0, 5).join());
+  const info = P._bvhData.getAllObjectInfo().map(o => [o.indexOffset, o.attributesOffset, o.primitiveOffset, o.primitiveCount, o.materialIndex]);
+  await save('scene.json', JSON.stringify({ query: location.search, N, per, W: +q.get('w'), objects: { count: objects.count, len }, layout: P._bvhData.attributeLayout, info, list, dispatch: hit.n, moments, workgroup: hit.pipe.d.compute.constants || null }));
+  window.done = 1; console.log('done'); await new Promise(() => {});
+};
+const t0 = performance.now();
+const v = await openStreet(c, q, { s: 100, lens: 45, unseen: true });
+for (let i = 0; i < +(q.get('warm') || 0) * 20; i++) v.sim.step(.05);
+console.log('street built', (performance.now() - t0) | 0);
+try { await traced(v, { width: 300, height: Math.round(300 * +(q.get('a') || 2 / 3)), samples: +q.get('n'), people: q.get('people'), fov: v.cam.fov, tod: q.get('tod') || 'day', once: true, budget: 5000 }); } catch (e) { console.log('FAILED', e.stack); window.done = 1; }
+</script>

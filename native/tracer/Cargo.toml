@@ -1,0 +1,18 @@
+[package]
+name = "street-render"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+wgpu = { version = "31", default-features = false, features = ["vulkan", "dx12", "wgsl", "std"] }
+pollster = "0.4"
+serde_json = "1"
+bytemuck = "1"
+png = "0.17"
+libloading = "0.8"
+rayon = "1.12.0"
+half = "2.7.1"
+
+[profile.release]
+opt-level = 3
+debug = false
