@@ -26,7 +26,7 @@ const way = (tags, ...p) => els.push({ type: 'way', id: n++, tags, nodes: p.map(
 const M = { highway: 'motorway', name: 'Test Motorway', oneway: 'yes' };
 way({ ...M, lanes: '4' }, [-9, 400], [-9, 100], [-9, -400]);
 way({ ...M, lanes: '3' }, [8, -400], [8, 400]);
-way({ highway: 'motorway_link', oneway: 'yes', lanes: '1' }, [-9, 100], [-18, 40], [-32, -20], [-60, -80], [-60, -300]);
+way({ highway: 'motorway_link', oneway: 'yes', lanes: '1', destination: 'Zoo;Mount Albert' }, [-9, 100], [-18, 40], [-32, -20], [-60, -80], [-60, -300]);
 way({ highway: 'residential', name: 'Nearby Street' }, [90, -300], [90, 300]);
 
 const near = readPlace(els, { lat, lon: lon + 88 / kx, cc: 'nz' });
@@ -52,6 +52,24 @@ ok(left < 4, `${left} pieces of verge or rail stand in the ramp`);
 ok(o.mesh.metal?.i.length, 'no guardrail');
 ok(!o.people.length, `${o.people.length} people stand beside a motorway`);
 for (const k of ['benchnz', 'pot', 'board', 'bin']) ok(!o.inst[k], `a ${k} stands beside a motorway`);
+// the signs before the exit: what the map says, clear of the traffic, and facing it
+ok(o.roadNames?.some(k => k.includes('"Zoo","Mount Albert"')), `no sign says where the ramp goes: ${o.roadNames}`);
+const sign = o.mesh.roadsign || { p: [], n: [] };
+let over = 0;
+for (let i = 0; i < sign.p.length; i += 3) {
+  const q = R.path.nearest(sign.p[i], sign.p[i + 2]);
+  if (!R.layout(q.s).some(l => l.t === 'lane' && q.x > l.x0 && q.x < l.x1)) continue;
+  over++;
+  ok(sign.p[i + 1] > 5.4, `a sign hangs ${sign.p[i + 1].toFixed(1)} m over a lane`);
+}
+ok(over, 'no sign hangs over the lanes');
+const post = o.mesh.metal || { p: [] };
+let legs = 0;
+for (let i = 0; i < post.p.length; i += 3) {
+  const q = R.path.nearest(post.p[i], post.p[i + 2]);
+  if (post.p[i + 1] < 5 && R.layout(q.s).some(l => l.t === 'lane' && q.x > l.x0 && q.x < l.x1)) legs++;
+}
+ok(!legs, `${legs} corners of metal stand in the lanes`);
 const sim = new Sim(R, 0);
 ok(!sim.walk.length, 'people walk along a motorway');
 ok(sim.veh.length > 30, 'there is next to no traffic');

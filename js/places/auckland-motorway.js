@@ -95,7 +95,7 @@ function guardrail(o, W, S, x, to) {
 const up = e => (a, b) => (a[1] - b[1]) * e;
 
 /** an upright block: half its size along and across the street, from y0 to y1 */
-function block(o, W, mat, s, x, hs, hx, y0, y1, col) {
+export function block(o, W, mat, s, x, hs, hx, y0, y1, col) {
   const c = [
     [-1, -1],
     [1, -1],
