@@ -76,6 +76,6 @@ function lattice(P, hi, dir, mark, A, B, put) {
   bar([0, top, 0], [0, hi, 0], Math.max(.9, hi * .006), A);
 }
 /** height of a landmark's foot in the scene: real ground where it is known, and the curve of the Earth far off */
-export const foot = (R, q) => { const G = R.ground; return (!G?.real ? 0 : q.d < 900 ? G.H(q.x, q.z) : q.e - G.zero) - q.d * q.d / 14.6e6 };
+export const foot = (R, q) => { const G = R.ground; return (!G?.real ? 0 : q.d < 900 || q.e == null ? G.H(q.x, q.z) : q.e - G.zero) - q.d * q.d / 14.6e6 };
 /** every landmark of a street, gathered by distance so that each group can have its own haze: [{ d, near, mesh }]. mesh[kind].f says how deep each corner sits in the haze over the roofs */
 export function landmarks(R) { const by = new Map(); for (const q of R.sky || []) { const k = q.d < 900 ? 0 : Math.ceil(Math.log2(q.d / 900) * 2), g = by.get(k) || by.set(k, { d: 0, n: 0, near: !k, mesh: {} }).get(k); g.d += q.d; g.n++; try { const y = foot(R, q); shape(g.mesh, q, y); for (const k in g.mesh) { const m = g.mesh[k], f = m.f ||= []; for (let i = f.length * 3 + 1; i < m.p.length; i += 3) f.push(g.near ? 0 : Math.max(0, 1 - (m.p[i] - y) / 25) ** 2) } } catch (e) { console.warn('left out', q.n, e) } } return [...by.values()].map(g => ({ ...g, d: g.d / g.n })) }

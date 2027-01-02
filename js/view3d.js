@@ -1,5 +1,6 @@
 // The 3D view. Live mode is a light real-time picture; render() is a slow, separate step that
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
+import { horizonOf, fetchHorizon, clearOf } from './real/horizon.js';
 import { openPack } from './unpack.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
@@ -457,7 +458,24 @@ export class View {
         }
       })); // one close by takes the place of a plain building, so the street is built again
     this.air.value = 0.00004 / this.scene.fog.density;
-    for (const g of landmarks(S))
+    this.stand(landmarks(S));
+    this.horizon(at);
+  }
+  /** taller buildings further off, asked for only once the street is up. Without them the street is still complete */
+  horizon(at) {
+    const S = this.S,
+      add = l => {
+        const far = clearOf(l, S.sky);
+        S.sky = [...S.sky, ...far];
+        this.stand(landmarks({ ...S, sky: far }));
+        this.moved = true;
+      },
+      have = horizonOf(at);
+    if (have) return add(have);
+    this.far3 = fetchHorizon(at).then(l => this.S === S && !this.rendering && add(l));
+  }
+  stand(groups) {
+    for (const g of groups)
       for (const k in g.mesh) {
         const q = g.mesh[k],
           b = new T.BufferGeometry();
@@ -482,6 +500,8 @@ export class View {
     if (!at) return;
     if (!known(at)) await fetchLandmarks(at);
     await this.sky3;
+    await Promise.race([fetchHorizon(at), new Promise(r => setTimeout(r, 12000))]); // a picture is worth a short wait
+    await this.far3;
   }
   /** put every shape in the scene in full, for a picture. Call before tracing or drawing one */
   detail() {
