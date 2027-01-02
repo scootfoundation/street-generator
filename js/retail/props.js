@@ -1,4 +1,5 @@
 // Petrol pumps and what stands along a drive-through lane. Each faces +z, in metres, foot at y = 0.
+import * as T from 'three';
 import { Bld } from '../geoms.js';
 
 const DARK = '#2b3033',
@@ -45,7 +46,32 @@ function heightbar() {
   return [{ g: B.geo(), m: 'plain' }];
 }
 
+/** a tall flag shaped like a feather, on a bent pole in a flat foot */
+function flag() {
+  const B = new Bld(),
+    F = new Bld(),
+    pole = [[0, 0], [0, 2.4], [0.04, 3.1], [0.16, 3.6], [0.38, 3.9], [0.62, 3.92]];
+  B.box(0, 0.03, 0, 0.5, 0.06, 0.5, DARK);
+  for (let i = 1; i < pole.length; i++) B.tube([...pole[i - 1], 0], [...pole[i], 0], 0.016, '#c9cccb', 6);
+  const s = new T.Shape([[0.01, 0.75], [0.5, 1], [0.66, 1.9], [0.7, 3], [0.66, 3.9], ...pole.slice(1, 5).reverse()].map(p => new T.Vector2(...p)));
+  F.add(new T.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false }), '#ffffff');
+  B.box(0.35, 2.35, 0.004, 0.14, 1.9, 0.014, PALE);
+  return [
+    { g: B.geo(), m: 'plain' },
+    { g: F.geo(), m: 'tint' },
+  ];
+}
+/** 2.4 m of low white rail along the front of a car yard */
+function rail() {
+  const B = new Bld();
+  for (const x of [-1.15, 0]) B.box(x, 0.25, 0, 0.1, 0.5, 0.1, PALE);
+  B.box(0, 0.5, 0, 2.42, 0.12, 0.07, PALE);
+  return [{ g: B.geo(), m: 'plain' }];
+}
+
 export function retailProps(P) {
+  P.yardflag = flag();
+  P.yardrail = rail();
   P.fuelpump = pump();
   P.drivemenu = menu();
   P.heightbar = heightbar();

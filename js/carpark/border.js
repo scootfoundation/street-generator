@@ -2,6 +2,7 @@
 // every so often, wherever there is room beside the footpath and nobody drives in. No renderer.
 import { hash } from '../noise.js';
 import { area, grow, inside, minus, poly, ribbons, rings } from '../real/geom.js';
+import { hex } from '../street/out.js';
 import { corners, flat, stone } from './build.js';
 
 const OUT = 1.9, // how far a bed reaches beyond the edge of the car park, and into it, where nothing else is there
@@ -14,6 +15,8 @@ const FILL = {
   other: [[0.55, 'hedge'], [1, ['plant_shrub', 'plant_mound', 'plant_grass'], 0.65, 1]],
 };
 const TREES = { nz: [['titoki', 0.66], ['planetree', 0.66], ['pohutukawa', 0.55]], other: [['oakA', 0.5], ['locustA', 0.55]] };
+
+const SALE = [hex('#2b4f63'), hex('#a8483a')]; // flags along a car yard
 
 /** the outline of every bed of one car park, as an area for geom.js. roads: all of them. full: what is already paved, built on or parked on */
 export function bedsOf(plan, { roads, full }) {
@@ -44,7 +47,7 @@ const close = (r, ring, m) =>
     }
     return false;
   });
-const toLine = (a, b, x, z) => {
+export const toLine = (a, b, x, z) => {
   const dx = b[0] - a[0],
     dz = b[1] - a[1],
     f = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
@@ -84,7 +87,7 @@ export function border(o, plan, beds, { nz, trees = [] }) {
       stone(o, a, b, [n[0] * k, n[1] * k], 0.13, -0.1, l > 0.3 ? 0.02 : 0);
     });
   }
-  const fill = FILL[nz ? 'nz' : 'other'].find(q => id < q[0]),
+  const fill = plan.sale ? [1, 'sale'] : FILL[nz ? 'nz' : 'other'].find(q => id < q[0]),
     kinds = TREES[nz ? 'nz' : 'other'],
     [tree, size] = kinds[Math.floor(id * 97) % kinds.length],
     high = 0.6 + (id * 13 % 1) * 0.25; // a hedge people can see over
@@ -95,7 +98,7 @@ export function border(o, plan, beds, { nz, trees = [] }) {
     if (l < 1) return;
     const c = (b[0] - a[0]) / l,
       s = (b[1] - a[1]) / l,
-      step = fill[1] === 'hedge' ? 0.96 : fill[2],
+      step = { hedge: 0.96, sale: 2.4 }[fill[1]] || fill[2],
       n = Math.floor(l / step);
     for (let k = 0; k < n; k++) {
       const u = (k + 0.5) * (l / n),
@@ -108,6 +111,11 @@ export function border(o, plan, beds, { nz, trees = [] }) {
       const mid = at((lo + hi) / 2),
         h = hash(mid[0], mid[1]);
       since += l / n;
+      if (fill[1] === 'sale') {
+        o.at('yardrail', mid[0], 0.08, mid[1], -s, c, [l / n / 2.4, 1, 1]);
+        if (k % 3 === 1) o.at('yardflag', mid[0], 0.1, mid[1], -s, c, 1, SALE[(k >> 1) % 2]);
+        continue;
+      }
       if (since > 9 + h * 4 && hi - lo > 0.8 && !trees.some(t => Math.hypot(t[0] - mid[0], t[1] - mid[1]) < 5)) {
         since = 0;
         o.at(tree, mid[0], 0.08, mid[1], Math.sin(h * 50), Math.cos(h * 50), size * (0.8 + h * 0.4));

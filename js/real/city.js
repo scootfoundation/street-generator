@@ -1,5 +1,6 @@
 // Everything around a street in a real place: the surrounding streets, the buildings on their real outlines,
 // parks, water and trees, from data read by osm.js. Draws into the same scene lists as generate.js. No renderer.
+import { underneath } from '../street/on-bridge.js';
 import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland-buildings.js';
@@ -19,6 +20,7 @@ import { driveThroughs } from '../retail/fast.js';
 import { forecourtsAndRoofs } from '../retail/fuel.js';
 import { forecourts } from '../retail/sites.js';
 import { parkingBuilding } from '../carpark/tower.js';
+import { carYards, yardLand } from '../retail/yards.js';
 import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
@@ -198,15 +200,17 @@ export function city(o, R) {
     return { s: q.s, x: q.x, d: q.d, in: q.s > lo && q.s < hi };
   };
   // the strip of land the designed street stands on
-  const edge = [];
+  const edge = [],
+    U = underneath(R),
+    beside = bl + (U ? 0.14 : 0); // where the street is a bridge, what is beside it must not hang from its edge
   {
     const n = Math.ceil((hi - lo) / 3),
       a = [],
       b = [];
     for (let i = 0; i <= n; i++) {
       const s = lo + ((hi - lo) * i) / n;
-      a.push(path.pos(s, -bl));
-      b.push(path.pos(s, bl));
+      a.push(path.pos(s, -beside));
+      b.push(path.pos(s, beside));
     }
     edge.push(...a, ...b.reverse());
   }
@@ -221,7 +225,7 @@ export function city(o, R) {
   // a lane that only just shows past the edge of the designed street is paved over, or it reads as a hole in the footpath
   const C = whole(cut(all));
   const wide = plus(C, own);
-  const K = R.where.nzKit ? plus(carparkLand(geo, R), forecourts(geo)) : carparkLand(geo, R);
+  const K = R.where.nzKit ? plus(carparkLand(geo, R), forecourts(geo), yardLand(geo)) : carparkLand(geo, R);
   const S = whole(minus(ribbons(svc), own, wide, K));
   const homes = car.filter(
       r => R.where.nz && r.rank < 4 && !r.fast && R.area.at(...r.p[r.p.length >> 1]) === 'suburb',
@@ -247,6 +251,7 @@ export function city(o, R) {
   if (R.where.nzKit) {
     forecourtsAndRoofs(o, R, own, wide);
     driveThroughs(o, R);
+    carYards(o, R, own, wide, plus(walks, berm, S, T, P));
   }
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : [];
   R.leafy =
@@ -305,6 +310,7 @@ export function city(o, R) {
       if (l < 0.02) continue;
       const q = lat((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       if (from(a[0], a[1]) > 330 || (q.in && Math.abs(q.x) < bl + 0.15 && arm(q))) continue;
+      if (U && q.in && Math.abs(q.x) < bl + 0.25 && q.s > U.a && q.s < U.b) continue; // the motorway goes on under the street
       const nx = (b[1] - a[1]) / l,
         nz = -(b[0] - a[0]) / l,
         n = Math.ceil(l / 12);
