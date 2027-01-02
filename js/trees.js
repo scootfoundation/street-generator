@@ -8,7 +8,7 @@ const KIND = {
   plane: { H: 10.8, clear: .2, R: 3.9, N: 32, shape: t => Math.sin(Math.PI * Math.min(1, .28 + t * .68)) ** .6, el: [.05, .9], leaf: [.17, .15], per: 10, twig: .4, sub: .38, droop: .3, col: [.1, .175, .045], tip: .25 },
   pear: { H: 5.5, clear: .28, R: 1.7, N: 26, shape: t => (1 - t * .75) * Math.min(1, .5 + t * 2), el: [.65, 1.2], leaf: [.1, .07], per: 13, twig: .28, sub: .3, droop: .1, col: [.1, .17, .045], tip: .3 }
 };
-export const SPECIES = { locustA: 'locust', locustB: 'elm', oakA: 'plane', young: 'pear' };
+export const SPECIES = { locustA: 'locust', locustB: 'elm', oakA: 'plane', young: 'pear', titoki: 'titoki', pohutukawa: 'pohutukawa', planetree: 'planetree' }; // the last three grow in places/auckland-trees.js
 const rand = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 class Wood { // tapering tubes

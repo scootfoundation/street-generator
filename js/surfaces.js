@@ -1,6 +1,7 @@
 // How surfaces look in a path-traced picture: material changes from the live view, joints, wear and stains, and trees.
 import * as T from 'three';
 import { tree, bush, SPECIES } from './trees.js';
+import { aklTree } from './places/auckland-trees.js';
 import { MATTER, weather, groundWeather } from './matter.js';
 import { dull, tramBase } from './tram-finish.js';
 const EARTH = /^(flags|slab|plaza|pavers|kerb)$/,
@@ -360,10 +361,10 @@ export function plant(v, S, inst, mat) {
     by.forEach(([m, c], i) => {
       if (!m.length) return;
       const id = k + i;
-      if (!grown.has(id)) grown.set(id, bu ? bush(k, i + 1) : tree(sp, i + 1));
+      if (!grown.has(id)) grown.set(id, bu ? bush(k, i + 1) : sp === k ? aklTree(k, i + 1) : tree(sp, i + 1));
       const g = grown.get(id),
         c8 = m.length / 16;
-      inst(g.b, bark, m, c8, null);
+      inst(g.b, sp === k ? mat(v.M['bark_' + k], 'bark_' + k) : bark, m, c8, null);
       inst(g.l, leaf, m, c8, c);
     });
   }

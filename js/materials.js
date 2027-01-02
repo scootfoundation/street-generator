@@ -4,10 +4,12 @@ import { railMats } from './tram.js';
 import { tramFinish } from './tram-finish.js';
 import { TRADES, DEPTH, SHOP } from './shops.js';
 import { gritMats } from './grit.js';
+import { plateMats } from './plates.js';
 import { billMats } from './wares.js';
 import { MATTER, weatherGLSL } from './matter.js';
 import { skin } from './skins.js';
 import { aklMats } from './places/auckland-props.js';
+import { aklTrees, aklTreeMats } from './places/auckland-trees.js';
 /** noise and sky colour, for shaders */
 export const SKYF = `
 float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
@@ -299,7 +301,7 @@ export function materials(view) {
     })(),
   );
   for (const k of ['akl', 'ny']) M['signs_' + k] = std({ vertexColors: true, roughness: 0.42 });
-  for (const f of [railMats, aklMats, gritMats, billMats]) f({ M, std, G, wall, cell, t, a });
+  for (const f of [railMats, aklMats, gritMats, billMats, plateMats]) f({ M, std, G, wall, cell, t, a });
   tramFinish(M);
   const thin = T.ShaderChunk.lights_physical_pars_fragment
       .replace(
@@ -323,10 +325,11 @@ export function materials(view) {
         );
     };
   leaf.key = 'leaf';
-  for (const k of ['ash', 'oak', 'aspen'])
-    M['leaf_' + k] = std(
+  const leafy = (map, shaded) =>
+    std(
       {
-        map: a['leaf_' + k],
+        map,
+        vertexColors: !!shaded,
         alphaTest: 0.42,
         side: T.DoubleSide,
         roughness: 1,
@@ -340,6 +343,7 @@ export function materials(view) {
       },
       leaf,
     );
+  for (const k of ['ash', 'oak', 'aspen']) M['leaf_' + k] = leafy(a['leaf_' + k]);
   M.foliage = std(
     { vertexColors: true, side: T.DoubleSide, roughness: 0.9, envMapIntensity: 0.2 },
     Object.assign(
@@ -355,6 +359,8 @@ export function materials(view) {
     ),
   );
   M.bark = std({ map: a.bark, color: '#b9b2a8' });
+  aklTrees(a.trees);
+  aklTreeMats(M, std, leafy);
   M.cafechair = std({ map: a.cafe_chair, roughness: 0.6, color: '#cfe6ea' });
   M.cafetable = std({ map: a.cafe_table, roughness: 0.6 });
   // people: poses are stored per frame in a texture
@@ -456,17 +462,18 @@ export function materials(view) {
     g.setAttribute('position', new T.BufferAttribute(np, 3));
     g.setAttribute('normal', q.l.attributes.normal);
     g.setAttribute('uv', q.l.attributes.uv);
+    if (q.l.attributes.color) g.setAttribute('color', q.l.attributes.color);
     const bi = q.b.index.array,
       bg = q.b.clone();
     bg.setIndex(new T.BufferAttribute(bi.slice(0, Math.floor((bi.length * 0.22) / 3) * 3), 1));
     q.lo = [
-      [bg, 'bark'],
+      [bg, q.bark || 'bark'],
       [g, 'leaf_' + q.leaf],
     ];
     q.hi = /bush/.test(k)
       ? [[q.l, 'leaf_' + q.leaf]]
       : [
-          [q.b, 'bark'],
+          [q.b, q.bark || 'bark'],
           [q.l, 'leaf_' + q.leaf],
         ];
   }

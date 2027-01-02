@@ -17,6 +17,8 @@ import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { otherSide } from './cars.js';
+import { parkedCars } from './fleet.js';
+import { Plates } from './plates.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
@@ -641,7 +643,7 @@ export class View {
           q,
           n,
           r: 0.7,
-          near: 20,
+          near: 14,
           far: 260,
           hi: [this.mkInst(P.g, this.M[P.m], n, null, q.c)],
           lo: [this.mkInst(Q.g, this.M[Q.m], n, null, q.c)],
@@ -686,7 +688,7 @@ export class View {
       }
       const cells = /^(glass|shop|plaque|blade)$/.test(k);
       if (
-        /sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
+        /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
         )
       )
@@ -706,7 +708,7 @@ export class View {
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
           lo: (this.props[k + '_lo'] || []).map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
         });
-      else if (k === 'blob')
+      else if (/^blob/.test(k))
         this.lod.push({
           q,
           n,
@@ -716,7 +718,10 @@ export class View {
           far: 2600,
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
           lo: [],
-          out: this.mkFar(P, n, q.c, 0.3),
+          out:
+            k === 'blob'
+              ? this.mkFar(P, n, q.c, 0.3)
+              : this.props['far' + k].map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
         });
       else
         for (const p of P) {
@@ -743,7 +748,7 @@ export class View {
       const l = this.sim.veh.filter(v => v.k === k);
       const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k,
         col = l.map(v =>
-          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : k === 'bus' ? [1, 1, 1] : this.carCol(v.r),
+          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : k === 'bus' ? [1, 1, 1] : v.paint || this.carCol(v.r),
         ),
         mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat()));
       if (l.length)
@@ -755,6 +760,8 @@ export class View {
           out: this.mkFar(this.props[name + '_lo'] || [], l.length, col.flat(), 0.12),
         };
     }
+    this.parked = parkedCars(o);
+    this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
     tramBuild(this);
     this.ext = {};
@@ -1071,6 +1078,11 @@ export class View {
       sp = (this.sp ||= new T.Sphere()),
       m3 = (this.m3 ||= new T.Vector3());
     this.dress();
+    this.plates.begin();
+    this.parked.forEach((q, i) => {
+      if (Math.hypot(q.m[12] - this.cam.position.x, q.m[14] - this.cam.position.z) < 45 * this.fine)
+        this.plates.add(q.k, q.m, i + 300);
+    });
     this.cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(
       new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse),
@@ -1100,6 +1112,8 @@ export class View {
         const to = [im, lo, out][v.far],
           i = n[v.far]++;
         set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1);
+        if (!v.hid && Math.hypot(p[0] - c.x, p[1] - c.z) < 45 * this.fine)
+          this.plates.add(k, m.elements, (v.plate ??= l.indexOf(v) * 7 + k.length));
         if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3);
       });
       [im, lo, out].forEach((a, i) => {
@@ -1111,6 +1125,7 @@ export class View {
         }
       });
     }
+    this.plates.end();
     tramPlace(this, set);
     for (const k in this.ext) {
       const { l, im } = this.ext[k],
