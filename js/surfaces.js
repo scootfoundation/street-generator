@@ -259,7 +259,8 @@ export function wear(g, k, eye, H) {
       from[r] = i;
     },
     mid = (r, a, b) => {
-      for (let q = 0, o = r * ROW, i = a * ROW, j = b * ROW; q < ROW; q++) V[o + q] = (V[i + q] + V[j + q]) / 2;
+      for (let q = 0, o = r * ROW, i = a * ROW, j = b * ROW; q < ROW; q++)
+        V[o + q] = (V[i + q] + V[j + q]) / 2;
       from[r] = -1;
     },
     d2 = (a, b) => {
@@ -270,7 +271,13 @@ export function wear(g, k, eye, H) {
     };
   const plain = LAID.test(k),
     coarse = k === 'trim' ? 3 : 1, // mouldings are long thin strips: cut finely they make a million slivers
-    out = { position: new Long(Float64Array), normal: new Long(Float64Array), uv: new Long(Float32Array), color: new Long(Float32Array), up: new Long(Float64Array) },
+    out = {
+      position: new Long(Float64Array),
+      normal: new Long(Float64Array),
+      uv: new Long(Float32Array),
+      color: new Long(Float32Array),
+      up: new Long(Float64Array),
+    },
     order = new Long(Uint32Array),
     seen = new Int32Array(A.position.count).fill(-1); // corners of pieces small enough to leave whole are shared, as mouldings have a great many
   let count = 0;
@@ -341,7 +348,10 @@ export function wear(g, k, eye, H) {
       c = ix ? ix[i + 2] : i + 2,
       o = a * 3,
       L = Math.sqrt(Math.max(long(o, b * 3), long(b * 3, c * 3), long(c * 3, o)));
-    if (L > coarse * Math.max(0.6, (Math.hypot(P[o] - eye.x, P[o + 1] - eye.y, P[o + 2] - eye.z) - L) * 0.035)) {
+    if (
+      L >
+      coarse * Math.max(0.6, (Math.hypot(P[o] - eye.x, P[o + 1] - eye.y, P[o + 2] - eye.z) - L) * 0.035)
+    ) {
       get(0, a);
       get(1, b);
       get(2, c);
