@@ -214,7 +214,7 @@ export function traceScene(v, tod = 'day') {
     rl = unit({
       color: 0,
       emissive: new T.Color(1, 0.82, 0.6),
-      emissiveIntensity: dark ? LIT.shop : 5,
+      emissiveIntensity: dark ? LIT.shop : 11,
       side: T.FrontSide,
     }),
     pane = unit({
@@ -305,7 +305,7 @@ export function traceScene(v, tod = 'day') {
             unit({
               color: '#eee',
               emissive: new T.Color(1, 0.9, 0.72),
-              emissiveIntensity: dark ? LIT.tube : 2,
+              emissiveIntensity: dark ? LIT.tube : 5,
             }),
           );
         inst(geo(m.geometry), M.get('tube'), a, on.length);

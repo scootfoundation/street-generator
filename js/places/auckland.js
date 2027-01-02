@@ -95,7 +95,7 @@ export function dominion(preset, id) {
       ],
     },
     build: { L: { mix: 'aklshops', min: 2, max: 3 }, R: { mix: 'aklshops', min: 2, max: 3 } },
-    sun: 0.3,
+    sun: 0.77,
     busy: 0.5,
   };
 }
