@@ -13,18 +13,18 @@ export const grown = (O, k) => ({ storey: (hash2(O[0] * 0.37, O[1] * 0.53) - 0.3
 /**
  * K: the building's kit (see auckland.js). b: { w, dr: depth of the main roof, H0, top, par: heights of the first floor,
  * the roof edge and the top of the parapet, sides: [face, width, bays, cut corner],
- * taken: signs already on the wall, brick, flat, corner, floors, tone: chimney colour }
+ * taken: signs already on the wall, brick, flat, corner, floors, pumps: may heat pumps hang here, stacks: may it have chimneys, tone: chimney colour }
  */
 export function upperLife(o, K, b) {
   const { F, P, box, inst } = K, { w, dr, H0, top, par } = b, z = k => hash2(F.ox * 1.3 + F.oz * 0.7, k + 200);
   // heat pumps hang on brackets under the windows, clear of the signs along the verandah, with white trunking up to the room
-  if (b.floors > 1)
+  if (b.floors > 1 && b.pumps)
     b.sides.forEach(([f, W, n, cut], j) => {
       if (cut) return;
       const uw = W / n;
       for (let i = 0; i < n; i++) {
         const h = k => hash2(f.ox * 1.7 + i * 3.1, f.oz * 1.1 + k + j), left = h(1) < 0.5, u = i * uw + (left ? 0.95 : uw - 0.95);
-        if (h(2) > 0.6 || uw < 3.4 || b.taken.some(p => near(p, P(f, u, 0), 2.7))) continue;
+        if (h(2) > 0.36 || uw < 3.4 || b.taken.some(p => near(p, P(f, u, 0), 2.7))) continue;
         const v = H0 + 0.02;
         for (const g of [-0.25, 0.25]) box(f, u + g, v - 0.03, 0, 0.05, 0.05, 0.46, STEEL);
         inst('heatpump', f, u, v, 0.28, 0.95, 0.95, 1, h(3) < 0.75 ? PALE : [0.5, 0.49, 0.44]);
@@ -36,9 +36,9 @@ export function upperLife(o, K, b) {
   // chimneys close enough to the front to clear the parapet
   const roof = top + 0.2;
   let tv = null;
-  if (!b.flat)
+  if (!b.flat && b.stacks)
     for (const [k, u] of [[1, w * 0.18], [2, w * 0.82], [3, w * 0.5]]) {
-      if (z(k) > (w > 11 ? 0.6 : 0.45) || (b.corner && k < 3)) continue;
+      if (z(k) > (w > 11 ? 0.36 : 0.26) || (b.corner && k < 3)) continue;
       const n = -2.6 - z(k + 5) * 1.6, v = par + 1 + z(k + 9) * 0.8, W = 0.75 + z(k + 12) * 0.5;
       box(F, u, roof, n, W, v - roof, 0.56, b.tone);
       box(F, u, v - 0.22, n - 0.05, W + 0.1, 0.09, 0.66, b.tone.map(t => t * 0.9));
@@ -72,7 +72,8 @@ export function upperLife(o, K, b) {
     }
   }
   // some have had a flat built on top, set back so that the old front still reads
-  if (!b.corner && b.floors > 1 && w > 8 && !tv && z(30) < 0.45) {
+  const skewed = Math.abs(K.D[0] * F.ux + K.D[1] * F.uz) > 0.12; // the side walls slant, and a square box would hang over one
+  if (!skewed && !b.corner && b.floors > 1 && w > 8 && !tv && z(30) < 0.45) {
     const c = CLAD[(z(31) * CLAD.length) | 0], W = w - 1.6, n1 = -4, n0 = -Math.min(dr - 1, 10), v = top + 3.5;
     box(F, w / 2, roof, n0, W, v - roof, n1 - n0, c);
     box(F, w / 2, v, n0 - 0.2, W + 0.5, 0.16, n1 - n0 + 0.9, [0.1, 0.1, 0.1]);

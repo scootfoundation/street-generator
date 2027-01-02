@@ -33,11 +33,35 @@ function frame(lo) {
   return B.geo();
 }
 
+/** glazing bars for the upper half of a sash window: three panes wide and two high. Stretched with the window */
+function sashBars() {
+  const B = new Bld();
+  for (const x of [-0.145, 0.145]) B.box(x, 0.74, 0.07, 0.026, 0.46, 0.03, '#fff');
+  B.box(0, 0.74, 0.07, 0.86, 0.014, 0.03, '#fff');
+  return B.geo();
+}
+/** a steel window, three panes wide and four high */
+function steelWindow() {
+  const B = new Bld();
+  for (let i = 0; i <= 3; i++) B.box((i / 3 - 0.5) * 0.96, 0.5, 0.045, i % 3 ? 0.022 : 0.04, 1, 0.08, '#fff');
+  for (let i = 0; i <= 4; i++) B.box(0, 0.012 + (i / 4) * 0.976, 0.045, 1, i % 4 ? 0.014 : 0.024, 0.08, '#fff');
+  return B.geo();
+}
+/** a stone urn with a pointed lid, 0.95 m high */
+function urn() {
+  const line = [[0.16, 0], [0.16, 0.06], [0.07, 0.1], [0.06, 0.22], [0.1, 0.27], [0.2, 0.36], [0.24, 0.5], [0.22, 0.56], [0.27, 0.59], [0.27, 0.63], [0.16, 0.68], [0.09, 0.76], [0.05, 0.8], [0.08, 0.86], [0.05, 0.93], [0, 0.95]];
+  return new Bld().add(new T.LatheGeometry(line.map(p => new T.Vector2(...p)), 12), '#fff').geo();
+}
+
 export function frontProps(P) {
   const flat = () => new T.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   P.casement = [{ g: frame(), m: 'tint' }];
   P.casement_lo = [{ g: frame(true), m: 'tint' }];
   P.leadlight = [{ g: flat(), m: 'leadlight' }];
+  P.sashbars = [{ g: sashBars(), m: 'tint' }];
+  P.steelwin = [{ g: steelWindow(), m: 'tint' }];
+  P.urn = [{ g: urn(), m: 'tint' }];
+  P.boss = [{ g: new Bld().add(new T.SphereGeometry(0.5, 12, 5, 0, 6.2832, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.16), '#fff').geo(), m: 'tint' }];
   P.plaque = [{ g: flat(), m: 'plaque' }];
 }
 
