@@ -1,6 +1,6 @@
 // A conifer: a straight trunk with rings of boughs, each bough a curved stem with twigs along both sides, and each twig a
-// thin spike with three sides, so that it has thickness from wherever it is seen. About 2 units high and 1 in radius,
-// like the other trees in shapes.js. No textures: colour runs from dark by the trunk to light at the tips.
+// thin spike with three sides, so that it has thickness from wherever it is seen. About 2 units high and 1.2 in radius
+// to the tips. No textures: colour runs from dark by the trunk to light at the tips.
 import * as T from 'three';
 
 const noise = k => {
@@ -54,7 +54,7 @@ export function conifer(rings, boughs, twigs, thick) {
   for (let t = 0, q = 0; t < rings; t++) {
     const f = (t + 0.3) / rings, // share of the way up
       y0 = 0.16 + 1.8 * f,
-      R = (1 - f) ** 0.8 * (0.9 + 0.2 * noise(t + 3)) + 0.035;
+      R = (1 - f) ** 0.66 * (0.9 + 0.2 * noise(t + 3)) + 0.035;
     for (let k = 0; k < boughs; k++) {
       const a = (k / boughs) * 6.283 + t * 2.1 + (noise(t * 31 + k) - 0.5) * 0.5,
         l = R * (0.84 + noise(t * 17 + k * 3) * 0.3),
