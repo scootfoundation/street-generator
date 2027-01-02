@@ -2,6 +2,7 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
+import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
 
@@ -227,7 +228,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       const p = xz(e);
       if (t.natural === 'tree') trees.push(p);
       else if (t.highway === 'traffic_signals') signals.push(p);
-      else if (t.shop || t.amenity) shops.push(p);
+      else if (t.shop || t.amenity) shops.push(Object.assign(p, { sells: t.shop || t.amenity }));
       continue;
     }
     if (e.type === 'relation') {
@@ -723,17 +724,21 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
           const g = (q.s - a.s) / dx,
             s = a.s + (half - X(a)) * g;
           if (Math.abs(g) > 1.8 || s < -ext[0] + 8 || s > L + ext[1] - 8) continue;
-          if (!arms[k].some(r => Math.abs(r.s - s) < 6))
+          const slip = w => (cc === 'nz' || cc === 'au') && /_link$/.test(w.highway); // one meets the road it leads to right at the edge
+          if (!arms[k].some(r => Math.abs(r.s - s) < 6 && slip(r.way) === slip(w.t)))
             arms[k].push({
               s,
               k: r2(g),
               cw: r1(Math.min(roadWidth(w.t), 22)),
               name: w.t.name || '',
               rank: rank(w.t),
+              way: w.t,
+              out: e,
             });
         }
     }
   }
+  if (cc === 'nz' || cc === 'au') for (const k of [0, 1]) arms[k] = joinArms(arms[k], { oneway, lanes });
   const all = [],
     taken = new Set();
   for (const a of arms[0].sort((p, q) => p.s - q.s)) {
@@ -766,7 +771,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       c1 = Math.max(...on.map(q => q.s + ex(q)));
     if ((ped && !runs.some(r => !r.ped)) || runs.some(r => r.ped && s + lo0 > r.a + 14 && s + lo0 < r.b - 14))
       continue; // no traffic through the middle of a mall
-    const arm = (q, s) => q && { o: r1(q.s - s), k: q.k, cw: q.cw },
+    const arm = (q, s) => q && { o: r1(q.s - s), k: q.k, cw: q.cw, ...(q.parts && { parts: q.parts }) },
       clash = cross.filter(
         c => c0 < c.c1 + (c.minor || !lit ? 8 : 20) && c1 > c.c0 - (c.minor || !lit ? 8 : 20),
       );
@@ -856,6 +861,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       w: r1(Math.min(30, k === 'path' ? 2 : roadWidth(w.t))),
       k,
       ...(f && b && k === 'car' && rank(w.t) > 1 ? { mid: 1 } : {}),
+      ...((cc === 'nz' || cc === 'au') && isSlip(w.t, oneway, lanes) ? { slip: 1, w: SLIP } : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
     });
@@ -928,6 +934,11 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(shop ? { shop: 1 } : {}),
       ...(/^~?\d{4}/.test(b.t.start_date || '') ? { yr: +b.t.start_date.match(/\d{4}/)[0] } : {}),
       ...(useOf(b.t) ? { use: useOf(b.t) } : {}),
+      ...(b.t.building === 'supermarket' ||
+      b.t.shop === 'supermarket' ||
+      (b.A > 500 && shops.some(p => p.sells === 'supermarket' && inside(b.r, ...p)))
+        ? { sells: 'food' }
+        : {}),
       ...(b.house || small ? { home: 1 } : {}),
     });
   }

@@ -4,6 +4,7 @@ import { mixed } from './fleet.js';
 import { TRUCKS } from './truck-sizes.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
+import { slips } from './street/slip-lanes.js';
 import { waitingToTurn } from './places/auckland-arterial.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { bikeLine } from './bike-line.js';
@@ -384,6 +385,7 @@ export class Sim {
         d = a.hw + 0.1 - Math.abs(q.s - c.s - a.o);
       y = d > 0 ? Math.max(0, 0.15 - d * 0.5) : 0.15;
     }
+    if (slips(this.R)?.at(...this.R.path.pos(q.s, x))) y = 0;
     return [x, y];
   }
   /** a time near now that stays within this round of the lights, as everyone crosses back in the next */
