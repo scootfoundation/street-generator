@@ -27,10 +27,12 @@ export class Out {
     for (const k in this.mesh) { const p = this.mesh[k].p; for (let i = a[k] || 0; i < p.length; i += 3) p[i + 1] += h - G.H(p[i], p[i + 2]) } for (const k in this.inst) { const q = this.inst[k]; q.fix ||= new Map(); for (let i = b[k] || 0; i < q.cell.length; i++) q.fix.set(i, h) } for (const p of this.people.slice(n)) p.y += h - G.H(p.x, p.z);
   }
   /** a building: level with the ground at its front (or its middle), on a base that runs down to the low side */
-  seat({ O, U, N, w, d, k = 0, openL, openR, much }, build, mid) { // k: how far the side walls lean along the street per metre of depth; the base follows them
-    if (!mid) for (const [a, b, n] of [[[0, 0], [w, 0], N], ...(openR ? [[[w, 0], [w, d], U]] : []), ...(openL ? [[[0, d], [0, 0], [-U[0], -U[1]]]] : [])]) { const P = [a, b].map(([x, z]) => [O[0] + U[0] * (x + z * k) - N[0] * z, O[1] + U[1] * (x + z * k) - N[1] * z]); seam(this, P, [n, n], .156, 'grime', .7) } // dirt gathers on the footway along the foot of a wall
+  seat({ O, U, N, w, d, k = 0, openL, openR, much, q }, build, mid) { // k: how far the side walls lean along the street per metre of depth; the base follows them
+    const sp = q?.akl && !mid && (openL || openR) && q.sp || 0, sR = openR ? sp : 0, sL = openR ? 0 : sp; // a corner cut off at an angle has its base cut too
+    if (!mid) for (const [a, b, n] of [[[sL, 0], [w - sR, 0], N], ...(openR ? [[[w, sR], [w, d], U]] : []), ...(openL ? [[[0, d], [0, sL], [-U[0], -U[1]]]] : [])]) { const P = [a, b].map(([x, z]) => [O[0] + U[0] * (x + z * k) - N[0] * z, O[1] + U[1] * (x + z * k) - N[1] * z]); seam(this, P, [n, n], .156, 'grime', .7) } // dirt gathers on the footway along the foot of a wall
     const fn = () => aged(this, build, O[0], O[1], much), G = this.G; if (!G) return fn(); const lean = mid ? 0 : k, top = mid ? .02 : .15, at = (a, b) => [O[0] + U[0] * (a + b * lean) - N[0] * b, O[1] + U[1] * (a + b * lean) - N[1] * b], C = [at(0, 0), at(w, 0), at(w, d), at(0, d)], h = C.map(p => G.H(...p)), y = mid ? (h[0] + h[1] + h[2] + h[3]) / 4 : (h[0] + h[1]) / 2, lo = Math.min(...h) - y - .3;
-    this.fixed(y, () => { fn(); const ns = [N, U, [-N[0], -N[1]], [-U[0], -U[1]]]; for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], l = i % 2 ? d : w; this.quad('plaster', [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], [ns[i][0], 0, ns[i][1]], [0, lo, l, lo, l, top, 0, top], [.34, .33, .31]) } });
+    const E = !sp ? C : openR ? [C[0], at(w - sp, 0), at(w, sp), C[2], C[3]] : [at(sp, 0), C[1], C[2], C[3], at(0, sp)]; this.floor = y;
+    this.fixed(y, () => { fn(); E.forEach((a, i) => { const b = E[(i + 1) % E.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); this.quad('plaster', [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], [(a[1] - b[1]) / l, 0, (b[0] - a[0]) / l], [0, lo, l, lo, l, top, 0, top], [.34, .33, .31]) }) });
   }
   m(k) { return this.mesh[k] ||= { p: [], n: [], uv: [], c: [], i: [] } }
   /** quad a b c d counter-clockwise seen from the front */
@@ -250,7 +252,7 @@ export function generate(R) {
       lots.push(...tail); lots.forEach((q, i) => {
         const left = side < 0, sO = left ? q.s : q.e, sE = left ? q.e : q.s, p = path.pos(sO, side * bl), r = path.pos(sE, side * bl), w = Math.hypot(r[0] - p[0], r[1] - p[1]), U = [(r[0] - p[0]) / w, (r[1] - p[1]) / w], N = [-U[1], U[0]];
         const first = i === 0 && ca, last = i === lots.length - 1 && cb;
-        buildB(o, { O: p, U, N, w, d: DEP, q, k: skew(first ? q.s : last ? q.e : (q.s + q.e) / 2) * (left ? 1 : -1), rnd: rng(br() * 1e6 | 0), openL: left ? first : last, openR: left ? last : first, far: q.s < -60 || q.s > L + 60 });
+        buildB(o, { O: p, U, N, w, d: DEP, q, k: skew(first ? q.s : last ? q.e : (q.s + q.e) / 2) * (left ? 1 : -1), rnd: rng(br() * 1e6 | 0), openL: left ? first : last, openR: left ? last : first, far: q.s < -60 || q.s > L + 60, walk: akl ? Math.min(...[q.s, (q.s + q.e) / 2, q.e].map(s => { const A = layout(Math.max(.1, Math.min(L - .1, s))); return left ? A[0].x1 + bl : bl - A.at(-1).x0 })) : undefined });
       });
       // rows of houses along the side streets
       if (!st.lots) for (const [on, c0, sg, A] of [[ca, a, 1, Aa], [cb, b, -1, Ab]]) if (on) { const cs = x => c0 + A.k * (Math.abs(x) - bl); let u = DEP + 1; while (u < FAR - 8) { const q = pickB({ mix: /^akl/.test(cfg.mix) ? 'aklvilla' : cfg.mix === 'tower' || cfg.mix === 'avenue' ? 'walkup' : cfg.mix, min: 3, max: Math.min(7, cfg.max) }, br), w = q.w, x = side * (bl + u), x2 = side * (bl + u + w), flip = (sg > 0) === (side > 0), p = path.pos(cs(flip ? x2 : x), flip ? x2 : x), r = path.pos(cs(flip ? x : x2), flip ? x : x2), U = [(r[0] - p[0]) / w / A.m, (r[1] - p[1]) / w / A.m], N = [-U[1], U[0]]; buildB(o, { O: p, U, N, w, d: 15, q: { ...q, shop: false }, rnd: rng(br() * 1e6 | 0), far: true }); u += w } }
@@ -258,6 +260,8 @@ export function generate(R) {
   }
   if (R.geo) for (const k of ['lantern', 'tallsign']) delete o.inst[k]; // these belong to Dominion Road
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
-  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); stock(o); leanAll(o); if (o.G) liftAll(o.G, o);
+  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); 
+  if (o.plots) o.people = o.people.filter(q => !o.plots.some(({ O, U, D, w, d }) => { const x = q.x - O[0], z = q.z - O[1], k = U[0] * D[1] - U[1] * D[0], a = (x * D[1] - z * D[0]) / k, b = (U[0] * z - U[1] * x) / k; return a > -.2 && a < w + .2 && b > -.2 && b < d })); // none inside a shop or its base
+  stock(o); leanAll(o); if (o.G) liftAll(o.G, o);
   return o;
 }
