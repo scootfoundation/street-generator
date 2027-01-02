@@ -6,14 +6,15 @@ import { bus, done, finish, make, word } from '../bus.js';
 import { GLYPH } from '../glyphs.js';
 import { place } from '../figures.js';
 
-const NAVY = '#15295a',
+const NAVY = '#101f47',
   DEEP = '#0b1733',
   SHORE = '#1f74b5',
   YELLOW = '#e8a812',
   SKIRT = '#868b90',
   WHITE = '#eef1f2',
   AMBER = '#ffb52e',
-  BLACK = '#0c0e11';
+  BLACK = '#0c0e11',
+  PLATE = '#e9e2c4'; // plates.js finds the blank plates by this colour
 const rect = (a, y, b, z) => [
   [a, y],
   [b, y],
@@ -78,6 +79,11 @@ const LOOK = {
   vents: DEEP,
   grille: DEEP,
   seat: '#27508c',
+  route(k) {
+    if (k.lo) return;
+    amber(k, '25', -0.72, 2.69, 0.15);
+    amber(k, 'CITY', -0.15, 2.7, 0.13);
+  },
   draw(k, c) {
     paintwork(k, c, 0.86);
     doorFrames(
@@ -255,7 +261,7 @@ function decker(o) {
   }
   corner('nose', fillet(rect(0.76, 0.66, 1.02, 0.86), 0.03), 'gloss', '#f1f4f4', 0.012);
   half('front', rect(0, 0.36, 0.95, 0.54), 'gloss', '#121416', 0.008);
-  half('front', rect(0, 0.6, 0.2, 0.72), 'gloss', WHITE, 0.012);
+  half('front', rect(0, 0.6, 0.2, 0.72), 'gloss', PLATE, 0.012);
   // back: a window upstairs, the engine behind louvres below
   glaze('back', 1, mirror([[0, 3.85], [0.92, 3.85], [0.92, 3.1], [0, 3.1]]), mirror([[0, 3.92], [1, 3.92], [1, 3.03], [0, 3.03]]));
   half('back', rect(0, 0.85, 0.72, 1.75), 'gloss', DEEP, 0.006);
@@ -266,7 +272,7 @@ function decker(o) {
     [1.25, '#740a08'],
   ])
     pair('back', fillet(rect(0.92, y - 0.09, 1.1, y + 0.09), 0.04), 'gloss', col, 0.01);
-  half('back', rect(0, 0.62, 0.2, 0.74), 'gloss', WHITE, 0.012);
+  half('back', rect(0, 0.62, 0.2, 0.74), 'gloss', PLATE, 0.012);
   // mirrors
   for (const s of [-1, 1]) {
     const arm = [
@@ -306,7 +312,7 @@ function inside(k, D, doors) {
         if (floor < 1 && s === D && doors.some(([p, q]) => z < p + 0.35 && z > q - 0.5)) continue;
         for (const q of [0.55, 0.98]) {
           seat(s * q, floor + 0.42, z);
-          place(X, s * q, floor, z - 0.03, 1, 0.3);
+          place(X, s * (q - 0.14), floor, z - 0.03, 1, 0.3, 0, 0.94); // clear of the side, or a knee comes through it
         }
         if (floor < 1) X.add(new T.CylinderGeometry(0.016, 0.016, 1.8, 6), '#e0b52c', new T.Matrix4().makeTranslation(s * 0.33, 1.35, z - 0.25));
       }
