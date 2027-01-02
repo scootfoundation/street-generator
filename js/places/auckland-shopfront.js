@@ -110,6 +110,7 @@ export function ground(c_, f, W, k, cut) {
     const again = wide && i > 0;
     const shop = again ? shopAt(o, front, cell) : nameShop(o, front, cell, q.known?.[c_.sgn - 1]);
     if (wide) shop.wide = true;
+    (shop.rooms ||= []).push(P(f, (u0 + u1) / 2, 0, -0.42)); // where stock() in shops.js finds what it sells
     if (!again)
       edgeBoard(o, shop, {
         at: (a, b) => P(f, (wide ? (both * uw) / 2 : mid) + a, Y + VY + b, dep + 0.09),

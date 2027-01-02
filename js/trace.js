@@ -241,7 +241,8 @@ export function traceScene(v, tod = 'day', lite = false) {
         'color',
         new T.BufferAttribute(
           fn ? new Float32Array(r.attributes.position.count * 4).fill(1) : white(r.attributes.position.count), // fn may paint on it
-          4),
+          4,
+        ),
       );
     r.setIndex(
       new T.BufferAttribute(

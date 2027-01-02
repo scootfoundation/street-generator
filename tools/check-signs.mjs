@@ -3,7 +3,7 @@ import { generate } from '../js/generate.js';
 import { resolve, sample } from '../js/model.js';
 import { SETS, lettersOf } from '../js/signs.js';
 import { nameLetters } from '../js/wallname.js';
-import { TRADES, tradeOf } from '../js/shops.js';
+import { TRADES, roomOf, tradeOf } from '../js/shops.js';
 import { hasLanterns } from '../js/places/auckland-lanterns.js';
 import { nameOn } from '../js/places/auckland-shopnames.js';
 import { signLight } from '../js/signlight.js';
@@ -49,6 +49,15 @@ for (const version of ['before', 'after']) {
   const fronts = o.boards.filter(b => !b.hung && nameOn(b.kind, b.i));
   for (const [n, a] of fronts.entries())
     if (fronts.slice(0, n).some(b => b.shop === a.shop && b.nx * a.nx + b.nz * a.nz > 0.9)) fail(`${version}: a shop has its name twice on one front`);
+  // a record shop had the next shop's laundry sign at its window, or so it looked: each room has to match its own shop's name
+  const S = o.inst.shop;
+  for (const q of o.shopNames)
+    for (const [x, , z] of q.rooms || []) {
+      const i = S.cell.findIndex((_, k) => Math.hypot(S.m[k * 16 + 12] - x, S.m[k * 16 + 14] - z) < 0.1);
+      const sells = tradeOf('akl', q.kind, q.i);
+      const inside = roomOf(S.cell[i]).t;
+      if (sells >= 0 && inside !== sells && TRADES[inside][0] !== 'closed') fail(`${version}: ${SETS.akl[q.kind][q.i][1][0]} has the inside of another shop, ${TRADES[inside][0]}`);
+    }
   // Dominion Road is known for its Chinese food
   const cn = o.shopNames.filter(q => /[\u4e00-\u9fff]/.test(SETS.akl[q.kind][q.i][1].join(''))).length / o.shopNames.length;
   if (cn < 0.38 || cn > 0.55) fail(`${version}: ${Math.round(cn * 100)}% of the names are Chinese, not about 45%`);
