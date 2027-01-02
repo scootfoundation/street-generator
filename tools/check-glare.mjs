@@ -33,7 +33,8 @@ for (const [name, grain] of [['tiles', 0], ['glass', 0.04]]) {
     }
   const half = new Float32Array(W * H);
   note(half, b, 1);
-  const o = steady(a, half, W, H, 0.5);
+  const o = a.slice();
+  steady(o, half, W, H, 0.5);
   const off = q => Math.sqrt(q.reduce((s, v, i) => s + (i % 4 ? 0 : (v - real(i / 4)) ** 2), 0) / W / H);
   if (!grain && o.some((v, i) => v !== a[i])) faults.push('a surface without grain was smoothed');
   if (grain && !(off(o) < off(a) * 0.75)) faults.push(`grain behind ${name} only went from ${off(a)} to ${off(o)}`);

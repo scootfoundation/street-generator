@@ -47,7 +47,7 @@ const empty = a => {
 
 /**
  * Lets each of a scene's own shapes go as soon as the tracer has packed it, rather than after the last one.
- * vendor/pathtracer.js calls userData.packed.
+ * vendor/pathtracer.js calls userData.packed, and only then makes room for the search trees, which are half as large again. Both are our changes to it.
  */
 export function shed(S) {
   S.traverse(m => {

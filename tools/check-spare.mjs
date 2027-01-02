@@ -34,7 +34,7 @@ const a = Float32Array.from({ length: W * H * 4 }, () => 2);
 const b = a.slice();
 a[7 * 4] = NaN;
 b[12 * 4 + 1] = Infinity;
-const n = whole([a, b], W, H);
+const n = whole([[a, 4], [b, 4]], W, H);
 if (n !== 2) faults.push(`${n} bad pixels were found instead of 2`);
 if ([...a, ...b].some(x => x !== 2)) faults.push('bad pixels were not filled from their neighbours');
 
