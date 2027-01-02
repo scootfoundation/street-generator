@@ -28,7 +28,7 @@ const rand = s => () => {
  */
 const KIND = {
   titoki: {
-    seed: 5,
+    seed: 9,
     fork: 1.45,
     stems: [4, 0.46, 0.3],
     low: 2.55,
@@ -114,15 +114,15 @@ function skeleton(k, seed) {
     spin = r() * TAU,
     top = k.at + H * 0.45;
   for (let i = 0; i < many; i++) {
-    const a = spin + (i / many) * TAU + (r() - 0.5) * 0.7,
+    const a = spin + (i / many) * TAU + (r() - 0.5) * 0.45,
       steep = [1.2, 0.55, 1.05, 0.75, 1.1][i % 5], // some stand up inside the others
       e0 = lean0 * steep * (0.85 + r() * 0.3),
       e1 = lean1 * steep * (0.8 + r() * 0.4),
       tall = top - k.fork;
-    last = trunk - (i % 3);
+    last = trunk - (i % 2);
     for (let p = N[last].p; p.y < top && Math.hypot(p.x, p.z) < W * 0.62; p = N[last].p) {
-      const e = e0 + (e1 - e0) * ((p.y - k.fork) / tall) + Math.sin(p.y * 1.9 + i * 2.3) * 0.2,
-        b = a + Math.sin(p.y * 1.3 + i * 2) * 0.7;
+      const e = e0 + (e1 - e0) * ((p.y - k.fork) / tall) + Math.sin(p.y * 1.9 + i * 2.3) * 0.14,
+        b = a + Math.sin(p.y * 1.3 + i * 2) * 0.28;
       last = add(V(p.x + Math.sin(e) * Math.cos(b) * step, p.y + Math.cos(e) * step, p.z + Math.sin(e) * Math.sin(b) * step), last);
     }
   }
