@@ -14,6 +14,7 @@ import { city } from './real/city.js';
 import { skyline } from './real/landmarks.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
+import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
 import { company } from './people.js';
 import { chance, gutterLeaves, parked } from './strewn.js';
@@ -1730,6 +1731,7 @@ export function generate(R) {
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
   inUse(o, R);
+  atTables(o);
   company(o, R);
   if (o.plots)
     o.people = o.people.filter(
