@@ -4,6 +4,7 @@ import { chance } from './strewn.js';
 import { TRADES } from './shops.js';
 
 /** how much room things on a footway take, metres from their middle */
+// o.room holds other things to keep clear of, such as steps, as [x, z, radius].
 const ROOM = [[/^(oak|locust|young|nikau|lamp|signal|tramsign|post)/, .5], [/^(treeguard|planter|rubbish|bike|shelter)/, 1.05], [/^(bench|cafe|stall|tramtkt)/, 1.35], [/^(pot|board|bin|hydrant|mailbox|rack|goods|crate)/, .6], [/^(cabinet)/, .8], [/^(kiosk|canopy|tramshelter|stoop|dineshed)/, 2], [/^(plant_)/, .35]];
 const BUYS = /^(cafe|food|market|dairy)$/, LOOK = /^(?!closed|lobby|office)/;
 /** what someone carries: nothing for most */
@@ -11,7 +12,7 @@ export const carries = r => r < .13 ? 'tote' : r < .24 ? 'paper' : r < .38 ? 'pa
 
 export function company(o, R) {
   const { path, layout, cross } = R, busy = R.st.busy, H = (x, z) => o.G ? o.G.H(x, z) : 0; o.people = o.people.filter(p => !p.loose); const grid = new Map(), key = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3), add = (x, z, r) => { const k = key(x, z); (grid.get(k) || grid.set(k, []).get(k)).push([x, z, r]) };
-  for (const k in o.inst) { const r = ROOM.find(q => q[0].test(k))?.[1]; if (r) for (let M = o.inst[k].m, i = 0; i < M.length; i += 16) if (M[i + 13] < .6) add(M[i + 12], M[i + 14], r) } for (const p of o.people) add(p.x, p.z, .6);
+  for (const k in o.inst) { const r = ROOM.find(q => q[0].test(k))?.[1]; if (r) for (let M = o.inst[k].m, i = 0; i < M.length; i += 16) if (M[i + 13] < .6) add(M[i + 12], M[i + 14], r) } for (const q of o.room || []) add(...q); for (const p of o.people) add(p.x, p.z, .6);
   const clear = (x, z, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of grid.get(key(x + i * 3, z + j * 3)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r) return false; return true };
   /** the footway at a point: how far it is to the building side and to the kerb, or nothing if nobody should stand here */
   const ground = (x, z) => { const q = path.nearest(x, z), f = path.at(q.s), s = q.s + (x - f.x) * f.tx + (z - f.z) * f.tz; if (cross.some(c => Math.abs(s - c.s) < c.hw + 2.2)) return null; const A = layout(s), i = A.findIndex(l => q.x >= l.x0 && q.x < l.x1), l = A[i]; if (l?.t !== 'foot') return null; const e0 = A[i - 1]?.h ? 9 : q.x - l.x0, e1 = A[i + 1]?.h ? 9 : l.x1 - q.x; if (i && e0 < .45 || i < A.length - 1 && e1 < .45 || Math.min(q.x - l.x0, l.x1 - q.x) < .22) return null; return { s, x: q.x, w: l.x1 - l.x0 } };
@@ -39,7 +40,7 @@ const LANES = 9, STEP = .5, GAP = .15, WIDE = 48;
  * across it. Found by trying every sideways step at once, so a line takes the easy way round early instead of dodging at the last moment */
 export function ways(o, R, lo, hi) {
   const { path, layout, cross } = R, n = Math.ceil((hi - lo) / STEP) + 1, T = {}, strip = (side, s) => { const A = layout(s), B = side < 0 ? A : A.slice().reverse(); return B.find(l => l.t === 'foot') || B[0] };
-  const hits = []; for (const k in o.inst) { const r = ROOM.find(q => q[0].test(k) && !/plant_/.test(k))?.[1]; if (r) for (let M = o.inst[k].m, i = 0; i < M.length; i += 16) hits.push([M[i + 12], M[i + 14], r * .72 + .24, M[i + 13] - (o.G ? o.G.H(M[i + 12], M[i + 14]) : 0)]) } for (const p of o.people) hits.push([p.x, p.z, p.seat ? .7 : .58, 0]);
+  const hits = (o.room || []).map(([x, z, r]) => [x, z, r, 0]); for (const k in o.inst) { const r = ROOM.find(q => q[0].test(k) && !/plant_/.test(k))?.[1]; if (r) for (let M = o.inst[k].m, i = 0; i < M.length; i += 16) hits.push([M[i + 12], M[i + 14], r * .72 + .24, M[i + 13] - (o.G ? o.G.H(M[i + 12], M[i + 14]) : 0)]) } for (const p of o.people) hits.push([p.x, p.z, p.seat ? .7 : .58, 0]);
   const wall = { '-1': new Float32Array(n * WIDE), 1: new Float32Array(n * WIDE) }, L = { '-1': [], 1: [] }; for (const side of [-1, 1]) for (let i = 0; i < n; i++) L[side][i] = strip(side, lo + i * STEP);
   for (const [x, z, r, y] of hits) { if (y > .6) continue; const q = path.nearest(x, z), f = path.at(q.s), s = q.s + (x - f.x) * f.tx + (z - f.z) * f.tz, side = q.x < 0 ? -1 : 1, W = wall[side]; for (let i = Math.max(0, Math.ceil((s - r - .5 - lo) / STEP)); i < n && lo + i * STEP < s + r + .5; i++) { const ds = lo + i * STEP - s, u = q.x - L[side][i].x0; for (let j = Math.max(0, Math.floor((u - r - .4) / GAP)); j < WIDE && j * GAP < u + r + .4; j++) { const d = Math.hypot(ds, j * GAP - u) - r; W[i * WIDE + j] += d < 0 ? 40 - d * 30 : d < .4 ? (.4 - d) * 1.5 : 0 } } }
   for (const side of [-1, 1]) { const W = wall[side]; T[side] = []; for (let k = 0; k < LANES; k++) { const cost = new Float32Array(n * WIDE), from = new Int8Array(n * WIDE);

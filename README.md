@@ -17,6 +17,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/roadwear.js` repair patches, sealed cracks and manholes, placed by position along the street so Today and Proposed match. `WEAR` in `matter.js` sets how worn everything is.
 - `js/edges.js` where two surfaces meet: gutters, kerb faces, wall feet and drains. Each join gets a strip of dirt and damage from one picture (`edge` in `textures.js`).
 - `js/offtrue.js` how far things lean, sag and waver, from position alone: `lean`, `tilt` and `wander` for anything placed, `aged` for a whole building.
+- `js/ramps.js` dropped kerbs: how far the footpath goes down at each crossing, for surfaces, people and the path tracer alike.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
 - `js/cars.js` cars: one smooth body with windows, lights, trim and lettering laid on as outlines. Look at one on its own with `tools/model.html?k=taxi`.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
@@ -33,9 +34,10 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/signals.js` what the traffic lights show in each phase. Poles carry dark lenses; the lit set follows `phase()` in `sim.js`, so lights, traffic and people agree.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
+- `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
 - `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens (see below).
-- `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
+- `vendor/` three.js r187 (three.module.js, three.core.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.
 - `tools/` the scripts that made the assets. They hold absolute paths from the original machine and expect `npm i three@0.187.0 meshoptimizer`, a clone of microsoft/Microsoft-Rocketbox, and the npm packages `@dgreenheck/ez-tree` and `fitout-assets`. Needed only to rebuild assets.
 
