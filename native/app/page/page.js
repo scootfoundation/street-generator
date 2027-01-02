@@ -79,14 +79,14 @@ for (;;) {
     continue;
   }
   const b = await r.arrayBuffer();
-  if (b.byteLength < 24) continue; // nothing new yet
-  const [n, w, h, samples, ms, still] = new Uint32Array(b, 0, 6);
+  if (b.byteLength < 28) continue; // nothing new yet
+  const [n, w, h, samples, ms, still] = new Uint32Array(b, 0, 7);
   seq = n;
-  far = new Float32Array(b, 24, ACROSS * DOWN);
+  far = new Float32Array(b, 28, ACROSS * DOWN);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
   }
-  pen.putImageData(new ImageData(new Uint8ClampedArray(b, 24 + ACROSS * DOWN * 4, w * h * 4), w, h), 0, 0);
+  pen.putImageData(new ImageData(new Uint8ClampedArray(b, 28 + ACROSS * DOWN * 4, w * h * 4), w, h), 0, 0);
   how.textContent = note ? note : still ? (samples >= 160 ? 'Finished picture' : `Sharpening, ${samples} of 160`) : `${Math.round(1000 / Math.max(1, ms))} pictures a second`;
 }
