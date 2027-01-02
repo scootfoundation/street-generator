@@ -14,7 +14,7 @@ export const daylight = {
     this.skyU.sunDir.value.copy(d);
     this.R.toneMappingExposure = this.exposure * (1 + 0.4 * lowness(d.y)); // as a camera opens up when the light goes
     this.skyU.k.value = 0.5 * (1 + 0.5 * lowness(d.y)); // the sky darkens less than the street does
-    const w = (this.warm = clampI((0.62 - el) / 0.34, 0, 1));
+    const w = (this.warm = this.S.st.sunFrom && u > 0.9 ? 1 : clampI((0.62 - el) / 0.34, 0, 1)); // a sun put where it never sets is as gold as one that is setting
     this.sun.color.setRGB(1, 0.9 - w * 0.16, 0.74 - w * 0.3);
     this.sunAt = u;
     this.skyWant = performance.now();
@@ -32,6 +32,7 @@ export const daylight = {
       cover: nz ? 0.56 : 0.5,
       haze: nz ? 0.9 : 1.4,
       seed: 2,
+      ...(this.S.st.sunFrom && this.sunAt > 0.9 && { low: Math.min(this.sunDir.y, 0.2) }), // about 11 degrees: as gold as the real golden hour
       ...o,
     });
   },

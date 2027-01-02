@@ -17,6 +17,11 @@ export function solar(lat, day, hour) {
 }
 /** the sun over street S; u runs from early morning (0) to evening (1) */
 export function sunOver(S, u) {
+  if (S.st.sunFrom) {
+    // put where a picture wants it, real or not: [compass bearing, height], in degrees
+    const [b, h] = S.st.sunFrom.map(v => v * R);
+    return [Math.sin(b) * Math.cos(h), Math.sin(h), -Math.cos(b) * Math.cos(h)];
+  }
   const at = S.st.lots === 'valley' && siteOf(S.st);
   if (at) return solar(at.lat, SUMMER(at.lat), 6 + u * 12.5);
   const f = S.path.at(S.L / 2);

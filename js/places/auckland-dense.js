@@ -8,6 +8,7 @@ import { neighbourhood } from '../around/around.js';
 import { area, grow as widen, inside, minus, poly, ribbons, rings, thin } from '../real/geom.js';
 import { armOf } from '../model.js';
 import { seeded } from '../matter.js';
+import { rooftop } from './auckland-rooftops.js';
 import { courts, strollers } from './auckland-courts.js';
 import { H, pick } from './auckland-kit.js';
 
@@ -43,14 +44,14 @@ const kind = (r, last) => {
   if (c === last?.tone) c = cols[(cols.indexOf(c) + 1) % cols.length];
   // bare brick is red or brown; anything else is painted or rendered
   const brick = cols === BRICKS || (hit[0] !== 'euro' && r() < 0.5);
-  return { k: hit[0], tone: c, set: { ...OFF, cols: [c], ...hit[2], mat: brick ? 'brick' : 'plaster', paint: brick && cols !== BRICKS } };
+  return { k: hit[0], tone: c, set: { ...OFF, cols: [c], ...hit[2], mat: brick ? 'brick' : 'plaster_fresh', paint: brick && cols !== BRICKS } };
 };
 
 /**
  * storeys on a plot. O: its front left corner. U, N: along its front, and out to the street. w, d: size. k: how far its sides
  * lean along the street for each metre back. on: the height they start at. open: which sides face a street. side: inset there
  */
-function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], seam = [0, 0], far, rnd, y, C: own, court }) {
+function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], seam = [0, 0], from = [], far, rnd, y, C: own, court }) {
   const D = [-N[0] + U[0] * k, -N[1] + U[1] * k],
     at = (a, b) => [O[0] + U[0] * a + D[0] * b, O[1] + U[1] * a + D[1] * b],
     C = own || [at(0, 0), at(w, 0), at(w, d), at(0, d)],
@@ -60,13 +61,11 @@ function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], seam = 
         ux = (b[0] - a[0]) / W,
         uz = (b[1] - a[1]) / W,
         open = [1, R, 0, L][i];
-      return { ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux, W, street: open, main: !i, party: !open && i % 2 && party[i === 1 ? 1 : 0], seam: i % 2 && seam[i === 1 ? 1 : 0] };
+      return { ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux, W, street: open, main: !i, party: !open && i % 2 && party[i === 1 ? 1 : 0], seam: i % 2 && seam[i === 1 ? 1 : 0], from: i % 2 ? from[i === 1 ? 1 : 0] : null };
     });
   let top = 0;
   const roofs_ = seeded(O[0], O[1]), // its roof's own numbers, so that what is up there changes nothing else
-    some = far ? roofs_ : rnd,
-    tar = pick(roofs_, TARS),
-    grey = 0.8 + roofs_() * 0.5;
+    tar = pick(roofs_, TARS);
   const roof = v => {
     const mat = 'roof',
       col = tar;
@@ -90,20 +89,13 @@ function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], seam = 
           const p = [back.ox + back.ux * u, back.oz + back.uz * u];
           o.put('balcony', [back.ux, 0, back.uz, 0, 0, 1, 0, 0, back.nx, 0, back.nz, 0, p[0], v + 0.02, p[1], 1], [0.6, 0.6, 0.57]);
         }
-    // on the roof: the lift, fans, and a garden for the people who live there
-    const put = (name, a, b, sx, sy, sz, c) => {
-      const p = at(a, b);
-      o.put(name, [U[0] * sx, 0, U[1] * sx, 0, 0, sy, 0, 0, N[0] * sz, 0, N[1] * sz, 0, p[0], top, p[1], 1], c);
-    };
-    if (w > 7 && d > 9) put('box', w * (0.3 + some() * 0.4), d * 0.62, 2.7, 2.5, 3.4, [0.2 * grey, 0.19 * grey, 0.18 * grey]);
-    for (let i = 0; i < w / 8; i++) put('hvac', 1.5 + some() * (w - 3), d * (0.76 + some() * 0.16), 0.9, 0.9, 0.9, [0.4, 0.41, 0.42]);
-    if (!far && w > 9 && rnd() < 0.6)
-      for (let u = 2; u < w - 1.6; u += 2.6) {
-        const p = at(u, 2.1),
-          z = 0.24 + rnd() * 0.1;
-        put('box', u, 2.1, 1.9, 0.55, 0.9, [0.36, 0.29, 0.22]);
-        o.at('titoki', p[0], top + 0.45, p[1], rnd() - 0.5, rnd() - 0.5, z, [1, 1, 1]);
-      }
+    // these numbers were once used for the roof: still drawn, so that the next building along stays as it is
+    if (!far) {
+      let skip = (w > 7 && d > 9 ? 1 : 0) + 2 * Math.ceil(w / 8);
+      while (skip-- > 0) rnd();
+      if (w > 9 && rnd() < 0.6) for (let u = 2; u < w - 1.6; u += 2.6) for (let i = 0; i < 3; i++) rnd();
+    }
+    rooftop(o, { w, d, at, U, N, top, tone: q.set.cols[0], r: roofs_, far });
   };
   o.G ? o.fixed(y ?? (o.G.H(...C[0]) + o.G.H(...C[1])) / 2, draw) : draw();
   return top;
@@ -177,12 +169,18 @@ export function denseRow(o, { R, lots, side, skew, mid, rnd, ends }) {
       k = skew(first ? t.s : last ? t.e : (t.s + t.e) / 2) * (left ? 1 : -1),
       far = t.s < -75 || t.s > R.L + 75,
       y = o.G ? (o.G.H(...p) + o.G.H(...r)) / 2 : 0;
-    const [bA, bB] = t.bare || [0, 0];
+    const [bA, bB] = t.bare || [0, 0],
+      // how high the building on each side goes: the wall above that can be seen, so it gets windows
+      over = e => {
+        const n = up.find(q => (e ? Math.abs(q.s - t.e) : Math.abs(q.e - t.s)) < 0.1);
+        return n ? n.on + n.fl * 3.3 + 1.2 : 9;
+      },
+      high = left ? [over(0), over(1)] : [over(1), over(0)];
     const block = (set, on, fl, K) => {
       const a = oL ? set : 0,
         b = oR ? set : 0,
         O = [p[0] + U[0] * (a + k * set) - N[0] * set, p[1] + U[1] * (a + k * set) - N[1] * set];
-      return storeys(o, { O, U, N, w: W - a - b, d: 21 - set - (set > 3 ? 1 : 0), k, q: { ...K, fl: fl + 1, shop: false }, on, L: oL, R: oR, court: 1, party: left ? [!bA, !bB] : [!bB, !bA], far, rnd, y });
+      return storeys(o, { O, U, N, w: W - a - b, d: 21 - set - (set > 3 ? 1 : 0), k, q: { ...K, fl: fl + 1, shop: false }, on, L: oL, R: oR, court: 1, party: left ? [!bA, !bB] : [!bB, !bA], from: high, far, rnd, y });
     };
     K = kind(rnd, K);
     block(t.set, t.on, t.fl, K);
@@ -413,7 +411,7 @@ export function denseAround(o, R, rnd, was) {
       }
     }
     const yards = [];
-    const stand = (C4, { ux, uz }, style, { start, end, court }) => {
+    const stand = (C4, { ux, uz }, style, { start, end, court, from = [] }) => {
       const [f0, f1, b1, b0] = C4,
         n = [-uz, ux],
         w = Math.hypot(f1[0] - f0[0], f1[1] - f0[1]),
@@ -447,6 +445,7 @@ export function denseAround(o, R, rnd, was) {
         court,
         party: pair(start > 0, end > 0),
         seam: pair(start > 1, end > 1),
+        from: pair(...from),
         y,
         q: { ...K, fl, shop: false },
       });
@@ -469,7 +468,10 @@ export function denseAround(o, R, rnd, was) {
         if ((b1[0] - b0[0]) * ux + (b1[1] - b0[1]) * uz < 1.2 || b - a < 3.5 || steep(...P((a + b) / 2, deep / 2))) continue;
         // 0: nothing beside it. 1: another building. 2: more of the same one
         const same = (q, k) => (!q ? 0 : q.style.at(k) === t.style[j] ? 2 : 1);
-        stand([P(a, 0), P(b, 0), b1, b0], t, t.style[j], { start: j ? 1 : same(prev, -1), end: j < last ? 1 : same(next, 0), court: 1 });
+        const roofOf = q => (q ? 5.7 + (q.fl - 1) * (q.K.set.fh || 3.1) : null),
+          from = [roofOf(j ? t.style[j - 1] : prev?.style.at(-1)), roofOf(j < last ? t.style[j + 1] : next?.style[0])];
+        stand([P(a, 0), P(b, 0), b1, b0], t, t.style[j], {
+          from, start: j ? 1 : same(prev, -1), end: j < last ? 1 : same(next, 0), court: 1 });
       }
       // where the corner is cut off, the piece between its two wings
       if (next) {

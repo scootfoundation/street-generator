@@ -22,6 +22,7 @@ export async function openStreet(canvas, q, { s = 70, lens, unseen = false } = {
   st.active = q.get('v') || 'after';
   if (q.get('mix')) st.ver[st.active] = [{ id: 'mix', u: 0.5, strips: M.preset(q.get('mix')) }]; // one cross section all along, by its name
   if (q.get('sun')) st.sun = +q.get('sun');
+  if (q.get('sunfrom')) st.sunFrom = q.get('sunfrom').split(',').map(Number); // bearing and height, for light the real sun never gives
   if (q.get('hills')) st.hills = JSON.parse(q.get('hills'));
   view.paused = true;
   view.unseen = unseen;

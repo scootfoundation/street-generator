@@ -43,8 +43,8 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
   const at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b];
   const F = face(O[0], O[1], U[0], U[1], N[0], N[1]), pr = at(w, 0), R = face(pr[0], pr[1], -N[0], -N[1], U[0], U[1]), pl = at(0, d), Lf = face(pl[0], pl[1], N[0], N[1], -U[0], -U[1]), pb = at(w, d), Bk = face(pb[0], pb[1], -U[0], -U[1], -N[0], -N[1]);
   const P = (f, u, v, n = 0) => [f.ox + f.ux * u + f.nx * n, v, f.oz + f.uz * u + f.nz * n];
-  const coat = q.set ? q.set.paint : k.mat === 'brick' && rnd() < (q.k === 'corner' ? .6 : .36), scan = !coat && k.mat === 'brick' && pickOf(rnd, q.set ? ['brick', 'brick_w'] : ['brick', 'brick_r', 'brick_w']); // some brick is painted
-  const sh = (.86 + rnd() * .24) * 1, c0 = coat && !q.set ? COAT[q.k === 'corner' ? [0, 3, 1, 4][rnd() * 4 | 0] : rnd() * 8 | 0] : pickOf(rnd, k.cols), B = brick({ tone: c0, scan: scan || 'brick', paint: coat && c0, light: sh }), km = coat || scan ? B.m : k.mat, col = B.c, trim = coat || !/^(brick|metal)$/.test(k.mat) ? col.map(v => v < .2 ? v * .8 : Math.min(1, v * 1.08 + .02)) : pickOf(rnd, rnd() < .6 ? STONE : TRIM), frame = rnd() < (coat ? .97 : .7) ? WHITE : rnd() < .6 ? DARK : pickOf(rnd, TRIM), uo = rnd() * 20;
+  const coat = q.set ? q.set.paint : k.mat === 'brick' && rnd() < (q.k === 'corner' ? .6 : .36), scan = !coat && k.mat === 'brick' && pickOf(rnd, q.set ? ['brick_even', 'brick_soft'] : ['brick', 'brick_r', 'brick_w']); // some brick is painted
+  const sh = (.86 + rnd() * .24) * 1, c0 = coat && !q.set ? COAT[q.k === 'corner' ? [0, 3, 1, 4][rnd() * 4 | 0] : rnd() * 8 | 0] : pickOf(rnd, k.cols), B = brick({ tone: c0, scan: scan || 'brick', paint: coat && c0, light: sh, age: q.set ? 'fresh' : 'worn' }), km = coat || scan ? B.m : k.mat, col = B.c, trim = coat || !/^(brick|metal)$/.test(k.mat) ? col.map(v => v < .2 ? v * .8 : Math.min(1, v * 1.08 + .02)) : pickOf(rnd, rnd() < .6 ? STONE : TRIM), frame = rnd() < (coat ? .97 : .7) ? WHITE : rnd() < .6 ? DARK : pickOf(rnd, TRIM), uo = rnd() * 20;
   const quad = (m, f, u0, v0, u1, v1, n = 0, c = col) => { if (u1 - u0 > .005 && v1 - v0 > .005) o.quad(m, P(f, u0, v0, n), P(f, u1, v0, n), P(f, u1, v1, n), P(f, u0, v1, n), [f.nx, 0, f.nz], [u0 + uo, v0, u1 + uo, v0, u1 + uo, v1, u0 + uo, v1], c) };
   const inst = (k, f, u, v, n, su = 1, sv = 1, sn = 1, c, cell) => { const p = P(f, u, v, n); o.put(k, [f.ux * su, 0, f.uz * su, 0, 0, sv, 0, 0, f.nx * sn, 0, f.nz * sn, 0, p[0], p[1], p[2], 1], c, cell) };
   const box = (f, u, v, n, su, sv, sn, c) => inst('box', f, u, v, n, su, sv, sn, c); // u centre, v bottom, n back
@@ -117,7 +117,18 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
     }
     if (!k.cor) quad(k.glass ? 'metal' : km, f, 0, roof, W, par, 0, col); else quad(km, f, 0, roof, W, par, -.01, col);
   }
-  if (faces) { for (const f of faces) if (!(f.street && f.W > 3.2)) { if (f.party || f.W < (k.win?.[0] || 1.5) + .7 || k.glass && f.W < 3) quad(k.glass ? 'metal' : km, f, 0, 0, f.W, f.seam ? roof : par, 0, f.party ? col.map(v => v * .9 + .02) : col); else { quad(k.glass ? 'metal' : km, f, 0, 0, f.W, H0, 0, col); k.glass ? curtain(f, f.W, H0, fl) : windows(f, f.W, H0, fl, { plain: 1 }); quad(k.glass ? 'metal' : km, f, 0, roof, f.W, par, 0, col) } } lid(roof, 'roof', pickOf(rnd, [TAR, TAR, [.62, .62, .6]])); for (const f of faces) { const a = (u, v) => P(f, u, v, -.28), cc = col.map(v => v * .8); if (f.W > .6 && !f.seam) { o.quad(km, a(f.W, roof), a(0, roof), a(0, par), a(f.W, par), [-f.nx, 0, -f.nz], [0, 0, f.W, 0, f.W, .9, 0, .9], cc); box(f, f.W / 2, par - .02, -.3, f.W, .07, .34, trim) } } return }
+  if (faces) { for (const f of faces) if (!(f.street && f.W > 3.2)) {
+    const i0 = f.party && !f.seam && f.from != null && f.W > 4 && !k.glass ? Math.max(0, Math.ceil((f.from - H0) / k.fh)) : fl;
+    if (i0 < fl) {
+      // a side wall that rises above the building next door: windows from there up
+      const was = rnd;
+      let n = 0;
+      rnd = () => H1(++n, 5);
+      quad(km, f, 0, 0, f.W, H0 + i0 * k.fh, 0, col);
+      windows(f, f.W, H0 + i0 * k.fh, fl - i0, { plain: 1 });
+      quad(km, f, 0, roof, f.W, par, 0, col);
+      rnd = was;
+    } else if (f.party || f.W < (k.win?.[0] || 1.5) + .7 || k.glass && f.W < 3) quad(k.glass ? 'metal' : km, f, 0, 0, f.W, f.seam ? roof : par, 0, f.party ? col.map(v => v * .9 + .02) : col); else { quad(k.glass ? 'metal' : km, f, 0, 0, f.W, H0, 0, col); k.glass ? curtain(f, f.W, H0, fl) : windows(f, f.W, H0, fl, { plain: 1 }); quad(k.glass ? 'metal' : km, f, 0, roof, f.W, par, 0, col) } } lid(roof, 'roof', pickOf(rnd, [TAR, TAR, [.62, .62, .6]])); for (const f of faces) { const a = (u, v) => P(f, u, v, -.28), cc = col.map(v => v * .8); if (f.W > .6 && !f.seam) { o.quad(km, a(f.W, roof), a(0, roof), a(0, par), a(f.W, par), [-f.nx, 0, -f.nz], [0, 0, f.W, 0, f.W, .9, 0, .9], cc); box(f, f.W / 2, par - .02, -.3, f.W, .07, .34, trim) } } return }
   if (!openR) blank(R, d, 0, par); if (!openL) blank(Lf, d, 0, par);
   if (far) blank(Bk, w, 0, par); else { quad(km === 'metal' ? 'metal' : km, Bk, 0, 0, w, H0, 0, col); k.glass ? curtain(Bk, w, H0, fl) : windows(Bk, w, H0, fl, { plain: 1, ac: .1 }); quad(km, Bk, 0, roof, w, par, 0, col) }
   // roof

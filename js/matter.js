@@ -17,6 +17,9 @@ const KINDS = {
   brick: { scan: 'brick', vary: 2.1, size: 2.25, gain: 2.75, relief: 1, deep: .0088, rough: .92 },      // brown, even, flush joints
   brick_r: { scan: 'brick_r', vary: 1.9, size: 1.5, gain: 2.75, relief: 1, deep: .01, rough: .92, joint: 1 }, // pressed red face brick, pale joints
   brick_w: { scan: 'brick_w', vary: 2, size: 2.15, gain: 2.75, relief: 1, deep: .0102, rough: .92 },  // thick smeared joints, traces of whitewash
+  // the brown and the whitewashed brick again, with tones closer together: whole blocks of it seen from far off look blotchy otherwise
+  brick_even: { scan: 'brick', vary: 1.05, size: 2.25, gain: 2.75, relief: 1, deep: .0088, rough: .92 },
+  brick_soft: { scan: 'brick_w', vary: .95, size: 2.15, gain: 2.75, relief: 1, deep: .0102, rough: .92 },
   brick_painted: { scan: 'brick_w', size: 2.15, gain: 1, relief: 1.2, deep: .0102, rough: .78, paint: 1 }, // the same wall under paint, chipped where it is worn
   // drawn in skins.js. wear: how strongly weathering shows, as paint is renewed more often than brick
   plaster: { draw: 'plaster', size: 4.8, gain: 1, relief: .8, rough: 1, wear: .8 },
