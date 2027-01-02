@@ -18,6 +18,7 @@ import { dropKerbs } from './ramps.js';
 import { furnish } from './places/auckland-seats.js';
 import { inUse } from './inuse.js';
 import { join } from './edges.js';
+import { inStone, layStone } from './places/auckland-city-paving.js';
 import { junctions } from './street/junctions.js';
 import { kerbside } from './street/kerbside.js';
 import { leanAll } from './offtrue.js';
@@ -105,7 +106,7 @@ export function generate(R) {
         q.x1 - x > (A[i + 1]?.h || i === A.length - 1 ? 0 : 0.2)
       );
     };
-    (sealed(R) ? patches : slabs)(o, { s0: S0, s1: S1, bl, W, paved });
+    if (!inStone(R)) (sealed(R) ? patches : slabs)(o, { s0: S0, s1: S1, bl, W, paved });
     services(o, {
       s0: S0,
       s1: S1,
@@ -374,6 +375,7 @@ export function generate(R) {
     ); // none inside a shop or its base
   leanAll(o);
   if (sealed(R)) sealFootpaths(o);
+  if (inStone(R)) layStone(o);
   dropKerbs(dip, o);
   if (o.G) liftAll(o.G, o);
   restock(o, R);

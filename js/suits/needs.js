@@ -17,6 +17,7 @@ export const NEEDS = {
   nostop: ['no stopping lines', 'nz'],
   crossing: ['crossing markings at signals', 'anywhere'],
   zebra: ['zebra crossings', 'nz'],
+  paving: ['the city centre\'s stone paving', 'auckland @centre'],
   tactile: ['tactile paving', 'anywhere'],
   buslane: ['bus lane colour', 'anywhere'],
   buswords: ['bus lane lettering', 'anywhere'],
