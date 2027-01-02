@@ -976,10 +976,12 @@ async function draw(
   }); // keeps surface colour and direction for our own denoise at the end
   P.transmissiveBackground = 0;
   P.setBVHWorker(BvhWorker);
+  // moving anything makes the tracer read the shapes and search trees again, so they can only go if nothing will
+  const still = N === 1 && !v.lapse;
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
   await P.setScene(S, cam);
-  fell(S, P);
+  if (still) fell(S, P);
   const t2 = performance.now(),
     read = async (i, k) => {
       const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
@@ -1023,9 +1025,9 @@ async function draw(
         await R.backend.device.queue.onSubmittedWorkDone();
         const s = await P.getSampleCountsAsync();
         n = s.min || 0;
-        if (n && !handed) {
+        if (n && still && !handed) {
           handed = true;
-          handOver(P, N === 1);
+          handOver(P);
         }
         on?.((f + Math.min(1, s.avg / per)) / N, {
           compiling: P.compiling,
@@ -1072,9 +1074,11 @@ async function draw(
           for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
       }
   }
+  let street = 0; // how much of the picture is street, not sky, from 0 to 1
   {
     const a = sum[0],
       b = sky;
+    for (let i = 3; i < F; i += 4) street += Math.min(1, a[i]) / (W * H);
     for (let i = 0; i < F; i += 4) {
       const k = 1 - Math.min(1, a[i + 3]);
       if (k > 0) for (let c = 0; c < 3; c++) px[i + c] += b[i + c] * k;
@@ -1082,6 +1086,7 @@ async function draw(
   } // the sky behind the street, drawn sharp instead of traced
   return {
     px,
+    street,
     image: develop(px, W, H, {
       exposure,
       tod,

@@ -4,7 +4,7 @@ Several threads change this app at once. README.md says what each file does; thi
 
 ## Before you merge
 1. Merge the latest `main` into your branch.
-2. `npm run check`, plus `npm run check:scene` if you touched anything that builds or draws the street. While fixing, run only the one that failed: `node tools/check.mjs clashes`.
+2. `npm run check`, plus `npm run check:scene` if you touched anything that builds or draws the street, and `npm run check:trace` if you touched how pictures are traced. While fixing, run only the one that failed: `node tools/check.mjs clashes`.
 3. Wait for the pull request's own checks to go green. They run on your change combined with everyone else's, which is where breakages between threads show.
 
 ## Where to put things
