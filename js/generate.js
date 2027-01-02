@@ -27,6 +27,7 @@ import {
   aklTree,
   sideTree,
   kerbTree,
+  lampSpot,
   aklPick,
   aklBuild,
   aklBackdrop,
@@ -1202,7 +1203,9 @@ export function generate(R) {
         side < 0 ? (akl ? 31 : 6) : 23,
         s => {
           const x = E(s);
-          if (x != null && lit.every(l => Math.abs(l - s) > 12)) lampAt(s, x, side);
+          if (x == null || lit.some(l => Math.abs(l - s) <= 12)) return;
+          const clear = akl ? lampSpot(o, (q, out) => W(q, (E(q) ?? x) - side * out, 0), s) : s;
+          lampAt(clear, E(clear) ?? x, side);
         },
         5.4,
       );

@@ -2,15 +2,16 @@
 // meter boxes that buildings collect. Decided by position alone, after the street is built. No renderer in here; the shapes are in wares.js.
 import { CHALK, chalkFor } from './chalk.js';
 import { cardsAt, dressDoors } from './doorway.js';
+import { NAME_COUNT, namesAt } from './wallname.js';
 import { chance } from './strewn.js';
 import { lean, LEAN } from './offtrue.js';
 import { kindOf } from './shops.js';
 import { rod } from './lightrail.js';
 
 /** the poster sheet: a square of SIDE pixels. [first x, first y, width, height, how many, how many in a row] */
-export const BILLS = { side: 1024, tall: 608 + 352 * 3 + 128, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, CHALK.length, 4], card: cardsAt(608 + 352 * 3) };
+export const BILLS = { side: 1024, tall: 608 + 352 * 3 + 128 + 128 * NAME_COUNT, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, CHALK.length, 4], card: cardsAt(608 + 352 * 3), name: namesAt(608 + 352 * 3 + 128) };
 /** paste a bill: at = its middle, r = to the reader's right, n = out of the wall, w and h in metres, turn = how crooked, round = radius of the pole it is wrapped on */
-function paste(o, kind, i, at, r, n, w, h, { turn = 0, round = 0, up = [0, 1, 0], tone = 1 } = {}) {
+export function paste(o, kind, i, at, r, n, w, h, { turn = 0, round = 0, up = [0, 1, 0], tone = 1 } = {}) {
   const [x0, y0, cw, ch, count, row] = BILLS[kind], S = BILLS.side, H = BILLS.tall; i = (i % count + count) % count; const u0 = (x0 + i % row * cw + 2) / S, v1 = 1 - (y0 + (i / row | 0) * ch + 2) / H, du = (cw - 4) / S, dv = (ch - 4) / H, c = Math.cos(turn), s = Math.sin(turn), k = round ? 5 : 1, m = o.m('bills'), q = m.p.length / 3;
   for (let j = 0; j <= k; j++) for (const y of [-.5, .5]) { const t = j / k - .5, a = round ? t * w / round : 0, X = round ? Math.sin(a) * round : t * w * c - y * h * s, Y = round ? y * h + t * w * s : t * w * s + y * h * c, Z = round ? (Math.cos(a) - 1) * round : 0, C = Math.cos(a), D = Math.sin(a); m.p.push(at[0] + r[0] * X + up[0] * Y + n[0] * Z, at[1] + r[1] * X + up[1] * Y + n[1] * Z, at[2] + r[2] * X + up[2] * Y + n[2] * Z); m.n.push(n[0] * C + r[0] * D, n[1] * C + r[1] * D, n[2] * C + r[2] * D); m.uv.push(u0 + (t + .5) * du, v1 - (.5 - y) * dv); m.c.push(tone, tone, tone) }
   for (let j = 0; j < k; j++) { const a = q + j * 2; m.i.push(a, a + 2, a + 3, a, a + 3, a + 1) }
@@ -36,6 +37,15 @@ export function inUse(o, R) {
     }
     if (BOARD.test(trade) && wide > 2.7 && c(9) < .55) { const a = door + side * (.9 + c(10) * .5), d = .75 + c(11) * .35; if (free(at(a, d), .75) && !near('board', ...at(a, d), 3.5)) put('board', a, d, Math.PI / 2 + (c(12) - .5) * .7, .92) }
   }
+  /** is this spot on a wall in front of a shop's glass? Corner shops have windows down the side street too */
+  const shopfrontAt = (x, z) => {
+    for (let i = 0; i < (S?.m.length || 0); i += 16) {
+      const [ux, uz, dx, dz] = [S.m[i], S.m[i + 2], x - S.m[i + 12], z - S.m[i + 14]];
+      const w = Math.hypot(ux, uz);
+      if (Math.abs(dx * ux + dz * uz) / w < w / 2 + 0.2 && Math.abs(dx * uz - dz * ux) / w < 0.8) return true;
+    }
+    return false;
+  };
   /** what sort of shop is nearest, if one is within 6 m */
   const nextTo = (x, z) => {
     let kind = '', best = 6;
@@ -62,7 +72,7 @@ export function inUse(o, R) {
     /** a pipe down a wall, with a collar at each joint and a shoe at the foot */
     const pipe = ([x, z], [nx, nz], y0, y1, d) => { rod(o, [x, y0, z], [x, y1, z], d, tone); for (let y = y1 - .1; y > y0; y -= 1.9) rod(o, [x, y - .05, z], [x, y + .05, z], d * 1.28, tone.map(v => v * .9)); if (y0 < .3) rod(o, [x, y0 + .12, z], [x + nx * .14, y0 + .02, z + nz * .14], d, tone) };
     if (!glass && b.h > 5) { const [cl, cr] = b.cut || [0, 0], in0 = akl ? .55 : .13, e = (c(112) < .5 && !cl) || cr ? cl + in0 : b.w - in0; if (c(113) < (akl ? .6 : .42)) { const p = front(e, .07), top = b.h - (akl ? 1.45 : 1.5); if (!akl) pipe(p, N, .15, top, .085); else if (top > 5) pipe(p, N, 3.72, top, .085); if (akl && top > 5) o.put('box', [U[0] * .26, 0, U[1] * .26, 0, 0, .2, 0, 0, N[0] * .18, 0, N[1] * .18, 0, ...(q => [q[0], top, q[1]])(front(e, 0)), 1], tone) } }
-    for (const s of [-1, 1]) { if (b.cut?.[s < 0 ? 0 : 1]) continue; /* shopfronts turn that corner */ const A = s < 0 ? 0 : b.w, n = [U[0] * s, U[1] * s], wall = (t, off) => [X + U[0] * A + I[0] * t + n[0] * off, Z + U[1] * A + I[1] * t + n[1] * off], deep = b.d; if (glass || [1, 3, 6].some(t => inside(...wall(Math.min(t, deep - .5), .5)))) continue; const r = [-I[0] * -s, 0, -I[1] * -s], nn = [n[0], 0, n[1]], rl = Math.hypot(r[0], r[2]); r[0] /= rl; r[2] /= rl; const C = k => chance(X * 1.3 + s, Z * 1.7, k), box = (t, y, w, h, d, col) => { const p = wall(t, 0); o.put('box', [r[0] * w, 0, r[2] * w, 0, 0, h, 0, 0, n[0] * d, 0, n[1] * d, 0, p[0], y, p[1], 1], col) };
+    for (const s of [-1, 1]) { if (b.cut?.[s < 0 ? 0 : 1]) continue; /* shopfronts turn that corner */ const A = s < 0 ? 0 : b.w, n = [U[0] * s, U[1] * s], wall = (t, off) => [X + U[0] * A + I[0] * t + n[0] * off, Z + U[1] * A + I[1] * t + n[1] * off], deep = b.d; if (glass || [1, 3, 6].some(t => inside(...wall(Math.min(t, deep - .5), .5)))) continue; if ([.5, 2, 3.5, 5, 6.5].some(t => t < deep && shopfrontAt(...wall(t, 0)))) continue; const r = [-I[0] * -s, 0, -I[1] * -s], nn = [n[0], 0, n[1]], rl = Math.hypot(r[0], r[2]); r[0] /= rl; r[2] /= rl; const C = k => chance(X * 1.3 + s, Z * 1.7, k), box = (t, y, w, h, d, col) => { const p = wall(t, 0); o.put('box', [r[0] * w, 0, r[2] * w, 0, 0, h, 0, 0, n[0] * d, 0, n[1] * d, 0, p[0], y, p[1], 1], col) };
       pipe(wall(.3 + C(120) * .2, .07), n, .15, b.h - .9, .09);
       const my = 1.25, mt = 1.5 + C(121) * 2.5; if (C(122) < .8) { const two = C(123) < .5; for (let j = 0; j <= (two ? 1 : 0); j++) { box(mt + j * .5, my + j * .08, .4, .58 - j * .14, .19, GREY.map(v => v * (1.25 - j * .3))); box(mt + j * .5, my + .3, .2, .16, .196, [.05, .055, .06]) } const p = wall(mt, .03); rod(o, [p[0], my + .5, p[1]], [p[0], 3.5, p[1]], .035, GREY); let a = [p[0], 3.5, p[1]]; for (let j = 1; j <= 6; j++) { const t = mt + (.2 - mt) * j / 6, q = wall(t, .035), e = [q[0], 3.5 - Math.sin(j / 6 * Math.PI * 2 % Math.PI) * .07, q[1]]; rod(o, a, e, .018, DARK); a = e } if (C(124) < .7) for (let j = 1; j <= 5; j++) { const q = wall(mt + (deep * .7 - mt) * j / 5, .035), e = [q[0], 3.5 - (j % 2 ? .12 : 0), q[1]]; rod(o, j > 1 ? a : [p[0], 3.5, p[1]], e, .018, DARK); a = e } }
       if (C(125) < .6) box(4.6 + C(126) * 2, 2.5, .36, .3, .05, [.42, .42, .4]);

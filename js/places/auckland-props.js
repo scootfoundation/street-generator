@@ -7,6 +7,7 @@ import { roadsignMats } from './auckland-signart.js';
 import { nikau } from './auckland-trees.js';
 import { farTrees } from './auckland-far.js';
 import { upperProps } from './auckland-upper-props.js';
+import { islandProps } from './auckland-island-props.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
 const ext = (f, d = 1) => { const s = new T.Shape(); f(s); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }) };
 const half = (s, r = .5, h = 1) => { for (let k = 0; k <= 16; k++) { const a = Math.PI * (1 - k / 16); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * h) } };
@@ -27,6 +28,7 @@ function crown(lobes, sprays, seed) {
 export function aklProps(P) {
   farTrees(P);
   upperProps(P);
+  islandProps(P);
   const one = (g, m = 'tint') => [{ g, m }], geo = g => b().add(g, '#fff').geo(), arch = (r0, k) => geo(ext(s => { half(s); const h = new T.Path(); half(h, .5 - r0, 1 - k); s.lineTo(-.5, 0); h.closePath(); s.holes.push(h) }));
   P.plaque = [{ g: P.sign[0].g, m: 'plaque' }, { g: P.sign[1].g, m: 'tint' }]; P.lantern = lantern(); P.norfolk = norfolk(); 
   poleProps(P);

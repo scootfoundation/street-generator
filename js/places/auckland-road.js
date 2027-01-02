@@ -2,12 +2,13 @@
 // and the cars waiting to turn. Distances are measured on Dominion Road at Valley Road, from Auckland 0.075m Urban Aerial Photos (2024-2025),
 // CC BY 4.0, LINZ Data Service and Auckland Council. In metres. No renderer in here.
 import { hash } from '../noise.js';
+import { island as kerbed } from './auckland-island.js';
 
 /** how a right-turn bay is set out, back from its stop line */
 export const BAY = { stop: 6.4, solid: 12, store: 17, taper: 5 };
 const QUIET = { before: 46, after: 19, minor: 7 }; // no stopping this far before a signalled junction, after one, and either side of a small street
 const GREEN = 12, EVERY = 56, SLANT = 4.5;
-export const ISLANDS = [[-198, -160], [-108, -77]]; // low kerbed islands in the median, from the middle of Valley Road
+const ISLANDS = [[-198, -160], [-108, -77]]; // low kerbed islands in the median, from the middle of Valley Road
 /** the whole run between two junctions that the piece from sa to sb belongs to. The scene is built in pieces, cut wherever the cross section changes */
 function run(R, sa, sb) {
   const c0 = R.cross.filter(c => c.s + c.hw < sa + .1).at(-1), c1 = R.cross.find(c => c.s - c.hw > sb - .1);
@@ -37,10 +38,8 @@ export function flush({ at, i, sa, sb, line: draw, grid, W, o, R }) {
   const e = s => at(s)[i], M0 = c0 ? A + BAY.stop : A, M1 = c1 ? Z - BAY.stop : Z, all = bays(A, Z, c0, c1);
   const inner = d => s => d > 0 ? e(s).x0 : e(s).x1, outer = d => s => d > 0 ? e(s).x1 : e(s).x0;
   const isles = R.st.lots === 'valley' ? ISLANDS.map(q => q.map(v => v + R.cross.find(c => !c.minor).s)) : [], island = s => isles.some(([a, b]) => s > a - 4 && s < b + 1);
-  for (const [a, b] of isles) for (let s = Math.max(a, sa); s < Math.min(b, sb) - .1; s += 3) {
-    const n = Math.min(b, sb, s + 3), p = W(s, mid(e(s)), 0), q = W(n, mid(e(n)), 0), l = Math.hypot(q[0] - p[0], q[2] - p[2]), ux = (q[0] - p[0]) / l, uz = (q[2] - p[2]) / l;
-    o.put('box', [ux * l, 0, uz * l, 0, 0, .13, 0, 0, -uz * .75, 0, ux * .75, 0, (p[0] + q[0]) / 2, 0, (p[2] + q[2]) / 2, 1], [.3, .3, .29]);
-  }
+  const tangent = s => { const f = R.path.at(s); return [f.tx, f.tz] };
+  for (const [a, b] of isles) if (b > sa && a < sb) kerbed({ o, W, x: s => mid(e(s)), tangent, left: R.st.drive !== 'right' }, a, b, sa, sb);
   for (const d of [1, -1]) { // each side's line, left open where cars move across into the bay
     const B = all.find(q => q.d === d), x = inner(d);
     if (!B) { line('white', M0, M1, x, .12); continue }

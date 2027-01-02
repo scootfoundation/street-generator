@@ -1,4 +1,4 @@
-// Road signs on New Zealand streets and where they stand: street names, bus lane hours, parking limits, give way, keep left, and the banners
+// Road signs on New Zealand streets and where they stand: street names, bus lane hours, parking limits, give way, and the banners
 // on lighting columns. Sizes, colours and wording follow the Traffic Control Devices rule and Auckland Transport's sign guide; positions
 // follow Dominion Road. The signs are flat shapes sharing one picture, drawn in auckland-signart.js. No renderer in here.
 import { chance } from '../strewn.js';
@@ -6,7 +6,7 @@ import { lean, LEAN } from '../offtrue.js';
 import { hash } from '../noise.js';
 import { rod } from '../lightrail.js';
 import { armOf } from '../model.js';
-import { kerbLane, ISLANDS } from './auckland-road.js';
+import { kerbLane } from './auckland-road.js';
 
 /** the shared picture, in pixels. Street names fill the top, 16 to a street */
 export const SHEET = { w: 2048, h: 1088 };
@@ -16,8 +16,6 @@ export const CELLS = {
   busPM: [0, 672, 256, 256],
   turning: [256, 416, 256, 256],
   giveway: [256, 672, 256, 226],
-  keepleft: [512, 416, 256, 256],
-  hazard: [512, 672, 128, 256],
   parking: [768, 416, 160, 480],
   banner0: [944, 416, 192, 512],
   banner1: [1136, 416, 192, 512],
@@ -47,7 +45,6 @@ function nameOf(o, name) {
 const RECT = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
 const SHAPE = {
   rect: RECT,
-  disc: Array.from({ length: 28 }, (_, i) => [Math.cos(i / 14 * Math.PI) / 2, Math.sin(i / 14 * Math.PI) / 2]),
   down: [[0, -0.5], [0.06, -0.47], [0.5, 0.42], [0.46, 0.5], [-0.46, 0.5], [-0.5, 0.42], [-0.06, -0.47]],
 };
 /** one sign. at = its middle, r = to the reader's right, n = out of its face, w and h in metres; both = the same on the back, otherwise bare metal */
@@ -207,24 +204,6 @@ function minorStreets(o, R) {
   }
 }
 
-/** keep left discs at both ends of the low islands in the painted median */
-function islands(o, R) {
-  const J = R.st.lots === 'valley' && R.cross.find(c => !c.minor && !c.ghost);
-  if (!J) return;
-  for (const [a, b] of ISLANDS)
-    for (const [s, d] of [[a + J.s + 0.7, 1], [b + J.s - 0.7, -1]]) {
-      const q = R.layout(s).find(q => q.t === 'flush');
-      if (!q) continue;
-      const p = R.path.pos(s, (q.x0 + q.x1) / 2);
-      const { T } = axes(R, s, 1);
-      const n = [-T[0] * d, -T[1] * d];
-      const on = (y, k = 0.035) => [p[0] + n[0] * k, y, p[1] + n[1] * k];
-      rod(o, [p[0], 1.62, p[1]], [p[0], 0.12, p[1]], 0.028, [0.75, 0.76, 0.75]);
-      plate(o, CELLS.keepleft, on(1.38), right(n), n, 0.45, 0.45, { shape: 'disc' });
-      plate(o, CELLS.hazard, on(0.8), right(n), n, 0.3, 0.6);
-    }
-}
-
 /** a bar for banners on each lighting column, with banners up on some, and one sign to the car park. People who run the shops put these up */
 function columns(o, R) {
   const M = o.inst.lampnz?.m || [];
@@ -255,7 +234,6 @@ function columns(o, R) {
 export function streetSigns(o, R) {
   kerbSigns(o, R);
   minorStreets(o, R);
-  islands(o, R);
   if (R.st.lots === 'valley') columns(o, R);
 }
 

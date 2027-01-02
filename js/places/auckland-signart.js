@@ -90,24 +90,6 @@ function giveway(c, w, h) {
   text(c, 'GIVE', w / 2, h * 0.28, 42, 110, INK);
   text(c, 'WAY', w / 2, h * 0.47, 42, 90, INK);
 }
-function keepleft(c, w, h) {
-  round(c, 0, 0, w, h, 0, WHITE);
-  c.fillStyle = '#1b55a8';
-  c.beginPath();
-  c.arc(w / 2, h / 2, w * 0.47, 0, 7);
-  c.fill();
-  c.save();
-  c.translate(w / 2, h / 2);
-  c.rotate(Math.PI * 0.75); // down and to the left
-  round(c, -76, -16, 92, 32, 0, WHITE);
-  poly(c, [[6, -52], [84, 0], [6, 52]], WHITE);
-  c.restore();
-}
-function hazard(c, w, h) {
-  round(c, 0, 0, w, h, 0, INK);
-  c.fillStyle = WHITE;
-  for (let y = -40; y < h + w; y += 76) poly(c, [[0, y], [w, y - w * 0.8], [w, y - w * 0.8 + 38], [0, y + 38]], WHITE);
-}
 function parking(c, w, h) {
   round(c, 0, 0, w, h, 0, '#1b5fb4');
   c.strokeStyle = '#e9eeee';
@@ -195,8 +177,6 @@ const DRAW = {
   busPM: busLane('4PM – 7PM'),
   turning,
   giveway,
-  keepleft,
-  hazard,
   parking,
   carpark,
   back,
