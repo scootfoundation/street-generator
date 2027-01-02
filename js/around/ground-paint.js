@@ -5,6 +5,7 @@ import { look } from './regions.js';
 import { spaces } from './around.js';
 import { corners } from '../carpark/plan.js';
 import { REACH } from './record.js';
+import { dense, gap } from '../street/overbridges.js';
 
 export const NEAR = 400; // half the side of the sharp one, a whole number of 40 m ground squares
 const SIZE = 2048;
@@ -13,6 +14,14 @@ const hash = (x, z) => {
   return v - Math.floor(v);
 };
 
+/** road r without what lies on the decks of a bridge: what is under one is land */
+function ashore(r, decks) {
+  const on = (x, z) => decks?.some(d => gap(d, x, z) < 1);
+  if (!decks?.length || !r.p.some((p, i) => on(...p) || (i && on((p[0] + r.p[i - 1][0]) / 2, (p[1] + r.p[i - 1][1]) / 2)))) return [r];
+  const out = [[]];
+  for (const p of dense(r.p)) on(...p) ? out.at(-1).length && out.push([]) : out.at(-1).push(p);
+  return out.filter(p => p.length > 1).map(p => ({ ...r, p }));
+}
 function paint(rec, half) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = SIZE;
@@ -49,7 +58,7 @@ function paint(rec, half) {
     g.globalAlpha = 1;
   }
   // paving round each house, and a drive to its street
-  const cars = rec.roads.filter(r => r.k === 'car'),
+  const cars = rec.roads.filter(r => r.k === 'car').flatMap(r => ashore(r, rec.decks)),
     BOX = 60,
     grid = new Map();
   for (const r of cars)
