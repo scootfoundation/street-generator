@@ -13,6 +13,7 @@ import { glint } from './glint.js';
 import { dropLive, shrink } from './last-picture.js';
 import { BY_DAY, shopPane, wavy } from './window-glass.js';
 import { note, steady } from './guides.js';
+import { leanTangents } from './tangents.js';
 import { park, shed, fell, handOver, half, release, inBatches, takeTurns, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
 import { beams } from './beams.js';
@@ -1060,6 +1061,7 @@ async function draw(
   P.transmissiveBackground = 0;
   P.setBVHWorker(BvhWorker);
   const still = N === 1 && !v.lapse;
+  leanTangents(S);
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
   const pictures = inBatches(R, P, once ? shrink : null);

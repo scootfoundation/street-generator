@@ -36,6 +36,7 @@ const ALL = [
   ['preload'],
   ['roof-edges'],
   ['spare'],
+  ['tangents'],
   ['glare'],
   ['credits'],
   ['where'],

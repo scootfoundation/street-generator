@@ -13,15 +13,19 @@ export function dropLive(view, S) {
   const arrays = g => [...Object.values(g.attributes), g.index].filter(a => a?.array);
   S.traverse(m => m.geometry && arrays(m.geometry).forEach(a => own.add(a.array.buffer)));
   dropPictures(view, S);
-  view.world.traverse(m => {
-    if (!m.geometry) return;
-    for (const a of arrays(m.geometry)) {
+  const drop = g => {
+    for (const a of arrays(g)) {
       const { buffer, byteLength } = a.array;
       if (a.isInstancedBufferAttribute || own.has(buffer) || byteLength < 4096) continue;
       a.array = new a.array.constructor(0);
       release(buffer);
     }
-  });
+  };
+  view.world.traverse(m => m.geometry && drop(m.geometry));
+  // every model there is, whether or not this street has one
+  for (const all of [view.propsR, view.propsL]) for (const k in all || {}) for (const { g } of all[k] || []) if (g?.attributes) drop(g);
+  // people's poses: each shape the picture needs has been made from them
+  for (const { p } of view.crowd) for (const t of [p.pt, p.nt]) if (t.image.data.length) t.image.data = new t.image.data.constructor(0);
 }
 
 const images = materials => {
