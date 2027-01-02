@@ -11,7 +11,12 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 
 ## Files
 - `js/model.js` strip types, templates, path, blending of cross sections. No DOM, no renderer.
-- `js/generate.js`, `js/buildings.js` street to scene data (meshes by material, instances by name). No renderer.
+- `js/generate.js` street to scene data (meshes by material, instances by name), in the order it is built. No renderer. Each part is in `js/street/`:
+  - `tools.js` what every part lays and places things with; `out.js` the scene itself
+  - `raised.js` footways and islands with their kerbs; `markings.js` the paint on the road
+  - `strips.js` what stands on each type of strip; `kerbside.js` lights, signals and kerb trees
+  - `junctions.js` crossings, corners and side streets; `rows.js` the rows of buildings
+- `js/buildings.js` New York building patterns.
 - `js/matter.js` what walls are made of: one entry per material with its scan, real size, roughness and weathering. Generators ask for a surface (`brick({ tone, paint, age })`) and get a material name and colour; the live view (`materials.js`) and path-traced pictures (`surfaces.js`) are both built from the same entry. Change a material here, not in a place's own file.
 - `js/skins.js` the pictures for those materials: colour, roughness and relief, from a scan or drawn in code.
 - `js/roadwear.js` repair patches, sealed cracks and manholes, placed by position along the street so Today and Proposed match. `WEAR` in `matter.js` sets how worn everything is.
@@ -79,7 +84,7 @@ Asset origins and licences: `CREDITS.txt`.
 
 ## Adding a place
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
-Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
+Each new strip type also needs a surface in `SURF` and a function in `js/street/strips.js` for what stands on it, and a figure in `section.js`.
 
 ## Screens
 The app runs from Start to Design to a full-window Preview. A street chosen on Start opens in Design. `?old` in the address still runs the earlier one-screen app, which loads nothing from `screens.js`. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
