@@ -14,7 +14,7 @@ export function roadWear(o, { s0, s1, bl, open, W, decal, amount = WEAR }) {
         if (h(10) < .6) { const j = i => .03 + hash(k + i * 1.7, 4) * .025; for (const [p, q, r, v] of [[a, c, b, c], [b, c, b, d], [b, d, a, d], [a, d, a, c]]) { const n = Math.max(2, Math.ceil(Math.hypot(r - p, v - q) / .5)); ribbon(Array.from({ length: n + 1 }, (_, i) => [p + (r - p) * i / n, q + (v - q) * i / n + (Math.abs(r - p) > .01 ? (j(i) - .042) * .5 : 0), j(i)])) } } }
     }
     for (let c = 0; c < 2; c++) if (h(20 + c) < .5 * amount) { // a crack wanders along the lane or across it, and is often sealed with tar
-      let p = (k + h(22 + c)) * 6.5, q = (h(24 + c) * 2 - 1) * (bl - .6), a = h(26 + c) < .62 ? 0 : Math.PI / 2; const a0 = a, w = h(28 + c) < .5 ? .05 : .022, n = 12 + h(30 + c) * 34 | 0, P = []; for (let i = 0; i < n && open(p, q); i++) { const e = Math.min(1, i / 4, (n - 1 - i) / 4); P.push([p, q, w * (.35 + .65 * e) * (.7 + hash(i * 1.9, k + c) * .6)]); a += (hash(i * 2.3 + c * 9, k * 1.1) - .5) * 1.5 + (a0 - a) * .28; p += Math.cos(a) * .2; q += Math.sin(a) * .2 } if (P.length > 5) ribbon(P);
+      let p = (k + h(22 + c)) * 6.5, q = (h(24 + c) * 2 - 1) * (bl - .6), a = h(26 + c) < .62 ? 0 : Math.PI / 2; const a0 = a, w = h(28 + c) < .5 ? .07 : .03, n = 12 + h(30 + c) * 34 | 0, P = []; for (let i = 0; i < n && open(p, q); i++) { const e = Math.min(1, i / 4, (n - 1 - i) / 4); P.push([p, q, w * (.35 + .65 * e) * (.7 + hash(i * 1.9, k + c) * .6)]); a += (hash(i * 2.3 + c * 9, k * 1.1) - .5) * 1.5 + (a0 - a) * .28; p += Math.cos(a) * .2; q += Math.sin(a) * .2 } if (P.length > 5) ribbon(P);
     }
     if (h(40) < .2 && clear(s - .6, s + .6, x - .5, x + .5)) decal(4, s, x, .76, .76, 1);
   }

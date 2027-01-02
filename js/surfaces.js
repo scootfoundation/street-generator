@@ -39,7 +39,7 @@ export function wear(g, k, eye, H) {
   }
   // the live view keeps layers on the road up to 27 mm apart so they don't flicker; seen from low down in a picture each would be a raised sheet
   // with a dark gap under it. Here they lie within 2 mm of each other, and further apart only where that is too small to see.
-  const O = out.position, N = out.normal; for (let i = 0; i < O.length; i += 3) { if (N[i + 1] < .9) continue; const g = H(O[i], O[i + 2]), h = out.up[i / 3]; if (h > -.022 && h < .018) O[i + 1] = g + h * Math.min(1, (h < 0 ? .06 : .15) + Math.hypot(O[i] - eye.x, O[i + 1] - eye.y, O[i + 2] - eye.z) * .004) }
+  const O = out.position, N = out.normal; for (let i = 0; i < O.length; i += 3) { if (N[i + 1] < .9) continue; const up = out.up[i / 3], on = up > .14 && up < .17 && k !== 'kerb' ? .15 : 0, g = H(O[i], O[i + 2]) + on, h = up - on; if (h > -.022 && h < .018) O[i + 1] = g + h * Math.min(1, (h < 0 ? .06 : .15) + Math.hypot(O[i] - eye.x, O[i + 1] - eye.y, O[i + 2] - eye.z) * .004) }
   const r = new T.BufferGeometry(); for (const q of has) r.setAttribute(q, new T.BufferAttribute(Float32Array.from(out[q]), size[q])); r.setIndex(new T.BufferAttribute(Uint32Array.from(order), 1)); return r;
 }
 
