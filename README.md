@@ -34,6 +34,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
+- `js/dairy.js`: the corner dairy, its crowded window. `js/big-cone.js`: the big plastic ice cream outside it.
 - `js/stall.js`: a market stall's table, with its crates of fruit and vegetables.
 - `js/wallname.js`: old names painted on the plain walls above verandahs.
 - `js/doorway.js`: shop doors, and the open signs and hours on their glass.
@@ -80,6 +81,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 
 ## Real places (`js/real/`)
 "Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
+- `regions.js` where a pin may be dropped: New York City and Auckland, and the rest of New Zealand with a note about what is borrowed. To open a new place, add its name and outline there, and some of its streets to `tools/check-regions.mjs`. Anywhere else is greyed out and a pin or link there says it is not ready. Add `&anywhere` to the address to try out a place before opening it. `open-places.js` draws the list on the globe.
 - `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
 - `packages.js` fits a package to the width there is, and reports what had to be left out.
 - `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
