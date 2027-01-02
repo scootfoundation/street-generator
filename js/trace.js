@@ -169,7 +169,7 @@ export function traceScene(v, tod = 'day', lite = false) {
       const c = t.clone();
       if (lite) {
         if (!small.has(t.image)) small.set(t.image, half(t.image));
-        c.source = new T.Source(small.get(t.image));
+        c.source = new T.TextureSource(small.get(t.image));
       }
       c.needsUpdate = true;
       tex.set(t, c);
