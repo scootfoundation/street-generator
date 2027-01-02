@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  # The jobs below run side by side, and all must pass before anything is published.
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -18,8 +19,26 @@ jobs:
         with:
           node-version: 24
       - run: npm run check
-      # In the runner's own Chrome: every Save button hands over a picture
-      - run: npm i --no-save --no-package-lock playwright-core@1.56.1 && npm run check:save
+
+  # In the runner's own Chrome: both streets build and draw, and every Save button hands over a picture
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [check-save.mjs, check-scene.mjs first, check-scene.mjs dominion]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm i --no-save --no-package-lock playwright-core@1.56.1
+      - run: node tools/${{ matrix.part }}
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       # No build step: publish only what the app loads, not the dev pages or asset tools.
       - name: Collect the site
         run: |
@@ -31,7 +50,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [check, browser, build]
     runs-on: ubuntu-latest
     permissions:
       pages: write
