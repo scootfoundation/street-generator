@@ -125,7 +125,7 @@ export function dominion(preset, id) {
 /* ---- strips ---- */
 /** a low bed of flax and other native plants inside a dark stone edge, from a to b along the street and h either side of x */
 export function aklBed({ o, W, grid, rnd }, a, b, x, h, big = 1) {
-  grid('soil', [a, b], () => [x - h, x + h], 0.2);
+  grid('soil', [a, b], () => [x - h, x + h], 0.25);
   const C = [0.16, 0.17, 0.17];
   for (const [p, q] of [
     [W(a, x - h, 0.22), W(b, x - h, 0.22)],
@@ -137,7 +137,7 @@ export function aklBed({ o, W, grid, rnd }, a, b, x, h, big = 1) {
   // as many draws as when flowers grew here, so the rest of the street stays put
   const n = Math.max(1, Math.round((h * 2) / 0.45));
   for (let s = a + 0.3; s < b - 0.2; s += 0.42) for (let j = 0; j < n * 8; j++) rnd();
-  nativeBed(o, W, a, b, () => x, h, 0.2, big);
+  nativeBed(o, W, a, b, () => x, h, 0.27, big); // leaves that droop lie over the stone edge, not through it
 }
 export const AKL_STRIPS = {
   flush,

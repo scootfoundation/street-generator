@@ -18,7 +18,7 @@ import { city } from './real/city.js';
 import { siteOf, skyline } from './real/landmarks.js';
 import { surveyed } from './around/survey.js';
 import { drift } from './drift.js';
-import { nativeBed } from './places/auckland-flax.js';
+import { nativeBed, IN_POT } from './places/auckland-flax.js';
 import { stock } from './shops.js';
 import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
@@ -1075,9 +1075,9 @@ export function generate(R) {
                       : 'plant_grass',
                   s,
                   B(0.1),
-                  0.58,
+                  nz ? IN_POT : 0.58,
                   1.05,
-                  1.3,
+                  nz ? 1.1 : 1.3,
                 );
               } else if (z < 0.46) placeSide('board', s, B(0.2), 0.15, 1);
               else if (z < 0.6) {
