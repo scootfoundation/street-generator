@@ -7,6 +7,7 @@ import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
 import { carparkLand, carparks } from '../carpark/places.js';
+import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
     const n = parseInt(h.slice(1), 16),
@@ -496,6 +497,22 @@ export function city(o, R) {
             return a + p[0] * q[1] - q[0] * p[1];
           }, 0) / 2,
         ) / c.A;
+    const sort = storeKind(b, R);
+    if (sort) {
+      const made = store(o, { b, kind: sort, ring, faces, geo, near: dist < L / 2 + 170 });
+      if (fill > 0.8)
+        o.boxes.push({
+          x: c.x - (c.c * c.w) / 2 - (c.s * c.d) / 2,
+          z: c.z - (c.s * c.w) / 2 + (c.c * c.d) / 2,
+          ux: c.c,
+          uz: c.s,
+          w: c.w,
+          d: c.d,
+          h: made.h,
+          c: made.c.map(v => v * 0.7),
+        });
+      return;
+    }
     if (front && front.q.s > -115 && front.q.s < L + 115 && front.W > 2.6) {
       // on the street: full detail
       for (const f of faces) {
