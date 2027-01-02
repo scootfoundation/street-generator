@@ -16,6 +16,7 @@ import { paperLantern } from './auckland-lantern-props.js';
 import { homeProps } from './homes/props.js';
 import { islandProps } from './auckland-island-props.js';
 import { carparkProps } from '../carpark/props.js';
+import { retailProps } from '../retail/props.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
 const ext = (f, d = 1) => { const s = new T.Shape(); f(s); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }) };
 const half = (s, r = .5, h = 1) => { for (let k = 0; k <= 16; k++) { const a = Math.PI * (1 - k / 16); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * h) } };
@@ -42,6 +43,7 @@ export function aklProps(P) {
   flaxProps(P);
   clutterProps(P);
   carparkProps(P);
+  retailProps(P);
   const one = (g, m = 'tint') => [{ g, m }], geo = g => b().add(g, '#fff').geo(), arch = (r0, k) => geo(ext(s => { half(s); const h = new T.Path(); half(h, .5 - r0, 1 - k); s.lineTo(-.5, 0); h.closePath(); s.holes.push(h) }));
   frontProps(P);
   P.lantern = lantern(); P.norfolk = norfolk(); 

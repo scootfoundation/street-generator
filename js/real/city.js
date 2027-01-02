@@ -12,6 +12,9 @@ import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
 import { isHome, yardTree } from '../places/homes/plan.js';
 import { carparkLand, carparks } from '../carpark/places.js';
+import { driveThroughs } from '../retail/fast.js';
+import { forecourtsAndRoofs } from '../retail/fuel.js';
+import { forecourts } from '../retail/sites.js';
 import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
@@ -213,16 +216,20 @@ export function city(o, R) {
   // a lane that only just shows past the edge of the designed street is paved over, or it reads as a hole in the footpath
   const C = whole(cut(all));
   const wide = plus(C, own);
-  const K = carparkLand(geo, R);
+  const K = R.where.nzKit ? plus(carparkLand(geo, R), forecourts(geo)) : carparkLand(geo, R);
   const S = whole(minus(ribbons(svc), own, wide, K));
   const F = minus(grow(all, 2.8), wide, own);
   const P = minus(ribbons(ped), wide, own);
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
   sheet(o, 'asphalt', C, -0.012);
   sheet(o, 'asphalt', S, 0.01);
-  sheet(o, 'flags', minus(F, S), 0.15);
+  sheet(o, 'flags', whole(grow(grow(minus(F, S), -0.45), 0.45)), 0.15); // without the splinters that lanes running close by cut off it
   sheet(o, 'pavers', T, 0.03);
   carparks(o, R, own, wide);
+  if (R.where.nzKit) {
+    forecourtsAndRoofs(o, R, own, wide);
+    driveThroughs(o, R);
+  }
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : [];
   R.leafy =
     geo.bld.reduce((a, b) => a + (from(...b.p[0]) < 220 ? Math.abs(area(b.p)) : 0), 0) /

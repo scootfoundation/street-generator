@@ -148,7 +148,7 @@ function stone(o, a, b, out, high = 0.12, deep = -0.1, mitre = 0) {
 }
 
 /** a kerbed bed with its corners taken off */
-function island(o, q) {
+export function island(o, q, fill = 'soil') {
   const cut = Math.min(0.45, q.w * 0.3),
     w = q.w / 2 - RIM,
     l = q.l / 2 - RIM,
@@ -160,7 +160,7 @@ function island(o, q) {
       k = n[0] * ((a[0] + b[0]) / 2 - q.x) + n[1] * ((a[1] + b[1]) / 2 - q.z) > 0 ? 1 : -1;
     stone(o, a, b, [n[0] * k, n[1] * k], 0.13, 0, RIM * 0.414);
   });
-  flat(o, 'soil', poly([P]), 0.1);
+  flat(o, fill, poly([P]), 0.1);
 }
 
 /** the land a car park covers, for taking out of whatever else is laid there */

@@ -7,6 +7,7 @@ import { wings } from './wings.js';
 import { look } from './regions.js';
 import { plant } from './plant.js';
 import { plansFor } from '../carpark/places.js';
+import { sitesFor } from '../retail/sites.js';
 
 export const REACH = 1640; // how far surroundings are drawn, which is how far the real ground is known
 
@@ -36,6 +37,7 @@ export function fromMap(geo, reg, rnd, drawn = () => false) {
     land: [
       ...geo.green.map(g => ({ k: g.wood ? 'wood' : 'park', p: g.p })),
       ...geo.water.map(g => ({ k: 'water', p: g.p })),
+      ...sitesFor(geo).stations.map(q => ({ k: 'paved', p: q.land })),
       ...(geo.lots || []).map((g, i) => ({ k: g.k, p: g.p, plan: plans[i] })),
     ],
     bld,
