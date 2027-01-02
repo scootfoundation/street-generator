@@ -143,6 +143,8 @@ export class View {
       else if (k === 'blob') this.lod.push({ q, n, r: 6, near: 60, off: 60, far: 2600, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: [], out: this.mkFar(P, n, q.c, .3) });
       else for (const p of P) { const im = this.mkInst(p.g, this.M[p.m], n, q.m, q.c, cells && p.m !== 'tint' ? q.cell : null); if (/^far/.test(k)) im.castShadow = false }
     }
+    // the lit lenses of the traffic lights, one set for each phase
+    this.lights = [[], [], [], []]; for (const k in o.inst) { const P = this.props[k], q = o.inst[k]; P?.lit?.forEach((l, i) => { for (const p of l) { const m = this.mkInst(p.g, this.M[p.m], q.m.length / 16, q.m); m.castShadow = false; this.lights[i].push(m) } }) }
     // moving things
     const V = this.dyn = {}; for (const k of ['taxi', 'cab', 'hybrid', 'sedan', 'suv', 'van', 'pickup', 'truck', 'bus', 'rider']) { const l = this.sim.veh.filter(v => v.k === k); const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k, col = l.map(v => /taxi|cab/.test(k) ? [.98, .48, .006] : k === 'bus' ? [1, 1, 1] : this.carCol(v.r)), mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat())); if (l.length) V[k] = { l, col, im: mk(name), lo: mk(name + '_lo'), out: this.mkFar(this.props[name + '_lo'] || [], l.length, col.flat(), .12) } }
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1); tramBuild(this);
@@ -173,6 +175,7 @@ export class View {
   /** height of the ground */
   H(x, z) { return this.G ? this.G.H(x, z) : 0 }
   placeMoving() {
+    { const ph = this.sim.phase(); this.lights.forEach((l, i) => { for (const m of l) m.visible = i === ph }) }
     const m = this.dummy, S = this.S, path = S.path, G = this.G, set = (im, i, x, y, z, fx, fz, s = 1, up) => { m.set(fz * s, 0, fx * s, x, 0, s, 0, y, -fx * s, 0, fz * s, z, 0, 0, 0, 1); if (G && !up) drape(G, m.elements, 0); for (const q of im) q.setMatrixAt(i, m) };
     const fr = this.fr ||= new T.Frustum(), sp = this.sp ||= new T.Sphere(), m3 = this.m3 ||= new T.Vector3(); this.dress(); this.cam.updateMatrixWorld(); fr.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
     for (const k in this.dyn) { const { l, im, lo, out, col } = this.dyn[k], c = this.cam.position, live = this.fine <= 1 && lo.length, n = [0, 0, 0]; l.forEach((v, j) => { const f = path.at(v.s), p = path.pos(v.s, v.x); v.at = [p[0], p[1], f.tx * v.d, f.tz * v.d]; if (!this.rendering || v.far === undefined) v.far = lo.length && Math.hypot(p[0] - c.x, c.y, p[1] - c.z) > (live ? 60 : 75) * this.fine ? live ? 2 : 1 : 0; // no swapping part-way through a picture
