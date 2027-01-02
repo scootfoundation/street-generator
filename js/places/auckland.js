@@ -976,7 +976,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       }
       if (!far && rnd() < 0.36) {
         const t = P(f, u + uw * 0.5, Y, 0.78);
-        inst('cafe', f, u + uw * 0.5, Y, 0.78, 1, 1, 1);
+        o.at('cafe', t[0], t[1], t[2], f.ux, f.uz); // the chairs along the wall
         const h = Math.atan2(f.ux, f.uz);
         for (const g of [-1, 1])
           if (rnd() < 0.75)
