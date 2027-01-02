@@ -5,6 +5,7 @@
 import { RAIL_TYPES } from './lightrail.js';
 import { signalsAtStops } from './stop-access.js';
 import { placeOf } from './real/store.js';
+import { areaOf } from './area.js';
 import { whereIs } from './where.js';
 import { ART_TYPES } from './places/auckland-arterial.js';
 import { AKL_TYPES, AKL_PRESETS, AKL_PATTERNS, dominion } from './places/auckland.js';
@@ -408,6 +409,7 @@ export function resolve(st, ver = st.active) {
     br.add(c.s + c.hw);
   }
   const breaks = [...br].sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.02);
+  const where = whereIs(st, geo);
   return {
     st,
     ver,
@@ -415,7 +417,8 @@ export function resolve(st, ver = st.active) {
     L,
     ext,
     geo,
-    where: whereIs(st, geo),
+    where,
+    area: areaOf({ path, L, bl, where }, geo),
     secs,
     cross,
     bl,

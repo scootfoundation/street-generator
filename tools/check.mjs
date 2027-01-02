@@ -41,6 +41,7 @@ const ALL = [
   ['arterial'],
   ['credits'],
   ['where'],
+  ['area'],
   ['names'],
 ];
 
