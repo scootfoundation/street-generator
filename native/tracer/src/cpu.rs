@@ -18,6 +18,8 @@ use std::time::Instant;
 const SMALL: u32 = 5000;
 /// a light that adds less than this much of what is usual in the picture is not always looked for
 const FAINT: f32 = 2.0;
+/// the same after dark, when most of a picture is dark and hardly anything reaches the usual brightness of the rest
+const FAINT_AFTER_DARK: f32 = 80.0;
 const KINDS: [&str; 12] = ["RGBA8", "RGBA8S", "RGBA32F", "RGBA32U", "RG32U", "RGBA16F", "R32F", "R32U", "R16F", "R8", "RG16F", "RG32F"];
 
 /// vectors from their parts, and numbers with a point, which C++ would take for the larger kind
@@ -70,7 +72,7 @@ pub fn words(s: &str) -> String {
 
 /// the program as C++: naga writes it in Apple's dialect, and cpu.h says what the words of that dialect mean here
 pub fn program(wgsl: &str) -> String {
-    let source = shader::with_notes(&shader::with_distance(&shader::with_walks(&shader::with_mirrors(&shader::with_thrift(wgsl)))));
+    let source = shader::with_notes(&shader::with_distance(&shader::with_walks(&shader::with_mirrors(&shader::with_choice(&shader::with_thrift(wgsl), 1)))));
     let m = naga::front::wgsl::parse_str(&source).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let info = valid::Validator::new(valid::ValidationFlags::all(), valid::Capabilities::all()).validate(&m).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let options = msl::Options { lang_version: (2, 4), fake_missing_bindings: true, zero_initialize_workgroup_memory: false, force_loop_bounding: false, ..Default::default() };
@@ -116,6 +118,7 @@ pub fn program(wgsl: &str) -> String {
     body(&mut text, &name, "    return metal::as_light(color);\n");
     body(&mut text, "readCdf", "    if (cdf.kind == metal::R32F) return i_6 < cdf.w * cdf.h ? ((const float*)cdf.at)[i_6] : 0.f;\n");
     body(&mut text, "faintest", "    return ::faint;\n");
+    body(&mut text, "tries", "    return ::draws;\n");
     let text = text.replace("[[max_total_threads_per_threadgroup(64)]]", "");
     let mut main = String::new();
     let mut given = vec![];
@@ -140,7 +143,7 @@ pub fn program(wgsl: &str) -> String {
         }
     }
     format!(
-        "#include \"cpu.h\"\nextern \"C\" float faint;\nfloat faint = 1e-9f;\n{text}{main}
+        "#include \"cpu.h\"\nextern \"C\" float faint;\nfloat faint = 1e-9f;\nextern \"C\" unsigned draws;\nunsigned draws = 1;\n{text}{main}
 static thread_local metal::float4 notes[2];
 /// all: the street at each moment. Every pixel starts at one of its own, and has the next one with every sample.
 /// want: how many samples each pixel is to have. seen: what they showed so far, see Seen
@@ -243,6 +246,8 @@ impl Street {
         let scene: Value = serde_json::from_slice(&parts.take("scene.json")).unwrap();
         let wgsl = String::from_utf8(parts.maybe("program").unwrap_or_else(|| parts.take("tracer.wgsl"))).unwrap();
         let lib = made("program", &program(&wgsl));
+        // Safety: nothing is being traced
+        unsafe { **lib.get::<*mut u32>(b"draws").unwrap() = shader::draws(&scene) };
         say!("{:7.2}s  program made", t.elapsed().as_secs_f32());
 
         let (mut slots, mut held, mut sheets, mut targets) = (vec![], vec![], vec![], vec![]);
@@ -383,7 +388,7 @@ impl Street {
         let usual = light.get(light.len() / 2).copied().unwrap_or(0.0).max(1e-9);
         say!("         light that is usual {usual:.4}");
         // Safety: nothing is being traced
-        unsafe { **self.lib.get::<*mut f32>(b"faint").unwrap() = FAINT * usual };
+        unsafe { **self.lib.get::<*mut f32>(b"faint").unwrap() = if shader::draws(&self.scene) > 1 { FAINT_AFTER_DARK } else { FAINT } * usual };
         self.trace(&vec![first as u8; all]);
         for part in [0.5, 1.0] {
             let goal = first + (n as f32 - first) * part;

@@ -236,7 +236,7 @@ impl Engine {
         // ---- the tracing program
         let t = Instant::now();
         let source = shader::with_mirrors(&if bvh { shader::as_is(&wgsl) } else { shader::with_hardware(&wgsl) });
-        let source = shader::with_distance(&source);
+        let source = shader::with_distance(&shader::with_choice(&source, shader::draws(&scene)));
         let source = if half > 0 { shader::in_halves(&source, half / 4) } else { source };
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(source.into()) });
         let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

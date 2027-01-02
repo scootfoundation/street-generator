@@ -128,6 +128,66 @@ if ( sobol1( 51 ) >= chance ) {{ return vec3f( 0.0 ); }}
     put(s, "fn getLightContribution(", "fn faintest() -> f32 { return 1e-9; }\nfn getLightContribution(")
 }
 
+/// how many lamps are drawn for a spot after dark
+const LAMPS: u32 = 8;
+
+/// how many lights are drawn for a spot, by the time of day of the street: by day the sky outdoes every lamp
+pub fn draws(scene: &serde_json::Value) -> u32 {
+    if matches!(scene["tod"].as_str(), Some("dusk" | "night")) { LAMPS } else { 1 }
+}
+
+/** Where there are many lamps, most that are picked by chance lie behind the surface, or give it hardly anything, and their sample is
+ * wasted. So for what the camera sees several are drawn, each is weighed by what it would give if nothing stood in between, and one of
+ * them gets the ray, the more readily the more it would give. It counts for all that were drawn: the same on average. A lamp that a
+ * bounced ray runs into counts for less by as much as it is now likelier to be drawn. tries() is how many, see draws() */
+pub fn with_choice(s: &str, draws: u32) -> String {
+    let put = |s: String, at: &str, with: &str| {
+        assert_eq!(s.matches(at).count(), 1, "`{at}` in the program");
+        s.replacen(at, with, 1)
+    };
+    let eval = "let evalRec = bsdfEvalPdf( hit, surface, view, lightRec.direction );";
+    let at = s.find(eval).expect("no weighing up of a light in the program");
+    let open = s[..at].rfind("if ( lightRec.pdf > 0.0 )").unwrap();
+    let mut s = format!(
+        "{}let draws = select( 1u, tries(), bounce == 0u );
+drawn = f32( draws );
+if ( draws > 1u ) {{
+var total = 0.0;
+var chosenGives = 0.0;
+var best = LightRecord();
+for ( var i = 0u; i < draws; i ++ ) {{
+var rec = lightRec;
+if ( i > 0u ) {{
+rec = sampleLight( position, sobol4( 60u + i ) );
+if ( isShadowHidden && dot( rec.direction, hit.normal ) < 0.0 ) {{ continue; }}
+}}
+if ( rec.pdf <= 0.0 ) {{ continue; }}
+let gives = max( max( rec.emission.r, rec.emission.g ), rec.emission.b ) * max( dot( rec.direction, surface.normal ), 0.05 ) / rec.pdf;
+total += gives;
+if ( gives > 0.0 && ( chosenGives == 0.0 || sobol1( 80u + i ) * total < gives ) ) {{
+best = rec;
+chosenGives = gives;
+}}
+}}
+if ( chosenGives > 0.0 ) {{ best.emission *= total / ( chosenGives * drawn ); }}
+lightRec = best;
+}}
+{}",
+        &s[..open],
+        &s[open..]
+    );
+    for (at, with) in [
+        ("misHeuristic( scatterPdf, trianglePdf * selectionPdf )", "misHeuristic( scatterPdf, drawn * trianglePdf * selectionPdf )"),
+        ("select( 1.0, misHeuristic( scatterPdf, envPdf )", "select( 1.0, misHeuristic( scatterPdf, drawn * envPdf )"),
+        ("misWeight = misHeuristic( scatterPdf, envPdf );", "misWeight = misHeuristic( scatterPdf, drawn * envPdf );"),
+        ("misHeuristic( scatterPdf, lightRec.pdf * selectionPdf )", "misHeuristic( scatterPdf, drawn * lightRec.pdf * selectionPdf )"),
+        ("misHeuristic( lightPdf, evalPdf )", "misHeuristic( drawn * lightPdf, evalPdf )"),
+    ] {
+        s = put(s, at, with);
+    }
+    put(s, "fn getLightContribution(", &format!("var<private> drawn: f32;\nfn tries() -> u32 {{ return {draws}u; }}\nfn getLightContribution("))
+}
+
 /** Clear glass mirrors a few hundredths of the light, and by itself the program follows the mirrored way just as seldom: with 8 samples
  * often never, though what it shows is mostly bright sky. Here it goes that way MIRROR times as readily, and what it finds counts for
  * that much less. The same on average, and glass clears with half the samples */
