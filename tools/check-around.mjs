@@ -6,7 +6,7 @@ import { generate } from '../js/generate.js';
 import { putSurvey } from '../js/around/survey.js';
 import { carryOn, fromMap, REACH } from '../js/around/record.js';
 import { wings } from '../js/around/wings.js';
-import { grove, regrow } from '../js/around/grove.js';
+import { grove, regrow, reach } from '../js/around/grove.js';
 
 let bad = 0;
 const ok = (v, m) => {
@@ -64,10 +64,11 @@ for (const kind of ['round', 'broad', 'airy'])
     into = {},
     far = regrow(
       { count: 2, userData: { around: 'tree_broad' }, instanceMatrix: { array: Float32Array.from([...at(90), ...at(900)]) }, instanceColor: { array: new Float32Array(6).fill(1) } },
-      { cam: { position: { x: 0, y: 2, z: 0 } }, out: { rec: { reg: 'nz' } } },
+      { cam: { fov: 50, position: { x: 0, y: 2, z: 0 } }, out: { rec: { reg: 'nz' } } },
       into,
     );
   ok(far.n === 1 && far.A[12] === 900 && into.pohutukawa.m.length >= 48, 'a finished picture gives the near tree leaves and leaves the far one plain');
+  ok(reach(30) > 500 && reach(30) < 600 && reach(5) < 900, 'a longer lens gives trees leaves further off, within reason');
 }
 putSurvey('valley-road', JSON.parse(fs.readFileSync(new URL('../assets/around/valley-road.json', import.meta.url))));
 const d = M.sample('dominion');

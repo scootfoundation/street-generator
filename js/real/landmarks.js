@@ -4,6 +4,7 @@ import { getFile } from '../keep-trying.js';
 import earcut from '../../vendor/earcut.js';
 import { placeOf } from './store.js';
 import { box, inside } from './geom.js';
+import { ownModel, drawOwn } from '../landmarks/own.js';
 const SIDE = 5, FAR = 20000, MOST = 330, kx = lat => 111320 * Math.cos(lat * Math.PI / 180), KZ = 110540, got = new Map(), coming = new Map();
 /** Dominion Road at Valley Road, where the Auckland street has its origin */
 const AKL = { lat: -36.876, lon: 174.75102 };
@@ -20,7 +21,7 @@ export function fetchLandmarks(a, get) { const k = name(a); if (!coming.has(k)) 
 async function gather(a, get = f => getFile('assets/landmarks/' + f, r => r.json(), [400, 1500])) {
   const k = name(a); if (got.has(k)) return got.get(k); let list = []; try {
     const have = new Set(await get('index.json')), dy = FAR / KZ, dx = FAR / kx(a.lat), want = new Set(); for (const y of [-dy, dy]) for (const x of [-dx, dx]) { const lon = ((a.lon + x + 540) % 360 + 360) % 360 - 180, f = Math.floor((a.lat + y) / SIDE) * SIDE + '_' + Math.floor(lon / SIDE) * SIDE; if (have.has(f)) want.add(f) }
-    for (const c of await Promise.all([...want].map(f => get(f + '.json')))) for (const [n, lat, lon, h, e, s, parts] of c) { let o = lon - a.lon; if (o > 180) o -= 360; if (o < -180) o += 360; const x = o * kx(a.lat), z = (a.lat - lat) * KZ, d = Math.hypot(x, z); if (d < FAR && h > d * .012) list.push({ n, x, z, d, h, e, s, parts }) }
+    for (const c of await Promise.all([...want].map(f => get(f + '.json')))) for (const [n, lat, lon, h, e, s, parts] of c) { let o = lon - a.lon; if (o > 180) o -= 360; if (o < -180) o += 360; const x = o * kx(a.lat), z = (a.lat - lat) * KZ, d = Math.hypot(x, z); if (d < FAR && h > d * .012) list.push({ n, x, z, d, h, e, s, parts, own: ownModel(n, lat, lon) }) }
     list = list.sort((p, q) => q.h / q.d * (1 + Math.log2(q.s)) - p.h / p.d * (1 + Math.log2(p.s))).slice(0, MOST);
   } catch (e) { console.warn('no skyline', e); return [] } got.set(k, list); return list;
 }
@@ -39,6 +40,7 @@ export const taken = (sky, x, z) => sky.some(q => q.d < 900 && q.parts.some(p =>
 const WALLS = ['#a9b3b8', '#8b98a3', '#b9b3a6', '#9da7ad', '#c4c1b8', '#7d8a94', '#a39c90', '#93a3ad', '#e6e2d8', '#d8cfbd', '#dfe3e4'].map(lin), SHAFT = [[0, 1], [.12, .74], [.4, .5], [.8, .3], [.82, .14], [1, .04]];
 /** shapes of one landmark into out[kind] = { p, n, uv, c, i }; kinds: w glass front with windows, b stone front with windows, g glass, m metal, c anything else */
 export function shape(out, q, y0) {
+  if (q.own) return drawOwn(out, q, y0);
   const co = Math.cos(q.turn || 0), si = Math.sin(q.turn || 0), W = (x, y, z) => [q.x + x * co - z * si, y0 + y, q.z + x * si + z * co], own = WALLS[Math.abs(Math.round(q.x * 7 + q.z * 3)) % WALLS.length];
   for (const [b, t, sh0, rh0, dir, mat, c0, r0, ...rest] of q.parts) {
     const across = rest.pop(), rings = rest.map(ring), R = rings[0], lo = b / 10, hi = t / 10, rh = rh0 / 10, wall = c0 ? lin(c0) : mat === 'w' || mat === 'b' ? own.map(v => Math.min(.85, v * 1.15)) : mat === 'g' ? [.2, .29, .34] : mat === 'm' ? [.5, .52, .54] : [.56, .53, .47], roof = r0 ? lin(r0) : sh0 && mat !== 'w' ? wall.map(v => v * .8) : wall.map(v => v * .62), M = k => out[k] ||= { p: [], n: [], uv: [], c: [], i: [] };
@@ -79,4 +81,22 @@ function lattice(P, hi, dir, mark, A, B, put) {
 /** height of a landmark's foot in the scene: real ground where it is known, and the curve of the Earth far off */
 export const foot = (R, q) => { const G = R.ground; return (!G?.real ? 0 : q.d < 900 || q.e == null ? G.H(q.x, q.z) : q.e - G.zero) - q.d * q.d / 14.6e6 };
 /** every landmark of a street, gathered by distance so that each group can have its own haze: [{ d, near, mesh }]. mesh[kind].f says how deep each corner sits in the haze over the roofs */
-export function landmarks(R) { const by = new Map(); for (const q of R.sky || []) { const k = q.d < 900 ? 0 : Math.ceil(Math.log2(q.d / 900) * 2), g = by.get(k) || by.set(k, { d: 0, n: 0, near: !k, mesh: {} }).get(k); g.d += q.d; g.n++; try { const y = foot(R, q); shape(g.mesh, q, y); for (const k in g.mesh) { const m = g.mesh[k], f = m.f ||= []; for (let i = f.length * 3 + 1; i < m.p.length; i += 3) f.push(g.near ? 0 : Math.max(0, 1 - (m.p[i] - y) / 25) ** 2) } } catch (e) { console.warn('left out', q.n, e) } } return [...by.values()].map(g => ({ ...g, d: g.d / g.n })) }
+export function landmarks(R) {
+  const by = new Map();
+  for (const q of R.sky || []) {
+    const k = q.d < 900 ? 0 : Math.ceil(Math.log2(q.d / 900) * 2);
+    const g = by.get(k) || by.set(k, { d: 0, n: 0, near: !k, mesh: {} }).get(k);
+    g.d += q.d;
+    g.n++;
+    try {
+      const y = foot(R, q);
+      shape(g.mesh, q, y);
+      for (const k in g.mesh) {
+        const m = g.mesh[k], f = m.f ||= [];
+        for (let i = f.length * 3 + 1; i < m.p.length; i += 3) f.push(g.near ? 0 : Math.max(0, 1 - (m.p[i] - y) / 25) ** 2);
+        while (m.g && m.g.length < m.p.length) m.g.push(0); // what it gives off after dark: only models of its own do
+      }
+    } catch (e) { console.warn('left out', q.n, e) }
+  }
+  return [...by.values()].map(g => ({ ...g, d: g.d / g.n }));
+}

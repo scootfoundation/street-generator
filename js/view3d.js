@@ -514,6 +514,7 @@ export class View {
           ['low', q.f, 1],
         ])
           b.setAttribute(n, new T.Float32BufferAttribute(a, s));
+        if (q.g) b.userData.glow = new Float32Array(q.g);
         b.setIndex(new T.Uint32BufferAttribute(q.i, 1));
         const m = new T.Mesh(b, this.M['mark_' + k]);
         m.castShadow = m.receiveShadow = g.near;

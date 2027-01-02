@@ -172,6 +172,7 @@ def shapes(e,la,lo):
     return [(r,[q for q in h if inside(r,*q[0])]) for r in o]
 SHAPE={'pyramidal':'p','cone':'p','conical':'p','spire':'p','dome':'d','spherical':'d','onion':'o','skillion':'s','gabled':'g','hipped':'h','half-hipped':'g','gambrel':'g','mansard':'g','round':'r','side_hipped':'g','saltbox':'g','circular':'d'}
 WIN=re.compile('skyscraper|tower block|office|hotel|residential|apartment|building complex|multi',re.I); HOLY=re.compile('church|cathedral|basilica|mosque|temple|chapel|monument|memorial|castle|palace|mausoleum|museum|opera|stadium|pagoda|minaret',re.I)
+UNBUILT={'2 World Trade Center','15 Penn Plaza','3 Hudson Boulevard'} # on the map, but not standing when last checked, January 2027
 SKIP={'Q62939'} # only a plain outline of a shape that is anything but plain
 LIFT={'Q9202':93}
 # iron towers, which plain outlines cannot show: [height, half the width there]..., where the legs join, colours
@@ -191,7 +192,7 @@ def skytower(x,z,pale='#8f8a88',dark='#0e151b'):
     return o
 def bake(k):
     d=K[k]
-    if k in SKIP: return None,'skip'
+    if k in SKIP or d['n'] in UNBUILT: return None,'skip'
     if k in LIFT: d['h']=LIFT[k]
     f=f'raw/{k}.json'
     if not os.path.exists(f): return None,'nofile'

@@ -14,6 +14,8 @@ import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
 import { SPECIES } from './trees.js';
 import { regrow } from './around/grove.js';
+import { sortLit } from './landmarks/floodlit.js';
+import { litWindows, TONES } from './landmarks/windows.js';
 import {
   WebGPURenderer,
   WebGPUPathTracer,
@@ -328,11 +330,45 @@ export function traceScene(v, tod = 'day', lite = false) {
     if (/^mark_/.test(k)) {
       const f = airy(m.userData.far || 0),
         q = surface(m.material, k, map, tex, dark);
+      const glows = dark && m.geometry.userData.glow,
+        sorted = glows && sortLit(glows, m.geometry.index.array);
+      if (dark && /^mark_[wb]$/.test(k)) {
+        const a = m.geometry.attributes;
+        litWindows(a.position.array, a.normal.array, a.uv.array).forEach((w, t) => {
+          if (!w.i.length) return;
+          const g = new T.BufferGeometry();
+          g.setAttribute('position', new T.Float32BufferAttribute(w.p, 3));
+          g.setAttribute('normal', new T.Float32BufferAttribute(w.n, 3));
+          g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((w.p.length / 3) * 2), 2));
+          g.setIndex(new T.Uint32BufferAttribute(w.i, 1));
+          const own = unit({
+            color: 0,
+            emissive: new T.Color(...TONES[t]),
+            emissiveIntensity: 1 - f,
+            side: T.FrontSide,
+          });
+          S.add(new T.Mesh(geo(g), own));
+        });
+      }
+      for (const { index, rgb } of sorted?.lit || []) {
+        const g = geo(
+          m.geometry,
+          r => r.setIndex(new T.BufferAttribute(Uint32Array.from(index), 1)),
+          'lit' + index[0],
+        );
+        S.add(
+          new T.Mesh(
+            g,
+            unit({ color: 0, emissive: new T.Color(...rgb), emissiveIntensity: 1 - f, side: T.FrontSide }),
+          ),
+        );
+      }
       S.add(
         new T.Mesh(
           geo(
             m.geometry,
             r => {
+              if (sorted) r.setIndex(new T.BufferAttribute(Uint32Array.from(sorted.rest), 1));
               const c = r.attributes.color;
               for (let i = 0; i < c.count; i++) for (let j = 0; j < 3; j++) c.array[i * 4 + j] *= 1 - f;
             },
