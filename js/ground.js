@@ -37,7 +37,7 @@ export function makeGround(R) {
     } };
 }
 
-const LEVEL = /farhouse|fartower|oak|locust|plane|norfolk|nikau|blob|sign|blade|signal|lamp/; // these stand level; anything else tilts with the street
+const LEVEL = /farhouse|fartower|oak|locust|plane|norfolk|nikau|titoki|pohutukawa|blob|sign|blade|signal|lamp/; // these stand level; anything else tilts with the street
 /** lift one instance matrix (16 numbers at k) onto the ground; verticals stay vertical */
 export function drape(G, m, k, level) { const x = m[k + 12], z = m[k + 14]; if (!level) { const [a, b] = G.grad(x, z); for (let j = 0; j < 12; j += 4) m[k + j + 1] += a * m[k + j] + b * m[k + j + 2] } m[k + 13] += G.H(x, z) }
 export function liftAll(G, o) {
