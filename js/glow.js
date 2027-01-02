@@ -11,7 +11,8 @@ const K = {
   red: [[1, .004, 0], [1, .5, .42]],
   green: [[0, 1, .22], [.9, .45, .38]],
   amber: [[1, .3, 0], [1.2, .6, .5]],
-  lantern: [[1, .09, .03], [0, 5, 5]], screen: [[.5, .8, 1], [1, 7, 7]], cab: [[1, .8, .45], [0, 9, 9]],
+  lantern: [[1, .045, .01], [0, 1.6, 1.3]], // any brighter and the film turns red paper pale orange
+  screen: [[.5, .8, 1], [1, 7, 7]], cab: [[1, .8, .45], [0, 9, 9]],
   drl: [[.93, .97, 1], [40, 60, 60]], // lamps that stay on by day
   coach: [[1, .93, .82], [0, 14, 14]], // the ceiling lamps of a tram, far gentler than a street lamp
 };
