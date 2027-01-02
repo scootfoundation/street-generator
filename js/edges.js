@@ -31,5 +31,14 @@ export function gutter(o, P, N, y1, { channel, narrow } = {}) {
   for (let i = 1; i < Q.length; i++) { const a = Q[i - 1], b = Q[i], n = M[i - 1], r = M[i], e = -.002, p = (q, n, d, y) => [q[0] + n[0] * d, y, q[1] + n[1] * d], v = D[i - 1] / 3 + ph, z = D[i] / 3 + ph;
     o.quad('edge', p(a, n, e, 0), p(a, n, e, t), p(b, r, e, t), p(b, r, e, 0), [-n[0], 0, -n[1]], [u0, v, um, v, um, z, u0, z]); o.quad('edge', p(a, n, 0, t + .0015), p(a, n, .06, t + .0015), p(b, r, .06, t + .0015), p(b, r, 0, t + .0015), [0, 1, 0], [um, v, u1, v, u1, z, um, z]) }
 }
+/**
+ * Where asphalt meets paving at the same level, such as the setts of a tramway: a flush concrete edging, the asphalt broken away beside it, and road dust
+ * trodden out over the paving. P: points along the join, N: normals towards the paving.
+ */
+export function join(o, P, N, y = .002) {
+  const L = fine(P, N, 1.2); if (L.Q.length < 2) return; const h = (q, k) => hash(Math.round(q[0] * .8) + k * 17, Math.round(q[1] * .8)), w = .16; strip(o, 'kerb', L, -w, 0, y, [.04, .04 + w], [.52, .515, .5], 1); if (!WEAR) return;
+  strip(o, 'edge', L, .03 - w, q => -w - .16 - .26 * h(q, 1) * WEAR, y + .0015, ins(EDGE.broken), W1); strip(o, 'edge', L, .01 - w, q => -w - .3 - .4 * h(q, 3) * WEAR, y + .002, ins(EDGE.dust), W1);
+  strip(o, 'edge', L, -.012, q => .2 + .5 * h(q, 5) * WEAR, y + .0015, ins(EDGE.grime), W1); strip(o, 'edge', L, .01, q => -.07 - .09 * h(q, 7), y + .0015, ins(EDGE.grime), W1);
+}
 /** a join between two flat surfaces, or the foot of a wall. N points to the side it spreads to */
 export function seam(o, P, N, y, kind = 'seam', width = .1) { if (WEAR) strip(o, 'edge', fine(P, N, 1.5), 0, q => width * (.75 + .5 * hash(Math.round(q[0]), Math.round(q[1]))), y, ins(EDGE[kind]), W1) }
