@@ -5,7 +5,7 @@ import { Bld } from './geoms.js';
 import { wrap } from './textures.js';
 import { TRAM, nextTrams } from './lightrail.js';
 import { place } from './figures.js';
-import { COL, DECK, HW, Sheets, faceAt, front, middle } from './tram-body.js';
+import { COL, DECK, HW, Sheets, faceAt, front, middle, side } from './tram-body.js';
 const b = () => new Bld(), BLACK = COL.black, YEL = COL.yellow, FL = .34;
 const SEAT = '#24418c', SHELL = '#33393d', LIGHT = '#f2f4ea'; // LIGHT: the lamps in the ceiling, see glow.js
 
@@ -31,7 +31,7 @@ const along = (X, z0, z1) => { for (const s of [-1, 1]) { X.tube([s * .79, DECK 
 /** floor, ceiling, linings, seats in pairs facing along the tram, poles, straps and passengers between z0 and z1, leaving the doorways clear */
 function inside(X, z0, z1, doors) {
   const l = z1 - z0, m = (z0 + z1) / 2, w = HW - .075;
-  X.box(0, FL, m, w * 2, .04, l, '#4b5053'); X.box(0, 2.56, m, w * 2 - .1, .03, l, '#b9bdbc'); for (const s of [-1, 1]) { X.box(s * .5, 2.535, m, .1, .02, l * .94, LIGHT); X.box(s * (w - .11), 2.44, m, .2, .2, l, '#a5aaa9', 0, 0, s * .5) } // lights, and the duct above the windows
+  X.box(0, FL, m, w * 2, .04, l, '#4b5053'); X.box(0, 2.56, m, w * 2 - .1, .03, l, '#b9bdbc'); for (const s of [-1, 1]) { X.box(s * .5, 2.535, m, .1, .02, l * .94, LIGHT); X.box(s * (w - .2), 2.47, m, .15, .15, l, '#a5aaa9', 0, 0, s * .5) } // lights, and the duct above the windows
   const walls = (a, c) => { if (c - a < .2) return; for (const s of [-1, 1]) X.box(s * w, .74, (a + c) / 2, .03, .76, c - a, '#8f9596') }; let e = z0; for (const [d, h] of doors) { walls(e, d - h); e = d + h } walls(e, z1);
   for (let z = z0 + .5; z < z1 - .35; z += .86) {
     if (doors.some(([d, h]) => Math.abs(d - z) < h + .3)) continue;
@@ -53,14 +53,14 @@ const neck = (X, a, c) => { const m = (a + c) / 2, l = Math.abs(c - a); X.box(0,
 const sides = (D, z) => { for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.8, .15), '#fff', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (HW - .062), 2.24, z)) };
 
 function cab(rear) { // 8.2 long behind z 4.1, nose towards +z
-  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(); front(F, back, doors, -2.6, rear); inside(S, back + .23, 2.15, doors); neck(S, back - .02, back + .23); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .66, col: '#a4aaaa' }); along(X, back + .3, .9);
+  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(), D2 = b(); front(F, back, doors, -2.6, rear); inside(S, back + .23, 2.15, doors); neck(S, back - .02, back + .23); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .66, col: '#a4aaaa' }); along(X, back + .3, .9);
   for (const s of [-1, 1]) { X.tube([s * 1.2, 2.56, 2.5], [s * 1.36, 2.55, 2.55], .02, BLACK, 7); X.box(s * 1.385, 2.52, 2.56, .07, .1, .17, BLACK, 0, s * .15) } // cameras in place of mirrors
   for (const s of [-1, 1]) { const a = [s * .12, 1.15, faceAt(.12, 1.15) + .03], c = [s * -.5, 1.9, faceAt(.5, 1.9) + .03]; if (s > 0) { X.tube(a, c, .011, '#1b1e20', 6); X.tube([c[0], 1.5, faceAt(.5, 1.5) + .012], [c[0], 2.26, faceAt(.5, 2.26) + .012], .011, '#1b1e20', 6) } } // the wiper
   X.box(0, .2, 3.1, 1.3, .1, 1, '#17191b'); // under the nose
   S.box(0, FL, 2.85, 1.9, .04, 1.3, '#33393c'); S.box(0, .86, 3.62, 1.7, .5, .34, '#23282b'); S.box(0, 1.1, 3.5, 1.6, .05, .5, '#1a1d1f', .22); for (const x of [-.45, 0, .45]) S.box(x, 1.2, 3.52, .32, .2, .03, '#14181a', -.5).box(x, 1.204, 3.503, .28, .16, .004, '#7fb7d6', -.5); S.box(0, 2.48, 2.75, 1.7, .03, 1, '#70777a'); // desk and screens
   for (const s of [-1, 1]) S.box(s * .8, 1.42, 2.2, .76, 2.16, .04, '#7f8688'); S.box(0, 2.3, 2.2, .86, .4, .04, '#7f8688'); S.box(0, .84, 2.62, .5, .1, .46, '#22272f').box(0, 1.22, 2.38, .48, .7, .09, '#22272f', -.1).box(0, 1.62, 2.34, .28, .18, .08, '#22272f', -.1); if (!rear) place(S, 0, -.06, 2.62, 2); // wall behind the driver, with its doorway, and the seat
-  D.add(new T.PlaneGeometry(1.06, .2), '#fff', new T.Matrix4().makeRotationX(-Math.atan2(nosed(2.48) - nosed(2.69), .21)).setPosition(0, 2.585, faceAt(0, 2.585) - .085)); S.box(0, 2.585, faceAt(0, 2.585) - .125, 1.3, .22, .05, '#0a0b0b', -.5); sides(D, -.2); // the sign, in its box behind the windscreen
-  return [...F.parts({ gloss: X, plain: S }), { g: D.geo(), m: 'tramdest' }];
+  D.add(new T.PlaneGeometry(1.06, .2), '#fff', new T.Matrix4().makeRotationX(-Math.atan2(nosed(2.48) - nosed(2.69), .21)).setPosition(0, 2.585, faceAt(0, 2.585) - .085)); S.box(0, 2.585, faceAt(0, 2.585) - .125, 1.3, .22, .05, '#0a0b0b', -.5); sides(D, -.2); for (const s of [-1, 1]) D2.add(new T.PlaneGeometry(.3, .15), '#fff', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (side(.78) + .004), .78, .42)); // the sign, in its box behind the windscreen
+  return [...F.parts({ gloss: X, plain: S }), { g: D.geo(), m: 'tramdest' }, { g: D2.geo(), m: 'tramnumber' }];
 }
 const nosed = y => faceAt(0, y);
 function mid(len, doors, { wheels, grille, over } = {}) {
@@ -96,6 +96,7 @@ export function railMats({ M, std, G, t }) {
   const fits = (s, z, w) => Math.min(z, w / Math.max(1, s.length) / .6); let shown = '', to = [], told = ''; // where trams are going: on the vehicles and the stop signs
   const signs = (a, b) => { if (shown === a + '|' + b) return; shown = a + '|' + b; to = [a, b]; told = ''; text('tramdest', 512, 120, [[a.toUpperCase(), 256, 66, fits(a, 100, 490)]]); text('tramdest2', 512, 120, [[b.toUpperCase(), 256, 66, fits(b, 80, 490)]]); times('4 min', '4 min') };
   const times = (...w) => { if (told === w.join()) return; told = w.join(); text('tramtime', 460, 270, w.flatMap((v, i) => [[to[i], 24, 70 + i * 120, fits(to[i], 62, 260), 'left'], [v, 436, 70 + i * 120, 62, 'right']])) }; // when the next one leaves, each way
+  M.tramnumber = std({ map: canvas(128, 64, c => { c.clearRect(0, 0, 128, 64); c.fillStyle = '#23292c'; c.font = '600 54px Overpass, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('201', 64, 35) }), alphaTest: .5, roughness: .5 }); // the vehicle's number, beside the doors
   signs('City', 'Mt Roskill'); Object.assign(M.tramdest.userData, { signs, times });
   const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); 
 }

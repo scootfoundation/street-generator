@@ -96,12 +96,15 @@ const curved = {
     const g = norm([(p / (X || 1e-6)) * (Math.min(1, x / (X || 1e-6)) ** (p - 1)), 0, (Q / L) * Math.max(0, (z - FROM) / L) ** (Q - 1)]);
     const v0 = Math.max(0.2, v - e), v1 = Math.min(CROWN - 1e-3, v + e), A = plan(f, v0), B = plan(f, v1), up = [B[0] - A[0], high(v1) - high(v0), B[1] - A[1]], go = [g[2], 0, -g[0]];
     const n = norm([go[1] * up[2] - go[2] * up[1], go[2] * up[0] - go[0] * up[2], go[0] * up[1] - go[1] * up[0]]);
-    return n[0] * g[0] + n[2] * g[2] + n[1] * 0.5 * Math.sign(over(v) || turn(v)) < 0 ? n.map(c => -c) : n;
+    const back = n[0] * g[0] + n[2] * g[2] + n[1] * 0.5 * Math.sign(over(v) || turn(v)) < 0 ? -1 : 1, [b, c] = wave(x - z, v);
+    return norm(n.map((q, i) => q * back + go[i] * b * 0.5 + (i === 1 ? c * 0.5 : 0)));
   },
 };
+/** no large panel is quite flat. It hardly shows in the panel, only in how the street bends in its reflection */
+const wave = (z, v) => [0.006 * Math.sin(z * 4.1 + v * 1.7) + 0.004 * Math.sin(z * 9.3 - v * 3.1 + 1), 0.007 * Math.sin(v * 5.3 + z * 1.9) + 0.004 * Math.sin(v * 11 - z * 3.7)];
 const straight = {
   at: (z, v) => [side(v), high(v), z],
-  n: (z, v) => { const e = 1e-3, v0 = Math.max(0.2, v - e), v1 = Math.min(EDGE, v + e); return norm([high(v1) - high(v0), side(v0) - side(v1), 0]) },
+  n: (z, v) => { const e = 1e-3, v0 = Math.max(0.2, v - e), v1 = Math.min(EDGE, v + e), n = norm([high(v1) - high(v0), side(v0) - side(v1), 0]), [a, b] = wave(z, v); return norm([n[0], n[1] + b, a]) },
 };
 
 /** triangles sorted by material */
@@ -118,9 +121,9 @@ export class Sheets {
       o.p.push(...P[i]);
       o.n.push(...N[i]);
       // road dirt low down and a little dust on top
-      const [x, y, z] = P[i], low = Math.max(0, 1 - (y - 0.2) / 0.7) ** 1.8 * (0.2 + 0.14 * grain(x > 0 ? 1 : 2, 0, Math.round(z * 4)));
+      const [x, y, z] = P[i], low = Math.max(0, 1 - (y - 0.2) / 0.7) ** 1.8 * (0.08 + 0.06 * grain(x > 0 ? 1 : 2, 0, Math.round(z * 4)));
       const k = m === 'trampane' || m === 'gloss' ? c : // lamps are found by their exact colour, see glow.js
-        c.clone().lerp(DUST, Math.min(0.6, low + (y > 3.1 ? 0.12 : 0)));
+        c.clone().lerp(DUST, Math.min(0.6, low + (y > 3.1 ? 0.04 : 0)));
       o.c.push(k.r, k.g, k.b);
     }
   }
@@ -174,12 +177,18 @@ export class Skin {
     if (b - a > 1e-4) this.marks.push([a, b, y0, y1, look]);
     return this;
   }
+  /** the last few millimetres of a panel, rolled over towards a gap. a, v: which way it leans; whatever is there keeps its material */
+  lip(a0, a1, v0, v1, a, v) {
+    return this.put(a0, a1, v0, v1, { lean: [a, v] });
+  }
   /** a thin gap between two panels: w wide, upright at a */
   seam(a, y0, y1, w = 0.009, d = 0.012) {
-    return this.put(a - w / 2, a + w / 2, y0, y1, { m: 'gloss', c: COL.seal, d });
+    const e = w / 2, r = 0.006;
+    return this.lip(a - e - r, a - e, y0, y1, 1, 0).lip(a + e, a + e + r, y0, y1, -1, 0).put(a - w / 2, a + w / 2, y0, y1, { m: 'gloss', c: COL.seal, d });
   }
   ledge(y, a0 = this.a0, a1 = this.a1, w = 0.009, d = 0.012) {
-    return this.put(a0, a1, y - w / 2, y + w / 2, { m: 'gloss', c: COL.seal, d });
+    const e = w / 2, r = 0.006;
+    return this.lip(a0, a1, y - e - r, y - e, 0, 1).lip(a0, a1, y + e, y + e + r, 0, -1).put(a0, a1, y - w / 2, y + w / 2, { m: 'gloss', c: COL.seal, d });
   }
   /** lay it on both sides of the body. on: where each point of the sheet goes and which way it faces there, for the left side */
   lay(S, on) {
@@ -188,9 +197,12 @@ export class Skin {
     const V = near([...(on === curved ? ROUND : FLAT).filter(v => v > lo && v < hi), ...rows]);
     const look = (i, j) => {
       const a = (A[i] + A[i + 1]) / 2, v = (V[j] + V[j + 1]) / 2;
+      let lean;
       for (let k = this.marks.length - 1; k >= 0; k--) {
         const [a0, a1, v0, v1, l] = this.marks[k];
-        if (a > a0 && a < a1 && v > v0 && v < v1) return l;
+        if (!(a > a0 && a < a1 && v > v0 && v < v1)) continue;
+        if (!l?.lean) return lean && l ? { ...l, lean } : l;
+        lean ||= l.lean;
       }
       return null;
     };
@@ -204,7 +216,12 @@ export class Skin {
           const l = grid[i][j];
           if (l) {
             const C = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
-            S.quad(l.m, l.c, C.map(c => flip(point(...c, l.d || 0))), C.map(c => flip(D[c[0]][c[1]])));
+            const U = l.lean && norm(X[i + 1][j].map((c, k) => c - X[i][j][k])), R = l.lean && norm(X[i][j + 1].map((c, k) => c - X[i][j][k]));
+            const way = ([p, q]) => { // a rolled edge leans only on the side of the gap
+              const n = D[p][q], [u, r] = l.lean || [0, 0], f = u ? (u > 0 ? p > i : p === i) : r > 0 ? q > j : q === j;
+              return l.lean && f ? norm(n.map((c, k) => c + U[k] * u * 0.9 + R[k] * r * 0.9)) : n;
+            };
+            S.quad(l.m, l.c, C.map(c => flip(point(...c, l.d || 0))), C.map(c => flip(way(c))));
           }
           // the walls between this cell and the next ones along and up
           for (const [n, C, dir] of [
@@ -223,15 +240,16 @@ export class Skin {
   }
 }
 const steps = (a, b, n) => [...Array(n + 1)].map((_, i) => a + ((b - a) * i) / n);
-const FLAT = [...steps(0.2, 1.04, 5), ...steps(1.04, BEND, 5), ...steps(BEND, EDGE, 8)];
+const FLAT = [...steps(0.2, 1.04, 6), ...steps(1.04, BEND, 7), ...steps(BEND, EDGE, 8)];
 const ROUND = [...steps(0.2, 1.04, 9), ...steps(SILL, SILL + 0.13, 6), ...steps(1.25, 2.4, 9), ...steps(BAND - SWEEP, BAND, 12), ...steps(BEND, EDGE, 12), ...steps(EDGE, CROWN - 0.004, 5)];
 const Y = { m: 'trampaint', c: COL.yellow }, W = { m: 'trampaint', c: COL.white }, K = { m: 'gloss', c: COL.black }, B = { m: 'gloss', c: COL.navy }, SK = { m: 'plain', c: COL.skirt }, G = { m: 'trampane', c: '#ffffff', d: 0.016 };
+const shade = (c, n) => new T.Color(c).multiplyScalar(0.975 + 0.04 * grain(n, 3, 1));
 const FOOT = 0.3, WAIST = 1.04, TOP = 2.46; // where the pale panels start and end, and where the dark band over the windows starts
 
 /** pale panels, dark glass, a dark band over it and the yellow edge of the roof, from a0 to a1, with seams about every 1.45 m */
 function flank(k, a0, a1, doors) {
   k.put(a0, a1, 0.2, FOOT, { ...SK, d: 0.02 }).put(a0, a1, FOOT, WAIST, W).put(a0, a1, WAIST, TOP, { ...K, d: 0.01 }).put(a0, a1, TOP, BAND, { ...B, d: 0.004 }).put(a0, a1, BAND, EDGE, Y);
-  k.ledge(WAIST, a0, a1, 0.012, 0.018).ledge(BAND, a0, a1, 0.01, 0.014);
+  for (let z = a0; z < a1; z += 0.24) k.cuts.add(z);
   const runs = [];
   let z = a0;
   for (const [d, half] of [...doors].sort((p, q) => p[0] - q[0])) {
@@ -246,14 +264,17 @@ function flank(k, a0, a1, doors) {
       const u = p + i * w, v = u + w;
       k.put(u + 0.045, v - 0.045, SILL + 0.02, HEAD, G); // the pane, inside a black printed border
       if (w > 0.9) k.put(u + 0.045, v - 0.045, 2.08, 2.092, { ...K, d: 0.014 }); // the opening light at the top
+      k.put(u, v, FOOT, WAIST, { ...W, c: shade(W.c, u) }); // every panel was painted on its own
       if (i) k.seam(u, 0.2, BAND);
     }
   }
   const n = Math.max(1, Math.round((a1 - a0) / 1.45)), w = (a1 - a0) / n;
   for (let i = 0; i < n; i++) {
+    k.put(a0 + w * i, a0 + w * (i + 1), BAND, EDGE, { ...Y, c: shade(Y.c, a0 + i) });
     if (i) k.seam(a0 + w * i, BAND, EDGE);
     for (const e of [0.38, 0.62]) k.put(a0 + w * (i + e) - 0.11, a0 + w * (i + e) + 0.11, 3.01, 3.045, { m: 'gloss', c: COL.seal, d: 0.02 }); // air for what stands on the roof
   }
+  k.ledge(WAIST, a0, a1, 0.012, 0.018).ledge(BAND, a0, a1, 0.01, 0.014);
 }
 /** a doorway with dark leaves, glass from top to bottom, set back into it. half: half its width; leaves: one or two */
 function door(k, z, half, leaves = 2) {
