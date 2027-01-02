@@ -29,6 +29,11 @@ export default {
   rubbish: ['nyc', 'bags'],
   rubbish2: ['nyc', 'bags'],
   benchnz: ['nz', 'seats', 'hardwood and galvanised steel, as Auckland Transport asks for'],
+  swings: 'anywhere',
+  playframe: 'anywhere',
+  picnictable: 'anywhere',
+  vegbed: 'anywhere',
+  gardenshed: 'nz',
   pottub: 'nz', // half a wine barrel
   potbox: 'anywhere',
   potclay: 'anywhere',

@@ -9,6 +9,7 @@ import { drawPaint } from './auckland-marks.js';
 import { nikau } from './auckland-trees.js';
 import { farTrees } from './auckland-far.js';
 import { frontProps, frontMats } from './auckland-front-props.js';
+import { courtProps } from './auckland-court-props.js';
 import { seatProps } from './auckland-seat-props.js';
 import { upperProps } from './auckland-upper-props.js';
 import { flaxProps } from './auckland-flax-props.js';
@@ -33,6 +34,7 @@ function crown(lobes, sprays, seed) {
 export function aklProps(P) {
   farTrees(P);
   seatProps(P);
+  courtProps(P);
   upperProps(P);
   islandProps(P);
   flaxProps(P);

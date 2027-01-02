@@ -82,7 +82,8 @@ function paint(rec, half) {
         g.save();
         g.transform(b.c, b.s, -b.s, b.c, b.x, b.z);
         g.fillStyle = '#7f7e7a';
-        g.fillRect(a - w / 2 - 5, e - d / 2 - 5, w + 10, d + 10);
+        const out = b.tall ? 1.2 : 5; // homes round a shared garden have lawn almost to the wall
+        g.fillRect(a - w / 2 - out, e - d / 2 - out, w + 2 * out, d + 2 * out);
         g.restore();
       }
       continue;

@@ -7,6 +7,8 @@ import { building } from '../buildings.js';
 import { neighbourhood } from '../around/around.js';
 import { area, grow as widen, inside, minus, poly, ribbons, rings, thin } from '../real/geom.js';
 import { armOf } from '../model.js';
+import { seeded } from '../matter.js';
+import { courts, strollers } from './auckland-courts.js';
 import { H, pick } from './auckland-kit.js';
 
 const BRICKS = H(['#8e4f3d', '#7a4436', '#a2664c', '#b98a68', '#5f4038', '#93705c', '#c2a888']),
@@ -19,6 +21,13 @@ const KINDS = [
   ['euro', 0.16, { cor: 0.8, fh: 3.2 }],
   ['post', 0.2, { balc: 1, win: [2.3, 1.75], fh: 3.05 }],
   ['loft', 0.14, { cor: 0.7, fh: 3.4, win: [1.5, 2.3] }],
+];
+// bitumen and gravel, darker than New York's silver paint
+const TARS = [
+  [0.13, 0.13, 0.135],
+  [0.17, 0.17, 0.17],
+  [0.21, 0.205, 0.195],
+  [0.25, 0.235, 0.21],
 ];
 const OFF = { esc: 0, ac: 0, tower: 0 };
 /** a pattern and its colour. last: the one next door, so that no two neighbours match */
@@ -41,7 +50,7 @@ const kind = (r, last) => {
  * storeys on a plot. O: its front left corner. U, N: along its front, and out to the street. w, d: size. k: how far its sides
  * lean along the street for each metre back. on: the height they start at. open: which sides face a street. side: inset there
  */
-function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], far, rnd, y, C: own, court }) {
+function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], seam = [0, 0], far, rnd, y, C: own, court }) {
   const D = [-N[0] + U[0] * k, -N[1] + U[1] * k],
     at = (a, b) => [O[0] + U[0] * a + D[0] * b, O[1] + U[1] * a + D[1] * b],
     C = own || [at(0, 0), at(w, 0), at(w, d), at(0, d)],
@@ -51,19 +60,31 @@ function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], far, rn
         ux = (b[0] - a[0]) / W,
         uz = (b[1] - a[1]) / W,
         open = [1, R, 0, L][i];
-      return { ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux, W, street: open, main: !i, party: !open && i % 2 && party[i === 1 ? 1 : 0] };
+      return { ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux, W, street: open, main: !i, party: !open && i % 2 && party[i === 1 ? 1 : 0], seam: i % 2 && seam[i === 1 ? 1 : 0] };
     });
   let top = 0;
-  const roof = (v, mat = 'roof', col = [0.34, 0.34, 0.35]) => {
+  const roofs_ = seeded(O[0], O[1]), // its roof's own numbers, so that what is up there changes nothing else
+    some = far ? roofs_ : rnd,
+    tar = pick(roofs_, TARS),
+    grey = 0.8 + roofs_() * 0.5;
+  const roof = v => {
+    const mat = 'roof',
+      col = tar;
     top = v;
     o.quad(mat, ...C.map(p => [p[0], v, p[1]]), [0, 1, 0], [0, 0, w, 0, w, d, 0, d], col);
   };
   const draw = () => {
     building(o, { O, U, N, w, d, q, rnd, far, faces, roof, on });
-    if (far) return;
+    // the ground falls away along a hill: a plinth under the walls down to it
+    if (on == null)
+      for (const f of faces)
+        if (f.street || !f.party) {
+          const p = (u, v) => [f.ox + f.ux * u + f.nx * 0.03, v, f.oz + f.uz * u + f.nz * 0.03];
+          o.quad('precast', p(0, -1.6), p(f.W, -1.6), p(f.W, 0.18), p(0, 0.18), [f.nx, 0, f.nz], [0, 0, f.W, 0, f.W, 1.8, 0, 1.8], [0.4, 0.39, 0.37]);
+        }
     const back = faces[2],
       fh = q.set.fh || 3.1;
-    if (court && back.W > 7)
+    if (!far && court && back.W > 7)
       for (let v = top - fh; v > 5; v -= fh)
         for (let u = 2.6; u < back.W - 2; u += 5.6) {
           const p = [back.ox + back.ux * u, back.oz + back.uz * u];
@@ -74,9 +95,9 @@ function storeys(o, { O, U, N, w, d, k = 0, q, on, L, R, party = [1, 1], far, rn
       const p = at(a, b);
       o.put(name, [U[0] * sx, 0, U[1] * sx, 0, 0, sy, 0, 0, N[0] * sz, 0, N[1] * sz, 0, p[0], top, p[1], 1], c);
     };
-    if (w > 7 && d > 9) put('box', w * (0.3 + rnd() * 0.4), d * 0.62, 3, 2.7, 4, [0.5, 0.5, 0.48]);
-    for (let i = 0; i < w / 8; i++) put('hvac', 1.5 + rnd() * (w - 3), d * (0.76 + rnd() * 0.16), 0.9, 0.9, 0.9, [0.66, 0.67, 0.68]);
-    if (w > 9 && rnd() < 0.6)
+    if (w > 7 && d > 9) put('box', w * (0.3 + some() * 0.4), d * 0.62, 2.7, 2.5, 3.4, [0.2 * grey, 0.19 * grey, 0.18 * grey]);
+    for (let i = 0; i < w / 8; i++) put('hvac', 1.5 + some() * (w - 3), d * (0.76 + some() * 0.16), 0.9, 0.9, 0.9, [0.4, 0.41, 0.42]);
+    if (!far && w > 9 && rnd() < 0.6)
       for (let u = 2; u < w - 1.6; u += 2.6) {
         const p = at(u, 2.1),
           z = 0.24 + rnd() * 0.1;
@@ -268,12 +289,16 @@ export function denseAround(o, R, rnd, was) {
       poly(arms),
       poly(green.map(l => l.p)),
     );
-  const walls = [...BRICKS, ...BRICKS, ...BRICKS, ...PALE, ...PALE.map(c => c.map(v => v * 0.8)), ...DEEP],
-    roofs = H(['#cfd0ce', '#a7aba8', '#858d8d', '#6a6f70', '#7f8a68']),
+  // plain shapes show their colour in full, so far off it is greyed as the scanned brick close by is, and as haze does
+  const dull = c => {
+      const g = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15;
+      return c.map((v, i) => (v * 0.45 + g * 0.55) * [1.06, 1, 0.94][i]);
+    },
+    walls = [...BRICKS, ...BRICKS, ...PALE, ...PALE.map(c => c.map(v => v * 0.8)), ...DEEP].map(dull),
+    roofs = H(['#a9aaa8', '#8f9290', '#787c7c', '#66696a', '#857f76']),
     bld = [],
     walks = [];
-  let count = 0,
-    K = null;
+  let count = 0;
   for (let ring of rings(land)) {
     const A = area(ring);
     if (Math.abs(A) < 260) continue;
@@ -327,10 +352,10 @@ export function denseAround(o, R, rnd, was) {
       if (Math.max(Math.abs(x), Math.abs(z)) > E - 3 || jog[i]) return false;
       return !(t.s > -R.ext[0] - 1 && t.s < L + R.ext[1] + 1 && Math.abs(t.x) < bl + EDGE && Math.abs(t.x) > bl + EDGE - 4);
     });
-    for (let i = 0; i < m; i++) {
-      if (!open[i]) continue;
-      const p = ring[i],
-        [ux, uz, l] = dir[i],
+    // what stands along each side: where one building ends and the next starts, and how each looks
+    const sides = ring.map((p, i) => {
+      if (!open[i]) return null;
+      const [ux, uz, l] = dir[i],
         n = [-uz, ux], // into the block
         // beside a side with nothing of ours on it, the end wall runs along that side
         along = (v, e) => {
@@ -338,53 +363,131 @@ export function denseAround(o, R, rnd, was) {
           return [(e * v[0]) / c, (e * v[1]) / c];
         },
         before = past(i, -1),
-        after = past(i, 1);
-      const count_ = Math.max(1, Math.round(l / (12 + rnd() * 6))),
+        after = past(i, 1),
         m0 = open[before] ? mitre(dir[before], dir[i]) : along(dir[before], -1),
         m1 = open[after] ? mitre(dir[i], dir[after]) : along(dir[after], 1),
-        cuts = [0];
-      for (let j = 1; j < count_; j++) cuts.push((l * (j + (rnd() - 0.5) * 0.4)) / count_);
-      cuts.push(l);
-      for (let j = 0; j < count_; j++) {
-        const [a, b] = [cuts[j], cuts[j + 1]],
-          first = !j,
-          last = j === count_ - 1,
-          d = deep,
-          P = (u, v) => [p[0] + ux * u + n[0] * v, p[1] + uz * u + n[1] * v],
-// at a sharp corner the back of a narrow building comes to less than its full depth
-          back = (u, q) => {
-            const k = d * Math.min(1, (0.6 * (b - a)) / (d * Math.abs(q[0] * ux + q[1] * uz) || 1));
-            return [p[0] + ux * u + q[0] * k, p[1] + uz * u + q[1] * k];
-          },
-          f0 = P(a, 0),
-          f1 = P(b, 0),
-          b0 = first ? back(a, m0) : P(a, d),
-          b1 = last ? back(b, m1) : P(b, d),
-          inner = (b1[0] - b0[0]) * ux + (b1[1] - b0[1]) * uz,
-          w = b - a,
-          [x, z] = P((a + b) / 2, d / 2);
-        if (inner < 2.2 || w < 3.5 || steep(x, z)) continue;
-        const q = path.nearest(x, z),
-          near = q.d,
-          fl = Math.min(8, Math.max(4, Math.round((near < 130 ? 5.2 : near < 420 ? 4.7 : 4.1) + rnd() * 1.9)));
-        count++;
-        over(x, z, [ux, uz], n, w, d, (x, z) => mark(x, z, BUILT));
-        const wall = pick(rnd, walls).map(v => v * (0.84 + rnd() * 0.2)),
-          close = near < 120 && q.s > -90 && q.s < L + 90;
-        bld.push({ x, z, c: ux, s: uz, eave: fl * 3.15 + 1, rise: 0, big: true, roof: pick(rnd, roofs), wall, tall: 'tall' + (fl < 5 ? 4 : fl < 7 ? 6 : 7), parts: [[0, 0, w, d]], near: close });
-        if (!close) continue;
-        // close enough behind the street to be looked at: real walls and windows
-        K = kind(rnd, K);
-        const N = [-n[0], -n[1]], // out to the street, which puts the front's left end at b
-          U = [N[1], -N[0]],
-          flip = U[0] * ux + U[1] * uz < 0,
-          C = flip ? [f1, f0, b0, b1] : [f0, f1, b1, b0];
-        storeys(o, { O: C[0], U, N, w, d, C, rnd, far: near > 80, court: 1, y: o.G ? (o.G.H(...f0) + o.G.H(...f1)) / 2 : 0, q: { ...K, fl, shop: false } });
+        lean0 = Math.max(0, m0[0] * ux + m0[1] * uz) * deep,
+        lean1 = Math.max(0, -m1[0] * ux - m1[1] * uz) * deep,
+        wide = () => 12 + rnd() * 6,
+        // at a corner the back of a building is shorter than its front, so the front has to be longer
+        a = Math.min(30, Math.max(lean0 / 0.82, wide())),
+        b = Math.min(30, Math.max(lean1 / 0.82, wide()));
+      let cuts = [0, l];
+      if (l > (a + b) * 0.9) {
+        const free = l - a - b,
+          k = Math.round(free / wide());
+        if (free < 7 || !k) cuts = [0, (l * a) / (a + b), l];
+        else {
+          cuts = [0, a];
+          for (let j = 1; j < k; j++) cuts.push(a + (free * (j + (rnd() - 0.5) * 0.4)) / k);
+          cuts.push(l - b, l);
+        }
+      }
+      const one = cuts.length < 3,
+        fit = (w, lean) => Math.min(1, (0.84 * w) / (lean || 1));
+      return { p, ux, uz, l, n, before, after, m0, m1, cuts, k0: fit(cuts[1], one ? lean0 + lean1 : lean0), k1: fit(l - cuts.at(-2), one ? lean0 + lean1 : lean1), style: [] };
+    });
+    // one building turns each corner, and no building is more than a storey above the one before it
+    let was_ = null;
+    const fresh = (x, z) => {
+      const q = path.nearest(x, z),
+        want = Math.min(8, Math.max(4, Math.round((q.d < 130 ? 5.2 : q.d < 420 ? 4.7 : 4.1) + rnd() * 1.9))),
+        fl = was_ ? Math.min(was_.fl + 1, Math.max(was_.fl - 1, want)) : want;
+      return (was_ = { fl, K: kind(rnd, was_?.K), x, z });
+    };
+    for (const t of sides) {
+      if (!t) continue;
+      const many = t.cuts.length - 1,
+        next = sides[t.after],
+        end = [t.p[0] + t.ux * t.l, t.p[1] + t.uz * t.l];
+      for (let j = t.style.length; j < many; j++) {
+        if (j === many - 1 && next?.style.length) was_ = next.style[0];
+        else fresh(t.p[0] + t.ux * t.cuts[j], t.p[1] + t.uz * t.cuts[j]);
+        t.style[j] = was_;
+      }
+      was_ = t.style[many - 1];
+      if (next && next !== t && !next.style.length) {
+        next.style[0] = was_;
+        [was_.x, was_.z] = end;
+        was_.corner = 1;
       }
     }
+    const yards = [];
+    const stand = (C4, { ux, uz }, style, { start, end, court }) => {
+      const [f0, f1, b1, b0] = C4,
+        n = [-uz, ux],
+        w = Math.hypot(f1[0] - f0[0], f1[1] - f0[1]),
+        x = (f0[0] + f1[0] + b0[0] + b1[0]) / 4,
+        z = (f0[1] + f1[1] + b0[1] + b1[1]) / 4,
+        d = deep,
+        q = path.nearest(x, z),
+        near = q.d < 155 && q.s > -90 && q.s < L + 90,
+        { fl, K } = style,
+        wall = pick(rnd, walls).map(v => v * (0.84 + rnd() * 0.2));
+      count++;
+      over(x, z, [ux, uz], n, w, d, (x, z) => mark(x, z, BUILT));
+      bld.push({ x, z, c: ux, s: uz, eave: fl * 3.15 + 1, rise: 0, big: true, roof: pick(rnd, roofs), wall, tall: 'tall' + (fl < 5 ? 4 : fl < 7 ? 6 : 7), parts: [[0, 0, w, d]], near });
+      if (!near) return;
+      // close enough behind the street to be looked at: real walls and windows
+      const N = [-n[0], -n[1]], // out to the street, which puts the front's left end at b
+        U = [N[1], -N[0]],
+        flip = U[0] * ux + U[1] * uz < 0,
+        C = flip ? [f1, f0, b0, b1] : [f0, f1, b1, b0],
+        pair = (a, b) => (flip ? [b, a] : [a, b]), // [left, right] as seen from the street
+        y = !o.G ? 0 : style.corner ? o.G.H(style.x, style.z) : (o.G.H(...f0) + o.G.H(...f1)) / 2;
+      storeys(o, {
+        O: C[0],
+        U,
+        N,
+        w,
+        d,
+        C,
+        rnd: style.corner ? seeded(style.x, style.z) : rnd,
+        far: q.d > 95,
+        court,
+        party: pair(start > 0, end > 0),
+        seam: pair(start > 1, end > 1),
+        y,
+        q: { ...K, fl, shop: false },
+      });
+      if (court && start !== 2 && end !== 2) yards.push({ a: b0, b: b1, n });
+    };
+    for (const t of sides) {
+      if (!t) continue;
+      const { p, ux, uz, l, n, m0, m1, cuts } = t,
+        prev = open[t.before] ? sides[t.before] : null,
+        next = open[t.after] ? sides[t.after] : null,
+        kA = prev ? Math.min(t.k0, prev.k1) : t.k0,
+        kB = next ? Math.min(t.k1, next.k0) : t.k1,
+        P = (u, v) => [p[0] + ux * u + n[0] * v, p[1] + uz * u + n[1] * v],
+        back = (u, q, k) => [p[0] + ux * u + q[0] * k * deep, p[1] + uz * u + q[1] * k * deep],
+        last = cuts.length - 2;
+      for (let j = 0; j <= last; j++) {
+        const [a, b] = [cuts[j], cuts[j + 1]],
+          b0 = j ? P(a, deep) : back(0, m0, kA),
+          b1 = j < last ? P(b, deep) : back(l, m1, kB);
+        if ((b1[0] - b0[0]) * ux + (b1[1] - b0[1]) * uz < 1.2 || b - a < 3.5 || steep(...P((a + b) / 2, deep / 2))) continue;
+        // 0: nothing beside it. 1: another building. 2: more of the same one
+        const same = (q, k) => (!q ? 0 : q.style.at(k) === t.style[j] ? 2 : 1);
+        stand([P(a, 0), P(b, 0), b1, b0], t, t.style[j], { start: j ? 1 : same(prev, -1), end: j < last ? 1 : same(next, 0), court: 1 });
+      }
+      // where the corner is cut off, the piece between its two wings
+      if (next) {
+        const e = P(l, 0),
+          g = next.p,
+          w = Math.hypot(g[0] - e[0], g[1] - e[1]);
+        if (w > 0.5 && w < 16 && !steep(...e)) {
+          const kn = kB * deep;
+          stand([e, g, [g[0] + next.m0[0] * kn, g[1] + next.m0[1] * kn], back(l, m1, kB)], { ux: (g[0] - e[0]) / w, uz: (g[1] - e[1]) / w }, t.style[last], { start: 2, end: next.style[0] === t.style[last] ? 2 : 1 });
+        }
+      }
+    }
+    if (A > 0) courts(o, R, seeded(...ring[0]), { ring, deep, yards, walks, keep: (x, z, r) => over(x, z, [1, 0], [0, 1], 2 * r, 2 * r, (x, z) => mark(x, z, BUILT)) });
     if (A > 0 && Math.hypot(...ring[0]) < 700)
       for (const g of rings(widen(poly([ring]), -deep - 7))) if (area(g) > 350) walks.push({ k: 'path', w: 1.9, p: [...thin(g, 0.8), g[0]] });
   }
+  strollers(o, R, seeded(3, 7));
+  o.people = o.people.filter(p => path.nearest(p.x, p.z).d < 175); // further off nobody can be made out
   // what is there now stays only far off, where nothing new stands on it
   for (const b of was.bld) if (Math.hypot(b.x, b.z) > CORE && !b.parts.some(([u, v]) => at(b.x + b.c * u - b.s * v, b.z + b.s * u + b.c * v) === BUILT)) bld.push(b);
   // trees: those that still have room, a row along every street, and gardens in the middle of the blocks
@@ -422,7 +525,7 @@ export function denseAround(o, R, rnd, was) {
   neighbourhood(o, R, rec, (x, z, size) => {
     const q = path.nearest(x, z),
       across = Math.abs(q.x);
-    if (q.s < -R.ext[0] - 4 || q.s > L + R.ext[1] + 4 || across > bl + 95) return false;
+    if (q.d > across + 3 || across > bl + 95) return false; // past either end, the nearest point is the end itself
     return across < bl + (size ? EDGE + size * 0.4 : 19) || arm(q.s, q.x);
   });
 }
