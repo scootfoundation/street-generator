@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { tree, bush, SPECIES } from './trees.js';
 import { MATTER, weather, groundWeather } from './matter.js';
-const EARTH = /^(flags|plaza|pavers|kerb)$/, ROAD = /^(asphalt|repair|bike|bus|white|yellow|tactile)$/;
+const EARTH = /^(flags|slab|plaza|pavers|kerb)$/, ROAD = /^(asphalt|repair|bike|bus|white|yellow|tactile)$/;
 /** paving photograph with its joints and marks drawn in more strongly */
 const paved = (tex, t, n) => { if (tex.has(t)) return tex.get(t); const i = t.image, e = document.createElement('canvas'), w = e.width = i.width, h = e.height = i.height, x = e.getContext('2d'), L = w / 1536; x.drawImage(i, 0, 0); x.strokeStyle = 'rgba(38,35,31,.62)'; x.lineWidth = 5 * L; for (let k = 0; k <= n; k++) { const a = k / n * w; x.beginPath(); x.moveTo(a, 0); x.lineTo(a, h); x.moveTo(0, a); x.lineTo(w, a); x.stroke() } for (let k = 0; k < 150; k++) { const r = j => Math.abs(Math.sin(k * 91.3 + j * 17.7) * 9731) % 1; x.fillStyle = `rgba(40,37,34,${.12 + r(3) * .3})`; x.beginPath(); x.ellipse(r(1) * w, r(2) * h, (2 + r(4) * 4) * L, (2 + r(5) * 3) * L, r(6) * 3, 0, 7); x.fill() } const c = t.clone(); c.source = new T.Source(e); c.needsUpdate = true; tex.set(t, c); return c };
 const COAT = /^(paint|gloss)$/;
@@ -13,7 +13,7 @@ export function surface(m, k, map, tex, dark) {
   k = k.replace(/_(old|fresh)$/, '');
   const q = new T.MeshPhysicalMaterial({ color: m.color, map: map(m.map), roughness: Math.max(.05, m.roughness), metalness: m.metalness, vertexColors: m.vertexColors, side: k === 'blade' ? T.FrontSide : T.DoubleSide }); if (m.normalMap) { q.normalMap = map(m.normalMap); q.normalScale.copy(m.normalScale) } if (m.roughnessMap) q.roughnessMap = map(m.roughnessMap);
     if (dark && k === 'vglass') { q.emissive.set(1, .85, .6); q.emissiveIntensity = .02 } if (k === 'tramdest' || k === 'tramtime') { q.emissive.set(1, 1, 1); q.emissiveMap = q.map; q.emissiveIntensity = dark ? 5 : 2 }
-    if (k === 'flags' || k === 'plaza') q.map = paved(tex, m.map, k === 'flags' ? 4 : 6);
+    if (/^(flags|slab|plaza)$/.test(k)) q.map = paved(tex, m.map, k === 'plaza' ? 6 : 4);
     if (k === 'lawn') q.color.set('#67743f'); // in full light the live colour looks like plastic
     if (EARTH.test(k)) q.color.multiplyScalar(.62); else if (ROAD.test(k)) q.color.multiplyScalar(.8); if (COAT.test(k)) { q.metalness = 0; q.roughness = .6; q.color.multiplyScalar(.8); q.clearcoat = 1; q.clearcoatRoughness = k === 'paint' ? .015 : .03 } // painted metal: a duller colour under a clear coat that mirrors the street
     if (k === 'vglass') { q.metalness = 0; q.roughness = .02; q.ior = 2 } if (k === 'vpane') { q.color.set('#d3dcd7'); q.roughness = 0; q.metalness = 0; q.ior = 1.6; q.transmission = 1; q.thinWall = true; q.transparent = false; q.opacity = 1; return q }
@@ -22,7 +22,7 @@ export function surface(m, k, map, tex, dark) {
 
 /* ---- wear: large surfaces get their unevenness, stains and dirt from a fine mesh of colours ---- */
 export const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w }, fbm = (x, y) => { let s = 0, a = .5; for (let i = 0; i < 4; i++) { s += a * vn(x, y); x = x * 2.03 + 17; y = y * 2.03 + 17; a *= .5 } return s }, step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) };
-const FLOOR = /^(buslane|track|tactile|tactileY)$/, LAID = /^(tar|wear|decal|groove|rail|edge)$/; // LAID: thin things on the road that keep their own colour
+const FLOOR = /^(buslane|track|tactile|tactileY)$/, LAID = /^(tar|wear|decal|service|groove|rail|edge)$/; // LAID: thin things on the road that keep their own colour
 export function wear(g, k, eye, H) {
   const age = MATTER[k]?.age || 1, wall = !!MATTER[k] && !MATTER[k].lies; if (!MATTER[k] && !FLOOR.test(k) && !LAID.test(k)) return g; const A = g.attributes, ix = g.index ? g.index.array : null, n = ix ? ix.length : A.position.count, has = ['position', 'normal', 'uv', 'color'], out = { position: [], normal: [], uv: [], color: [], up: [] }, size = Object.fromEntries(has.map(q => [q, A[q].itemSize]));
   const get = i => { const r = {}; for (const q of has) { const a = A[q].array, s = size[q]; r[q] = Array.from(a.subarray(i * s, i * s + s)) } r.i = i; r.up = r.position[1] - H(r.position[0], r.position[2]); return r }, mid = (a, b) => { const r = { up: (a.up + b.up) / 2 }; for (const q of has) r[q] = a[q].map((v, i) => (v + b[q][i]) / 2); return r }, d2 = (a, b) => (a.position[0] - b.position[0]) ** 2 + (a.position[1] - b.position[1]) ** 2 + (a.position[2] - b.position[2]) ** 2;
@@ -39,7 +39,8 @@ export function wear(g, k, eye, H) {
   }
   // the live view keeps layers on the road up to 27 mm apart so they don't flicker; seen from low down in a picture each would be a raised sheet
   // with a dark gap under it. Here they lie within 2 mm of each other, and further apart only where that is too small to see.
-  const O = out.position, N = out.normal; for (let i = 0; i < O.length; i += 3) { if (N[i + 1] < .9) continue; const up = out.up[i / 3], on = up > .14 && up < .17 && k !== 'kerb' ? .15 : 0, g = H(O[i], O[i + 2]) + on, h = up - on; if (h > -.022 && h < .018) O[i + 1] = g + h * Math.min(1, (h < 0 ? .06 : .15) + Math.hypot(O[i] - eye.x, O[i + 1] - eye.y, O[i + 2] - eye.z) * .004) }
+  const O = out.position, N = out.normal; for (let i = 0; i < O.length; i += 3) { if (N[i + 1] < .9) continue; // sides
+    const up = out.up[i / 3], on = up > .14 && up < .17 && (plain || /^tactile/.test(k)) ? .15 : 0, g = H(O[i], O[i + 2]) + on, h = up - on; if (h > -.022 && h < .018) O[i + 1] = g + h * Math.min(1, (h < 0 ? .06 : .15) + Math.hypot(O[i] - eye.x, O[i + 1] - eye.y, O[i + 2] - eye.z) * .004) }
   const r = new T.BufferGeometry(); for (const q of has) r.setAttribute(q, new T.BufferAttribute(Float32Array.from(out[q]), size[q])); r.setIndex(new T.BufferAttribute(Uint32Array.from(order), 1)); return r;
 }
 
