@@ -90,9 +90,7 @@ export function railMats({ M, std, G, t }) {
   const fits = (s, z, w) => Math.min(z, w / Math.max(1, s.length) / .6); let shown = ''; // where trams are going: on the vehicles and the stop signs
   const signs = (a, b) => { if (shown === a + '|' + b) return; shown = a + '|' + b; text('tramdest', 512, 120, [[a.toUpperCase(), 256, 66, fits(a, 100, 490)]]); text('tramdest2', 512, 120, [[b.toUpperCase(), 256, 66, fits(b, 80, 490)]]); text('tramtime', 460, 270, [[a, 24, 70, fits(a, 62, 260), 'left'], ['2 min', 436, 70, 62, 'right'], [b, 24, 190, fits(b, 62, 260), 'left'], ['5 min', 436, 190, 62, 'right']]) };
   signs('City', 'Mt Roskill'); M.tramdest.userData.signs = signs;
-  // paving between and beside the rails: dark basalt-coloured setts
-  const setts = canvas(512, 512, c => { c.fillStyle = '#6d6a66'; c.fillRect(0, 0, 512, 512); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) { const v = 128 + r() * 34; c.fillStyle = `rgb(${v},${v - 2},${v - 6})`; c.fillRect(x * 64 + (y % 2) * 32 + 1.5, y * 32 + 1.5, 61, 29) } }); setts.repeat.set(1 / 1.8, 1 / 1.8);
-  G('track', setts, '#e6e3dd', .9); const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); G('tactileY', t.paintbase, '#e6b436', .8, off);
+  const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); G('tactileY', t.paintbase, '#e6b436', .8, off);
 }
 /** instances for every part of every tram; each part follows the curve of the track by itself */
 export function tramBuild(view) { { const g = view.S.geo, p = (g?.place || '').split(', ').filter(s => s && s.length < 19); view.M.tramdest.userData.signs(...(g ? [p.at(-1) || 'City', p.length > 1 ? p[0] : 'City'] : ['City', 'Mt Roskill'])) }

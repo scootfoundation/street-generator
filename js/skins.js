@@ -35,29 +35,36 @@ function cracks(N, n, len, seed, steep = .5) {
   const run = (u, v, a, l, w) => { const P = [[u, v]], a0 = a; for (let i = 0; i < l; i++) { a += (r() - .5) * 1.1 + (a0 - a) * .2; u += Math.cos(a) * 7; v += Math.sin(a) * 7; P.push([u, v]); if (w > .6 && r() < .05) run(u, v, a + (r() < .5 ? 1 : -1) * (.6 + r() * .6), l * .4, w * .7) } x.lineWidth = w; x.globalAlpha = cl(w * .8); for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { x.beginPath(); P.forEach(([p, q], i) => x[i ? 'lineTo' : 'moveTo'](p + dx, q + dy)); x.stroke() } };
   for (let i = 0; i < n; i++) run(r() * N, r() * N, r() < steep ? Math.PI / 2 * (r() < .5 ? 1 : -1) : r() * 6.3, len * (.4 + r()), .7 + r() * .8); const d = x.getImageData(0, 0, N, N).data, o = new Float32Array(N * N); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] * d[i * 4 + 3] / 65025; return o;
 }
-/** f(u, v, i) in metres gives [brightness or a colour as [r, g, b] from 0 to 255, warmth, roughness, height in mm, rust]; rust is optional. Everything is relative to the surface's own colour. */
-function drawn(N, size, f) {
-  const c = new ImageData(N, N), r = new ImageData(N, N), n = new ImageData(N, N), h = new Float32Array(N * N), mm = size * 1000 / N;
-  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const [b, w, q, z, k] = f(x / N * size, (N - 1 - y) / N * size, i), o = i * 4; h[i] = z; if (b.length) for (let j = 0; j < 3; j++) c.data[o + j] = b[j]; else { const L = cl(b) * 250; c.data[o] = L * (1 + w * .5); c.data[o + 1] = L; c.data[o + 2] = L * (1 - w) } if (k) { c.data[o] += (205 - c.data[o]) * k; c.data[o + 1] += (118 - c.data[o + 1]) * k; c.data[o + 2] += (78 - c.data[o + 2]) * k } r.data[o] = r.data[o + 1] = r.data[o + 2] = cl(q) * 255; c.data[o + 3] = r.data[o + 3] = 255 }
+/** f(u, v, i) in metres gives [brightness or a colour as [r, g, b] from 0 to 255, warmth, roughness, height in mm, rust]; rust is optional. holes: the colour has a fourth number, how much of the surface is left, 0 to 1. Everything is relative to the surface's own colour. */
+function drawn(N, size, f, holes) {
+  const c = new ImageData(N, N), r = new ImageData(N, N), n = new ImageData(N, N), a = holes && new ImageData(N, N), h = new Float32Array(N * N), mm = size * 1000 / N;
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const [b, w, q, z, k] = f(x / N * size, (N - 1 - y) / N * size, i), o = i * 4; h[i] = z; if (a) { const v = cl(b[3]) * 255; a.data[o] = a.data[o + 1] = a.data[o + 2] = v; a.data[o + 3] = 255 } if (b.length) for (let j = 0; j < 3; j++) c.data[o + j] = b[j]; else { const L = cl(b) * 250; c.data[o] = L * (1 + w * .5); c.data[o + 1] = L; c.data[o + 2] = L * (1 - w) } if (k) { c.data[o] += (205 - c.data[o]) * k; c.data[o + 1] += (118 - c.data[o + 1]) * k; c.data[o + 2] += (78 - c.data[o + 2]) * k } r.data[o] = r.data[o + 1] = r.data[o + 2] = cl(q) * 255; c.data[o + 3] = r.data[o + 3] = 255 }
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const R = y * N, dx = (h[R + (x + 1) % N] - h[R + (x + N - 1) % N]) / (2 * mm), dy = (h[(y + N - 1) % N * N + x] - h[(y + 1) % N * N + x]) / (2 * mm), l = 1 / Math.hypot(dx, dy, 1), o = i * 4; n.data[o] = 127.5 - dx * l * 127.5; n.data[o + 1] = 127.5 - dy * l * 127.5; n.data[o + 2] = 127.5 + l * 127.5; n.data[o + 3] = 255 }
-  return { map: tex(c, N, size, 1), rough: tex(r, N, size), normal: tex(n, N, size) };
+  return { map: tex(c, N, size, 1), rough: tex(r, N, size), normal: tex(n, N, size), ...(a && { holes: tex(a, N, size) }) };
 }
 /** asphalt as [r, g, b, stone] for each point, at N across 8 m. Shared by roads, patches, lanes and lines, so worn paint shows the very road beneath it */
 const roads = new Map();
 function tarmac(a, N) {
   if (roads.has(N)) return roads.get(N); const c = sheet(N), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(a.road.image, 0, 0, N, N); const p = x.getImageData(0, 0, N, N).data, o = new Float32Array(N * N * 4), big = noise(N, 7, 71), T = [.68, .695, .725]; let s = 12345;
-  for (let i = 0; i < N * N; i++) { s = Math.imul(s, 1664525) + 1013904223 | 0; const r = (s >>> 8) / 16777216, stone = r > .9 ? (r - .9) * 10 : 0, pit = r < .14 ? 1 - r / .14 : 0, f = (.92 + (big[i] - .5) * .2) * (1 + stone * .34 - pit * .26); for (let k = 0; k < 3; k++) o[i * 4 + k] = p[i * 4 + k] * T[k] * f; o[i * 4 + 3] = stone - pit * .5 } roads.set(N, o); return o;
+  for (let i = 0; i < N * N; i++) { s = Math.imul(s, 1664525) + 1013904223 | 0; let q = Math.imul(s ^ s >>> 15, 2246822519); q ^= q >>> 13; const r = (q >>> 8) / 16777216 /* stirred again: the plain sequence falls into step from row to row and draws short stripes */, stone = r > .9 ? (r - .9) * 10 : 0, pit = r < .14 ? 1 - r / .14 : 0, f = (.92 + (big[i] - .5) * .2) * (1 + stone * .34 - pit * .26); for (let k = 0; k < 3; k++) o[i * 4 + k] = p[i * 4 + k] * T[k] * f; o[i * 4 + 3] = stone - pit * .5 } roads.set(N, o); return o;
 }
-const RGB = [0, 0, 0], wears = {};
+const RGB = [0, 0, 0, 1], wears = {};
 /** where paint goes first, 0 to 1: the same for every colour, so it is worked out once for lines and once for lanes */
 const worn = (N, line) => wears[line || 0] ||= (() => { const b = noise(N, 9, 61), c = noise(N, 52, 62), d = noise(N, 300, 63), e = noise(N, 128, 64), k = line ? cracks(N, 46, 22, 91, .5) : cracks(N, 10, 40, 17), w = new Float32Array(N * N); for (let i = 0; i < w.length; i++) w[i] = b[i] * .2 + e[i % N + (i / N >> 4) * N] * .22 + c[i] * .22 + d[i] * .3 + k[i] * .2; return { w, b, c, d } })();
 const DRAW = {
+  /** setts: each a little different in tone and height, worn round at the edges, with dirt and sand in the joints, oil and a few cracked or replaced ones */
+  setts(size) {
+    const N = 1024, a = noise(N, 4, 101), b = noise(N, 24, 102), c = noise(N, 110, 103), d = noise(N, 400, 104), R = (x, y, k) => { let h = Math.imul(x * 374761 + y * 668265 + k * 9176 | 0, 1274126177); h ^= h >>> 15; h = Math.imul(h, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296 };
+    return drawn(N, size, (u, v, i) => { const y = v / size * 32, J = Math.floor(y), x = u / size * 16 + (J % 2) * .5, I = Math.floor(x) % 16, r = k => R(I, J, k), X = (x - Math.floor(x)) * 225, Y = (y - J) * 112.5, near = Math.min(X, 225 - X, Y, 112.5 - Y) + (c[i] - .5) * 7 + (b[i] - .5) * 3, f = ss(2.6, 7.5, near), worn = ss(4, 16, near), fresh = r(1) > .955, old = r(2);
+      const sand = ss(.5, .68, a[i] * .6 + b[i] * .4), soil = ss(.45, .78, a[(i + N * 300) % (N * N)] * .55 + b[i] * .45), crack = r(3) > .94 ? ss(3, 1, Math.abs(X - 70 - r(4) * 85 + (b[i] - .5) * 60)) : 0, pit = ss(.72, .84, c[i] * .5 + d[i] * .5);
+      const t = (fresh ? 1.16 : .8 + old * .27) * (1 + (d[i] - .5) * .24 + (c[i] - .5) * .12) * (1 - (1 - worn) * .2) * (1 - soil * .2) * (1 - pit * .22) * (1 - crack * .5), w = (r(5) - .5) * .09 + soil * .03, j = .24 + sand * .22 + (d[i] - .5) * .12; return [(t * .47) * f + j * (1 - f), w * f + .14 * (1 - f) * (.4 + sand), .9 - worn * .2 + (c[i] - .5) * .12, f * 3.2 + worn * 1.1 + r(6) * 1.2 + c[i] * .7 + d[i] * .35 - pit * .5 - crack * 1.5] });
+  },
   /** worn asphalt: the scan, with the stones in it showing as light and dark grit */
   asphalt(size, q, a) { const N = 1536, A = tarmac(a, N); return drawn(N, size, (u, v, i) => [(RGB[0] = A[i * 4], RGB[1] = A[i * 4 + 1], RGB[2] = A[i * 4 + 2], RGB), 0, .86 - A[i * 4 + 3] * .12, A[i * 4 + 1] * .03 + A[i * 4 + 3] * 1.6]) },
-  /** paint or a coloured surface over that same asphalt: first lost off the tops of the stones, then in flakes drawn out along the line of travel. Lines also craze */
+  /** paint or a coloured surface over that same asphalt. Lines are cut through where they have worn away, so whatever they cross shows, be it asphalt, a patch or paving: first lost off the tops of the stones, then in flakes drawn out along the line of travel. Lines also craze */
   coated(size, { coat, gone, line, age }, a) {
     const N = 1024, A = tarmac(a, N), { w, b, c, d } = worn(N, line), t = .66 - gone * age * .5;
-    return drawn(N, size, (u, v, i) => { const g = A[i * 4 + 3], q = w[i] + Math.max(0, g) * .09, m = (1 - ss(t, t + .05, q)) * (1 - ss(t - .2, t, q) * .34), k = .84 + A[i * 4 + 1] / 105 * .16 + (b[i] - .5) * .14 + (d[i] - .5) * .1; for (let j = 0; j < 3; j++) RGB[j] = A[i * 4 + j] * (1 - m) + coat[j] * k * m; return [RGB, 0, .86 - m * .14 + (c[i] - .5) * .1, A[i * 4 + 1] * .03 + g * 1.4 * (1 - m * .5) + m * (line ? 1.6 : .8)] });
+    return drawn(N, size, (u, v, i) => { const g = A[i * 4 + 3], q = w[i] + Math.max(0, g) * .09, m = (1 - ss(t, t + .05, q)) * (1 - ss(t - .2, t, q) * .34), k = .84 + A[i * 4 + 1] / 105 * .16 + (b[i] - .5) * .14 + (d[i] - .5) * .1; const f = line ? 1 - ss(t - .2, t, q) * .3 : m; for (let j = 0; j < 3; j++) RGB[j] = line ? coat[j] * k * f : A[i * 4 + j] * (1 - m) + coat[j] * k * m; RGB[3] = 1 - ss(t, t + .05, q); return [RGB, 0, .86 - m * .14 + (c[i] - .5) * .1, A[i * 4 + 1] * .03 + g * 1.4 * (1 - m * .5) + m * (line ? 1.6 : .8)] }, line);
   },
   /** painted render: trowelled unevenness, hairline cracks, mended patches, paint gone chalky in places */
   plaster(size) {
