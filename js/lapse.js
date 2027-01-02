@@ -117,13 +117,13 @@ export function shut(view) {
   view.lapse = null;
 }
 
-/** the choice in the Render box. Blur on vehicles as well needs the path tracer */
+/** the choice in the Render box, the usual one first. Blur on vehicles as well needs the path tracer */
 const CHOICES = [
+  ['soft', 'People only, everyone soft'],
   ['', 'None'],
   ['all', 'People and vehicles, true speed'],
   ['light', 'People only, light blur'],
   ['strong', 'People only, long exposure'],
-  ['soft', 'People only, everyone soft'],
 ];
 export const blurChoice = able =>
   '<label>Motion blur<select id="rm">' +
