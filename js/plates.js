@@ -73,7 +73,7 @@ function blanks(parts) {
 /** every plate near enough to read, drawn together */
 export class Plates {
   constructor(view, max) {
-    const nz = view.S.st.drive === 'left';
+    const nz = view.S.where.nzKit;
     const g = new T.PlaneGeometry(1, 1);
     this.at = {};
     this.props = view.props;

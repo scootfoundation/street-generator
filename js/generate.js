@@ -203,8 +203,8 @@ export function generate(R) {
     UP = [0, 1, 0],
     RAD = 1.8,
     ISL = 6.6,
-    akl = st.place === 'auckland',
-    nz = akl && (!R.geo || R.geo.cc === 'nz'),
+    akl = R.where.nzKit,
+    nz = R.where.nz,
     kcol = akl ? AKL.kerb : undefined;
   const dip = (R.dip = dropped(R)),
     folds = (a, b, k, e) =>
@@ -219,7 +219,7 @@ export function generate(R) {
     o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell);
   };
   const neat = R.ver === 'after',
-    ny = !akl && !R.geo,
+    ny = R.where.newYork,
     strew = (k, s, x, road, len, h = 1, y = 0.004, col = [1, 1, 1]) => {
       const p = W(s, x, y),
         f = dir(s, -road);
@@ -887,7 +887,7 @@ export function generate(R) {
         if (!near(s, m)) f(s, Math.round((s - ph) / g));
     };
     const tree = (s, x, y, big = 1) => {
-      if (akl && (!R.geo || R.geo.cc === 'nz')) return aklTree(o, rnd, W(s, x, y), y, big);
+      if (nz) return aklTree(o, rnd, W(s, x, y), y, big);
       const k = rnd(),
         h = (0.68 + rnd() * 0.18) * big * (k >= 0.9 ? 1.5 : 1),
         sc = [h * 0.84, h, h * 0.84],

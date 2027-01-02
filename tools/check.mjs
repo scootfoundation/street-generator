@@ -37,6 +37,8 @@ const ALL = [
   ['roof-edges'],
   ['spare'],
   ['credits'],
+  ['where'],
+  ['names'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
