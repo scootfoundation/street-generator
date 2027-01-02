@@ -20,6 +20,7 @@ import { inUse } from './inuse.js';
 import { join } from './edges.js';
 import { inStone, layStone } from './places/auckland-city-paving.js';
 import { junctions } from './street/junctions.js';
+import { shareStreet } from './street/shared.js';
 import { kerbside } from './street/kerbside.js';
 import { leanAll } from './offtrue.js';
 import { liftAll, makeGround } from './ground.js';
@@ -349,6 +350,7 @@ export function generate(R) {
     kerbside({ ...piece, blocks, loop });
   }
   junctions({ ...tools, S0, S1 });
+  shareStreet(tools);
   R.sky = skyline(R);
   if (R.geo) city(o, R);
   else buildingRows({ ...tools, S0, S1 });

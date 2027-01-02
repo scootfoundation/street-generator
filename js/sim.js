@@ -45,14 +45,21 @@ export class Sim {
           k = q.t === 'track' ? 'track' + q.d : q.t + Math.round(x / 2.2) + q.d;
         if (!/lane|^bus|bike|track/.test(q.t) || q.w < 1.2 || seen.has(k)) continue;
         seen.add(k);
-        const gap = q.t === 'lane' ? 26 - busy * 13 : q.t === 'bus' || q.t === 'track' ? 150 : 17 - busy * 9;
+        const shared = q.t === 'slane';
+        const gap = shared
+          ? 70 - busy * 40
+          : q.t === 'lane'
+            ? 26 - busy * 13
+            : q.t === 'bus' || q.t === 'track'
+              ? 150
+              : 17 - busy * 9;
         for (
           let p = lo + r() * gap;
           p < hi;
           p += gap * (q.t === 'bike' ? 0.25 + r() * r() * 2.4 : 0.55 + r() * 0.9) + (q.t === 'bus' ? 15 : 3)
         ) {
           const z = r();
-          const K = kinds.find(a => z < a[1])[0];
+          const K = kinds.find(a => z < a[1] && !(shared && a[0] === 'bus'))[0];
           this.veh.push({
             k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K,
             t: q.t,
@@ -60,8 +67,8 @@ export class Sim {
             s: p,
             s0: p,
             x,
-            v: q.t === 'bike' ? 4 + r() * 1.5 : 7.5 + r() * 1.5,
-            vm: q.t === 'bike' ? 4 + r() * 2 : 7.5 + r() * 2,
+            v: q.t === 'bike' ? 4 + r() * 1.5 : (7.5 + r() * 1.5) * (shared ? 0.4 : 1),
+            vm: q.t === 'bike' ? 4 + r() * 2 : (7.5 + r() * 2) * (shared ? 0.4 : 1),
             len:
               q.t === 'track'
                 ? TRAM.len

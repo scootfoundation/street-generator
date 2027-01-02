@@ -3,6 +3,7 @@
 import { AKL, AKL_SURF, aklTree } from '../places/auckland.js';
 import { ART_SURF } from '../places/auckland-arterial.js';
 import { FOLDS, dropped } from '../ramps.js';
+import { SHARED_SURF } from './shared.js';
 import { RAIL_SURF } from '../lightrail.js';
 import { armOf } from '../model.js';
 import { builtNew } from '../built.js';
@@ -112,6 +113,7 @@ export function makeTools(o, R, rnd) {
     ...RAIL_SURF,
     ...AKL_SURF,
     ...ART_SURF,
+    ...SHARED_SURF,
   };
   const built = builtNew(R, SURF);
   // kerb: stone top plus vertical face along a polyline of [s,x]; the raised side is on the right

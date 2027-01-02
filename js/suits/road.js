@@ -57,6 +57,7 @@ export default {
   'strip:bike': 'anywhere',
   'strip:buf': 'anywhere',
   'strip:lane': 'anywhere',
+  'strip:slane': ['anywhere', null, 'streets that people and cars share on one level'],
   'strip:bus': 'anywhere',
   'strip:park': 'anywhere',
   'strip:stop': 'anywhere',

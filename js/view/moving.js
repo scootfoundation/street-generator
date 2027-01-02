@@ -3,6 +3,7 @@ import * as T from 'three';
 import { emptyHands, fullHands, hold, poseOf } from '../carried.js';
 import { insideOf, stepAside } from '../elbow-room.js';
 import { drape } from '../ground.js';
+import { paved } from '../street/shared.js';
 import { POSE } from '../poses.js';
 import { tramPlace } from '../tram.js';
 import { send } from './seen.js';
@@ -18,7 +19,7 @@ export const moving = {
     const m = this.dummy,
       S = this.S,
       path = S.path,
-      G = this.G,
+      G = paved(this.G, S.rise),
       set = (im, i, x, y, z, fx, fz, s = 1, up) => {
         m.set(fz * s, 0, fx * s, x, 0, s, 0, y, -fx * s, 0, fz * s, z, 0, 0, 0, 1);
         if (G && !up) drape(G, m.elements, 0);
