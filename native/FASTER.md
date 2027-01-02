@@ -58,3 +58,11 @@ The cloud machine itself drifts. The same street and the same program took 54 s 
 - Judging each pixel by its own few samples alone: those that happened to agree got no more, and the tram's windscreen looked like frost. Its surroundings of 7 × 7 decide now.
 - Putting the sky behind before the grain is cleaned: straight edges come out the same, and palm leaves smear.
 - Another HTTP server than tiny_http: just as quick.
+- Handing over shapes without the token search trees: 0.3 s of 7.4. Easy to get wrong, too: the renderer takes its number of triangles from them, and a leaf can only count 65,535, so large buildings lost their cornices.
+- A table of where to start looking in the sky's own table, and its sines worked out beforehand: the same picture to the byte, and 1% quicker, which is less than runs differ by themselves.
+- Keeping the grown trees from one version of a street to the next: it would save 0.7 s of each change in the app, and hold over 100 MB for it. Not done.
+
+## Where the time goes now
+17 s until the street is there, 3 to load it, 28 for 8 samples or about 55 for 16, and 3 to finish. Of the tracing, half is Embree following rays and half the tracing program. The dearest single thing in it, reading surfaces' pictures, is a tenth. There is no slow spot left: what comes next has to need fewer rays.
+
+When one strip of a street gets narrower, 162 of its 166 pictures (508 of 510 MB) go to the renderer again just as they were. Sending is about 1 to 2 s of the 7 to 9 s that a handover takes here. The rest is the browser packing the shapes.
