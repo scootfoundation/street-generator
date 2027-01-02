@@ -5,7 +5,7 @@ import { Bld } from './geoms.js';
 import { wrap } from './textures.js';
 import { TRAM, nextTrams } from './lightrail.js';
 import { place } from './figures.js';
-import { COL, DECK, HW, Sheets, faceAt, front, middle, side } from './tram-body.js';
+import { COL, DECK, HW, Sheets, artwork, faceAt, front, middle, side, wear } from './tram-body.js';
 const b = () => new Bld(), BLACK = COL.black, YEL = COL.yellow, FL = .34;
 const SEAT = '#24418c', SHELL = '#33393d', LIGHT = '#f2f4ea'; // LIGHT: the lamps in the ceiling, see glow.js
 
@@ -53,7 +53,8 @@ const neck = (X, a, c) => { const m = (a + c) / 2, l = Math.abs(c - a); X.box(0,
 const sides = (D, z) => { for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.8, .15), '#fff', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (HW - .062), 2.24, z)) };
 
 function cab(rear) { // 8.2 long behind z 4.1, nose towards +z
-  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(), D2 = b(); front(F, back, doors, -2.6, rear); inside(S, back + .23, 1.95, doors); neck(S, back - .02, back + .23); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .66, col: '#a4aaaa' }); along(X, back + .3, .9);
+  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(), D2 = b(); front(F, back, doors, -2.6, rear); artwork(F, TRAM.mods[0][1], back + .3, 4.2, [...doors, [.42, .24]]); // clear of the number too
+  inside(S, back + .23, 1.95, doors); neck(S, back - .02, back + .23); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .66, col: '#a4aaaa' }); along(X, back + .3, .9);
   for (const s of [-1, 1]) { X.tube([s * 1.05, 2.56, 2.5], [s * 1.36, 2.55, 2.55], .02, BLACK, 7); X.box(s * 1.385, 2.52, 2.56, .07, .1, .17, BLACK, 0, s * .15) } // cameras in place of mirrors
   for (const s of [-1, 1]) { const a = [s * .12, 1.15, faceAt(.12, 1.15) + .03], c = [s * -.5, 1.9, faceAt(.5, 1.9) + .03]; if (s > 0) { X.tube(a, c, .011, '#1b1e20', 6); X.tube([c[0], 1.5, faceAt(.5, 1.5) + .012], [c[0], 2.26, faceAt(.5, 2.26) + .012], .011, '#1b1e20', 6) } } // the wiper
   X.box(0, .22, 2.9, 1.3, .08, 1, '#17191b'); // under the nose
@@ -63,8 +64,8 @@ function cab(rear) { // 8.2 long behind z 4.1, nose towards +z
   return [...F.parts({ gloss: X, plain: S }), { g: D.geo(), m: 'tramdest' }, { g: D2.geo(), m: 'tramnumber' }];
 }
 const nosed = y => faceAt(0, y);
-function mid(len, doors, { wheels, grille, over } = {}) {
-  const h = len / 2, F = new Sheets(), X = b(), S = b(); middle(F, len, doors, { wheels, grille }); inside(S, -h + .23, h - .23, doors); for (const e of [-1, 1]) neck(S, e * (h - .23), e * (h + .02)); if (wheels !== undefined) bogie(X, wheels); along(X, -h + .3, h - .3); over(X);
+function mid(len, doors, { wheels, grille, over, from } = {}) {
+  const h = len / 2, F = new Sheets(), X = b(), S = b(); middle(F, len, doors, { wheels, grille }); artwork(F, from, .27 - h, h - .27, [...doors, ...(grille || []).map(([a, c]) => [(a + c) / 2, (c - a) / 2])]); inside(S, -h + .23, h - .23, doors); for (const e of [-1, 1]) neck(S, e * (h - .23), e * (h + .02)); if (wheels !== undefined) bogie(X, wheels); along(X, -h + .3, h - .3); over(X);
   return F.parts({ gloss: X, plain: S });
 }
 /** the arm that reaches the wire, on its insulators */
@@ -85,9 +86,17 @@ const ticket = () => [{ g: b().box(0, .8, 0, .42, 1.6, .3, '#1f2e44').box(0, 1.2
 /** the push button for people leaving the stop: a short post, the button facing those who walk towards the crossing */
 const stopButton = () => { const B = b(); B.tube([0, 0, 0], [0, 1.16, 0], .038, '#e3b21c', 12); B.box(0, .012, 0, .17, .024, .17, '#4a4f51'); B.add(new T.CylinderGeometry(.044, .044, .03, 12), '#2a2d2f', new T.Matrix4().makeTranslation(0, 1.17, 0)); B.box(0, 1.02, -.06, .11, .24, .07, '#1b1d1f'); const disc = (r, c, y, z) => B.add(new T.CylinderGeometry(r, r, .012, 18).rotateX(Math.PI / 2), c, new T.Matrix4().makeTranslation(0, y, z)); disc(.04, '#e9ebea', 1.07, -.098); disc(.028, '#b9bec0', .97, -.098); return [{ g: B.geo(), m: 'plain' }] };
 
+/** the parts of the vehicle, in one of the liveries in tram-body.js */
+function vehicle(livery) {
+  wear(livery);
+  const tramCab = cab(), tramEnd = cab(true), tramMid = mid(5.2, [[0, .68]], { from: TRAM.mods[1][1], grille: [[-1.7, -.6], [.6, 1.7]], over: x => { gear(x, -1.1, 2, { fans: 1 }); gear(x, 1.15, 1.9, { h: .3, w: .68, col: '#a4aaaa' }) } }), tramBog = mid(5.8, [], { from: 0, wheels: 0, over: x => { gear(x, -1.9, 1.3); gear(x, 2.05, .9, { h: .26, w: .7 }); panto(x) } });
+  wear();
+  return { tramCab, tramEnd, tramMid, tramBog };
+}
+
 export function railProps(P) {
   P.stopbutton = stopButton();
-  P.tramCab = cab(); P.tramEnd = cab(true); P.tramMid = mid(5.2, [[0, .68]], { grille: [[-1.7, -.6], [.6, 1.7]], over: x => { gear(x, -1.1, 2, { fans: 1 }); gear(x, 1.15, 1.9, { h: .3, w: .68, col: '#a4aaaa' }) } }); P.tramBog = mid(5.8, [], { wheels: 0, over: x => { gear(x, -1.9, 1.3); gear(x, 2.05, .9, { h: .26, w: .7 }); panto(x) } }); P.tramshelter = shelter(); P.tramsign = stopsign(); P.tramtkt = ticket();
+  Object.assign(P, vehicle()); P.tramshelter = shelter(); P.tramsign = stopsign(); P.tramtkt = ticket();
   const g = new T.CylinderGeometry(.5, .5, 1, 6).rotateX(Math.PI / 2).translate(0, 0, .5); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); P.rod = [{ g, m: 'tint' }];
 }
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return wrap(c) };
@@ -101,6 +110,6 @@ export function railMats({ M, std, G, t }) {
   const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); 
 }
 /** instances for every part of every tram; each part follows the curve of the track by itself */
-export function tramBuild(view) { { const g = view.S.geo, p = (g?.place || '').split(', ').filter(s => s && s.length < 19); view.M.tramdest.userData.signs(...(g ? [p.at(-1) || 'City', p.length > 1 ? p[0] : 'City'] : ['City', 'Mt Roskill'])) }
-  view.trams = []; for (const dir of [-1, 1]) { const l = view.sim.veh.filter(v => v.k === 'tram' && v.d === dir); if (l.length) view.trams.push({ l, im: TRAM.mods.map(([k, z, d]) => ({ z, d, P: view.props[k], at: [], q: view.props[k].map(p => view.mkInst(p.g, view.M[p.m === 'tramdest' && dir < 0 ? 'tramdest2' : p.m], l.length)) })) }) } }
+export function tramBuild(view) { const livery = view.S.st?.livery, props = livery ? (view.liveries ||= {})[livery] ||= vehicle(livery) : view.props; { const g = view.S.geo, p = (g?.place || '').split(', ').filter(s => s && s.length < 19); view.M.tramdest.userData.signs(...(g ? [p.at(-1) || 'City', p.length > 1 ? p[0] : 'City'] : ['City', 'Mt Roskill'])) }
+  view.trams = []; for (const dir of [-1, 1]) { const l = view.sim.veh.filter(v => v.k === 'tram' && v.d === dir); if (l.length) view.trams.push({ l, im: TRAM.mods.map(([k, z, d]) => ({ z, d, P: props[k], at: [], q: props[k].map(p => view.mkInst(p.g, view.M[p.m === 'tramdest' && dir < 0 ? 'tramdest2' : p.m], l.length)) })) }) } }
 export function tramPlace(view, set) { if (view.trams?.length && !view.rendering) { const c = view.cam.position; view.M.tramdest.userData.times(...nextTrams(view.sim, view.S.path.nearest(c.x, c.z).s)) } for (const V of view.trams || []) for (const { z, d, q, at } of V.im) { V.l.forEach((v, i) => { const s = v.s + z * v.d, x = e => { const l = view.sim.lane(v, e); return l ? (l.x0 + l.x1) / 2 : v.x }, a = view.S.path.pos(s - 2, x(s - 2)), b = view.S.path.pos(s + 2, x(s + 2)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = v.d * d / l; at[i] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (b[0] - a[0]) * g, (b[1] - a[1]) * g]; set(q, i, (a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, (b[0] - a[0]) * g, (b[1] - a[1]) * g, v.off ? 0 : 1) }); for (const m of q) m.instanceMatrix.needsUpdate = true } }

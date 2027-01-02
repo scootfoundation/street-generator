@@ -14,6 +14,7 @@ export const shot = text => {
  * Loads everything, waits for the skyline, builds the street and places the camera. Nothing moves until the page says so.
  * q: the page's address options: st (street), v (before | after), hills, l (named view), s (metres along), p or cam (camera), fov.
  * sun: time of day, 0 to 1 (0.98 is just before sunset). mix: the name of a cross section to use all along in place of the street's own.
+ * livery: rapid puts light rail in the colours of Auckland's rapid transit.
  * s and lens are what the page uses when its address gives no s or fov.
  */
 export async function openStreet(canvas, q, { s = 70, lens } = {}) {
@@ -21,6 +22,7 @@ export async function openStreet(canvas, q, { s = 70, lens } = {}) {
   st.active = q.get('v') || 'after';
   if (q.get('mix')) st.ver[st.active] = [{ id: 'mix', u: 0.5, strips: M.preset(q.get('mix')) }]; // one cross section all along, by its name
   if (q.get('sun')) st.sun = +q.get('sun');
+  if (q.get('livery')) st.livery = q.get('livery'); // what light rail wears, by its name in tram-body.js
   if (q.get('hills')) st.hills = JSON.parse(q.get('hills'));
   view.paused = true;
   view.motion = false;

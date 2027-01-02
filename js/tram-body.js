@@ -5,6 +5,7 @@
 // Metres; x across, y up, z along the tram, the nose towards +z. v runs up the side and over the roof: it is the height up to BEND, and
 // from there it goes round the shoulder to EDGE and across the top to CROWN. Nothing here is copied from a maker's drawing.
 import * as T from 'three';
+import { REACH, strokes } from './tram-art.js';
 
 export const HW = 1.325; // half the width
 export const DECK = 2.93; // the roof, where its equipment stands, between the shoulders
@@ -254,14 +255,30 @@ export class Skin {
 const steps = (a, b, n) => [...Array(n + 1)].map((_, i) => a + ((b - a) * i) / n);
 const FLAT = [...steps(0.2, 1.04, 6), ...steps(1.04, BEND, 7), ...steps(BEND, EDGE, 8)];
 const ROUND = [...steps(0.2, 1.04, 9), ...steps(SILL, SILL + 0.13, 6), ...steps(1.25, 2.4, 9), ...steps(BAND - SWEEP, BAND, 12), ...steps(BEND, EDGE, 12), ...steps(EDGE, CROWN - 0.004, 5)];
-const Y = { m: 'trampaint', c: COL.yellow }, W = { m: 'trampaint', c: COL.white }, K = { m: 'gloss', c: COL.black }, B = { m: 'gloss', c: COL.navy }, SK = { m: 'plain', c: COL.skirt }, G = { m: 'trampane', c: '#ffffff', d: 0.016 };
+/** What it wears. side: the panels; over: the band above the windows; edge: the roof edge and the frame of the face; leaf: the doors; line: along the foot; art: artwork on the side.
+ * rapid: the colours of Auckland's rapid transit. Auckland Transport's bus design guide names a paint matched to PMS 3005 and RAL 1003 signal yellow,
+ * without saying where they go. The blue is lightened a little from that, towards photos of the buses and trains. */
+const LIVERIES = {
+  dominion: { side: COL.white, edge: COL.yellow },
+  rapid: { side: '#1683d3', over: '#1683d3', edge: '#f7ba0b', leaf: '#f7ba0b', line: '#f7ba0b', art: '#e9edee' },
+};
+let wears, Y, W;
+/** from here on, parts are made in this livery */
+export function wear(name) {
+  wears = LIVERIES[name] || LIVERIES.dominion;
+  Y = { m: 'trampaint', c: wears.edge };
+  W = { m: 'trampaint', c: wears.side };
+}
+wear();
+const K = { m: 'gloss', c: COL.black }, B = { m: 'gloss', c: COL.navy }, SK = { m: 'plain', c: COL.skirt }, G = { m: 'trampane', c: '#ffffff', d: 0.016 };
 const CLEAR = { m: 'vpane', c: '#ffffff' };
+const above = () => (wears.over ? { m: 'trampaint', c: wears.over, d: 0.004 } : { ...B, d: 0.004 });
 const shade = (c, n) => new T.Color(c).multiplyScalar(0.975 + 0.04 * grain(n, 3, 1));
 const FOOT = 0.3, WAIST = 1.04, TOP = 2.46; // where the pale panels start and end, and where the dark band over the windows starts
 
 /** pale panels, dark glass, a dark band over it and the yellow edge of the roof, from a0 to a1, with seams about every 1.45 m */
 function flank(k, a0, a1, doors) {
-  k.put(a0, a1, 0.2, FOOT, { ...SK, d: 0.02 }).put(a0, a1, FOOT, WAIST, W).put(a0, a1, WAIST, TOP, { ...K, d: 0.01 }).put(a0, a1, TOP, BAND, { ...B, d: 0.004 }).put(a0, a1, BAND, EDGE, Y);
+  k.put(a0, a1, 0.2, FOOT, { ...SK, d: 0.02 }).put(a0, a1, FOOT, WAIST, W).put(a0, a1, WAIST, TOP, { ...K, d: 0.01 }).put(a0, a1, TOP, BAND, above()).put(a0, a1, BAND, EDGE, Y);
   for (let z = a0; z < a1; z += 0.24) k.cuts.add(z);
   const runs = [];
   let z = a0;
@@ -282,6 +299,7 @@ function flank(k, a0, a1, doors) {
         k.ledge(0.9, u + 0.16, v - 0.16, 0.007, 0.014).seam(u + 0.16, 0.5, 0.9, 0.007, 0.014).seam(v - 0.16, 0.5, 0.9, 0.007, 0.014);
         for (const c of [0.3, 0.7]) k.put(u + w * c - 0.03, u + w * c + 0.03, 0.855, 0.875, { m: 'plain', c: '#70777a', d: 0.008 });
       }
+      if (wears.line) k.put(u, v, FOOT, 0.37, { m: 'trampaint', c: wears.line });
       k.ledge(0.5, u, v, 0.012, 0.022); // the skirt below hangs on its own
       if (i) k.seam(u, 0.2, BAND, 0.013, 0.02);
     }
@@ -302,7 +320,7 @@ function door(k, z, half, leaves = 2) {
   const w = (half * 2 - 0.03) / leaves;
   for (let i = 0; i < leaves; i++) {
     const a = z - half + 0.015 + i * w + 0.008, b = a + w - 0.016;
-    k.put(a, b, 0.34, TOP - 0.02, { ...K, d: 0.026 }).put(a + 0.06, b - 0.06, 0.46, 2.38, { ...G, d: 0.032 });
+    k.put(a, b, 0.34, TOP - 0.02, wears.leaf ? { m: 'trampaint', c: wears.leaf, d: 0.026 } : { ...K, d: 0.026 }).put(a + 0.06, b - 0.06, 0.46, 2.38, { ...G, d: 0.032 });
   }
   const a = z + half + 0.075; // the button to open it
   k.put(a - 0.035, a + 0.035, 1.2, 1.31, { ...K, d: -0.006 }).put(a - 0.018, a + 0.018, 1.235, 1.271, { m: 'gloss', c: '#e0c915', d: -0.01 });
@@ -314,7 +332,7 @@ const arch = (k, z, half = 0.98) => k.put(z - half, z + half, 0.2, 0.33, null).p
 function closed(S, a0, a1, ends) {
   const X = side(EDGE), t = X - 0.03, top = high(EDGE), up = [0, 1, 0];
   for (const s of [-1, 1]) {
-    S.quad('trampaint', COL.yellow, [[s * X, top, a0], [s * X, top, a1], [s * t, top, a1], [s * t, top, a0]], up);
+    S.quad('trampaint', Y.c, [[s * X, top, a0], [s * X, top, a1], [s * t, top, a1], [s * t, top, a0]], up);
     S.quad('plain', '#4e5456', [[s * t, top, a0], [s * t, top, a1], [s * t, DECK, a1], [s * t, DECK, a0]], [-s, 0, 0]);
     S.quad('plain', COL.roof, [[s * t, DECK, a0], [s * t, DECK, a1], [0, DECK + 0.03, a1], [0, DECK + 0.03, a0]], [s * 0.03, 1, 0]);
   }
@@ -338,6 +356,29 @@ function bellows(S, z0, z1) {
     const dx = a.q[j + 1][0] - a.q[j][0], dy = a.q[j + 1][1] - a.q[j][1], l = Math.hypot(dx, dy), t = (i % 2 ? 1 : -1) * Math.sign(z1 - z0);
     const N = [(s * dy / l) * 0.55, (-dx / l) * 0.55, -t * 0.83];
     S.quad('plain', i % 2 ? '#1d2022' : '#272b2d', P, N);
+  }
+}
+/** the artwork on both sides of a part. from: where the middle of the part lies along the vehicle; z0, z1: the stretch it may cover; clear: doorways */
+export function artwork(S, from, z0, z1, clear = []) {
+  if (!wears.art) return;
+  const at = (z, v) => { // on the straight side, and on round the nose as far as its frame
+    const l = table(v)[N] - (z - FROM), on = z <= FROM ? straight : null;
+    if (on) return [on.at(z, v), on.n(z, v)];
+    if (l < reach(glass(v), v) + frame(v) + 0.05) return null;
+    const a = (table(v)[N] - l) / (table(v)[N] - reach(glass(v), v) - frame(v));
+    return [curved.at(a, v), curved.n(a, v)];
+  };
+  const first = Math.floor((from + z0) / REACH), last = Math.floor((from + z1) / REACH);
+  for (let k = first; k <= last; k++) for (const { width, points } of strokes()) for (let i = 1; i < points.length; i++) {
+    const ends = [points[i - 1], points[i]].map(([u, v]) => [(k < 0 ? (k + 1) * REACH - u : k * REACH + u) - from, v]);
+    if (ends.some(([z]) => z < z0 || z > z1 || clear.some(([c, half]) => Math.abs(z - c) < half + 0.02))) continue;
+    const [p, q] = ends, l = Math.hypot(q[0] - p[0], q[1] - p[1]), e = [(-(q[1] - p[1]) / l) * width / 2, ((q[0] - p[0]) / l) * width / 2];
+    const C = [[p[0] - e[0], p[1] - e[1]], [q[0] - e[0], q[1] - e[1]], [q[0] + e[0], q[1] + e[1]], [p[0] + e[0], p[1] + e[1]]].map(([z, v]) => at(z, v));
+    if (C.includes(null)) continue;
+    for (const s of [-1, 1]) {
+      const flip = c => [c[0] * s, c[1], c[2]];
+      S.quad('trampaint', wears.art, C.map(([c, n]) => flip(c.map((o, j) => o + n[j] * 0.003))), C.map(([, n]) => flip(n)));
+    }
   }
 }
 const SET = 0.24; // the body stops this far before the end of a part, and the bellows take over
@@ -374,7 +415,7 @@ export function front(S, back, doors, wheels, rear) {
   bellows(S, a, back - 0.07);
 
   const n = new Skin(0, 3, [...steps(0, 1, 12), ...steps(1, 2, 7), ...steps(2, 2.5, 14), ...steps(2.5, 3, 6)]), end = CROWN - 0.004;
-  n.put(0, 3, 0.2, 0.25, { ...SK, d: 0.02 }).put(0, 1, 0.25, WAIST, W).put(1, 2, 0.25, SILL, Y).put(2, 3, 0.25, SILL, { ...B, d: 0.006 }).put(0, 1, WAIST, TOP, { ...K, d: 0.01 }).put(0, 1, TOP, BAND, { ...B, d: 0.004 }).put(0, 1, BAND, EDGE, Y).put(1, 2, SILL, EDGE, Y);
+  n.put(0, 3, 0.2, 0.25, { ...SK, d: 0.02 }).put(0, 1, 0.25, WAIST, W).put(1, 2, 0.25, SILL, Y).put(2, 3, 0.25, SILL, { ...B, d: 0.006 }).put(0, 1, WAIST, TOP, { ...K, d: 0.01 }).put(0, 1, TOP, BAND, above()).put(0, 1, BAND, EDGE, Y).put(1, 2, SILL, EDGE, Y);
   n.put(2, 3, SILL, EDGE, { ...B, d: 0.004 }).put(0, 3, EDGE, end, { ...B, d: 0.004 });
   n.ledge(WAIST, 0, 1, 0.012, 0.018).ledge(BAND, 0, 1, 0.01, 0.014).put(0.994, 1.006, 0.25, WAIST, { m: 'gloss', c: COL.seal, d: 0.01 }).put(0, 0.004, 0.25, EDGE, { m: 'gloss', c: COL.seal, d: 0.01 });
   n.put(0.07, 0.95, SILL + 0.02, HEAD, G); // the driver's side window, which leans with the frame
@@ -384,6 +425,7 @@ export function front(S, back, doors, wheels, rear) {
   // the lid over the coupler, the joints of the bumper beside it and the eyes for towing, so that the yellow is panels and not one sheet
   n.seam(2.45, 0.25, 0.69, 0.006, 0.014).ledge(0.43, 2, 2.45, 0.008, 0.016).ledge(0.62, 2.45, 3, 0.008, 0.016).ledge(0.36, 2.45, 3, 0.008, 0.016).ledge(0.935, 2, 3, 0.006, 0.012);
   n.put(2.22, 2.28, 0.33, 0.37, { m: 'gloss', c: COL.seal, d: 0.03 });
+  if (wears.line) n.put(0, 1, 0.25, 0.37, { m: 'trampaint', c: wears.line });
   n.ledge(0.5, 0, 1, 0.01, 0.018).seam(0.5, 0.25, WAIST, 0.01, 0.016);
   const w = new Skin(1.98, 2.6, steps(1.98, 2.6, 10));
   w.rim = 0.014;
