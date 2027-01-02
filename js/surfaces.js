@@ -11,7 +11,7 @@ export const grime = k => COAT.test(k) ? g => { const p = g.attributes.position,
 /** path-tracer version of live material m, called k; map() copies a texture, dark = lights are on */
 export function surface(m, k, map, tex, dark) {
   k = k.replace(/_(old|fresh)$/, '');
-  const q = new T.MeshPhysicalMaterial({ color: m.color, map: map(m.map), roughness: Math.max(.05, m.roughness), metalness: m.metalness, vertexColors: m.vertexColors, side: k === 'blade' ? T.FrontSide : T.DoubleSide }); if (m.normalMap) { q.normalMap = map(m.normalMap); q.normalScale.copy(m.normalScale) } if (m.roughnessMap) q.roughnessMap = map(m.roughnessMap);
+  const q = new T.MeshPhysicalMaterial({ color: m.color, map: map(m.map), roughness: Math.max(.05, m.roughness), metalness: m.metalness, vertexColors: m.vertexColors, side: k === 'blade' ? T.FrontSide : T.DoubleSide }); if (m.normalMap) { q.normalMap = map(m.normalMap); q.normalScale.copy(m.normalScale) } if (m.roughnessMap) q.roughnessMap = map(m.roughnessMap); if (m.alphaMap) q.alphaMap = map(m.alphaMap);
     if (dark && k === 'vglass') { q.emissive.set(1, .85, .6); q.emissiveIntensity = .02 } if (k === 'tramdest' || k === 'tramtime') { q.emissive.set(1, 1, 1); q.emissiveMap = q.map; q.emissiveIntensity = dark ? 5 : 2 }
     if (/^(flags|slab|plaza)$/.test(k)) q.map = paved(tex, m.map, k === 'plaza' ? 6 : 4);
     if (k === 'lawn') q.color.set('#67743f'); // in full light the live colour looks like plastic
