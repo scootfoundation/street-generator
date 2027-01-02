@@ -1,7 +1,8 @@
 // Shop signs along Dominion Road: how close together two copies of one design stand, and whether one hanging sign hides another.
 import { generate } from '../js/generate.js';
 import { resolve, sample } from '../js/model.js';
-import { SETS } from '../js/signs.js';
+import { SETS, lettersOf } from '../js/signs.js';
+import { nameLetters } from '../js/wallname.js';
 import { TRADES, tradeOf } from '../js/shops.js';
 import { CHALK, chalkFor } from '../js/chalk.js';
 
@@ -35,6 +36,11 @@ for (const kind of ['long', 'hang'])
   SETS.akl[kind].forEach((s, i) => {
     if (tradeOf('akl', kind, i) < 0) fail(`no kind of shop in js/shops.js knows the sign "${s[1].join(' ')}"`);
   });
+// the font files hold only the letters that shop signs use
+for (const font of ['slab', 'tight']) {
+  const missing = [...nameLetters(font)].filter(c => !lettersOf(font).includes(c));
+  if (missing.length) fail(`the names in js/wallname.js need letters the ${font} font lacks: ${missing.join(' ')}`);
+}
 // meter boxes were once fixed across the windows of corner shops
 for (const name of ['dominion', 'first'])
   for (const version of ['before', 'after']) {
