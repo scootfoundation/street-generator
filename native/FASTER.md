@@ -63,6 +63,6 @@ The cloud machine itself drifts. The same street and the same program took 54 s 
 - Keeping the grown trees from one version of a street to the next: it would save 0.7 s of each change in the app, and hold over 100 MB for it. Not done.
 
 ## Where the time goes now
-17 s until the street is there, 3 to load it, 28 for 8 samples or about 55 for 16, and 3 to finish. Of the tracing, half is Embree following rays and half the tracing program. The dearest single thing in it, reading surfaces' pictures, is a tenth. There is no slow spot left: what comes next has to need fewer rays.
+17 s until the street is there, 1 to load it, 28 for 8 samples or about 55 for 16, and 3 to finish. Of the tracing, half is Embree following rays and half the tracing program. The dearest single thing in it, reading surfaces' pictures, is a tenth. There is no slow spot left: what comes next has to need fewer rays.
 
 When one strip of a street gets narrower, 162 of its 166 pictures (508 of 510 MB) go to the renderer again just as they were. Sending is about 1 to 2 s of the 7 to 9 s that a handover takes here. The rest is the browser packing the shapes.
