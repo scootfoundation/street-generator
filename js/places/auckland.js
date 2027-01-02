@@ -13,6 +13,7 @@ import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { gardenTree, distant } from './auckland-planting.js';
 import { plate, sunk, casement, casements, dateFor } from './auckland-fronts.js';
+import { lanterns } from './auckland-lanterns.js';
 import { faceOf, faceUpper, faceCrown } from './auckland-faces.js';
 import { grown, upperLife } from './auckland-upper.js';
 import { parapetBacks } from './parapet-backs.js';
@@ -803,7 +804,6 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       const R3 = [f.ux, 0, f.uz],
         N3 = [f.nx, 0, f.nz],
         sign = (kind, n, at, r, nn, W, H, d, both) => addSign(o, 'akl', kind, n, at, r, nn, W, H, d, both),
-        chinese = [0, 2, 4, 10].includes(cell % 12),
         mid = (u0 + u1) / 2;
       if (!far && k > 1 && board && (i < 2 || k === 3)) {
         if (!i) {
@@ -949,11 +949,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         box(f, u0 + 0.05, H0 + 1.13, 0, 0.03, 0.03, 0.55, DARK);
       }
       // red lanterns under the edge of the verandah
-      if (!far && chinese && rnd() < 0.6)
-        for (let j = -2; j <= 2; j++) {
-          const s = P(f, (u0 + u1) / 2 + j * 0.62, Y + VY - 0.16, dep - 0.4);
-          o.at('lantern', s[0], s[1], s[2], 1, 0, 1, [1, 1, 1]);
-        }
+      if (!far && rnd() < 0.7) lanterns(o, P(f, mid, 0, dep), u => P(f, mid + u, Y + VY - 0.16, dep - 0.4));
       // tall signs standing out from the upper wall, read along the street
       if (q.fl > 1 && !far && !flat && !q.rich && rnd() < 0.42) {
         const hh = 1.7 + rnd() * 0.75,
