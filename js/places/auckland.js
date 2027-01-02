@@ -22,6 +22,7 @@ import { inside } from '../real/geom.js';
 import { surveyed } from '../around/survey.js';
 import { invent } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
+import { ownAt } from '../same.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
 const hex = h => {
   const n = parseInt(h.slice(1), 16),
@@ -2109,7 +2110,8 @@ function aklMap(o, R, r, rec) {
       if (x < x1 - 2)
         for (let s = a + 3; s < b - 3; s += 2.7) {
           const p = path.pos(C + s, sd * x),
-            f = path.at(C + s);
+            f = path.at(C + s),
+            r = ownAt(p[0], p[1]);
           if (
             r() < 0.6 &&
             !lots.some(l => inside(l.p, p[0], p[1])) &&

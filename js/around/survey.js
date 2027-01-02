@@ -37,11 +37,14 @@ const line = l => {
 };
 const sq = v => (v / 255 < 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 
-/** colour of a roof from its colour in an aerial photo, which is brighter and greyer than the paint: haze lies over it all */
+/** colour of a roof from its colour in an aerial photo, which is brighter and greyer than the paint: haze lies over it all.
+ * Making a red redder must not make it brighter too, or it turns salmon pink in the sun */
 const paint = (...c) => {
   const k = c.map(v => Math.max(0.01, v - 0.035) * 0.72),
-    m = (k[0] + k[1] + k[2]) / 3;
-  return k.map(v => Math.max(0.01, m + (v - m) * 1.7));
+    m = (k[0] + k[1] + k[2]) / 3,
+    top = Math.max(...k),
+    dim = top / (m + (top - m) * 1.7);
+  return k.map(v => Math.max(0.01, (m + (v - m) * 1.7) * dim));
 };
 
 /** the stored numbers back to metres and colours. tools/survey/pack.mjs writes them */
