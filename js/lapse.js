@@ -9,12 +9,14 @@
  * sway, turn: how far people shift about while it is open, in metres and radians. away: share of it that somebody standing or sitting is
  * not there, so that the street shows through them. stand: how much of sway and turn somebody standing or sitting gets. near: full blur
  * this many metres from the camera, and less and less both beyond it, so that small figures stay solid, and closer, where the same
- * movement covers far more of the picture and heads would melt away. fast: nobody smears as if quicker than this, in metres a second. soft: fades out towards both ends instead of stopping short.
+ * movement covers far more of the picture and heads would melt away. fast: nobody smears as if quicker than this, in metres a second.
+ * wide: nor over more than this share of their distance from the camera: 18 cm at 10 m, less than the width of a head, so that
+ * whoever is large in the picture can be made out. soft: fades out towards both ends instead of stopping short.
  */
 export const LAPSES = {
   light: { secs: 0.25, moments: 16, frames: 4, bikes: 0.5, sway: 0, turn: 0, away: 0 },
   strong: { secs: 0.9, moments: 64, frames: 1, bikes: 0.35, sway: 0.008, turn: 0.03, away: 0, soft: 1 },
-  soft: { secs: 0.3, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, stand: 0.25, away: 0, near: 10, fast: 1.5, soft: 1 },
+  soft: { secs: 0.3, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, stand: 0.25, away: 0, near: 10, fast: 1.5, wide: 0.018, soft: 1 },
 };
 
 const fract = v => v - Math.floor(v);
@@ -36,20 +38,22 @@ export class Lapse {
     this.sim = sim;
     this.n = Math.max(1, Math.min(this.o.moments, most));
     const { cam, S } = view,
-      { near, fast = 1e9 } = this.o,
-      size = (s, x) => {
+      { near, secs, fast = 1e9, wide = 1e9 } = this.o,
+      // share of the full blur for somebody at s, x who moves at v metres a second
+      size = (s, x, v) => {
         if (!near) return 1;
         const [X, Z] = S.path.pos(s, x);
-        return this.size(Math.hypot(X - cam.position.x, cam.position.y - view.H(X, Z) - 1, Z - cam.position.z));
+        const d = Math.hypot(X - cam.position.x, cam.position.y - view.H(X, Z) - 1, Z - cam.position.z);
+        return Math.min(this.size(d) * Math.min(1, fast / v), (wide * d) / (v * secs));
       };
-    this.walk = sim.walk.map(w => [w, w.s, w.ph, near ? size(w.s, sim.foot(w)[0]) * Math.min(1, fast / w.v) : 1]);
+    this.walk = sim.walk.map(w => [w, w.s, w.ph, size(w.s, sim.foot(w)[0], w.v || fast)]);
     // how fast each person crossing really goes depends on how wide the street is
     this.cross = sim.cross.map(c => {
       const a = sim.crosser(c),
         b = sim.crosser(c, sim.t + 0.05);
-      return [c, near ? size(a.s, a.x) * Math.min(1, fast / (Math.abs(b.x - a.x) / 0.05 || fast)) : 1];
+      return [c, size(a.s, a.x, Math.abs(b.x - a.x) / 0.05 || fast)];
     });
-    this.bikes = sim.veh.filter(v => v.k === 'rider' && !v.hid).map(v => [v, v.s, size(v.s, v.x)]);
+    this.bikes = sim.veh.filter(v => v.k === 'rider' && !v.hid).map(v => [v, v.s, size(v.s, v.x, v.v * this.o.bikes || fast)]);
     this.memo = new Map();
     this.k = -1; // now, before anybody has moved
   }

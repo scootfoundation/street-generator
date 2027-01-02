@@ -22,6 +22,14 @@ export function addPoses(P, N, V, h) {
   /** arms: for each side [raise the upper arm, bend the elbow, turn inwards] or nothing; nod, yaw: the head */
   const bend = (f, arms, nod, yaw) => { const nk = neck(f); arms.forEach((m, s) => { if (!m) return; const [raise, fold, inward] = m, { elbow, shoulder } = joint(f, s); for (let i = 0; i < V; i++) if (sg[i] === s && up[i] > 0) { if (low[i]) turn(f, i, elbow, -fold * low[i], -side[s] * inward * low[i]); turn(f, i, shoulder, -raise * up[i], 0) } }); for (let i = 0; i < V; i++) if (head[i]) turn(f, i, nk, nod * head[i], yaw * head[i]) };
   const set = (f, arms, nod, yaw, from = 15) => { copy(from, f); bend(f, arms, nod, yaw) };
+  // riding: the left hand comes a few centimetres short of the grip. Bring it to where the right one is
+  for (let f = POSE.ride[0]; f < POSE.ride[0] + POSE.ride[1]; f++) {
+    const l = hand(f, 0),
+      r = hand(f, 1);
+    for (let i = 0; i < V; i++)
+      if (!sg[i] && low[i])
+        for (const k of [1, 2]) P[(f * V + i) * 4 + k] += (r[k] - l[k]) * low[i];
+  }
   set(26, [, [.3, 1.65, .5]], .4, -.16); set(27, [[.22, 1.65, .62], [.22, 1.6, .6]], .48, 0); set(28, [[.12, 1.45, .3]], .05, .3); set(29, [], .16, .5);
   set(54, [[.52, .62, .1], [.52, .62, .1]], .12, 0); // hands on a handle
   // the walk with arms held still: one as in the phone pose, or both on the handle of a pram

@@ -1249,7 +1249,7 @@ var<${r}> ${e} : ${o};`}},Ur=new ma,rw=new Mu,HP=new Map([[Int8Array,["sint8","s
 	const MIN_ROUGHNESS: f32 = 1e-3;
 	const MIN_INCIDENT_COS: f32 = 1e-3;
 
-`),Gt=new ge({color:"vec3f",isTransmissive:"bool",direction:"vec3f",pdf:"float"},"ScatterRecord"),Dc=new ge({extinction:"vec3f",fogVolume:"bool",multiscatterColor:"vec3f",scatterStrength:"float",scatterAnisotropy:"float",volume:"bool"},"MaterialMedium"),yC=new ge({reflectance:"vec3f",transmittance:"vec3f",reflectProbability:"float"},"TransmissionFresnel"),D3=new ge({color:"vec3",map:"int",metalness:"float",metalnessMap:"int",roughness:"float",roughnessMap:"int",ior:"float",transmission:"float",transmissionMap:"int",emissiveIntensity:"float",emissive:"vec3",emissiveMap:"int",normalMap:"int",normalScale:"vec2",clearcoat:"float",clearcoatMap:"int",clearcoatNormalMap:"int",clearcoatNormalScale:"vec2",clearcoatRoughness:"float",clearcoatRoughnessMap:"int",iridescenceMap:"int",iridescenceThicknessMap:"int",iridescence:"float",iridescenceIor:"float",iridescenceThicknessMinimum:"float",iridescenceThicknessMaximum:"float",diffuseRoughness:"float",dispersion:"float",specularColor:"vec3",specularColorMap:"int",specularIntensity:"float",specularIntensityMap:"int",thinWall:"int",attenuationColor:"vec3",attenuationDistance:"float",alphaMap:"int",opacity:"float",alphaTest:"float",side:"float",matte:"int",sheen:"float",sheenColor:"vec3",sheenColorMap:"int",sheenRoughness:"float",sheenRoughnessMap:"int",vertexColors:"int",flatShading:"int",transparent:"int",fogVolume:"int",anisotropy:"float",anisotropyRotation:"float",anisotropyMap:"int",bumpMap:"int",bumpScale:"float",mapTransform:"mat3",metalnessMapTransform:"mat3",roughnessMapTransform:"mat3",transmissionMapTransform:"mat3",emissiveMapTransform:"mat3",normalMapTransform:"mat3",clearcoatMapTransform:"mat3",clearcoatNormalMapTransform:"mat3",clearcoatRoughnessMapTransform:"mat3",sheenColorMapTransform:"mat3",sheenRoughnessMapTransform:"mat3",iridescenceMapTransform:"mat3",iridescenceThicknessMapTransform:"mat3",specularColorMapTransform:"mat3",specularIntensityMapTransform:"mat3",alphaMapTransform:"mat3",anisotropyMapTransform:"mat3",bumpMapTransform:"mat3",multiscatterColor:"vec3",scatterStrength:"float",scatterAnisotropy:"float",graphIndex:"int"},"Material"),zt=new ge({barycoord:"vec3f",objectIndex:"int",normal:"vec3f",side:"float",indices:"vec3u",dist:"float",bounce:"uint"},"HitRecord"),di=new ge({volumeParticle:"bool",faceNormal:"vec3f",frontFace:"bool",normal:"vec3f",normalBasis:"mat3x3f",normalInvBasis:"mat3x3f",eta:"f32",f0:"f32",roughness:"f32",diffuseRoughness:"f32",metalness:"f32",anisotropy:"f32",anisotropyVector:"vec2f",color:"vec3f",emission:"vec3f",opacity:"f32",matte:"bool",ior:"f32",transmission:"f32",thinWall:"bool",dispersion:"f32",clearcoatNormal:"vec3f",clearcoatBasis:"mat3x3f",clearcoatInvBasis:"mat3x3f",clearcoat:"f32",clearcoatRoughness:"f32",sheen:"f32",sheenColor:"vec3f",sheenRoughness:"f32",iridescence:"f32",iridescenceIor:"f32",iridescenceThickness:"f32",specularColor:"vec3f",specularIntensity:"f32"},"SurfaceRecord"),vC=new ge({color:"vec3f",direction:"vec3f",pdf:"float"},"EnvironmentSample"),xo=new ge({position:"vec3f",lightType:"int",color:"vec3f",intensity:"float",u:"vec3f",visibleToCameraRays:"int",v:"vec3f",area:"float",radius:"float",decay:"float",distance:"float",coneCos:"float",penumbraCos:"float",iesProfile:"int"},"Light"),Mr=new ge({dist:"float",direction:"vec3f",pdf:"float",emission:"vec3f",lightType:"int"},"LightRecord"),Fc=new ge({boundsMin:"vec3f",power:"float",boundsMax:"vec3f",isLeaf:"bool",firstChildIndex:"uint",secondChildIndex:"uint",emissiveTriangleIndex:"uint"},"LightTreeNode"),bC=new ge({objectIndex:"uint",triangleIndex:"uint",leafNodeIndex:"uint",area:"float"},"EmissiveTriangle"),_C=new ge({diffuse:"float",specular:"float",transmission:"float",clearcoat:"float"},"LobeWeights"),TC=new ge({V:"vec3f",L:"vec3f",H:"vec3f",VdotH:"float"},"BxDFContext");var ws=3,xj=.02,yj=.98,F3=E`
+`),Gt=new ge({color:"vec3f",isTransmissive:"bool",direction:"vec3f",pdf:"float"},"ScatterRecord"),Dc=new ge({extinction:"vec3f",fogVolume:"bool",multiscatterColor:"vec3f",scatterStrength:"float",scatterAnisotropy:"float",volume:"bool"},"MaterialMedium"),yC=new ge({reflectance:"vec3f",transmittance:"vec3f",reflectProbability:"float"},"TransmissionFresnel"),D3=new ge({color:"vec3",map:"int",metalness:"float",metalnessMap:"int",roughness:"float",roughnessMap:"int",ior:"float",transmission:"float",transmissionMap:"int",emissiveIntensity:"float",emissive:"vec3",emissiveMap:"int",normalMap:"int",normalScale:"vec2",clearcoat:"float",clearcoatMap:"int",clearcoatNormalMap:"int",clearcoatNormalScale:"vec2",clearcoatRoughness:"float",clearcoatRoughnessMap:"int",iridescenceMap:"int",iridescenceThicknessMap:"int",iridescence:"float",iridescenceIor:"float",iridescenceThicknessMinimum:"float",iridescenceThicknessMaximum:"float",diffuseRoughness:"float",dispersion:"float",specularColor:"vec3",specularColorMap:"int",specularIntensity:"float",specularIntensityMap:"int",thinWall:"int",attenuationColor:"vec3",attenuationDistance:"float",alphaMap:"int",opacity:"float",alphaTest:"float",side:"float",matte:"int",sheen:"float",sheenColor:"vec3",sheenColorMap:"int",sheenRoughness:"float",sheenRoughnessMap:"int",vertexColors:"int",flatShading:"int",transparent:"int",fogVolume:"int",anisotropy:"float",anisotropyRotation:"float",anisotropyMap:"int",bumpMap:"int",bumpScale:"float",mapTransform:"mat3",metalnessMapTransform:"mat3",roughnessMapTransform:"mat3",transmissionMapTransform:"mat3",emissiveMapTransform:"mat3",normalMapTransform:"mat3",clearcoatMapTransform:"mat3",clearcoatNormalMapTransform:"mat3",clearcoatRoughnessMapTransform:"mat3",sheenColorMapTransform:"mat3",sheenRoughnessMapTransform:"mat3",iridescenceMapTransform:"mat3",iridescenceThicknessMapTransform:"mat3",specularColorMapTransform:"mat3",specularIntensityMapTransform:"mat3",alphaMapTransform:"mat3",anisotropyMapTransform:"mat3",bumpMapTransform:"mat3",multiscatterColor:"vec3",scatterStrength:"float",scatterAnisotropy:"float",graphIndex:"int"},"Material"),zt=new ge({barycoord:"vec3f",objectIndex:"int",normal:"vec3f",side:"float",indices:"vec3u",dist:"float",bounce:"uint"},"HitRecord"),di=new ge({reliefDeep:"f32",reliefMap:"int",reliefUv:"vec2f",reliefU:"vec3f",reliefV:"vec3f",reliefOut:"vec3f",volumeParticle:"bool",faceNormal:"vec3f",frontFace:"bool",normal:"vec3f",normalBasis:"mat3x3f",normalInvBasis:"mat3x3f",eta:"f32",f0:"f32",roughness:"f32",diffuseRoughness:"f32",metalness:"f32",anisotropy:"f32",anisotropyVector:"vec2f",color:"vec3f",emission:"vec3f",opacity:"f32",matte:"bool",ior:"f32",transmission:"f32",thinWall:"bool",dispersion:"f32",clearcoatNormal:"vec3f",clearcoatBasis:"mat3x3f",clearcoatInvBasis:"mat3x3f",clearcoat:"f32",clearcoatRoughness:"f32",sheen:"f32",sheenColor:"vec3f",sheenRoughness:"f32",iridescence:"f32",iridescenceIor:"f32",iridescenceThickness:"f32",specularColor:"vec3f",specularIntensity:"f32"},"SurfaceRecord"),vC=new ge({color:"vec3f",direction:"vec3f",pdf:"float"},"EnvironmentSample"),xo=new ge({position:"vec3f",lightType:"int",color:"vec3f",intensity:"float",u:"vec3f",visibleToCameraRays:"int",v:"vec3f",area:"float",radius:"float",decay:"float",distance:"float",coneCos:"float",penumbraCos:"float",iesProfile:"int"},"Light"),Mr=new ge({dist:"float",direction:"vec3f",pdf:"float",emission:"vec3f",lightType:"int"},"LightRecord"),Fc=new ge({boundsMin:"vec3f",power:"float",boundsMax:"vec3f",isLeaf:"bool",firstChildIndex:"uint",secondChildIndex:"uint",emissiveTriangleIndex:"uint"},"LightTreeNode"),bC=new ge({objectIndex:"uint",triangleIndex:"uint",leafNodeIndex:"uint",area:"float"},"EmissiveTriangle"),_C=new ge({diffuse:"float",specular:"float",transmission:"float",clearcoat:"float"},"LobeWeights"),TC=new ge({V:"vec3f",L:"vec3f",H:"vec3f",VdotH:"float"},"BxDFContext");var ws=3,xj=.02,yj=.98,F3=E`
 
 	fn isAuxSurface( surface: SurfaceRecord, scatterRec: ${Gt} ) -> bool {
 
@@ -3146,8 +3146,16 @@ var<${r}> ${e} : ${o};`}},Ur=new ma,rw=new Mu,HP=new Map([[Int8Array,["sint8","s
 				let uvPrime = material.normalMapTransform * vec3( ${a}( vertexData,material.normalMap ), 1.0 );
 				var texNormal = ${i}( uvPrime.xy,material.normalMap, 0 ).xyz;
 				texNormal = texNormal * 2.0 - 1.0;
+				// relief: blue holds the height, so the way out of the surface follows from the other two. See js/relief.js
+				texNormal.z = sqrt( max( 1.0 - dot( texNormal.xy, texNormal.xy ), 0.04 ) );
 				texNormal = texNormal * vec3f( material.normalScale, 1.0 );
 				normal = normalize( vTBN * texNormal );
+				surf.reliefDeep = material.bumpScale;
+				surf.reliefMap = material.normalMap;
+				surf.reliefUv = uvPrime.xy;
+				surf.reliefU = tangent * material.normalMapTransform[ 0 ].x + bitangent * material.normalMapTransform[ 1 ].x;
+				surf.reliefV = tangent * material.normalMapTransform[ 0 ].y + bitangent * material.normalMapTransform[ 1 ].y;
+				surf.reliefOut = baseNormal;
 
 			}
 
@@ -8556,6 +8564,24 @@ ${p.code}
 
 				// a direction crossing below the surface enters or leaves the volume
 				result.isTransmissive = isTransmission && dot( worldWi, surf.faceNormal ) < 0.0;
+
+				// relief: light that comes in low is stopped by the bumps around this spot. See js/relief.js
+				let reliefUp = dot( worldWi, surf.reliefOut );
+				if ( surf.reliefDeep > 0.0 && reliefUp > 0.01 && reliefUp < 0.9 ) {
+
+					let along = vec2f( dot( worldWi, surf.reliefU ), dot( worldWi, surf.reliefV ) );
+					let h = ${Yf}( surf.reliefUv, surf.reliefMap, 0 ).b * surf.reliefDeep;
+					let reach = min( ( surf.reliefDeep - h ) / reliefUp, 0.22 );
+					var over = 0.0;
+					for ( var i = 1; i <= 10; i ++ ) {
+
+						let t = reach * pow( f32( i ) / 10.0, 1.6 );
+						over = max( over, ${Yf}( surf.reliefUv + along * t, surf.reliefMap, 0 ).b * surf.reliefDeep - h - reliefUp * t - t * 0.012 );
+
+					}
+					result.color *= 1.0 - 0.9 * smoothstep( 0.0002, 0.0016, over );
+
+				}
 
 				return result;
 
