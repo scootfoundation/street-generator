@@ -152,8 +152,8 @@ const DRAW = {
     const N = 1024, a = noise(N, 4, 81), b = noise(N, 22, 82), c = noise(N, 120, 83), d = noise(N, 420, 84), e = noise(N, 60, 85);
     return drawn(N, size, (u, v, i) => {
       const blade = d[i] * .6 + c[i] * .4, tuft = ss(.5, .8, b[i]), dry = ss(.55, .8, a[i] * .6 + e[i] * .4), clover = ss(.62, .72, e[i] * .7 + c[i] * .3) * (1 - dry);
-      const k = .58 + blade * .7 - tuft * .1, mix3 = (p, q, t) => p.map((w, j) => w + (q[j] - w) * t);
-      const col = mix3(mix3([103, 117, 66], [139, 133, 88], dry * .75), [74, 102, 54], clover * .6);
+      const k = .53 + blade * .7 - tuft * .1, mix3 = (p, q, t) => p.map((w, j) => w + (q[j] - w) * t);
+      const col = mix3(mix3([94, 114, 58], [132, 130, 80], dry * .75), [74, 102, 54], clover * .6);
       return [col.map(w => w * k), 0, .93, blade * 9 + tuft * 12];
     });
   },

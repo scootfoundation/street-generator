@@ -117,6 +117,11 @@ export function makeTools(o, R, rnd) {
     ...ART_SURF,
   };
   const built = builtNew(R, SURF);
+  /** is there grass behind the kerb at s, x? */
+  const turfAt = (s, x) =>
+    layout(s).some(
+      q => q.h && SURF[q.t] === 'turf' && Math.min(Math.abs(q.x0 - x), Math.abs(q.x1 - x)) < 0.05,
+    );
   // kerb: stone top plus vertical face along a polyline of [s,x]; the raised side is on the right
   function kerb(pts, y1, y0 = -0.02, wd = 0.17, mat = 'kerb') {
     const P = pts.map(q => path.pos(q[0], q[1])),
@@ -132,6 +137,7 @@ export function makeTools(o, R, rnd) {
         channel: akl && tools.channel,
         narrow: !tools.channel,
         built: built.kerb(...pts[pts.length >> 1]),
+        grass: turfAt(...pts[pts.length >> 1]),
       });
       for (const { s, side } of drains(
         Math.min(...pts.map(q => q[0])) + 1,

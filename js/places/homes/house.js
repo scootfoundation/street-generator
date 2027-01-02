@@ -189,11 +189,12 @@ const doorAt = (l, q, garage) => (garage && l > 7.5 ? (q.flip ? Math.max(1.3, l 
 
 function window(K, f, u, v, w, h, q, r, far) {
   const S = q.style,
-    glass = (x, a, y = 0, b = h) => K.inst('glass', f, x, v + y, 0.035, a, b, 1, [1, 1, 1], (r() * 16) | 0);
+    // finished pictures put a shallow room behind each pane. These walls have no holes, so it is pressed flat in front of them
+    glass = (x, a, y = 0, b = h) => K.inst('glass', f, x, v + y, 0.06, a, b, 0.06, [1, 1, 1], (r() * 16) | 0);
   if (S.window === 'sash') {
     const pair = w > 0.9 && r() < 0.4 ? [-0.52, 0.52] : [0];
     for (const e of pair) {
-      K.inst('win', f, u + e, v, 0.01, w, h, 1, q.trim);
+      K.inst('win', f, u + e, v, 0.03, w, h, 1, q.trim);
       glass(u + e, w - 0.06);
     }
     if (!far)
@@ -201,9 +202,9 @@ function window(K, f, u, v, w, h, q, r, far) {
     return;
   }
   const kind = S.window === 'bars' ? 'barswin' : S.window === 'case' ? 'casement' : w > 1.1 ? 'aluwin' : 'aluwin1';
-  K.inst(kind, f, u, v, 0.0, w, h, 1, q.trim);
+  K.inst(kind, f, u, v, 0.03, w, h, 1, q.trim);
   glass(u, w - 0.08, 0.02, h - 0.04);
-  if (S.window === 'case' && !far) K.inst('leadlight', f, u, v + h * 0.7, 0.045, w - 0.1, h * 0.27, 1, [1, 1, 1], (b4(f) * 4) | 0);
+  if (S.window === 'case' && !far) K.inst('leadlight', f, u, v + h * 0.7, 0.07, w - 0.1, h * 0.27, 1, [1, 1, 1], (b4(f) * 4) | 0);
   if (!far) K.inst('box', f, u, v - 0.07, 0, w + 0.14, 0.07, 0.09, q.wall === 'brick' ? q.brick.c.map(c => c * 1.5) : q.trim);
 }
 const b4 = f => Math.abs(Math.sin(f.ox * 3.1 + f.oz)) % 1;
