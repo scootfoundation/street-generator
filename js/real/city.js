@@ -211,8 +211,8 @@ export function city(o, R) {
   const own = poly([edge]);
 
   /* ---- streets around it ---- */
-  const car = geo.roads.filter(r => r.k === 'car'),
-    svc = geo.roads.filter(r => r.k === 'svc'),
+  const car = geo.roads.filter(r => r.k === 'car' && !r.over),
+    svc = geo.roads.filter(r => r.k === 'svc' && !r.over),
     ped = geo.roads.filter(r => r.k === 'ped'),
     cut = a => minus(a, own);
   const all = grow(grow(ribbons(car), 4), -4);
@@ -221,13 +221,19 @@ export function city(o, R) {
   const wide = plus(C, own);
   const K = R.where.nzKit ? plus(carparkLand(geo, R), forecourts(geo)) : carparkLand(geo, R);
   const S = whole(minus(ribbons(svc), own, wide, K));
-  const homes = car.filter(r => R.where.nz && r.rank < 4 && R.area.at(...r.p[r.p.length >> 1]) === 'suburb'), // these have grass by the kerb
-    rest = ribbons(car.filter(r => !homes.includes(r))),
-    lanes = grow(grow(ribbons(homes), 4), -4),
-    berm = minus(grow(lanes, BERM), grow(rest, 2.8), wide, own, S, K);
-  const F = minus(plus(grow(homes.length ? rest : all, 2.8), grow(lanes, BERM + 1.5)), wide, own, berm);
+  const homes = car.filter(
+      r => R.where.nz && r.rank < 4 && !r.fast && R.area.at(...r.p[r.p.length >> 1]) === 'suburb',
+    ), // these have grass by the kerb
+    smooth = a => grow(grow(a, 4), -4),
+    walked =
+      homes.length || car.some(r => r.fast)
+        ? smooth(ribbons(car.filter(r => !r.fast && !homes.includes(r))))
+        : all,
+    lanes = smooth(ribbons(homes)),
+    berm = minus(grow(lanes, BERM), grow(walked, 2.8), wide, own, S, K);
+  const F = minus(plus(grow(walked, 2.8), grow(lanes, BERM + 1.5)), wide, own, berm);
   const P = minus(ribbons(ped), wide, own);
-  const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
+  const T = minus(ribbons(geo.roads.filter(r => r.k === 'path' && !r.over)), wide, own, F, P);
   sheet(o, 'asphalt', C, -0.012);
   sheet(o, 'asphalt', S, 0.01);
   sheet(o, 'flags', whole(grow(grow(minus(F, S), -0.45), 0.45)), 0.15); // without the splinters that lanes running close by cut off it

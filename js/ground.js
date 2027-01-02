@@ -1,6 +1,7 @@
 // The lie of the land. Streets are generated flat; this gives a height for every place, and
 // everything is lifted onto it afterwards. Heights are metres relative to the middle of the scene.
 import { placeOf } from './real/store.js';
+import { overbridges, risen } from './street/overbridges.js';
 import { CELL, SIZE, HEIGHTS } from './places/valley-road-ground.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
@@ -15,14 +16,15 @@ export const hasRealGround = st => st.lots === 'valley' || !!placeOf(st)?.height
 
 /** st.hills: { real: use surveyed heights, climb: metres gained from start to end, crest: metres the middle stands above (or below) the ends } */
 export function makeGround(R) {
-  const { st, path, L, bl, geo } = R, E0 = -R.ext[0], E1 = L + R.ext[1], h = st.hills || {}, on = (h.real ?? true) && hasRealGround(st), climb = clamp(+h.climb || 0, -40, 40), crest = clamp(+h.crest || 0, -20, 20); if (!on && !climb && !crest) return null;
+  const { st, path, L, bl, geo } = R, E0 = -R.ext[0], E1 = L + R.ext[1], h = st.hills || {}, on = (h.real ?? true) && hasRealGround(st), climb = clamp(+h.climb || 0, -40, 40), crest = clamp(+h.crest || 0, -20, 20); if (!on && !climb && !crest && !overbridges(R).length) return null;
   const P = []; for (let s = geo ? E0 : 0; s <= (geo ? E1 : L); s += 6) P.push([s, ...path.pos(s, 0)]); const a0 = P[0][0], a1 = geo ? E1 : L, A = path.at(a0), Z = path.at(a1), z0 = on ? real(0, 0, geo) : 0;
   const near = (x, z) => { // distance along the street (running on past its ends) and out from its centre line
     let b = P[0], bd = 1e18; for (const q of P) { const d = (q[1] - x) ** 2 + (q[2] - z) ** 2; if (d < bd) { bd = d; b = q } } let s = b[0]; for (let i = 0; i < 2; i++) { const f = s <= a0 ? A : s >= a1 ? Z : path.at(s), o = s <= a0 ? a0 : s >= a1 ? a1 : s; s = o + (x - f.x) * f.tx + (z - f.z) * f.tz; if (o > a0 && o < a1) s = clamp(s, a0, a1) }
     const f = path.at(s); return [s, Math.hypot(x - f.x, z - f.z)] };
   const made = s => { const t = s / L, e = .5 * (1 - Math.exp(-Math.max(-t, t - 1, 0) / .5)); return climb * (t < 0 ? -e : t > 1 ? 1 + e : t) + crest * Math.exp(-(((t - .5) / .42) ** 2)) };
   const line = s => { let v = made(s); if (on) { let m = 0; for (let d = -24; d <= 24; d += 12) m += real(...path.pos(s + d, 0), geo); v += m / 5 - z0 } return v };
-  const raw = (x, z) => { const [s, d] = near(x, z); let v = made(s); if (on) v += real(x, z, geo) - z0; const w = 1 - smooth(bl + 3, bl + 48, d); return w > 0 ? v + (line(s) - v) * w * smooth(-300, -220, s) * (1 - smooth(L + 220, L + 300, s)) : v }; // a street is built level from side to side
+  const land = (x, z) => { const [s, d] = near(x, z); let v = made(s); if (on) v += real(x, z, geo) - z0; const w = 1 - smooth(bl + 3, bl + 48, d); return w > 0 ? v + (line(s) - v) * w * smooth(-300, -220, s) * (1 - smooth(L + 220, L + 300, s)) : v }; // a street is built level from side to side
+  const raw = risen(R, land, (x, z) => near(x, z)[1], line); // the land rises to bridges over the street
   // close in, a fine grid, so lookups are quick and the picture, the light and the objects all agree
   const cell = 5, M = bl + 125, xs = [], zs = []; for (let s = -250; s <= L + 250; s += 25) for (const x of [-M, M]) { const p = path.pos(s, x); xs.push(p[0]); zs.push(p[1]) }
   const x0 = Math.floor(Math.min(...xs) / cell) * cell, zz = Math.floor(Math.min(...zs) / cell) * cell, nx = Math.ceil((Math.max(...xs) - x0) / cell) + 1, nz = Math.ceil((Math.max(...zs) - zz) / cell) + 1, data = new Float32Array(nx * nz); for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) data[k * nx + i] = raw(x0 + i * cell, zz + k * cell);
