@@ -523,9 +523,22 @@ function build3d() {
   }
   plan.draw();
 }
+/** a button in place of the loading bar */
+function offerReload() {
+  const b = document.createElement('button');
+  b.className = 'go';
+  b.id = 'lagain';
+  b.textContent = 'Try again';
+  b.style.marginTop = '8px';
+  b.onclick = () => location.reload();
+  $('lb').parentNode.replaceWith(b);
+}
 async function start3d() {
   try {
-    const { View, loadAssets } = await import('./view3d.js');
+    const { View, loadAssets } = await import('./view3d.js').catch(e => {
+      window.partMissing?.();
+      throw e;
+    });
     const font = Promise.race([
       document.fonts.load('700 40px Overpass').catch(() => {}),
       new Promise(r => setTimeout(r, 2500)),
@@ -548,11 +561,14 @@ async function start3d() {
     await build3d();
     $('load').hidden = !flow?.waiting;
     window.appReady = app;
+    sessionStorage.removeItem('parts-missing');
   } catch (e) {
     console.error(e);
+    if (window.reloading) return;
     $('lt').textContent = /webgl/i.test(e.message)
       ? 'This browser has no 3D graphics (WebGL) available, so only the plan works here.'
-      : 'The 3D view did not load. Reload the page to try again.';
+      : 'Some of the files did not arrive, so the 3D view could not start. Your street is safe.';
+    if (!/webgl/i.test(e.message)) offerReload();
   }
 }
 document.querySelectorAll('[data-c]').forEach(

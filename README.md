@@ -74,6 +74,9 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
 - Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
 
+## Files that do not arrive
+`js/keep-trying.js` asks for a file five times, over about 15 seconds, before giving up. Use its `getFile` for anything the app loads. If part of the app itself is missing, `index.html` loads the page again, twice at most, and then shows a button.
+
 ## Real places (`js/real/`)
 "Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
 - `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
@@ -81,6 +84,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
 - `fetch.js` and `mapdata.js` the only files that go online. Map data (`mapdata.js`): ovp.dresel.systems, and overpass.private.coffee as soon as that fails or takes over 7 seconds; answers are kept for a week. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
 - `landmarks.js` the skyline: some 1,200 well-known tall buildings worldwide in their mapped shapes, at their true position, height and bearing, up to 20 km off. A place draws those that would stand out most from the street; one that is close by replaces the plain building on its spot. Dominion Road gets the Sky Tower and central Auckland this way. The shapes are in `assets/landmarks`, made by `tools/make-landmarks.py`, so nothing is fetched from elsewhere. Bridges are left out, as are landmarks whose shape the map does not hold (the script lists them).
+- `../first-look.js` where the opening view of a real street stands: the spot with the least in the way, and the skyline in sight where there is one.
 - `horizon.js` the other tall buildings out to 4.5 km, in any city, from a second map request made once the street is on screen. Closer than 900 m, the street's own map data has them.
 - `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
 - `st.tails` holds the real street past each end of the part being designed; `R.ext` is how far the scene runs there.

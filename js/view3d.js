@@ -2,6 +2,7 @@
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
 import { horizonOf, fetchHorizon, clearOf } from './real/horizon.js';
 import { openPack } from './unpack.js';
+import { getFile, keepTrying } from './keep-trying.js';
 import { soundPixels } from './sound-pixels.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
@@ -87,10 +88,8 @@ const A = 'assets/',
 let pack,
   onpack = () => {};
 const get = async (f, kind) => {
-  if (!kind) return (await (pack ||= fetch(A + 'models.bin').then(r => openPack(r, s => onpack(s)))))[f];
-  const r = await fetch(A + f);
-  if (!r.ok) throw Error(f + ' ' + r.status);
-  return kind === 'json' ? r.json() : r.text();
+  if (!kind) return (await (pack ||= getFile(A + 'models.bin', r => openPack(r, s => onpack(s)))))[f];
+  return getFile(A + f, r => (kind === 'json' ? r.json() : r.text()));
 };
 
 export async function loadAssets(progress) {
@@ -113,7 +112,7 @@ export async function loadAssets(progress) {
   total = people.length + trees.length + 3;
   const TL = new T.TextureLoader();
   const tex = async (f, flip = true, srgb = true) => {
-    const t = await TL.loadAsync(A + f);
+    const t = await keepTrying(() => TL.loadAsync(A + f));
     t.flipY = flip;
     if (srgb) t.colorSpace = T.SRGBColorSpace;
     t.anisotropy = 4;

@@ -34,5 +34,19 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);min
 <div id="out" hidden><div class="row"><b id="ot"></b><div class="sp"></div><button class="go" id="osh" hidden>Share</button><button class="go" id="os">Save image</button><button id="os2" hidden>Save today's image</button><button id="oc">Back to the street</button></div><div id="pic"></div><div id="share" hidden></div></div>
 <input type="file" id="fi" hidden>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="js/main.js"></script>
+<script>
+// a part of the app itself did not arrive: load the page again by itself, twice at most, then leave it to a button
+function partMissing() {
+  const k = 'parts-missing', n = +sessionStorage.getItem(k) || 0, b = document.createElement('button')
+  if (n < 2) { sessionStorage.setItem(k, n + 1); window.reloading = 1; setTimeout(() => location.reload(), 1000 + n * 3000); return }
+  sessionStorage.removeItem(k)
+  if (window.appStarted) return // the plan works, and the loading panel has its own button
+  document.body.dataset.screen = 'missing' // shows the page, which waits for the app otherwise
+  document.body.innerHTML = '<p style="padding:40px;font:18px system-ui">Some of the files did not arrive. </p>'
+  b.textContent = 'Try again'
+  b.onclick = () => location.reload()
+  document.querySelector('p').append(b)
+}
+</script>
+<script type="module" src="js/main.js" onerror="partMissing()" onload="window.appStarted = 1"></script>
 </body></html>
