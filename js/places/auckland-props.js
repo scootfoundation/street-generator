@@ -1,7 +1,7 @@
 // Auckland: modelled details and surface materials used by auckland.js.
 import * as T from 'three';
 import { Bld } from '../geoms.js';
-import { wrap } from '../textures.js';
+import { wrap, scuffed } from '../textures.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
 const ext = (f, d = 1) => { const s = new T.Shape(); f(s); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }) };
 const half = (s, r = .5, h = 1) => { for (let k = 0; k <= 16; k++) { const a = Math.PI * (1 - k / 16); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * h) } };
@@ -48,5 +48,5 @@ export function aklMats({ M, std, G, wall, cell, t, a }) {
   const years = ['1908', '1911', '1914', '1922', '1924', '1926', '1910', '1928']; M.plaque = std({ map: atlas([...years, 'BRIDGMAN BUILDING', 'WOROTA BUILDING', 'VICTORY BUILDINGS', 'PENROSE BUILDING', "OWEN'S BUILDINGS", 'AUCKLAND MEAT CO', '1907', '1912'], 4, [170, .5]), roughness: .8 }, cell(4, 1));
   M.blade = std({ map: canvas(1024, 768, c => { for (let i = 0; i < 16; i++) { const x = (i % 4) * 256, y = (i >> 2) * 192; c.fillStyle = '#1c78bd'; c.fillRect(x, y, 256, 192); c.save(); c.translate(x + 128, y + 104); c.scale(.3, 1); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 130px Overpass, "Arial Narrow", sans-serif'; c.fillText(['DOMINION RD', 'VALLEY RD', 'WALTERS RD'][i % 3 === i ? i : 0], 0, 0, 780); c.restore() } }), roughness: .5 }, cell(4));
   G('grass', t.paintbase, '#7f9c52', .95);
-  const bl = canvas(256, 512, c => { c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [s, y] of [['BUS', 130], ['LANE', 385]]) { c.save(); c.translate(128, y); c.scale(1, 1.9); c.font = '700 100px Overpass, Arial, sans-serif'; c.fillText(s, 0, 0, 240); c.restore() } }); M.buslane = new T.MeshStandardMaterial({ map: bl, transparent: true, roughness: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const bl = canvas(256, 512, c => { c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [s, y] of [['BUS', 130], ['LANE', 385]]) { c.save(); c.translate(128, y); c.scale(1, 1.9); c.font = '700 100px Overpass, Arial, sans-serif'; c.fillText(s, 0, 0, 240); c.restore() } scuffed(c, 256, 512) }); M.buslane = new T.MeshStandardMaterial({ map: bl, transparent: true, roughness: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 }
