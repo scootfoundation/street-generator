@@ -13,7 +13,7 @@
 export const LAPSES = {
   light: { secs: 0.25, moments: 16, frames: 4, bikes: 0.5, sway: 0, turn: 0, away: 0 },
   strong: { secs: 0.9, moments: 64, frames: 1, bikes: 0.35, sway: 0.008, turn: 0.03, away: 0, soft: 1 },
-  soft: { secs: 0.45, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, away: 0, near: 10, fast: 1.5, soft: 1 },
+  soft: { secs: 0.3, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, away: 0, near: 10, fast: 1.5, soft: 1 },
 };
 
 const fract = v => v - Math.floor(v);
