@@ -37,10 +37,12 @@ export function facing(ix, P, v, f) {
     at[a] = seen.get(k);
   }
   const out = new Int8Array(v * f * 3),
-    N = new Float64Array(seen.size * 3);
+    N = new Float64Array(seen.size * 3),
+    own = new Float64Array(v * 3); // the corner's own triangles alone
   for (let fr = 0; fr < f; fr++) {
     const o = fr * v * 3;
     N.fill(0);
+    own.fill(0);
     for (let t = 0; t < ix.length; t += 3) {
       const a = o + ix[t] * 3,
         b = o + ix[t + 1] * 3,
@@ -59,12 +61,22 @@ export function facing(ix, P, v, f) {
         N[n] += x;
         N[n + 1] += y;
         N[n + 2] += z;
+        const m = ix[t + j] * 3;
+        own[m] += x;
+        own[m + 1] += y;
+        own[m + 2] += z;
       }
     }
     for (let a = 0; a < v; a++) {
       const n = at[a] * 3,
-        l = 127 / (Math.hypot(N[n], N[n + 1], N[n + 2]) || 1);
-      for (let q = 0; q < 3; q++) out[o + a * 3 + q] = Math.round(N[n + q] * l);
+        m = a * 3,
+        along = N[n] * own[m] + N[n + 1] * own[m + 1] + N[n + 2] * own[m + 2],
+        size = own[m] ** 2 + own[m + 1] ** 2 + own[m + 2] ** 2;
+      // locks of hair are two sheets back to back: shared, their directions cancel out, and no direction at all draws as white
+      const [from, k] = along > 0.2 * size ? [N, n] : [own, m],
+        l = Math.hypot(from[k], from[k + 1], from[k + 2]);
+      if (!l) out[o + a * 3 + 1] = 127;
+      else for (let q = 0; q < 3; q++) out[o + a * 3 + q] = Math.round((from[k + q] / l) * 127);
     }
   }
   return out;
