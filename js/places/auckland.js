@@ -1118,8 +1118,13 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         [0.16, 0.17, 0.17],
       );
     }
-    for (let i = 0; i < k; i++)
-      box(f, ((i + 0.5) * W) / k, Y + VY - 0.025, 1.1, 1.1, 0.03, 0.12, [1.6, 1.5, 1.25]);
+    // light strips, on by day as well: a colour above 1.3 marks a lit tube
+    const tubes = Math.max(k, Math.round(W / 2.6));
+    for (let i = 0; i < tubes; i++) {
+      const u = ((i + 0.5) * W) / tubes;
+      box(f, u, Y + VY - 0.05, 1.25, 1.5, 0.05, 0.2, [0.75, 0.75, 0.73]);
+      box(f, u, Y + VY - 0.085, 1.25, 1.44, 0.035, 0.14, [5, 4.7, 3.9]);
+    }
   }
   function upper(f, W, k) {
     const uw = W / k;
