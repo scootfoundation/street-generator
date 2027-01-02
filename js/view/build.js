@@ -175,7 +175,7 @@ export const building = {
             t = (0.6 + ((i * 7 + e * 3) % 5) * 0.06) * size;
           m[12] += m[0] * d;
           m[14] += m[2] * d;
-          m[13] += 0.46;
+          m[13] += 0.52; // leaves that droop lie over the rim, not through it
           for (const j of [0, 2, 8, 10]) m[j] *= t;
           m[5] = t * 1.05;
           add('plant_' + kind, m, [1, 1, 1]);
