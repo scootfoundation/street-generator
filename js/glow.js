@@ -12,11 +12,12 @@ const K = {
   green: [[0, 1, .22], [.9, .45, .38]],
   amber: [[1, .3, 0], [1.2, .6, .5]],
   lantern: [[1, .09, .03], [0, 5, 5]], screen: [[.5, .8, 1], [1, 7, 7]], cab: [[1, .8, .45], [0, 9, 9]],
+  drl: [[.93, .97, 1], [14, 60, 60]], // lamps that stay on by day
   coach: [[1, .93, .82], [0, 14, 14]], // the ceiling lamps of a tram, far gentler than a street lamp
 };
 /** brightness of other lit things after dark: ceiling lights in shops, signs, the picture of a room behind a window */
 export const LIT = { shop: 55, sign: 1.5, room: .8, tube: 40 };
-const BY = { '#f2f4ea': 'coach', '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#740a08': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
+const BY = { '#f2f4ea': 'coach', '#e6eefa': 'drl', '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#740a08': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
 const REF = Object.entries(BY).map(([h, k]) => [new T.Color(h).toArray(), k]);
 export const TIMES = ['day', 'dusk', 'night'], at = tod => Math.max(0, TIMES.indexOf(tod));
 // Street lights, as a camera set for night sees them. Auckland Transport specifies 4000 K for most of its lights, close to neutral;

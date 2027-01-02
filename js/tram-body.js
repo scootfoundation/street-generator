@@ -36,7 +36,7 @@ export const high = v => (v <= BEND ? v : BEND + ROLL * Math.sin(turn(v)) + 0.05
 const SIDE = soft([[0.2, 1.235], [0.45, 1.29], [1.05, HW], [1.9, 1.318], [BEND, 1.262]]);
 export const side = v => (v <= BEND ? SIDE(v) : (SIDE(BEND) - 0.03 * Math.sin(turn(v)) - 0.31 * (1 - Math.cos(turn(v)))) * (1 - over(v)));
 /** how far forward the nose reaches in the middle: an upright chin, a raked windscreen, then back over the brow in one curve */
-const NOSE = soft([[0.2, 3.98], [0.36, 4.09], [0.7, 4.16], [1.08, 4.13], [1.7, 4.0], [2.3, 3.82], [BEND, 3.66]]);
+const NOSE = soft([[0.2, 3.9], [0.36, 4.04], [0.68, 4.16], [0.88, 4.175], [1.08, 4.13], [1.7, 4.0], [2.3, 3.82], [BEND, 3.66]]);
 const nose = v => (v <= BEND ? NOSE(v) : NOSE(BEND) - 0.18 * Math.sin(turn(v)) - 0.72 * (1 - Math.cos(turn(v))) - 0.5 * over(v));
 const FROM = 1.9; // where the nose starts
 // seen from above, the nose is one curve with no corner in it: |x / half width| ^ P + |forward / length| ^ Q = 1
@@ -122,7 +122,7 @@ export class Sheets {
       o.n.push(...N[i]);
       // road dirt low down and a little dust on top
       const [x, y, z] = P[i], low = Math.max(0, 1 - (y - 0.2) / 0.7) ** 1.8 * (0.08 + 0.06 * grain(x > 0 ? 1 : 2, 0, Math.round(z * 4)));
-      const k = m === 'trampane' || m === 'gloss' ? c : // lamps are found by their exact colour, see glow.js
+      const k = /^tram(pane|screen)$|^vpane$|^gloss$/.test(m) ? c : // lamps are found by their exact colour, see glow.js
         c.clone().lerp(DUST, Math.min(0.6, low + (y > 3.1 ? 0.04 : 0)));
       o.c.push(k.r, k.g, k.b);
     }
@@ -243,6 +243,7 @@ const steps = (a, b, n) => [...Array(n + 1)].map((_, i) => a + ((b - a) * i) / n
 const FLAT = [...steps(0.2, 1.04, 6), ...steps(1.04, BEND, 7), ...steps(BEND, EDGE, 8)];
 const ROUND = [...steps(0.2, 1.04, 9), ...steps(SILL, SILL + 0.13, 6), ...steps(1.25, 2.4, 9), ...steps(BAND - SWEEP, BAND, 12), ...steps(BEND, EDGE, 12), ...steps(EDGE, CROWN - 0.004, 5)];
 const Y = { m: 'trampaint', c: COL.yellow }, W = { m: 'trampaint', c: COL.white }, K = { m: 'gloss', c: COL.black }, B = { m: 'gloss', c: COL.navy }, SK = { m: 'plain', c: COL.skirt }, G = { m: 'trampane', c: '#ffffff', d: 0.016 };
+const CLEAR = { m: 'vpane', c: '#ffffff' };
 const shade = (c, n) => new T.Color(c).multiplyScalar(0.975 + 0.04 * grain(n, 3, 1));
 const FOOT = 0.3, WAIST = 1.04, TOP = 2.46; // where the pale panels start and end, and where the dark band over the windows starts
 
@@ -265,7 +266,12 @@ function flank(k, a0, a1, doors) {
       k.put(u + 0.045, v - 0.045, SILL + 0.02, HEAD, G); // the pane, inside a black printed border
       if (w > 0.9) k.put(u + 0.045, v - 0.045, 2.08, 2.092, { ...K, d: 0.014 }); // the opening light at the top
       k.put(u, v, FOOT, WAIST, { ...W, c: shade(W.c, u) }); // every panel was painted on its own
-      if (i) k.seam(u, 0.2, BAND);
+      if (w > 0.8) { // a lid that lifts for repairs, with its two catches
+        k.ledge(0.9, u + 0.16, v - 0.16, 0.007, 0.014).seam(u + 0.16, 0.5, 0.9, 0.007, 0.014).seam(v - 0.16, 0.5, 0.9, 0.007, 0.014);
+        for (const c of [0.3, 0.7]) k.put(u + w * c - 0.03, u + w * c + 0.03, 0.855, 0.875, { m: 'plain', c: '#70777a', d: 0.008 });
+      }
+      k.ledge(0.5, u, v, 0.012, 0.022); // the skirt below hangs on its own
+      if (i) k.seam(u, 0.2, BAND, 0.013, 0.02);
     }
   }
   const n = Math.max(1, Math.round((a1 - a0) / 1.45)), w = (a1 - a0) / n;
@@ -360,14 +366,19 @@ export function front(S, back, doors, wheels, rear) {
   n.put(2, 3, SILL, EDGE, { ...B, d: 0.004 }).put(0, 3, EDGE, end, { ...B, d: 0.004 });
   n.ledge(WAIST, 0, 1, 0.012, 0.018).ledge(BAND, 0, 1, 0.01, 0.014).put(0.994, 1.006, 0.25, WAIST, { m: 'gloss', c: COL.seal, d: 0.01 }).put(0, 0.004, 0.25, EDGE, { m: 'gloss', c: COL.seal, d: 0.01 });
   n.put(0.07, 0.95, SILL + 0.02, HEAD, G); // the driver's side window, which leans with the frame
-  n.put(2, 2.022, SILL, EDGE, { m: 'gloss', c: COL.seal, d: 0.012 }).put(2.03, 3, SILL + 0.03, HEAD, { ...G, d: 0.01 }); // the windscreen, in its seal
-  n.put(2.4, 3, 2.475, 2.695, { ...G, d: 0.01 }); // the destination stands behind this
+  n.put(2, 2.022, SILL, EDGE, { m: 'gloss', c: COL.seal, d: 0.012 }).put(2.03, 3, SILL + 0.03, HEAD, { ...G, m: 'tramscreen', d: 0.01 }); // the windscreen, in its seal
+  n.put(2.4, 3, 2.475, 2.695, { ...CLEAR, d: 0.01 }); // the destination stands behind this
   // a slim dark strip right across the face, with the lamps at both ends of it under one clear cover
-  n.put(1, 3, 0.69, 0.875, { ...K, d: 0.012 }).put(2.02, 2.56, 0.702, 0.863, { ...G, d: 0.008 });
+  n.put(1, 3, 0.69, 0.875, { ...K, d: 0.012 }).put(2.02, 2.56, 0.702, 0.863, { ...CLEAR, d: 0.008 });
+  // the lid over the coupler, the joints of the bumper beside it and the eyes for towing, so that the yellow is panels and not one sheet
+  n.seam(2.45, 0.25, 0.69, 0.006, 0.014).seam(1.55, SILL - 0.17, SILL, 0.006, 0.014).ledge(0.43, 1, 2.45, 0.008, 0.016).ledge(0.62, 2.45, 3, 0.008, 0.016).ledge(0.36, 2.45, 3, 0.008, 0.016).ledge(0.93, 1, 3, 0.006, 0.012);
+  n.put(2.22, 2.28, 0.33, 0.37, { m: 'gloss', c: COL.seal, d: 0.03 });
+  n.ledge(0.5, 0, 1, 0.01, 0.018).seam(0.5, 0.25, WAIST, 0.01, 0.016);
   const w = new Skin(1.98, 2.6, steps(1.98, 2.6, 10));
   w.rim = 0.014;
   w.put(1.99, 2.59, 0.69, 0.875, { m: 'plain', c: '#15181a', d: 0.075 });
   for (let i = 0; i < 3; i++) w.put(2.43 + i * 0.03, 2.453 + i * 0.03, 0.735, 0.83, { m: 'gloss', c: RED, d: 0.04 });
+  w.put(2.02, 2.42, 0.847, 0.858, { m: 'gloss', c: rear ? '#aab2b6' : '#e6eefa', d: 0.024 }); // daytime lamp
   w.lay(S, curved);
   n.lay(S, curved);
   for (const s of [-1, 1]) { lamp(S, 0.755, 0.782, s, WHITE, 1.15); lamp(S, 0.6, 0.782, s, WHITE, 1.15) }
