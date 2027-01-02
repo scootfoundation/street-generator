@@ -640,7 +640,7 @@ export class View {
           q,
           n,
           r: 0.7,
-          near: 20,
+          near: 14,
           far: 260,
           hi: [this.mkInst(P.g, this.M[P.m], n, null, q.c)],
           lo: [this.mkInst(Q.g, this.M[Q.m], n, null, q.c)],
