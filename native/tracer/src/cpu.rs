@@ -13,6 +13,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use std::time::Instant;
 
+/// a shape of no more triangles than this goes into one tree with all others, as often as it is there
+const SMALL: u32 = 5000;
 const KINDS: [&str; 12] = ["RGBA8", "RGBA8S", "RGBA32F", "RGBA32U", "RG32U", "RGBA16F", "R32F", "R32U", "R16F", "R8", "RG16F", "RG32F"];
 
 /// vectors from their parts, and numbers with a point, which C++ would take for the larger kind
@@ -65,7 +67,7 @@ pub fn words(s: &str) -> String {
 
 /// the program as C++: naga writes it in Apple's dialect, and cpu.h says what the words of that dialect mean here
 pub fn program(wgsl: &str) -> String {
-    let source = shader::with_distance(&shader::with_walks(wgsl));
+    let source = shader::with_notes(&shader::with_distance(&shader::with_walks(wgsl)));
     let m = naga::front::wgsl::parse_str(&source).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let info = valid::Validator::new(valid::ValidationFlags::all(), valid::Capabilities::all()).validate(&m).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let options = msl::Options { lang_version: (2, 4), fake_missing_bindings: true, zero_initialize_workgroup_memory: false, force_loop_bounding: false, ..Default::default() };
@@ -108,7 +110,9 @@ pub fn program(wgsl: &str) -> String {
                 let p = l[..at].trim_start_matches(", ").trim();
                 main += &format!(", {p}\n");
                 let (kind, name) = p.rsplit_once(' ').unwrap();
-                if let Some(n) = places.get(name.trim_end_matches('_')) {
+                if name.trim_end_matches('_') == "sample_notes" {
+                    given.push(format!("*(std::remove_reference_t<{}>*)notes", kind.trim_end_matches('&')));
+                } else if let Some(n) = places.get(name.trim_end_matches('_')) {
                     given.push(format!("*(std::remove_reference_t<{}>*)w->slot[{n}]", kind.trim_end_matches('&')));
                 } else if kind.contains("_mslBufferSizes") {
                     given.push("none".into());
@@ -122,14 +126,21 @@ pub fn program(wgsl: &str) -> String {
     }
     format!(
         "#include \"cpu.h\"\n{text}{main}
-/// all: the street at each moment. Every pixel starts at one of its own, and has the next one with every sample
-extern \"C\" void street_row(World* const* all, uint n, uint done, uint x0, uint x1, uint y) {{
+static thread_local metal::float4 notes[3];
+/// all: the street at each moment. Every pixel starts at one of its own, and has the next one with every sample.
+/// want: how many samples each pixel is to have. seen: what they showed so far, see Seen
+extern \"C\" void street_row(World* const* all, uint n, Seen* seen, const uint8_t* want, uint x0, uint x1, uint y) {{
   static const _mslBufferSizes none{{}};
   for (uint x = x0; x < x1; x++) {{
     uint k = x * 1597334673u ^ y * 3812015801u;
     k = (k ^ k >> 15) * 2246822519u;
-    World* w = world = all[((k ^ k >> 13) % n + done) % n];
-    main_(metal::uint3{{x, y, 0}}, {});
+    k = (k ^ k >> 13) % n;
+    Seen& s = seen[x - x0];
+    for (; s.n < want[x - x0]; s.n++) {{
+      World* w = world = all[(k + uint(s.n)) % n];
+      main_(metal::uint3{{x, y, 0}}, {});
+      s.add(notes);
+    }}
   }}
 }}\n",
         given.join(", ")
@@ -186,14 +197,25 @@ pub struct Street {
     out: Vec<(u32, Vec<u32>, Box<Sheet>)>,
     pub w: u32,
     pub h: u32,
-    pub done: u32,
+    seen: Vec<Seen>,
 }
+
+/// what the samples of a pixel have shown so far. The same as in cpu.h
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Seen {
+    n: f32,
+    mean: [f32; 8],
+    kind: f32, // how much they differ in what they show, all added up
+    light: f32, // and in how light it is
+}
+
 // Safety: the pointers are into what it holds itself
 unsafe impl Sync for Street {}
 unsafe impl Send for Street {}
 
 impl Street {
-    pub fn open(mut parts: Parts, w: u32, h: u32) -> Self {
+    pub fn open(mut parts: Parts, w: u32, h: u32, still: bool) -> Self {
         let t = Instant::now();
         let scene: Value = serde_json::from_slice(&parts.take("scene.json")).unwrap();
         let wgsl = String::from_utf8(parts.maybe("program").unwrap_or_else(|| parts.take("tracer.wgsl"))).unwrap();
@@ -263,12 +285,17 @@ impl Street {
         let which: Vec<u32> = things.iter().flat_map(|q| [q.shape as u32, q.id as u32]).collect();
         let stands: Vec<f32> = things.iter().flat_map(|q| accel::stands(&objects[q.id * accel::THING..])).collect();
         let solid: Vec<u8> = things.iter().map(|q| q.solid as u8).collect();
+        // people move: where everything is at each further moment
+        let moments: Vec<Vec<u32>> = if still { vec![] } else { (1..scene["N"].as_u64().unwrap_or(1)).map(|m| parts.words(&format!("moment{m}.bin"))).collect() };
+        let mut moves = vec![false; objects.len() / accel::THING];
+        moments.iter().flat_map(|m| m.chunks_exact(2)).for_each(|p| moves[p[0] as usize / accel::THING] = true);
+        let alone: Vec<u8> = things.iter().map(|q| (moves[q.id] || list[q.shape].2 > SMALL) as u8).collect();
         let world = unsafe {
-            let open = lib.get::<unsafe extern "C" fn(*const u32, *const u32, u32, *const u32, *const f32, *const u8, u32) -> World>(b"street_open").unwrap();
-            open(held[geometry].as_ptr(), shapes.as_ptr(), list.len() as u32, which.as_ptr(), stands.as_ptr(), solid.as_ptr(), things.len() as u32)
+            let open = lib.get::<unsafe extern "C" fn(*const u32, *const u32, u32, *const u32, *const f32, *const u8, *const u8, u32) -> World>(b"street_open").unwrap();
+            open(held[geometry].as_ptr(), shapes.as_ptr(), list.len() as u32, which.as_ptr(), stands.as_ptr(), solid.as_ptr(), alone.as_ptr(), things.len() as u32)
         };
         say!("{:7.2}s  search trees: {} shapes, {} things", t.elapsed().as_secs_f32(), list.len(), things.len());
-        let mut s = Street { lib, worlds: vec![world], scene, parts, objects: vec![objects], things, settings, targets, held, _sheets: sheets, out: vec![], w, h, done: 0 };
+        let mut s = Street { lib, worlds: vec![world], scene, parts, objects: vec![objects], things, settings, targets, held, _sheets: sheets, out: vec![], w, h, seen: vec![Seen::default(); (w * h) as usize] };
         for (b, p) in slots {
             s.slot(b, p);
         }
@@ -278,7 +305,7 @@ impl Street {
             .targets
             .iter()
             .map(|(b, format, layers)| {
-                let mut data = vec![0u32; (w * h) as usize * layers];
+                let mut data = crate::memory::zeros((w * h) as usize * layers);
                 let sheet = sheet(&mut data, w, h, *layers as u32, format);
                 (*b, data, sheet)
             })
@@ -289,6 +316,8 @@ impl Street {
         let mut far = vec![0u32; (w * h) as usize];
         s.slot(41, far.as_mut_ptr() as *mut c_void);
         s.held.push(far);
+        moments.iter().for_each(|m| s.moment(m));
+        say!("{:7.2}s  people at {} moments", t.elapsed().as_secs_f32(), s.worlds.len());
         s
     }
 
@@ -296,24 +325,64 @@ impl Street {
         unsafe { self.lib.get::<unsafe extern "C" fn(World, u32, *mut c_void)>(b"street_slot").unwrap()(self.worlds[0], b, p) }
     }
 
-    /// one more sample for every pixel, on all there is
-    pub fn sample(&mut self) {
-        let row = unsafe { self.lib.get::<unsafe extern "C" fn(*const World, u32, u32, u32, u32, u32)>(b"street_row").unwrap() };
-        let (w, h, done, worlds, n) = (self.w, self.h, self.done, self.worlds.as_ptr() as usize, self.worlds.len() as u32);
+    /// traces until every pixel has as many samples as it is to have, on all there is. Rows go up, as in the program
+    fn trace(&mut self, want: &[u8]) {
+        let row = unsafe { self.lib.get::<unsafe extern "C" fn(*const World, u32, *mut Seen, *const u8, u32, u32, u32)>(b"street_row").unwrap() };
+        let (w, h, worlds, n) = (self.w, self.h, self.worlds.as_ptr() as usize, self.worlds.len() as u32);
+        let seen = self.seen.as_mut_ptr() as usize;
         const TILE: u32 = 16;
         let across = w.div_ceil(TILE);
         // Safety: each pixel writes only its own place in the picture
         (0..across * h.div_ceil(TILE)).into_par_iter().with_max_len(1).for_each(|i| {
             let (x, y) = (i % across * TILE, i / across * TILE);
             for y in y..h.min(y + TILE) {
-                unsafe { row(worlds as *const World, n, done, x, w.min(x + TILE), y) };
+                let at = (y * w + x) as usize;
+                unsafe { row(worlds as *const World, n, (seen as *mut Seen).add(at), want.as_ptr().add(at), x, w.min(x + TILE), y) };
             }
         });
-        self.done += 1;
+    }
+
+    /// so many samples a pixel, on average. After the first few, most go where the samples of a pixel show different things:
+    /// edges, leaves, and glass that shows both what is behind it and what it mirrors. Cleaning the grain cannot put those right
+    pub fn sample(&mut self, n: u32) {
+        let knob = |k: &str, or: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+        let all = (self.w * self.h) as usize;
+        let first = (knob("FIRST", 0.5) * n as f32).round().max(1.0);
+        let most = knob("MOST", 32.0);
+        self.trace(&vec![first as u8; all]);
+        for part in [0.5, 1.0] {
+            let goal = first + (n as f32 - first) * part;
+            let need = self.need(knob("LIGHT", 0.0));
+            let want = |k: f32| need.par_iter().zip(&self.seen).map(move |(d, s)| (d * k).min(most).max(s.n));
+            let (mut low, mut high) = (0.0, 1e6);
+            for _ in 0..40 {
+                let k = (low * high as f32).sqrt().max(high * 1e-3);
+                if want(k).sum::<f32>() / all as f32 > goal { high = k } else { low = k }
+            }
+            let want: Vec<u8> = want(low).map(|n| n.round() as u8).collect();
+            self.trace(&want);
+        }
+    }
+
+    /// how much the samples round each pixel differ. Round it, not its own: a pixel that got more only if its first few happened
+    /// to differ would come out different from one where they agreed, and glass would look like frost
+    fn need(&self, light: f32) -> Vec<f32> {
+        let (w, h) = (self.w as usize, self.h as usize);
+        let own: Vec<f32> = self.seen.par_iter().map(|s| (s.kind + s.light * light) / (s.n - 1.0).max(1.0)).collect();
+        let round: usize = std::env::var("ROUND").map_or(3, |v| v.parse().unwrap());
+        let across = |from: &[f32], w: usize| -> Vec<f32> {
+            from.par_chunks_exact(w).flat_map_iter(|r| (0..w).map(move |x| {
+                let l = &r[x.saturating_sub(round)..(x + round + 1).min(w)];
+                l.iter().sum::<f32>() / l.len() as f32
+            })).collect()
+        };
+        let turned = |from: &[f32], w: usize| -> Vec<f32> { (0..w).into_par_iter().flat_map_iter(|x| (x..from.len()).step_by(w).map(move |i| from[i])).collect() };
+        let down = across(&turned(&across(&own, w), w), h);
+        turned(&down, h).par_iter().map(|v| v.sqrt()).collect()
     }
 
     /// one more moment that the picture is made of. moved: which numbers of `objects` are not as they were at the first, and what they are
-    pub fn moment(&mut self, moved: &[u32]) {
+    fn moment(&mut self, moved: &[u32]) {
         let mut now = self.objects[0].clone();
         let mut which = vec![false; now.len() / accel::THING];
         for p in moved.chunks_exact(2) {

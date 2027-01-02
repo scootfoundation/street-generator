@@ -5,6 +5,17 @@
 #include <cstring>
 #include <limits>
 #include <type_traits>
+#include <atomic>
+#include <thread>
+#include <vector>
+/// f of every number below n, on all there is of the processor
+template <class F> static void each(unsigned n, F f) {
+  std::atomic<unsigned> next{0};
+  std::vector<std::thread> all;
+  for (unsigned i = std::thread::hardware_concurrency(); i--;)
+    all.emplace_back([&] { for (unsigned a; (a = next.fetch_add(16)) < n;) for (unsigned k = a; k < n && k < a + 16; k++) f(k); });
+  for (auto& t : all) t.join();
+}
 typedef unsigned int uint;
 typedef unsigned short ushort;
 #define thread
@@ -225,24 +236,30 @@ using metal::half2;
 using metal::float2;
 
 // ---- rays
+#ifndef QUALITY
+#define QUALITY RTC_BUILD_QUALITY_MEDIUM
+#endif
 struct World {
   void* slot[64]; // what the program reads and writes, by its number there
   RTCDevice rt;
   RTCScene top;
   RTCScene* shapes;
   RTCGeometry* things;
+  RTCGeometry all;
   uint* shape;
   const uint* which; // the number in the program of each thing in `top`
   const uint8_t* solid; // nothing to ask when a ray meets it
   uint count;
+  uint flat; // the one thing in `top` that is not a thing: all the small shapes that stand still, in one tree
 };
 /// the one this pixel is traced in: the street at one moment or another
 static thread_local __attribute__((tls_model("initial-exec"))) World* world;
+static IN uint met(uint inst, uint geom) { return inst == world->flat ? geom : inst; }
 template <class Met, class F> struct Asked { RTCRayQueryContext q; Met* c; F* f; };
 template <class Met, class F> static void ask(const RTCFilterFunctionNArguments* a) {
   auto* q = (Asked<Met, F>*)a->context;
   const RTCHit* h = (const RTCHit*)a->hit;
-  const uint n = h->instID[0];
+  const uint n = met(h->instID[0], h->geomID);
   if (world->solid[n]) return;
   Met& c = *q->c;
   c.id = world->which[n];
@@ -268,7 +285,6 @@ template <class Met, class F> IN void walk(Met& c, F f) {
     rtcInitOccludedArguments(&a);
     a.context = &q.q;
     a.filter = (RTCFilterFunctionN)ask<Met, F>;
-    a.flags = RTC_RAY_QUERY_FLAG_INVOKE_ARGUMENT_FILTER;
     rtcOccluded1(world->top, &ray, &a);
     c.hit = ray.tfar < 0.f;
   } else {
@@ -276,14 +292,13 @@ template <class Met, class F> IN void walk(Met& c, F f) {
     rtcInitIntersectArguments(&a);
     a.context = &q.q;
     a.filter = (RTCFilterFunctionN)ask<Met, F>;
-    a.flags = RTC_RAY_QUERY_FLAG_INVOKE_ARGUMENT_FILTER;
     RTCRayHit h;
     h.ray = ray;
     h.hit.geomID = h.hit.instID[0] = RTC_INVALID_GEOMETRY_ID;
     rtcIntersect1(world->top, &h, &a);
     if (h.hit.geomID != RTC_INVALID_GEOMETRY_ID) {
       c.hit = 1;
-      c.id = world->which[h.hit.instID[0]];
+      c.id = world->which[met(h.hit.instID[0], h.hit.geomID)];
       c.face = h.hit.primID;
       c.barycentrics = metal::float2{h.hit.u, h.hit.v};
       c.most = h.ray.tfar;
@@ -291,10 +306,26 @@ template <class Met, class F> IN void walk(Met& c, F f) {
   }
 }
 
+/// what the samples of a pixel have shown so far: how much they differ says where more are wanted
+struct Seen {
+  float n, mean[8], kind, light;
+  IN void add(const metal::float4* q) {
+    const float l = metal::dot(metal::float3(q[2].xyz), metal::float3{.4f, 1.2f, .4f}), a[8] = {q[0].x, q[0].y, q[0].z, q[0].w, q[1].x * .5f, q[1].y * .5f, q[1].z * .5f, l / (1.f + l)};
+    for (int i = 0; i < 8; i++) {
+      const float d = a[i] - mean[i];
+      mean[i] += d / (n + 1.f);
+      (i < 7 ? kind : light) += d * (a[i] - mean[i]);
+    }
+  }
+};
+
 /// where a thing stands. One that has no size is not there: Embree would have every ray meet it
-static void stand(RTCGeometry g, const float* m) {
+static bool sized(const float* m) {
   const metal::float3 a{m[0], m[4], m[8]}, b{m[1], m[5], m[9]}, c{m[2], m[6], m[10]};
-  if (metal::dot(metal::cross(a, b), c) == 0.f) rtcDisableGeometry(g);
+  return metal::dot(metal::cross(a, b), c) != 0.f;
+}
+static void stand(RTCGeometry g, const float* m) {
+  if (!sized(m)) rtcDisableGeometry(g);
   else {
     rtcEnableGeometry(g);
     rtcSetGeometryTransform(g, 0, RTC_FORMAT_FLOAT3X4_ROW_MAJOR, m);
@@ -303,37 +334,79 @@ static void stand(RTCGeometry g, const float* m) {
 }
 
 extern "C" {
-/// shapes: first index, first number of its corners, triangles. things: which shape, its number, 12 numbers for where it stands
-World* street_open(const uint* geometry, const uint* shapes, uint n, const uint* things, const float* stands, const uint8_t* solid, uint m) {
+/// shapes: first index, first number of its corners, triangles. things: which shape, its number, 12 numbers for where it stands.
+/// alone: it moves, or its shape is large and many share it, so it is not put in the one tree with the rest
+World* street_open(const uint* geometry, const uint* shapes, uint n, const uint* things, const float* stands, const uint8_t* solid, const uint8_t* alone, uint m) {
   World* w = new World{};
-  w->rt = rtcNewDevice(nullptr);
-  w->shapes = new RTCScene[n];
-  w->things = new RTCGeometry[m];
+  w->rt = rtcNewDevice("hugepages=1");
+  w->shapes = new RTCScene[n]{};
+  w->things = new RTCGeometry[m]{};
   w->shape = new uint[m];
   uint* which = new uint[m];
   uint8_t* plain = new uint8_t[m];
-  for (uint i = 0; i < n; i++) {
+  std::vector<uint8_t> asks(n), used(n);
+  for (uint i = 0; i < m; i++) {
+    const uint s = w->shape[i] = things[i * 2];
+    which[i] = things[i * 2 + 1];
+    plain[i] = solid[i];
+    if (alone[i]) used[s] = 1, asks[s] |= !solid[i];
+  }
+  std::vector<uint> corners(n);
+  each(n, [&](uint i) {
     const uint *s = shapes + i * 3, *ix = geometry + s[0];
     uint top = 0;
     for (uint k = 0; k < s[2] * 3; k++) top = ix[k] > top ? ix[k] : top;
+    corners[i] = top + 1;
+  });
+  const auto order = [&](RTCGeometry g, const uint* s) { rtcSetSharedGeometryBuffer(g, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT3, geometry, size_t(s[0]) * 4, 12, s[2]); };
+  for (uint i = 0; i < n; i++) {
+    if (!used[i]) continue;
+    const uint* s = shapes + i * 3;
     RTCGeometry g = rtcNewGeometry(w->rt, RTC_GEOMETRY_TYPE_TRIANGLE);
-    rtcSetSharedGeometryBuffer(g, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3, geometry, size_t(s[1]) * 4, 36, top + 1);
-    rtcSetSharedGeometryBuffer(g, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT3, geometry, size_t(s[0]) * 4, 12, s[2]);
+    rtcSetSharedGeometryBuffer(g, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3, geometry, size_t(s[1]) * 4, 36, corners[i]);
+    order(g, s);
+    rtcSetGeometryEnableFilterFunctionFromArguments(g, asks[i]);
     rtcCommitGeometry(g);
     w->shapes[i] = rtcNewScene(w->rt);
+    rtcSetSceneBuildQuality(w->shapes[i], QUALITY);
     rtcAttachGeometry(w->shapes[i], g);
     rtcReleaseGeometry(g);
     rtcCommitScene(w->shapes[i]);
   }
+  RTCScene flat = rtcNewScene(w->rt);
+  rtcSetSceneBuildQuality(flat, QUALITY);
+  each(m, [&](uint i) {
+    const float* t = stands + i * 12;
+    if (alone[i] || !sized(t)) return;
+    const uint* s = shapes + w->shape[i] * 3;
+    RTCGeometry g = rtcNewGeometry(w->rt, RTC_GEOMETRY_TYPE_TRIANGLE);
+    float* to = (float*)rtcSetNewGeometryBuffer(g, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3, 12, corners[w->shape[i]]);
+    const float* p = (const float*)geometry + s[1];
+    for (uint k = 0; k < corners[w->shape[i]]; k++, p += 9, to += 3)
+      for (uint r = 0; r < 3; r++) to[r] = t[r * 4] * p[0] + t[r * 4 + 1] * p[1] + t[r * 4 + 2] * p[2] + t[r * 4 + 3];
+    order(g, s);
+    rtcSetGeometryEnableFilterFunctionFromArguments(g, !solid[i]);
+    rtcCommitGeometry(g);
+    rtcAttachGeometryByID(flat, g, i);
+    rtcReleaseGeometry(g);
+  });
+  rtcCommitScene(flat);
   w->top = rtcNewScene(w->rt);
+  rtcSetSceneBuildQuality(w->top, RTC_BUILD_QUALITY_HIGH);
   for (uint i = 0; i < m; i++) {
+    if (!alone[i]) continue;
     RTCGeometry g = w->things[i] = rtcNewGeometry(w->rt, RTC_GEOMETRY_TYPE_INSTANCE);
-    rtcSetGeometryInstancedScene(g, w->shapes[things[i * 2]]);
+    rtcSetGeometryInstancedScene(g, w->shapes[w->shape[i]]);
     stand(g, stands + i * 12);
     rtcAttachGeometryByID(w->top, g, i);
-    w->shape[i] = things[i * 2];
-    which[i] = things[i * 2 + 1];
-    plain[i] = solid[i];
+  }
+  {
+    const float still[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    w->all = rtcNewGeometry(w->rt, RTC_GEOMETRY_TYPE_INSTANCE);
+    rtcSetGeometryInstancedScene(w->all, flat);
+    stand(w->all, still);
+    w->flat = m;
+    rtcAttachGeometryByID(w->top, w->all, m);
   }
   rtcCommitScene(w->top);
   w->which = which;
@@ -347,7 +420,9 @@ World* street_moment(const World* from, const uint* moved, const float* stands, 
   World* w = new World(*from);
   w->things = new RTCGeometry[w->count];
   w->top = rtcNewScene(w->rt);
+  rtcAttachGeometryByID(w->top, w->all, w->flat);
   for (uint i = 0, k = 0; i < w->count; i++) {
+    if (!from->things[i]) continue;
     if (k < n && moved[k] == i) {
       w->things[i] = rtcNewGeometry(w->rt, RTC_GEOMETRY_TYPE_INSTANCE);
       rtcSetGeometryInstancedScene(w->things[i], w->shapes[w->shape[i]]);

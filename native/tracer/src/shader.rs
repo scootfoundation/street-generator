@@ -98,6 +98,14 @@ pub fn with_distance(s: &str) -> String {
     put(s, "if ( accumulateAux != 0u ) {", "first_far[ colorIndex.y * targetDimensions.x + colorIndex.x ] = firstDist;", true)
 }
 
+/** also notes each sample by itself: what its path showed first (colour, direction), and its light. cpu.h looks at how much they differ */
+pub fn with_notes(s: &str) -> String {
+    let s = s.replacen("@binding( 41 )", "@binding( 42 ) @group( 0 ) var<storage, read_write> sample_notes : array<vec4f>;\n@binding( 41 )", 1);
+    let at = "first_far[ colorIndex.y";
+    assert!(s.contains(at));
+    s.replacen(at, &format!("sample_notes[ 0 ] = vec4f( auxAlbedo, resultColor.a );\nsample_notes[ 1 ] = vec4f( auxNormal, 0.0 );\nsample_notes[ 2 ] = vec4f( resultColor.rgb, 0.0 );\n{at}"), 1)
+}
+
 /** which places for buffers and pictures the program really uses */
 pub fn used(wgsl: &str) -> Vec<u32> {
     (0..64)

@@ -104,27 +104,14 @@ fn behind(parts: &mut Parts, scene: &serde_json::Value, w: u32, h: u32) -> Vec<f
 }
 
 fn on_processor(parts: Parts, out: &str, w: u32, h: u32, n: u32, still: bool, t0: Instant) {
-    let mut e = Street::open(parts, w, h);
+    let mut e = Street::open(parts, w, h, still);
     let t = Instant::now();
-    let moments = if still { 1 } else { e.scene["N"].as_u64().unwrap() };
-    for m in 1..moments {
-        let moved = e.parts.words(&format!("moment{m}.bin"));
-        e.moment(&moved);
-    }
-    say!("{:7.2}s  people at {moments} moments: {:.2}s", t0.elapsed().as_secs_f32(), t.elapsed().as_secs_f32());
-    let t = Instant::now();
-    let mut halfway = vec![];
-    for k in 0..n {
-        if k == n / 2 {
-            halfway = e.sheet(24).to_vec();
-        }
-        e.sample();
-    }
+    e.sample(n);
     say!("{:7.2}s  traced {w} x {h}, {} samples: {:.2}s   ({})", t0.elapsed().as_secs_f32(), n, t.elapsed().as_secs_f32(), memory::now());
     let t = Instant::now();
     let sky = behind(&mut e.parts, &e.scene, w, h);
     say!("{:7.2}s  sky: {:.2}s", t0.elapsed().as_secs_f32(), t.elapsed().as_secs_f32());
-    last(e.sheet(1), e.sheet(24), &halfway, &sky, w, h, out, t0);
+    last(e.sheet(1), e.sheet(24), &[], &sky, w, h, out, t0);
 }
 
 #[allow(clippy::too_many_arguments)]

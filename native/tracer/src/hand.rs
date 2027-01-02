@@ -1,6 +1,5 @@
 //! Takes a street from the browser's half, piece by piece, and serves that half its files.
 use crate::engine::Parts;
-use rayon::prelude::*;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -53,7 +52,8 @@ impl Hands {
             assert_eq!(from.len(), w * h * 4, "a picture is not whole");
             let first = (n(p, "page") * self.sheet.1 + n(p, "y")) * self.sheet.0 * 4;
             let (x, flip) = (n(p, "x") * 4, p["flip"] == true);
-            sheet[first..].par_chunks_mut(self.sheet.0 * 4).with_min_len(64).take(h).enumerate().for_each(|(y, row)| {
+            // by itself: the rest of the processor is drawing the sky, and would finish that first
+            sheet[first..].chunks_mut(self.sheet.0 * 4).take(h).enumerate().for_each(|(y, row)| {
                 let y = if flip { h - 1 - y } else { y };
                 row[x..x + w * 4].copy_from_slice(&from[y * w * 4..(y + 1) * w * 4]);
             });

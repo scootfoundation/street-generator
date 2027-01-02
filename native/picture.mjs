@@ -81,7 +81,7 @@ async function open(url) {
   browser = await launch(['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--disable-gpu-watchdog', '--js-flags=--max-old-space-size=8000']);
   const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
   page.on('pageerror', stop);
-  if (loud) page.on('console', m => /ClusteredBVH|GL Driver|Canvas2D/.test(m.text()) || console.log(at(), ' page:', m.text().slice(0, 1500)));
+  if (loud) page.on('console', m => /ClusteredBVH|GL Driver|Canvas2D/.test(m.text()) || console.log(at(), ' page:', m.text().slice(0, 90000)));
   if (profile) {
     probe = await page.context().newCDPSession(page);
     await probe.send('Profiler.enable');

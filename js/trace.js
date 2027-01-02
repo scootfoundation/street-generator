@@ -1018,10 +1018,11 @@ async function draw(
     lost ||= e.error.message;
   }); // a failed step would otherwise leave a black picture
   park(v);
+  const air = v.skyAt(tod, light);
+  const lit = native?.sky(air, v.cam, W / H); // the app draws it meanwhile
   const S = traceScene(v, tod, lite);
   if (once) dropLive(v, S);
-  const air = v.skyAt(tod, light);
-  await native?.sky(air, v.cam, W / H);
+  await lit;
   S.environment = air.light();
   haze(S, S.environment, v.cam);
   R.setClearColor(0, 0);
@@ -1075,7 +1076,7 @@ async function draw(
   const still = N === 1 && !v.lapse;
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
-  const pictures = inBatches(R, P, once ? shrink : null);
+  const pictures = inBatches(R, P, once ? shrink : null, native ? 1e12 : undefined);
   await P.setScene(S, cam);
   stage('search trees built and packed');
   if (!still && !native) keep(P);

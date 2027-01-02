@@ -35,3 +35,21 @@ pub fn now() -> String {
 pub fn most() -> String {
     format!("{} MB", read().1 >> 20)
 }
+
+/// so many zeros, in large pages where the computer has them: a tracer reads all over its memory, and looking up small pages takes time
+pub fn zeros(n: usize) -> Vec<u32> {
+    let v = vec![0u32; n];
+    #[cfg(target_os = "linux")]
+    {
+        extern "C" {
+            fn madvise(at: *const u8, n: usize, how: i32) -> i32;
+        }
+        const LARGE: usize = 1 << 21;
+        let (a, b) = ((v.as_ptr() as usize).next_multiple_of(LARGE), (v.as_ptr() as usize + n * 4) / LARGE * LARGE);
+        if b > a {
+            // Safety: advice about memory of our own, which changes nothing in it
+            unsafe { madvise(a as *const u8, b - a, 14) };
+        }
+    }
+    v
+}
