@@ -26,6 +26,7 @@ import { cityStreet } from './places/auckland-city-street.js';
 import { junctions } from './street/junctions.js';
 import { shareStreet } from './street/shared.js';
 import { layDrives } from './street/driveways.js';
+import { layForecourts } from './places/homes/locals.js';
 import { layYards } from './places/homes/yard.js';
 import { kerbside } from './street/kerbside.js';
 import { leanAll } from './offtrue.js';
@@ -362,6 +363,7 @@ export function generate(R) {
   shareStreet(tools);
   layDrives(tools);
   layYards(o, R);
+  layForecourts(o, R);
   R.sky = skyline(R);
   if (R.geo) city(o, R);
   else buildingRows({ ...tools, S0, S1 });
