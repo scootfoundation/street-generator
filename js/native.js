@@ -171,6 +171,9 @@ export function handOver(to, own) {
       });
     },
 
+    /** gives the browser its own methods back, also when the street was given up half way */
+    close: () => undo.splice(0).reverse().forEach(f => f()),
+
     /** before the sky is asked for its light */
     async sky(air, cam, aspect) {
       if (!own) return;
@@ -285,7 +288,7 @@ export function handOver(to, own) {
         } else Object.assign(it, { kind: 'sampler', d: r.d });
         lap(it.file || `s${binding}`);
       }
-      undo.forEach(f => f());
+      this.close();
       // only what differs from the first moment: which number, and what it is now
       const { array: a } = storage.objects.proxyNode.value;
       const now = new Uint32Array(a.buffer, a.byteOffset, a.length);

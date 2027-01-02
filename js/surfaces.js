@@ -5,7 +5,7 @@ import { aklTree } from './places/auckland-trees.js';
 import { MATTER, weather, groundWeather } from './matter.js';
 import { dull, tramBase } from './tram-finish.js';
 const EARTH = /^(flags|slab|plaza|pavers|kerb)$/,
-  ROAD = /^(asphalt|footseal|repair|bike|bus|white|yellow|tactile)$/;
+  ROAD = /^(asphalt|footseal|repair|bike|bus|white|yellow|tactile|bluestone|granite)$/;
 /** paving photograph with its joints and marks drawn in more strongly */
 const paved = (tex, t, n) => {
   if (tex.has(t)) return tex.get(t);

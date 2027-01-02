@@ -70,6 +70,7 @@ export async function traced(view, { width: wide = 2400, height, samples = 128, 
     const blob = await new Promise(f => c.toBlob(f, 'image/png'));
     return { blob, W: width, H: height, n: samples, lite, secs: (performance.now() - t0) / 1000, times: r.times, exposure: r.exposure };
   } finally {
+    rest.native?.close();
     back();
     shut(view);
     view.fine = fine0;

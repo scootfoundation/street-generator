@@ -3,7 +3,7 @@
 const STORE = 34, // how long a turning lane is at its full width
   TAPER = 26, // and the length over which it opens
   LANE = 3.1,
-  LEAST = { gmed: 1.2, cmed: 0.6, furn: 1.2, green: 0.8, foot: 1.8, berm: 0.8, park: 0, lane: 2.9 };
+  LEAST = { gmed: 1.2, cmed: 0.6, med: 0, furn: 1.2, green: 0.8, foot: 1.8, berm: 0.8, park: 0, lane: 2.9 };
 const r2 = v => Math.round(v * 100) / 100;
 const only = (v, way) => v.split(';').every(x => x.replace(/^(slight|sharp)_/, '') === way || (way === 'right' && x === 'reverse'));
 
@@ -20,6 +20,7 @@ function approach(m, d, { oneway, lanes }) {
     n = one ? f + b : m.dir === d ? f : b,
     said = t['turn:lanes' + on]?.split('|');
   if (said?.length !== n) return { n, left: 0, right: 0 };
+  if (said.every(v => only(v, 'through'))) return { n, left: 0, right: 0, on: 1 };
   return { n, left: said.filter(v => only(v, 'left')).length, right: said.filter(v => only(v, 'right')).length };
 }
 
@@ -77,9 +78,10 @@ export function widened(usual, a, d, left) {
   let swapR = Math.min(Math.max(0, r - gotR), through - 1);
   const swapL = Math.min(Math.max(0, l - gotL), through - 1 - swapR),
     order = kerbFirst ? mine : mine.slice().reverse();
+  if (a.on) swapR = 0; // they all go straight on
   while (swapR > 0) turn(order[through - swapR--]);
   for (let k = 0; k < swapL; k++) turn(order[k]);
-  const lane = () => ({ t: 'turn', w: LANE, d }),
+  const lane = () => ({ t: a.on ? 'lane' : 'turn', w: LANE, d }),
     put = (i, n) => S.splice(i, 0, ...Array.from({ length: n }, lane));
   const iR = S.indexOf(order.at(-1)) + (kerbFirst ? 1 : 0);
   put(iR, gotR);
@@ -90,7 +92,7 @@ export function widened(usual, a, d, left) {
 
 /**
  * Cross sections along the street: the usual one, and one each side of every set of lights that has turning lanes.
- * usual: today's strips. cross: [{ s, hw, minor }] with hw half the junction's length. ways(s): what runs along the street at s, as osm.js
+ * usual(s): the strips there. cross: [{ s, hw, minor }] with hw half the junction's length. ways(s): what runs along the street at s, as osm.js
  * bins it. Returns [{ s, strips }], or null if no junction needs any.
  */
 export function turningSections({ usual, cross, L, ways, left, read }) {
@@ -100,7 +102,7 @@ export function turningSections({ usual, cross, L, ways, left, read }) {
   for (const c of lit)
     for (const d of [1, -1]) {
       const near = ways(edge(c, -d) - d * 14).map(m => approach(m, d, read)).filter(Boolean),
-        S = widened(usual, near.sort((p, q) => q.n - p.n)[0], d, left);
+        S = widened(usual(edge(c, -d) - d * 40), near.sort((p, q) => q.n - p.n)[0], d, left);
       if (!S) continue;
       const from = edge(c, -d),
         next = cross.filter(q => q !== c && (c.s - q.s) * d > 0).map(q => Math.abs(from - edge(q, d))),
@@ -111,7 +113,7 @@ export function turningSections({ usual, cross, L, ways, left, read }) {
       const k = Math.min(1, (room - 4) / (STORE + TAPER)),
         full = Math.min(STORE * k, clear - 4),
         at = u => from - d * u;
-      out.push({ s: at(full), strips: S }, { s: at(full + TAPER * k), strips: usual });
+      out.push({ s: at(full), strips: S }, { s: at(full + TAPER * k), strips: usual(at(full + TAPER * k)) });
       const after = cross.filter(q => q !== c && (q.s - c.s) * d > 0).map(q => Math.abs(edge(q, -d) - edge(c, d)) / 2);
       out.push({ s: edge(c, d) + d * Math.min(22, ...after), far: c, d: -d });
       S.of = c;
@@ -120,8 +122,27 @@ export function turningSections({ usual, cross, L, ways, left, read }) {
   if (!out.length) return null;
   const done = out.filter(q => q.strips);
   // past the lights the road is back to its usual lanes, unless the traffic coming the other way has turning lanes of its own there
-  for (const q of out) if (q.far && !done.some(p => p.strips.of === q.far && p.strips.d === q.d)) done.push({ s: q.s, strips: usual });
+  for (const q of out) if (q.far && !done.some(p => p.strips.of === q.far && p.strips.d === q.d)) done.push({ s: q.s, strips: usual(q.s) });
   return done.sort((p, q) => p.s - q.s);
+}
+
+/**
+ * The stretches of an undivided street without those that are only its turning lanes: short, and at a set of lights. runs: [{ key, a, b }]
+ * along the street; lights: [{ s, hw }]. Returns the stretches that are left, joined up.
+ */
+export function throughRuns(runs, lights) {
+  const at = r => lights.some(c => r.a < c.s + c.hw + 12 && r.b > c.s - c.hw - 12),
+    out = [];
+  for (const r of runs) {
+    const was = out.at(-1);
+    if (runs.length > 1 && !r.ped && r.b - r.a < 120 && at(r)) {
+      if (was) was.b = r.b;
+      continue;
+    }
+    if (was && was.key === r.key) was.b = r.b;
+    else out.push({ ...r, a: was ? was.b : Math.min(r.a, runs[0].a) });
+  }
+  return out;
 }
 
 /** marks side streets where the median runs on past: those on one side only, with no gap in the median there for a turn. links: the roads other than the street itself */

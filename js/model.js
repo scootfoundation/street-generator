@@ -22,6 +22,7 @@ export const TYPES = {
   park: { name: 'Parking', w: 2.4, min: 2.1, h: 0, c: '#7f8386', dir: 1 },
   stop: { name: 'Bus boarding island', w: 3, min: 2.4, h: 0.15, c: '#bcb9b4' },
   dine: { name: 'Street dining', w: 2.6, min: 2.2, h: 0.15, c: '#c79a62' },
+  berm: { name: 'Grass berm', w: 3, min: 0.9, h: 0.15, c: '#86a660' },
   med: { name: 'Concrete median', w: 1.5, min: 0.6, h: 0.15, c: '#a9a8a4' },
   ...RAIL_TYPES,
   ...AKL_TYPES,

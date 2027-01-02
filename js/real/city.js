@@ -3,11 +3,14 @@
 import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland-buildings.js';
+import { industrial } from '../places/auckland-sheds.js';
 import { inCentre } from '../places/auckland-city.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
+import { isHome, yardTree } from '../places/homes/plan.js';
 import { carparkLand, carparks } from '../carpark/places.js';
+import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
     const n = parseInt(h.slice(1), 16),
@@ -413,9 +416,24 @@ export function city(o, R) {
           f = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
         return Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z) < q.w / 2 + 2;
       });
+  // metres from a spot to the nearest road a wall looks at; the designed street counts as one
+  const roadFrom = (x, z, f) => {
+    let m = 400;
+    for (const [, a, b] of segs) {
+      const dx = b[0] - a[0],
+        dz = b[1] - a[1],
+        t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))),
+        px = a[0] + dx * t - x,
+        pz = a[1] + dz * t - z,
+        l = Math.hypot(px, pz);
+      if (l < m && px * f.nx + pz * f.nz > l * 0.6) m = l;
+    }
+    return m;
+  };
   const plain = new Set();
   if (R.area.kind === 'centre') o.anyShops = true; // not only the ones Dominion Road is known for
   const one = (b, n) => {
+    if (isHome(R, b.src, b.c.x, b.c.z, b.c.A)) return void plain.add(b.src); // places/homes/ draws it
     const br = rng(st.seed * 131 + n * 7 + 1),
       reach = Math.abs(b.q.x) - b.rad < bl + 16 && b.q.s > lo - 30 && b.q.s < hi + 30;
     let ring = b.p;
@@ -498,6 +516,38 @@ export function city(o, R) {
             return a + p[0] * q[1] - q[0] * p[1];
           }, 0) / 2,
         ) / c.A;
+    const sort = storeKind(b, R);
+    if (sort) {
+      const made = store(o, { b, kind: sort, ring, faces, geo, near: dist < L / 2 + 170 });
+      if (fill > 0.8)
+        o.boxes.push({
+          x: c.x - (c.c * c.w) / 2 - (c.s * c.d) / 2,
+          z: c.z - (c.s * c.w) / 2 + (c.c * c.d) / 2,
+          ux: c.c,
+          uz: c.s,
+          w: c.w,
+          d: c.d,
+          h: made.h,
+          c: made.c.map(v => v * 0.7),
+        });
+      return;
+    }
+    if (reg === 'nz' && R.area.at(c.x, c.z) === 'industrial') {
+      const near = f => roadFrom(f.ox + (f.ux * f.W) / 2, f.oz + (f.uz * f.W) / 2, f),
+        blocked = f => other(f.ox + (f.ux * f.W) / 2 + f.nx * 1.5, f.oz + (f.uz * f.W) / 2 + f.nz * 1.5, b);
+      if (
+        industrial(o, R, b, {
+          ring,
+          faces,
+          stand,
+          r: br,
+          dist: Math.abs(b.q.x) + Math.max(0, -b.q.s, b.q.s - L),
+          road: near,
+          blocked,
+        })
+      )
+        return;
+    }
     if (front && front.q.s > -115 && front.q.s < L + 115 && front.W > 2.6) {
       // on the street: full detail
       const central = reg === 'nz' && R.area.at(c.x, c.z) === 'centre';
@@ -651,7 +701,11 @@ export function city(o, R) {
     fromMap(geo, reg, rnd, b => !plain.has(b)),
     (x, z, r) => {
       const q = lat(x, z);
-      return (q.in && Math.abs(q.x) < bl + 0.8 + r * 0.3) || (r === 0 && taken(R.sky, x, z));
+      return (
+        (q.in && Math.abs(q.x) < bl + 0.8 + r * 0.3) ||
+        (r === 0 && taken(R.sky, x, z)) ||
+        (r > 0 && yardTree(R, q, x, z, r))
+      );
     },
   );
 }

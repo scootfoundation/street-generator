@@ -23,12 +23,15 @@ const KINDS = {
   stone: { draw: 'plaster', size: 3.4, gain: 1, relief: .8, rough: 1, wear: .9 },
   trim: { draw: 'trim', size: 2.4, gain: 1, relief: .8, rough: 1, wear: .8 },
   precast: { draw: 'precast', size: 4.8, gain: 1, relief: .8, rough: 1, wear: 1.1 },  // concrete panels, 4.8 m wide
+  tiltslab: { draw: 'tiltslab', size: 6, gain: 1, relief: .8, rough: 1, wear: .35 }, // painted concrete panels, 6 m wide, as on big stores and factories
+  tray: { draw: 'tray', size: 3, gain: 1, relief: 1, rough: 1, wear: .35 },          // painted metal wall sheet with square ribs 200 mm apart, running up the picture
   weather: { draw: 'boards', size: 2.6, gain: 1, relief: 1, rough: 1, wear: .7 },      // painted weatherboards, 162 mm apart
   tile: { draw: 'tiles', size: .9, gain: 1, relief: 1, rough: 1, wear: .35 },          // glazed tiles, 150 by 75 mm, as on old shopfronts
   lining: { draw: 'lining', size: 1.2, gain: 1, relief: 1, rough: 1, wear: .25 },      // painted boards with grooves between, 100 mm wide, under verandahs and eaves
   // lies: 1 is for surfaces that rain falls on: they weather in patches, not in streaks
   iron: { draw: 'iron', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },           // corrugated iron on a flat surface, ribs 76 mm apart, running up the picture
   sheet: { draw: 'sheet', size: 3.04, gain: 1, relief: 1, rough: 1, lies: 1 },         // the same metal where the ribs are real (corrugated() in solids.js)
+  pantile: { draw: 'pantile', size: 3.3, gain: 1, relief: 1, rough: 1, lies: 1 },     // concrete, clay or pressed steel roof tiles, 330 mm courses
   // ground. tint: multiplies the picture
   asphalt: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1 },
   repair: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1, over: 1 },  // patches; coloured darker when new, lighter when old
@@ -36,8 +39,13 @@ const KINDS = {
   // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
   bike: { draw: 'coated', size: 8, coat: [99, 124, 93], gone: .26, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [126, 60, 55], gone: .1, relief: .8, rough: 1, lies: 1 },
   white: { draw: 'coated', size: 8, coat: [216, 215, 208], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [208, 158, 64], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
+  turf: { draw: 'turf', size: 3, relief: .9, rough: 1, lies: 1 }, // mown grass that is walked and parked on: uneven, with clover and dry patches
+  drive: { draw: 'precast', size: 4.8, tint: [.6, .59, .56], relief: .5, rough: 1, lies: 1, over: 1 }, // concrete of a driveway
   flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, slab: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1, over: 1 }, // slab: single ones laid over, see footway.js
   pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },
+  // sawn stone laid in courses. stone: metres along and across one. coat: its colour. spread: how much one stone differs from the next
+  bluestone: { draw: 'sawn', size: 4.8, stone: [0.6, 0.3], coat: [112, 114, 116], spread: .08, relief: .7, rough: 1, lies: 1 }, // basalt, on central Auckland's footpaths
+  granite: { draw: 'sawn', size: 4.8, stone: [0.3, 0.15], coat: [146, 145, 142], spread: .3, relief: .7, rough: 1, lies: 1 }, // mixed greys, where people and cars share a street
   tactile: { draw: 'domes', size: .6, coat: [176, 74, 70], relief: 1, rough: 1, lies: 1, over: 2 }, tactileY: { draw: 'domes', size: .6, coat: [214, 172, 70], relief: 1, rough: 1, lies: 1, over: 2 }, // raised domes at a crossing, 60 mm apart
   track: { draw: 'setts', size: 3.6, relief: .9, rough: 1, lies: 1 }, // stone setts, as laid between tram rails: 225 by 112 mm
   kerb: { scan: 'kerb', size: 3, relief: .5, rough: .92, lies: 1 }, conc: { scan: 'conc', size: 4, tint: [.716, .701, .658], relief: .4, rough: .95, lies: 1 }, roof: { scan: 'roof', size: 8, relief: .4, rough: .95, lies: 1 },

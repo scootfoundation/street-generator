@@ -3,6 +3,7 @@
 // They tile, keep real sizes, and are ordinary textures, so the live view and path-traced pictures show the same surface.
 import { noise } from './grain.js';
 import { DIRT } from './matter.js';
+import { tiltslab, tray } from './retail/skins.js';
 const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t) };
 const sheet = N => {
   if (typeof document === 'undefined') return new OffscreenCanvas(N, N);
@@ -74,6 +75,27 @@ const DRAW = {
     const N = 512, a = noise(N, 3, 111), b = noise(N, 18, 112), d = noise(N, 200, 113), P = size / 10;
     return drawn(N, size, (u, v, i) => { const x = (u / P % 1 - .5) * P * 1000, y = (v / P % 1 - .5) * P * 1000, r = Math.hypot(x, y), dome = 1 - ss(11, 17.5, r), foot = ss(15, 18, r) * (1 - ss(18, 25, r)), j = Math.min(u % .3, .3 - u % .3, v % .3, .3 - v % .3) * 1000, gap = 1 - ss(1, 2.6, j), soil = ss(.35, .75, a[i] * .5 + b[i] * .5), rub = dome * ss(.42, .62, b[i] * .5 + d[i] * .3 + a[i] * .2) * .25 * age, k = (.9 + (d[i] - .5) * .16) * (1 - foot * (.16 + soil * .3 * DIRT) * age) * (1 - (1 - dome) * soil * .22 * DIRT) * (1 - gap * .45);
       for (let q = 0; q < 3; q++) RGB[q] = (coat[q] * (1 - rub) + [150, 146, 138][q] * rub) * k; return [RGB, 0, .82 - dome * .16 + soil * .1, dome * 5 + d[i] * .25 - gap * 2] });
+  },
+  /** sawn stone paving in courses, each half a stone along from the last: flat faces that differ a little in tone, tight sanded joints, grey-brown marks where people walk */
+  sawn(size, { stone: [long, deep], coat, spread }) {
+    const N = 1024;
+    const [a, b, c, d] = [noise(N, 3, 141), noise(N, 20, 142), noise(N, 120, 143), noise(N, 420, 144)];
+    const cols = Math.round(size / long);
+    const lot = (i, j, k) => Math.abs(Math.sin(i * 53.7 + j * 19.3 + k * 11.9 + 2) * 5273.1) % 1;
+    return drawn(N, size, (u, v, i) => {
+      const row = (v / deep) | 0;
+      const x = u / long + (row % 2) * .5;
+      const col = (x | 0) % cols;
+      const near = Math.min(x % 1, 1 - (x % 1)) * long * 1000; // mm in from the end, and then from the side
+      const edge = Math.min(near, Math.min((v / deep) % 1, 1 - ((v / deep) % 1)) * deep * 1000);
+      const face = ss(1.5, 4, edge);
+      const soil = ss(.5, .85, a[i] * .6 + b[i] * .4);
+      const tone = (1 + (lot(col, row, 1) - .5) * spread * 2 + (d[i] - .5) * .2 + (c[i] - .5) * .08 + (a[i] - .5) * .08) * (1 - soil * .12 * DIRT);
+      const joint = .5 + (b[i] - .5) * .2;
+      const warm = (lot(col, row, 2) - .5) * .03 + soil * .02;
+      for (let q = 0; q < 3; q++) RGB[q] = coat[q] * (tone * face + joint * (1 - face)) * (1 + warm * (1 - q));
+      return [RGB, 0, .84 + (c[i] - .5) * .1 - face * .06, face * 1.5 + (lot(col, row, 3) - .5) * .8 * face + d[i] * .25];
+    });
   },
   /** setts: each a little different in tone and height, worn round at the edges, with dirt and sand in the joints, oil and a few cracked or replaced ones */
   setts(size) {
@@ -147,6 +169,29 @@ const DRAW = {
       return [.94 + (lot(k + 5) - .5) * .05 + (grain - .5) * .04 + (a[i] - .5) * .03 - groove * .36 - end * .25, 0, .56 + (b[i] - .5) * .16 + (grain - .5) * .1, (grain - .5) * .35 - groove * 3.5 - end * 1.5 + (lot(k + 9) - .5) * .6];
     });
   },
+  /** mown grass: blades too fine to see one by one, tufts, clover and dry straw. Brings its own colour */
+  turf(size) {
+    const N = 1024, a = noise(N, 4, 81), b = noise(N, 22, 82), c = noise(N, 120, 83), d = noise(N, 420, 84), e = noise(N, 60, 85);
+    return drawn(N, size, (u, v, i) => {
+      const blade = d[i] * .6 + c[i] * .4, tuft = ss(.5, .8, b[i]), dry = ss(.55, .8, a[i] * .6 + e[i] * .4), clover = ss(.62, .72, e[i] * .7 + c[i] * .3) * (1 - dry);
+      const k = .53 + blade * .7 - tuft * .1, mix3 = (p, q, t) => p.map((w, j) => w + (q[j] - w) * t);
+      const col = mix3(mix3([94, 114, 58], [132, 130, 80], dry * .75), [74, 102, 54], clover * .6);
+      return [col.map(w => w * k), 0, .93, blade * 9 + tuft * 12];
+    });
+  },
+  /** roof tiles in courses 330 mm deep: a rounded roll and a flat pan, each lower edge over the tile below, lichen where it stays damp */
+  pantile(size) {
+    const N = 1024, n = 10, m = 11, a = noise(N, 6, 91), b = noise(N, 40, 92), c = noise(N, 200, 93);
+    const lot = (i, j) => Math.abs(Math.sin(i * 31.7 + j * 57.1 + 3) * 7919.3) % 1;
+    return drawn(N, size, (u, v, i) => {
+      const y = v / size * n, r = y | 0, t = y - r, x = u / size * m, k = x | 0, f = x - k;
+      const roll = Math.sin(f * 6.2832) * .5 + .5, lap = ss(.1, .0, t), moss = ss(.62, .82, a[i] * .5 + b[i] * .5), side = ss(.035, .0, Math.min(f, 1 - f));
+      const tone = .86 + (lot(r, k) - .5) * .12 + roll * .07 - lap * .42 - side * .12 + (c[i] - .5) * .1 - moss * .12;
+      return [tone, moss * -.02 + (a[i] - .5) * .04, .78 + c[i] * .15, roll * 16 + (1 - t) * 14 - side * 3 + (c[i] - .5) * .8];
+    });
+  },
+  tiltslab: size => tiltslab({ noise, ss, drawn }, size),
+  tray: size => tray({ noise, ss, drawn }, size),
   iron(size) { return metal(size, 40) },
   sheet(size) { return metal(size, 0) },
 };

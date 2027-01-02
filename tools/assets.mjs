@@ -2,6 +2,7 @@
 import { CITY } from '../js/places/auckland-city.js';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { SHEDS } from '../js/places/auckland-sheds.js';
 
 const root = new URL('..', import.meta.url);
 registerHooks({
@@ -38,6 +39,7 @@ export async function assets() {
   add(building.kinds, 'K in js/buildings.js', 'building:');
   add(Object.keys(CITY).map(k => 'akl' + k), 'CITY in js/places/auckland-city.js', 'building:');
   add(Object.keys(AKL_PATTERNS), 'AKL_PATTERNS in js/places/auckland.js', 'building:');
+  add(Object.keys(SHEDS).map(k => 'shed' + k), 'SHEDS in js/places/auckland-sheds.js', 'building:');
   for (const k in SETS) add(Object.keys(SETS[k]).map(kind => `${k}.${kind}`), 'SETS in js/signs.js', 'signs:');
   // and whatever else the two sample streets put down
   for (const name of ['', 'dominion'])

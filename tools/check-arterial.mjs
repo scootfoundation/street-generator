@@ -4,6 +4,7 @@ import { Sim } from '../js/sim.js';
 import { addPlace } from '../js/real/store.js';
 import { readPlace } from '../js/real/osm.js';
 import { joinArms } from '../js/real/side-roads.js';
+import { slips } from '../js/street/slip-lanes.js';
 import { widened } from '../js/real/turning.js';
 import { resolve, width } from '../js/model.js';
 
@@ -63,6 +64,7 @@ way({ ...big, lanes: '2' }, [7, -430], [7, -60]);
 way({ ...big, lanes: '3', 'turn:lanes': 'through|through|right' }, [7, -60], [7, -7], [7, 7]);
 way({ ...big, lanes: '2' }, [7, 7], [7, 430]);
 way({ highway: 'secondary', name: 'Cross Road', lanes: '2' }, [-200, 0], [-7, 0], [7, 0], [200, 0]);
+way({ highway: 'secondary_link', oneway: 'yes', lanes: '1' }, [-7, 52], [-14, 36], [-24, 20], [-38, 7], [-52, 0]);
 way({ highway: 'residential', name: 'Small Street' }, [-200, -150], [-7, -150]);
 els.push({ type: 'node', id: n++, ...g([0, 0]), tags: { highway: 'traffic_signals' } });
 
@@ -82,7 +84,41 @@ for (const k of ['pohutukawa', 'titoki', 'planetree'])
     const q = R.path.nearest(m[i + 12], m[i + 14]), A = R.layout(q.s), on = A.find(l => q.x >= l.x0 && q.x < l.x1);
     if (on && Math.abs(q.x) < R.bl && q.s > 0 && q.s < R.L) ok(on.h, `a ${k} stands in the road at ${q.s.toFixed(0)} m`);
   }
+// the slip lane is cut through the footpath, with nothing raised or standing in it, and its island stays
+const slip = slips(R);
+ok(slip?.lanes.length === 1, `${slip?.lanes.length || 0} slip lanes, not one`);
+const inLane = [], beside = [];
+for (const k of ['flags', 'lawn', 'kerb', 'pavers', 'conc'])
+  for (let i = 0, m = o.mesh[k] || { i: [] }; i < m.i.length; i += 3) {
+    const [x, y, z] = [0, 1, 2].map(d => (m.p[m.i[i] * 3 + d] + m.p[m.i[i + 1] * 3 + d] + m.p[m.i[i + 2] * 3 + d]) / 3);
+    if (y > 0.1 && y < 0.5 && slip.at(x, z)) inLane.push(k);
+    const q = R.path.nearest(x, z);
+    if (k !== 'kerb' && y > 0.1 && y < 0.2 && Math.abs(q.s - c.s) > 8 && slip.at(x - 7, z) && !slip.at(x, z)) beside.push(k);
+  }
+ok(inLane.length < 4, `${inLane.length} pieces of ${[...new Set(inLane)]} are left in the slip lane`);
+ok(beside.length, 'the slip lane has no island');
+for (const k in o.inst)
+  for (let i = 0, m = o.inst[k].m; i < m.length; i += 16) ok(m[i + 13] < 0.05 || m[i + 13] > 12 || !slip.at(m[i + 12], m[i + 14]), `a ${k} stands in the slip lane`);
+ok(!o.people.some(p => slip.at(p.x, p.z)), 'somebody stands in the slip lane');
 const sim = new Sim(R, 0), waiting = sim.veh.filter(q => q.t === 'turn');
 for (const q of waiting) ok(R.layout(q.s).some(l => l.t === 'turn' && q.x > l.x0 && q.x < l.x1), 'a car waiting to turn is outside its lane');
+// an undivided main road: its right-turn lane comes and goes at the lights, and is no stretch of its own
+els.length = 0;
+const main = { highway: 'primary', name: 'Main Road' };
+way({ ...main, lanes: '4' }, [0, 430], [0, 70]);
+way({ ...main, lanes: '5', 'lanes:forward': '3', 'lanes:backward': '2', 'turn:lanes:forward': 'through|through|right' }, [0, 70], [0, 0]);
+way({ ...main, lanes: '4' }, [0, 0], [0, -430]);
+way({ highway: 'secondary', name: 'Cross Road', lanes: '2' }, [-200, 0], [0, 0], [200, 0]);
+way({ building: 'yes' }, ...Array.from({ length: 29 }, (_, i) => [60 + 1.5 * Math.cos((i % 28) * Math.PI / 14), 60 + 1.5 * Math.sin((i % 28) * Math.PI / 14)])); // a round tank: no side as long as half a metre
+els.push({ type: 'node', id: n++, ...g([0, 0]), tags: { highway: 'traffic_signals' } });
+const flat = readPlace(els, { lat: lat - 60 / 110540, lon, cc: 'nz' });
+ok(!flat.error, flat.error);
+const secs = flat.st.ver.before.map(q => q.strips);
+ok(secs.some(q => q.filter(l => l.t === 'turn').length === 1), 'no right-turn lane on an undivided road');
+ok(say(secs[0]) === say(secs.at(-1)) && secs[0].filter(l => l.t === 'lane').length === 4, `away from the lights it is ${say(secs[0])}`);
+const F = width(secs[0]);
+for (const q of secs) ok(Math.abs(width(q) - F) < 0.03, `the undivided road is ${width(q)} m wide, and ${F} elsewhere`);
+const all = widened(S(wide), { n: 3, left: 0, right: 0, on: 1 }, 1, true);
+ok(say(all) === 'foot lane lane lane gmed lane< lane< foot', `a third lane straight on gives ${say(all)}`);
 console.log(bad ? `big roads: ${bad} problems` : 'big roads ok');
 process.exit(bad ? 1 : 0);

@@ -34,6 +34,8 @@ export default {
   'surface:service': 'anywhere',
   'surface:white': 'anywhere',
   'surface:yellow': 'anywhere',
+  'surface:bluestone': ['auckland @centre', 'paving', 'sawn basalt footpaths'],
+  'surface:granite': ['auckland @centre', 'paving', 'streets that people and cars share'],
   'surface:flags': 'anywhere',
   'surface:slab': 'anywhere',
   'surface:pavers': 'anywhere',
@@ -43,12 +45,15 @@ export default {
   'surface:soil': 'anywhere',
   'surface:grass': 'anywhere',
   'surface:lawn': 'anywhere',
+  'surface:turf': 'anywhere', // mown grass, with its own picture
+  'surface:drive': 'anywhere', // concrete driveways
   'surface:track': 'anywhere',
   'surface:groove': 'anywhere',
   'surface:rail': 'anywhere',
 
   'strip:foot': 'anywhere',
   'strip:furn': 'anywhere',
+  'strip:berm': ['anywhere', null, 'grass between the kerb and the footpath'],
   'strip:plaza': 'anywhere',
   'strip:green': 'anywhere',
   'strip:garden': 'anywhere',
