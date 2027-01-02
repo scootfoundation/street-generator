@@ -90,7 +90,7 @@ export function railMats({ M, std, G, t }) {
   const fits = (s, z, w) => Math.min(z, w / Math.max(1, s.length) / .6); let shown = ''; // where trams are going: on the vehicles and the stop signs
   const signs = (a, b) => { if (shown === a + '|' + b) return; shown = a + '|' + b; text('tramdest', 512, 120, [[a.toUpperCase(), 256, 66, fits(a, 100, 490)]]); text('tramdest2', 512, 120, [[b.toUpperCase(), 256, 66, fits(b, 80, 490)]]); text('tramtime', 460, 270, [[a, 24, 70, fits(a, 62, 260), 'left'], ['4 min', 436, 70, 62, 'right'], [b, 24, 190, fits(b, 62, 260), 'left'], ['Due', 436, 190, 62, 'right']]) };
   signs('City', 'Mt Roskill'); M.tramdest.userData.signs = signs;
-  const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); G('tactileY', t.paintbase, '#e6b436', .8, off);
+  const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); 
 }
 /** instances for every part of every tram; each part follows the curve of the track by itself */
 export function tramBuild(view) { { const g = view.S.geo, p = (g?.place || '').split(', ').filter(s => s && s.length < 19); view.M.tramdest.userData.signs(...(g ? [p.at(-1) || 'City', p.length > 1 ? p[0] : 'City'] : ['City', 'Mt Roskill'])) }
