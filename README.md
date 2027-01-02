@@ -3,8 +3,8 @@
 Draw a street in plan, set cross sections along it in metres, see it in 3D, render a still.
 
 ## Run
-No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
-`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target.
+No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks side by side (`node tools/check.mjs clashes` runs one). `npm run check:scene` opens both sample streets in a browser and fails on errors, a missing skyline or stand-in shapes left in a picture. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
+`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target. `trace.html` path traces the same views. Both open the street through `js/open.js`, so a new step needed before a street can be seen goes there.
 
 ## Deploy
 Every push to `main` runs the checks and publishes to GitHub Pages at https://scootfoundation.github.io/street-generator/ (`.github/workflows/pages.yml`). Only `index.html`, `CREDITS.txt`, `js/`, `vendor/` and `assets/` are published, so add any new top-level file or folder the app loads to that workflow.
