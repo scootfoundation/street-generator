@@ -43,8 +43,8 @@ Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
 
 ## Screens
-The app opens on Start, with a Design screen and a full-window Preview. `?old` in the address still runs the earlier one-screen app, which loads nothing from `screens.js`. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
-- `?sample=dominion`, `?sample=first` and `?place=lat,lon&pack=tram` open in Preview. Add `#design` to open in Design.
+The app runs from Start to Design to a full-window Preview. A street chosen on Start opens in Design. `?old` in the address still runs the earlier one-screen app, which loads nothing from `screens.js`. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
+- `?sample=dominion`, `?sample=first` and `?place=lat,lon&pack=tram` open in Preview, as they are usually sent to someone to look at. Add `#design` to open in Design.
 - There is one 3D view. Design shows it small and Preview shows it large, so the two never cost twice.
 - The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
 - Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
