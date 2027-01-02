@@ -1,6 +1,7 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { kerbLine, through } from './places/auckland-road.js';
+import { clutter, kerbBins } from './places/auckland-clutter.js';
 import { localMarks, patches, raisedTable, sealed, sealFootpaths } from './places/auckland-marks.js';
 import { TYPES, rng, armOf } from './model.js';
 import { builtNew } from './built.js';
@@ -13,7 +14,8 @@ import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
 import { liftAll, makeGround } from './ground.js';
 import { city } from './real/city.js';
-import { skyline } from './real/landmarks.js';
+import { siteOf, skyline } from './real/landmarks.js';
+import { surveyed } from './around/survey.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
 import { atTables } from './tables.js';
@@ -1576,6 +1578,7 @@ export function generate(R) {
         for (let u = 19; u < FAR - 3; u += 10) run(-0.06, 0.06, at + side * u, at + side * (u + 3));
       }
       if (akl) raisedTable(o, R, c, side, { flat, P, hw: C.hw, bl });
+      if (nz && c.minor && !R.geo) kerbBins(o, P, C, side, bl, c.s);
       if (nz) sidePoles(o, P, C, side, bl, FAR, WIRES);
       for (let u = 9; u < FAR; u += 9)
         for (const e of [-1, 1]) {
@@ -1644,7 +1647,8 @@ export function generate(R) {
         const lots = [],
           tail = [];
         // a known stretch: its own buildings where they stand, open ground between them, and the usual mix beyond
-        const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost && !c.minor);
+        const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost && !c.minor),
+          mapped = J && surveyed(siteOf(st));
         if (J) {
           const A = armOf(J, side),
             all = AKL_LOTS[st.lots][side < 0 ? 'L' : 'R'],
@@ -1664,7 +1668,7 @@ export function generate(R) {
               if (i && q.s - fix[i - 1].e < 1.6) q.s = fix[i - 1].e;
             });
             let t = a;
-            if (f0.s - a > 2.5 && a < lo - 30) {
+            if (f0.s - a > 2.5 && a < lo - 30 && !mapped) {
               E = f0.s;
               while (E - t > 5) {
                 const q = pickB(cfg, br, false);
@@ -1674,18 +1678,19 @@ export function generate(R) {
               }
             }
             fix.forEach((q, i) => {
-              gap(t, q.s);
+              if (i || a >= lo - 30) gap(t, q.s);
               lots.push({ ...q, w: q.e - q.s });
               t = q.e;
             });
             s = t;
             E = b;
-            if (b <= hi + 30) {
-              gap(s, b);
+            if (b <= hi + 30 || mapped) {
+              if (b <= hi + 30) gap(s, b);
               s = b;
             }
           }
         }
+        if (J && mapped && s === a) s = E; // past the shops the real houses stand here, drawn with the neighbourhood
         while (E - s > 5) {
           const q = pickB(cfg, br, s === a && ca);
           let w = q.w;
@@ -1778,6 +1783,7 @@ export function generate(R) {
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
   if (nz) streetSigns(o, R);
+  if (nz) clutter(o, R);
   inUse(o, R);
   atTables(o);
   company(o, R);

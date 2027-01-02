@@ -361,7 +361,8 @@ export function traceScene(v, tod = 'day', lite = false) {
     for (const [kind, g] of parts(m.geometry, k))
       if (glow(kind, tod).power && !(parked.has(m) && /^(head|tail|cab)$/.test(kind)))
         from.push([inst(geo(g, null, 'glow'), bulb(kind), A, n), A]);
-    if (k === 'tint' && C) {
+    if (k === 'tint' && C && !m.userData.around) {
+      // a very bright copy is a fluorescent tube, but not among the surroundings, where it is a pale tree
       const on = [],
         off = [];
       for (let i = 0; i < n; i++) (C[i * 3] > 1.3 ? on : off).push(i);
@@ -451,7 +452,8 @@ export function traceScene(v, tod = 'day', lite = false) {
             f = lu > 0.3 ? [45, 45, 45] : [246, 244, 235];
           for (let y = 0; y < p.length; y += 4) {
             const t = p[y] / 255;
-            for (let b = 0; b < 3; b++) p[y + b] = o[b] + (f[b] - o[b]) * t;
+            const lit = (p[y + 1] / 127.5) ** (1 / 2.2); // raised edges, see drawPlates in auckland-front-props.js
+            for (let b = 0; b < 3; b++) p[y + b] = (o[b] + (f[b] - o[b]) * t) * lit;
           }
           x.putImageData(im, 0, 0);
           const t = new T.CanvasTexture(e);

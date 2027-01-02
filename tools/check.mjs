@@ -22,6 +22,7 @@ const ALL = [
   ['room'],
   ['lapse'],
   ['landmarks'],
+  ['around'],
   ['cars'],
   ['fleet'],
   ['models'],

@@ -9,13 +9,11 @@ import { Camera } from './camera.js';
 import { thin, shadowed, sparser, tris, before, after } from './thin.js';
 import { generate } from './generate.js';
 import { Sim } from './sim.js';
-import { textures, wrap } from './textures.js';
+import { wrap } from './textures.js';
 import { loadSignFonts, sheet } from './signs.js';
-import { makeProps } from './geoms.js';
 import { materials } from './materials.js';
 import { Sky } from './sky.js';
-import { railProps, tramBuild, tramPlace } from './tram.js';
-import { aklProps } from './places/auckland-props.js';
+import { tramBuild, tramPlace } from './tram.js';
 import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { roomFor } from './elbow-room.js';
@@ -32,8 +30,13 @@ import { traced, averaged, SUN, SKY } from './still.js';
 import { sunOver, sunsetOver } from './sun.js';
 import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
+import { Flock } from './around/flock.js';
+import { fetchSurvey } from './around/survey.js';
+import { groundPictures, level, plainLand, spread } from './around/ground-paint.js';
 import { Bounce, skyRadiance } from './gi.js';
 import { clearSpot, GAZE } from './clear-spot.js';
+import { drawnTextures, streetProps, whileWaiting } from './early.js';
+import { askForAll, noSurroundings } from './shaders.js';
 import { clearestSpot } from './first-look.js';
 import { inOtherClothes } from './wardrobe.js';
 
@@ -139,6 +142,10 @@ export async function loadAssets(progress) {
     return [g, o];
   };
   const out = { people: [], trees: {}, cafe: [] };
+  let scansHere,
+    allHere = false;
+  const scans = new Promise(r => (scansHere = r));
+  whileWaiting(out, scans, () => allHere).catch(e => console.error(e));
   await Promise.all([
     loadCars().then(cars => (out.cars = cars)),
     ...people.map(async m => {
@@ -263,9 +270,11 @@ export async function loadAssets(progress) {
       ])
         out[k].repeat.set(1 / m, 1 / m);
       out.plaster_n.repeat.set(0.6, 0.6);
+      scansHere();
       tick();
     })(),
   ]);
+  allHere = true;
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
   out.people.push(
     ...inOtherClothes(out.people, (canvas, like) => {
@@ -369,14 +378,12 @@ export class View {
       giS: this.skyU.sunDir,
       ...lampUniforms(),
     };
-    this.tx = textures();
-    this.props = makeProps();
+    this.tx = drawnTextures();
+    this.props = streetProps();
     Object.assign(this.props, carModels(assets.cars));
-    railProps(this.props);
-    aklProps(this.props);
     for (const k in this.props) {
       const c =
-        isCar(k) || /^(taxi|cab|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k)
+        isCar(k) || /^(taxi|cab|truck|bus\w*?)(_lo)?$|^tram(Cab|Mid)/.test(k)
           ? 0.15
           : /^(dog|plant_)/.test(k)
             ? 0.06
@@ -508,7 +515,7 @@ export class View {
   async ready(st) {
     const at = siteOf(st);
     if (!at) return;
-    if (!known(at)) await fetchLandmarks(at);
+    await Promise.all([known(at) || fetchLandmarks(at), fetchSurvey(at)]);
     await this.sky3;
     if (!st.real) return;
     await Promise.race([fetchHorizon(at), new Promise(r => setTimeout(r, 12000))]); // a picture is worth a short wait
@@ -522,6 +529,30 @@ export class View {
     this.placeMoving();
     this.cull();
     this.rendering = r;
+  }
+  /** the land itself, with its picture of lawns and streets where the surroundings are known */
+  land(o) {
+    const S = this.S,
+      G = this.G,
+      q = G ? G.sheet() : level();
+    const parts = o.rec ? spread(q) : [plainLand(q)];
+    for (const t of this.pictures || []) t.dispose();
+    this.pictures = o.rec ? groundPictures(o.rec) : [];
+    parts.forEach((g, i) => {
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const M = ((this.gndM ||= [])[i] ||= this.lit(
+        new T.MeshStandardMaterial({ roughness: 1, vertexColors: true }),
+      ));
+      M.name_ = 'gnd' + i;
+      const t = this.pictures[i] || null;
+      if (!!M.map !== !!t) M.needsUpdate = true;
+      M.map = t;
+      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a');
+      const m = new T.Mesh(g, M);
+      m.receiveShadow = true;
+      this.world.add(m);
+    });
+    this.flock = o.around ? new Flock(this, o.around) : null;
   }
   /** far copies of a set of shapes */
   mkFar(P, n, col, cell) {
@@ -555,21 +586,7 @@ export class View {
     this.lod = [];
     this.dual = [];
     this.full = undefined;
-    const G = (this.G = S.ground),
-      gg = G
-        ? new T.BufferGeometry()
-        : new T.PlaneGeometry(3000, 3000, 40, 40).rotateX(-Math.PI / 2).translate(0, -0.08, 0);
-    if (G) {
-      const q = G.sheet();
-      gg.setAttribute('position', new T.Float32BufferAttribute(q.p, 3));
-      gg.setAttribute('color', new T.Float32BufferAttribute(q.c, 3));
-      gg.setIndex(q.ix);
-      gg.computeVertexNormals();
-    } else
-      gg.setAttribute(
-        'color',
-        new T.Float32BufferAttribute(new Float32Array(gg.attributes.position.count * 3).fill(1), 3),
-      );
+    const G = (this.G = S.ground);
     {
       const t = new T.DataTexture(
         G ? Uint16Array.from(G.data, T.DataUtils.toHalfFloat) : new Uint16Array(1),
@@ -590,16 +607,8 @@ export class View {
           1 / (G.nz * G.cell),
         );
     }
-    this.scene.fog.density = G?.real ? 0.0004 : 0.0008;
-    const gnd = new T.Mesh(
-      gg,
-      (this.gndM ||= this.lit(
-        new T.MeshStandardMaterial({ color: '#8b8c8a', roughness: 1, vertexColors: true }),
-      )),
-    );
-    gnd.receiveShadow = true;
-    this.gndM.color.set((S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a');
-    this.world.add(gnd);
+    this.scene.fog.density = o.rec && !o.rec.base ? 0.00024 : G?.real ? 0.0004 : 0.0008; // where there is a neighbourhood to see, the air is clear enough to see it
+    this.land(o);
     for (const k of ['akl', 'ny']) {
       const m = this.M['signs_' + k];
       if (o.mesh['signs_' + k] && !m.map) {
@@ -715,7 +724,7 @@ export class View {
         this.lod.push({ q, n, r: 1.3, near: 13, far: 130, hi: mk('g'), lo: mk('lo') });
         continue;
       }
-      if (/^(win|win2|lintel|hood|escplat|escstair|escladder|balcony|ac)$/.test(k)) {
+      if (/^(win|win2|casement|lintel|hood|escplat|escstair|escladder|balcony|ac)$/.test(k)) {
         const P = this.props[k],
           Q = this.props[k + '_lo'];
         this.lod.push({
@@ -734,10 +743,10 @@ export class View {
         console.warn('no geometry for', k);
         continue;
       }
-      const cells = /^(glass|shop|plaque)$/.test(k);
+      const cells = /^(glass|shop|plaque|leadlight)$/.test(k);
       if (
         isCar(k) ||
-        /nikau|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
+        /nikau|bike|rack|bench|bin|wheelie|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
         )
       )
@@ -749,7 +758,7 @@ export class View {
           near: this.props[k + '_lo'] ? 75 : 900,
           off: 60,
           out: isCar(k) ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12) : [],
-          far: /goods|basket|rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
+          far: /goods|basket|rack|bin|wheelie|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
             ? 150
             : 400,
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
@@ -796,7 +805,7 @@ export class View {
       const l = this.sim.veh.filter(v => v.k === k);
       const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k,
         col = l.map(v =>
-          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : k === 'bus' ? [1, 1, 1] : v.paint || this.carCol(v.r),
+          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : /^bus/.test(k) ? [1, 1, 1] : v.paint || this.carCol(v.r),
         ),
         mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat()));
       if (l.length)
@@ -908,7 +917,12 @@ export class View {
     this.sunRest();
     this.placeMoving();
     this.cull(true);
+    performance.mark('street: shapes made');
+    if (!this.scene.environment) this.scene.environment = (this.envRT = noSurroundings(this)).texture;
+    askForAll(this);
+    performance.mark('street: programs asked for');
     this.capture();
+    performance.mark('street: surroundings drawn');
     this.moved = true;
   }
   carCol(r) {
@@ -1335,6 +1349,7 @@ export class View {
     this.dress();
     const live = this.fine <= 1;
     const casts = this.casts();
+    this.flock?.cull(this.cam, fr, this.fine, casts);
     for (const L of this.lod) {
       const src = L.q.m,
         col = L.q.c,

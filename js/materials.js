@@ -73,7 +73,7 @@ export function materials(view) {
   });
   G('soil', t.soil);
   G('wood', t.wood);
-  G('lawn', t.paintbase, '#7f9c52', 0.95);
+  G('lawn', t.paintbase, '#72834b', 0.95);
   M.water = std({ vertexColors: true, color: '#3d5a66', roughness: 0.08, metalness: 0.1 }); // parks and water round a real place
   M.decal = new T.MeshStandardMaterial({
     map: t.decal,
@@ -218,10 +218,10 @@ export function materials(view) {
         );
       if (mask)
         s.fragmentShader = s.fragmentShader
-          .replace('#include <map_fragment>', 'float msk=texture2D(map,vMapUv).r;')
+          .replace('#include <map_fragment>', 'vec2 mk=texture2D(map,vMapUv).rg;')
           .replace(
             '#include <color_fragment>',
-            'float lu=dot(vColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(vColor.rgb,lu>.3?vec3(.03):vec3(.93,.91,.84),msk);',
+            'float lu=dot(vColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(vColor.rgb,lu>.3?vec3(.03):vec3(.93,.91,.84),mk.r)*mk.g*2.;',
           );
     };
     f.key = 'cell' + n + !!mask;
