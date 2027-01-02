@@ -663,6 +663,8 @@ async function run(o, both) {
       if (o.traced)
         try {
           r = await view.traced({ ...o, on });
+          if (r.lite)
+            say(`This computer is short of memory, so the render is simpler and ${r.W} pixels wide.`);
           o.exposure = r.exposure; // both pictures of a pair are exposed alike
         } catch (e) {
           console.error(e);

@@ -640,18 +640,37 @@ export function aklTreeMats(M, std, leafy) {
 
 /* ---- the same trees with every leaf modelled, for path-traced pictures ---- */
 
+const OVAL = [
+  [0, 1, 2],
+  [1, 3, 2],
+  [2, 3, 4],
+  [3, 5, 4],
+];
 class Leaves {
   constructor(r) {
-    Object.assign(this, { r, pos: [], nor: [], col: [] });
+    Object.assign(this, { r, pos: [], nor: [], col: [], ix: [] });
   }
-  tri(a, b, c, n, col) {
-    const m = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-    if (m.dot(n) < 0) m.negate();
-    for (const v of [a, b, c]) {
+  /** one leaf: its corners, and its triangles by corner. Corners are shared, which halves the memory leaves need */
+  blade(P, tris, n, col) {
+    const b = this.pos.length / 3,
+      N = P.map(() => V());
+    for (const [i, j, k] of tris) {
+      const m = P[j].clone().sub(P[i]).cross(P[k].clone().sub(P[i]));
+      if (m.dot(n) < 0) m.negate();
+      for (const q of [i, j, k]) {
+        N[q].add(m);
+        this.ix.push(b + q);
+      }
+    }
+    P.forEach((v, i) => {
+      const m = N[i].lengthSq() > 0 ? N[i].normalize() : n;
       this.pos.push(v.x, v.y, v.z);
       this.nor.push(m.x, m.y, m.z);
       this.col.push(...col, 1);
-    }
+    });
+  }
+  tri(a, b, c, n, col) {
+    this.blade([a, b, c], [[0, 1, 2]], n, col);
   }
   tint([R, G, B], spread = 0.25) {
     const q = 1 - spread + this.r() * spread * 2,
@@ -668,10 +687,7 @@ class Leaves {
       a = q(0.34, 0.5, 0.03), b = q(0.34, -0.5, 0.03),
       e = q(0.76, far, 0), f = q(0.76, -far, 0),
       tip = q(1, 0, -0.07);
-    this.tri(at, a, b, n, col);
-    this.tri(a, e, b, n, col);
-    this.tri(b, e, f, n, col);
-    this.tri(e, tip, f, n, col);
+    this.blade([at, a, b, e, f, tip], OVAL, n, col);
   }
   /** a thin sliver */
   thread(at, dir, l, w, col) {
@@ -685,7 +701,7 @@ class Leaves {
       P = LOBES.map(([q, e]) =>
         at.clone().addScaledVector(d, Math.cos(q) * e * l).addScaledVector(s, Math.sin(q) * e * l).addScaledVector(n, -e * e * l * 0.16),
       );
-    for (let i = 0; i + 1 < P.length; i++) this.tri(at, P[i], P[i + 1], n, col);
+    this.blade([at, ...P], P.slice(1).map((_, i) => [0, i + 1, i + 2]), n, col);
   }
 }
 /** a direction leaning away from d by about e radians, at angle a round it */
@@ -777,7 +793,7 @@ export function aklTree(name, seed) {
       LEAF[name](L, p.clone().addScaledVector(v, 0.16 + r() * 0.24), v, r);
     }
   }
-  return { b: wood(N, 0, () => 1), l: geometry({ pos: L.pos, nor: L.nor, col: L.col, size: 4 }) };
+  return { b: wood(N, 0, () => 1), l: geometry({ pos: L.pos, nor: L.nor, col: L.col, ix: L.ix, size: 4 }) };
 }
 
 /* ---- the palm ---- */

@@ -18,12 +18,14 @@ class Wood { // tapering tubes
   geo() { const g = new T.BufferGeometry(), n = this.p.length / 3; g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 4).fill(1), 4)); g.setIndex(new T.BufferAttribute(Uint32Array.from(this.i), 1)); return g }
 }
 class Leaves { // each leaf is two triangles folded along its rib
-  constructor(r, k) { this.r = r; this.k = k; this.p = []; this.n = []; this.c = [] }
+  constructor(r, k) { this.r = r; this.k = k; this.p = []; this.n = []; this.c = []; this.i = [] }
   add(at, dir, up, size = 1, young = 0) {
     const r = this.r, [L, W] = this.k.leaf, l = L * size * (.75 + r() * .5), w = W * size * (.75 + r() * .5) / 2, d = dir.clone().normalize(), s = V().crossVectors(d, up).normalize(), n = V().crossVectors(s, d).normalize(), a = at, t = a.clone().addScaledVector(d, l), m = a.clone().addScaledVector(d, l * .42).addScaledVector(n, w * .35), e = m.clone().addScaledVector(s, w), f = m.clone().addScaledVector(s, -w), q = .78 + r() * .44, y = Math.min(1, young * (.5 + r())), [R, G, B] = this.k.col, c = [R * q * (1 + y * .75), G * q * (1 + y * .45), B * q * (1 + y * .1), 1];
-    for (const [A, C, D] of [[a, e, t], [a, t, f]]) { const N = C.clone().sub(A).cross(D.clone().sub(A)).normalize(); if (N.dot(n) < 0) N.negate(); for (const v of [A, C, D]) { this.p.push(v.x, v.y, v.z); this.n.push(N.x, N.y, N.z); this.c.push(...c) } }
+    // four corners, not three for each half: the rib faces straight up and the edges lean out, which shades it as folded
+    const N = (A, C, D) => { const N = C.clone().sub(A).cross(D.clone().sub(A)).normalize(); return N.dot(n) < 0 ? N.negate() : N }, E = N(a, e, t), F = N(a, t, f), M = E.clone().add(F).normalize(), b = this.p.length / 3;
+    for (const [v, q] of [[a, M], [e, E], [t, M], [f, F]]) { this.p.push(v.x, v.y, v.z); this.n.push(q.x, q.y, q.z); this.c.push(...c) } this.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
-  geo() { const g = new T.BufferGeometry(), n = this.p.length / 3; g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 4)); g.setIndex(new T.BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1)); return g }
+  geo() { const g = new T.BufferGeometry(), n = this.p.length / 3; g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 4)); g.setIndex(new T.BufferAttribute(Uint32Array.from(this.i), 1)); return g }
 }
 /** a path that starts along d and bends by `lift` towards the sky, wandering a little */
 function grow(r, a, d, len, n, lift, wander) { const P = [a.clone()], q = a.clone(), v = d.clone().normalize(); for (let i = 0; i < n; i++) { v.y += lift / n; v.x += (r() - .5) * wander; v.y += (r() - .5) * wander * .7; v.z += (r() - .5) * wander; v.normalize(); q.addScaledVector(v, len / n); P.push(q.clone()) } return P }
