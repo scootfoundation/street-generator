@@ -520,14 +520,12 @@ function build3d() {
 async function start3d() {
   try {
     const { View, loadAssets } = await import('./view3d.js');
-    const font = Promise.race([
-      document.fonts.load('700 40px Overpass').catch(() => {}),
-      new Promise(r => setTimeout(r, 2500)),
-    ]);
+    try {
+      await Promise.race([document.fonts.load('700 40px Overpass'), new Promise(r => setTimeout(r, 2500))]);
+    } catch {}
     const as = await loadAssets(p => {
       $('lb').style.width = p * 92 + '%';
     });
-    await font;
     if (direct) {
       $('lt').textContent = 'Reading the map for this place';
       await direct;

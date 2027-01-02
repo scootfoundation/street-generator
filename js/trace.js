@@ -4,7 +4,6 @@ import { SHOP, TRADES, shopCell, roomOf, repaint } from './shops.js';
 import { AWAY } from './lapse.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
-import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime } from './surfaces.js';
 import { SPECIES } from './trees.js';
@@ -469,20 +468,8 @@ export function traceScene(v, tod = 'day') {
       } else if (k === 'shopglass') {
         const { t, turned, hue } = roomOf(c),
           { box, lamps, layers } = (rooms[t + 32 * hue] ||= shopRoom(t, hue));
-        // most rooms are square and share one shape; the rest are drawn in to fit their building
-        const fit = j =>
-            v.out.rooms?.find(r => Math.hypot(r.x - a[j * 16 + 12], r.z - a[j * 16 + 14]) < 0.02),
-          fits = ix.map((_, j) => fit(j)),
-          square = ix.map((_, j) => j).filter(j => !fits[j]),
-          one = j => a.subarray(j * 16, j * 16 + 16),
-          all = new Float32Array(square.length * 16);
-        square.forEach((j, i) => all.set(one(j), i * 16));
-        const furnish = (g, m) => {
-          if (square.length) inst(g, m, all, square.length);
-          fits.forEach((f, j) => f && inst(squeeze(g, f), m, one(j), 1));
-        };
-        furnish(geo(box, null, 'room'), rw);
-        furnish(geo(lamps, null, 'room'), TRADES[t][0] === 'closed' ? rw : rl);
+        inst(geo(box, null, 'room'), rw, a, ix.length);
+        inst(geo(lamps, null, 'room'), TRADES[t][0] === 'closed' ? rw : rl, a, ix.length);
         inst(geo(m.geometry), pane, a, ix.length);
         if (!M.has('shopwall')) {
           const p = map(m.material.map);
@@ -491,7 +478,7 @@ export function traceScene(v, tod = 'day') {
           M.set('shopcut', unit({ map: p, roughness: 0.75, alphaTest: 0.5, side: T.DoubleSide }));
         }
         layers.forEach((g, l) =>
-          furnish(
+          inst(
             geo(
               g,
               r => {
@@ -505,6 +492,8 @@ export function traceScene(v, tod = 'day') {
               'layer' + turned,
             ),
             l % 4 ? M.get('shopcut') : repainted(t, hue, l),
+            a,
+            ix.length,
           ),
         );
         continue;
