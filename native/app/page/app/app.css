@@ -1,0 +1,46 @@
+/* The native app's own part of the page: see app.js */
+[hidden]{display:none!important}
+#traced{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#how{position:absolute;left:12px;bottom:54px;background:var(--panel);border-radius:6px;padding:6px 11px 4px;box-shadow:0 1px 3px rgba(0,0,0,.18);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+#how:empty,#V.wait :is(#how,#traced,#frame),#V.wait~#cameras{display:none}
+[data-screen=design] :is(#cameras,#frame,#away){display:none}
+[data-screen=design] #how{font-size:12px;bottom:8px;padding:4px 8px 2px}
+[data-native] :is(#mot,#set){display:none}
+[data-native][data-screen=design] #set{display:grid}
+#light{background:var(--panel);border:0}
+#kind{background:var(--panel)}
+/* the rest of the view is dimmed, not hidden: it helps to see what is just outside the picture */
+#frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);outline:2px solid #fff;box-shadow:0 0 0 4000px rgba(0,0,0,.42);pointer-events:none}
+#away{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:var(--panel);border-radius:8px;padding:8px 8px 8px 14px;box-shadow:0 4px 18px rgba(0,0,0,.25);white-space:nowrap}
+/* beside the view, not over it: a camera's frame has to be seen whole */
+html[data-flow] [data-native][data-screen=preview] #V{right:300px}
+[data-native] #V .tools{max-width:calc(100% - 20px)}
+#cameras{position:absolute;right:0;top:0;bottom:0;width:300px;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:12px;display:grid;gap:12px;align-content:start}
+#cameras #go{position:static;width:100%}
+#cameras .row{flex-wrap:nowrap}
+#cameras h2{margin:0;font-size:17px;font-weight:800}
+#cameras p{margin:0}
+#cameras small{display:block;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+#cameras label{display:grid;grid-template-columns:110px 1fr;align-items:center}
+#cameras summary{cursor:pointer}
+#cameras details[open]{display:grid;gap:8px}
+#cameras details label{margin-top:8px}
+#camlist,#pics{display:grid;gap:8px}
+#pics:empty{display:none}
+#cameras .box{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#cameras .box.on{border-color:var(--ink);display:grid;gap:8px;padding-bottom:10px}
+#cameras .box.on>:not(.cam){margin:0 10px}
+#cameras .cam{display:flex;gap:10px;align-items:center;width:100%;height:auto;padding:0 10px 0 0;text-align:left;white-space:normal;background:none;color:inherit;border-radius:0}
+#cameras .cam :is(img,i){flex:none;width:84px;height:60px;object-fit:cover;background:var(--block)}
+#cameras .pic{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+#cameras .about{flex:1}
+#cameras .shot{flex:none;height:auto;padding:0;overflow:hidden}
+#cameras .shot img{display:block;width:84px;height:60px;object-fit:cover}
+#made{width:min(1500px,96vw);max-width:none;max-height:96vh;border:0;border-radius:10px;padding:12px;background:#17191a;color:#eee;display:flex;flex-direction:column;gap:10px}
+#made:not([open]){display:none}
+#made::backdrop{background:rgba(0,0,0,.6)}
+#made img{min-height:0;object-fit:contain}
+#made button{background:#34393b;color:#fff}
+#made .mut{color:#a9b0b3;font-size:13px;overflow-wrap:anywhere}
+#made .credit{display:flex;gap:14px;align-items:center;font-size:13px;color:#c9cecf}
+#made .credit>span{flex:1}
