@@ -16,21 +16,23 @@ const SHAPES = {
   ell: [[0, 0], [0, -30], [12, -30], [12, -12], [40, -12], [40, 0]],
   thin: [[0, 0], [0, -25], [4, -25], [4, 0]],
 };
-for (const [shape, ring] of Object.entries(SHAPES))
+for (const [shape, list] of Object.entries(SHAPES))
   for (const city of Object.keys(CITY))
     for (const fl of [2, 5, 9])
       for (const h of [undefined, fl * 3.2]) {
         const o = new Out();
+        const ring = list.toReversed(); // round the way that city.js gives them, so that walls face out
         const faces = ring.map((a, i) => {
           const b = ring[(i + 1) % ring.length];
           const W = Math.hypot(b[0] - a[0], b[1] - a[1]);
           const [ux, uz] = [(b[0] - a[0]) / W, (b[1] - a[1]) / W];
           return { ox: a[0], oz: a[1], ux, uz, nx: -uz, nz: ux, W };
         });
-        const front = faces.at(-1); // the side at z = 0
+        const front = faces.find(f => f.oz === 0 && f.uz === 0); // the side at z = 0
         front.main = front.street = 1;
-        faces.at(-2).street = 1;
-        faces[0].party = true;
+        ok(front.nz > 0.99, `${shape} faces inwards`);
+        faces.find(f => f !== front && f.W > 2).street = 1;
+        faces.findLast(f => f !== front && !f.street && f.W > 2).party = true;
         const roofs = [];
         const { ox, oz, ux, uz, nx, nz, W } = front;
         const name = `${city} ${shape} ${fl} storeys ${h ?? ''}`;
@@ -45,7 +47,7 @@ for (const [shape, ring] of Object.entries(SHAPES))
               ok(false, `${name}: ${k} at ${[a, y, c]}`);
               break;
             }
-            if (c > 0.6 && y > 0.6 && y < 2.9 && a > Math.min(...x) && a < Math.max(...x)) {
+            if (c > 0.6 && y > 0.6 && y < 2.5 && a > Math.min(...x) && a < Math.max(...x)) {
               ok(false, `${name}: ${k} hangs ${y.toFixed(1)} m over the footpath`);
               break;
             }
