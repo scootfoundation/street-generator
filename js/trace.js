@@ -10,6 +10,7 @@ import { stage, watch } from './ledger.js';
 import { whole } from './whole.js';
 import { vivid } from './vivid.js';
 import { glint } from './glint.js';
+import { BY_DAY, shopPane, wavy } from './window-glass.js';
 import { note, steady } from './guides.js';
 import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
@@ -291,17 +292,10 @@ export function traceScene(v, tod = 'day', lite = false) {
     rl = unit({
       color: 0,
       emissive: new T.Color(1, 0.82, 0.6),
-      emissiveIntensity: dark ? LIT.shop : 11,
+      emissiveIntensity: dark ? LIT.shop : BY_DAY.lamps,
       side: T.FrontSide,
     }),
-    pane = unit({
-      color: '#e8f0f2',
-      metalness: 1,
-      roughness: 0.015,
-      transparent: true,
-      opacity: 0.13,
-      side: T.DoubleSide,
-    }),
+    pane = shopPane(dark),
     cell3 = windowRoom();
   const trees = !v.plainTrees && !lite,
     own = new Set();
@@ -509,7 +503,7 @@ export function traceScene(v, tod = 'day', lite = false) {
         };
         furnish(geo(box, null, 'room'), rw);
         furnish(geo(lamps, null, 'room'), TRADES[t][0] === 'closed' ? rw : rl);
-        inst(geo(m.geometry), pane, a, ix.length);
+        inst(geo(dark ? m.geometry : wavy(c)), pane, a, ix.length);
         if (!M.has('shopwall')) {
           const p = map(m.material.map);
           p.premultiplyAlpha = false;
@@ -575,7 +569,7 @@ export function traceScene(v, tod = 'day', lite = false) {
             const e = q.clone();
             e.roughness = 0.015;
             e.metalness = 0;
-            e.color.set('#fff');
+            e.color.setScalar(dark ? 1 : BY_DAY.room);
             e.ior = 1.85; // two panes reflect about twice as much as one
             // glass as a coat on the picture: a separate pane leaves speckle
             M.set(q.uuid, e);
