@@ -5,7 +5,7 @@
 import * as M from './js/model.js';import {View,loadAssets} from './js/view3d.js';import {trace} from './js/trace.js';
 const say=(...a)=>{console.log(...a);log.textContent+=a.join(' ')+'\n'};addEventListener('error',e=>say('ERROR',e.message));addEventListener('unhandledrejection',e=>say('ERROR',e.reason?.stack||e.reason));
 if(!navigator.gpu)say('This browser has no WebGPU');else{const a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});say('card',a?.info?.vendor,a?.info?.architecture,a?.info?.description)}
-const q=new URLSearchParams(location.search),as=await loadAssets(()=>{}),v=window.v=new View(c,as),st=M.sample(q.get('st')||undefined);st.active=q.get('v')||'after';v.paused=true;v.motion=false;v.resize();v.build(M.resolve(st));v.look(q.get('l')||'balcony',+(q.get('s')||100));v.rendering=true;v.fine=+(q.get('fine')||1);
+const q=new URLSearchParams(location.search),as=await loadAssets(()=>{}),v=window.v=new View(c,as),st=M.sample(q.get('st')||undefined);st.active=q.get('v')||'after';v.paused=true;v.motion=false;v.resize();await v.ready(st);v.build(M.resolve(st));v.look(q.get('l')||'balcony',+(q.get('s')||100));v.rendering=true;v.fine=+(q.get('fine')||1);
 for(let i=0;i<+(q.get('warm')||0)*20;i++)v.sim.step(.05);if(q.get('cam')){const [s,x,y,s2,x2,y2]=q.get('cam').split(',').map(Number),P=v.S.path,a=P.pos(s,x),b=P.pos(s2,x2);v.cam.position.set(a[0],y+v.H(...a),a[1]);v.cam.lookAt(b[0],y2+v.H(...b),b[1]);v.cam.fov=+(q.get('fov')||45)}
 console.log('trams',JSON.stringify(v.sim.veh.filter(q=>/tram|bus/.test(q.k)).map(q=>[q.k,q.s|0,+q.x.toFixed(1),q.d,+q.v.toFixed(1)])),v.S.L,JSON.stringify(v.S.layout(60).map(l=>[l.t,+l.x0.toFixed(1),+l.x1.toFixed(1)])));
 v.placeMoving();v.cull(true);

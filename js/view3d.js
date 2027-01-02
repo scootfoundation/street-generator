@@ -105,9 +105,11 @@ export class View {
   dress() { const full = this.fine > 1; if (full === this.full) return; this.full = full; for (const [q, g, l] of this.dual) q.geometry = full ? g : l }
   /** the skyline round a street; fetched once for each place, then added to the picture */
   marks() {
-    const S = this.S, at = siteOf(S.st); if (!at) return; if (!known(at)) return void (this.sky3 = fetchLandmarks(at).then(l => { if (this.S !== S || !l.length || this.rendering) return; S.sky = skyline(S); if (S.sky.some(q => q.d < 900)) this.onland?.(); else { this.marks(); this.moved = true } })); // one close by takes the place of a plain building, so the street is built again
+    const S = this.S, at = siteOf(S.st); if (!at) return; if (!known(at)) return void (this.sky3 = fetchLandmarks(at).then(l => { if (this.S !== S || !l.length) return; if (this.rendering) return void this.onland?.(); S.sky = skyline(S); if (S.sky.some(q => q.d < 900)) this.onland?.(); else { this.marks(); this.moved = true } })); // one close by takes the place of a plain building, so the street is built again
     this.air.value = .00012 / this.scene.fog.density; for (const g of landmarks(S)) for (const k in g.mesh) { const q = g.mesh[k], b = new T.BufferGeometry(); for (const [n, a, s] of [['position', q.p, 3], ['normal', q.n, 3], ['uv', q.uv, 2], ['color', q.c, 3], ['low', q.f, 1]]) b.setAttribute(n, new T.Float32BufferAttribute(a, s)); b.setIndex(new T.Uint32BufferAttribute(q.i, 1)); const m = new T.Mesh(b, this.M['mark_' + k]); m.castShadow = m.receiveShadow = g.near; m.userData.far = g.near ? 0 : g.d; this.world.add(m) }
   }
+  /** wait until the skyline of a street is there. Call before taking a picture, and before build() where there is no live view to add it later */
+  async ready(st) { const at = siteOf(st); if (!at) return; if (!known(at)) await fetchLandmarks(at); await this.sky3 }
   /** put every shape in the scene in full, for a picture. Call before tracing or drawing one */
   detail() { const r = this.rendering; this.rendering = false; this.fine = 2.2; this.placeMoving(); this.cull(); this.rendering = r }
   /** far copies of a set of shapes */
