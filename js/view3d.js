@@ -456,7 +456,7 @@ export class View {
           this.moved = true;
         }
       })); // one close by takes the place of a plain building, so the street is built again
-    this.air.value = 0.00004 / this.scene.fog.density;
+    this.air.value = 0.00008 / this.scene.fog.density;
     for (const g of landmarks(S))
       for (const k in g.mesh) {
         const q = g.mesh[k],
