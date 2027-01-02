@@ -22,6 +22,7 @@ import { stock } from './shops.js';
 import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
 import { company } from './people.js';
+import { cutAtRails } from './rail-gap.js';
 import { chance, gutterLeaves } from './strewn.js';
 import { restock } from './fleet.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
@@ -1805,5 +1806,6 @@ export function generate(R) {
   dropKerbs(dip, o);
   if (o.G) liftAll(o.G, o);
   restock(o, R);
+  cutAtRails(o);
   return o;
 }

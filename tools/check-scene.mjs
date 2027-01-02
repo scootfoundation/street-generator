@@ -21,6 +21,7 @@ const PAGE = `<!doctype html><div style="width:320px;height:200px"><canvas id=c>
 import { openStreet } from './js/open.js';
 import { traceScene } from './js/trace.js';
 import { SEATS } from './js/tables.js';
+const HALF = { tram: 1.3, bus: 1.25 }; // half their width, less the skin
 const times = {}, lap = name => { const t = performance.now(); times[name] = Math.round(t - lap.t); lap.t = t }; lap.t = 0;
 const v = await openStreet(c, new URLSearchParams(location.search)); lap('open');
 v.placeMoving(); v.cull(); v.live(); v.draw();
@@ -83,9 +84,20 @@ for (const q of v.S.st.ver[v.S.st.active])
     }
   }
 lap('views');
+// people riding in a tram or bus: how far the widest one reaches through its side, in metres
+let poke = -9, riding = 0;
+for (const { p, l } of v.crowd)
+  for (const q of l) {
+    if (!q.in || !HALF[q.v.k]) continue;
+    riding++;
+    const P = p.pt.image.data, n = p.m.v, pose = q.in.sit ? 16 : 14, k = (0.96 + q.r * 0.07) * (q.in.size || 1), c = Math.cos(q.in.face), s = Math.sin(q.in.face);
+    for (let i = pose * n; i < (pose + 2) * n; i++) poke = Math.max(poke, Math.abs(q.x + ((P[i * 4] * c + P[i * 4 + 2] * s) / 1e4) * k) - HALF[q.v.k]);
+  }
 window.result = {
   glowing,
   close,
+  riding,
+  poke: +poke.toFixed(3),
   seat: +Math.max(...tops).toFixed(2),
   black,
   sunk,
@@ -128,6 +140,7 @@ async function check(name, query, skyline) {
     if (got.seat < .44 || got.seat > .56) faults.push(`the seats of café chairs are ${got.seat} m high, so people float above them or sink in`);
     if (!got.close.n) faults.push('nobody was found near the views, so this check no longer tests anything');
     if (got.close.least < 1.3) faults.push(`somebody comes within ${got.close.least} m of the camera of a view with its own button (view, section, second: ${got.close.where})`);
+    if (got.riding && got.poke > 0) faults.push(`somebody riding in a tram or bus reaches ${got.poke} m through its side`);
     if (got.left) faults.push(`${got.left} light stand-in shapes are left in the picture`);
   }
   await page.close();

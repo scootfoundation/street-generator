@@ -4,6 +4,7 @@ import { mixed } from './fleet.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
 import { pairUp, ways, giveWay } from './people.js';
+import { bikeLine } from './bike-line.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
 const CYC = 38,
   GREEN = 19,
@@ -32,6 +33,9 @@ export class Sim {
       ],
       akl = R.st.place === 'auckland';
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
+    // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
+    const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
+    if (akl && R.geo && carriageway < 6) kinds[0][0] = 'van';
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
       for (const q of R.layout(s)) {
@@ -132,7 +136,7 @@ export class Sim {
           l = this.lane(q, s);
         if (l) {
           q.s = s;
-          q.x = q.px = (l.x0 + l.x1) / 2 + q.j;
+          q.x = q.px = bikeLine(this.R.layout(s), l, q.j);
           q.v = q.vm;
           q.hid = false;
         }
@@ -316,7 +320,14 @@ export class Sim {
         }
         const l = this.lane(q, q.s);
         q.hid = q.wait || (!l && !R.inCross(q.s));
-        if (l) {
+        if (l && q.t === 'bike') {
+          // steering by the lane a little ahead, so that nobody cuts a corner where the lane shifts
+          const to = q.s + q.d * 1.5,
+            n = this.lane(q, to),
+            at = n ? bikeLine(R.layout(to), n, q.j) : bikeLine(R.layout(q.s), l, q.j);
+          q.px = q.x;
+          q.x += (at - q.x) * Math.min(1, dt * q.v * 0.6);
+        } else if (l) {
           const tx = (l.x0 + l.x1) / 2 + Math.max(-l.w / 2 + 0.4, Math.min(l.w / 2 - 0.4, q.j));
           q.px = q.x;
           q.x += (tx - q.x) * Math.min(1, dt * q.v * 0.24);

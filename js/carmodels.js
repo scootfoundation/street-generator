@@ -1,4 +1,5 @@
-// The cars: models by others, made into assets/cars.bin by tools/make-cars.mjs (see CREDITS.txt). The bus is ours, in bus.js.
+// The cars: models by others, made into assets/cars.bin by tools/make-cars.mjs (see CREDITS.txt). Auckland's buses are in
+// assets/buses.bin, made the same way by tools/make-buses.py. New York's bus is ours, in bus.js.
 // Each is a short list of parts, { g: shape, m: name of a material in materials.js }, and name_lo is the same car from a distance.
 import { getFile } from './keep-trying.js';
 import * as T from 'three';
@@ -6,10 +7,13 @@ import { place } from './figures.js';
 import { isCar } from './fleet.js';
 
 const FILES = new URL('../assets/', import.meta.url);
-export async function loadCars() {
+export const loadCars = () => load('cars');
+/** Auckland's buses, made by tools/make-buses.py */
+export const loadBuses = () => load('buses');
+async function load(name) {
   const at = f => new URL(f, FILES).href,
     unzip = r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
-    [info, bin] = await Promise.all([getFile(at('cars.json'), r => r.json()), getFile(at('cars.bin'), unzip)]);
+    [info, bin] = await Promise.all([getFile(at(name + '.json'), r => r.json()), getFile(at(name + '.bin'), unzip)]);
   return { info, bin: new Uint8Array(bin) };
 }
 

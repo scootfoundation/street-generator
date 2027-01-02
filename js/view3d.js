@@ -17,13 +17,14 @@ import { tramBuild, tramPlace } from './tram.js';
 import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { openView, betweenLanes, insideOf, stepAside } from './elbow-room.js';
-import { riders } from './figures.js';
+import { keepInside, reachOf, riders } from './figures.js';
 import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
-import { carModels, loadCars, otherSide } from './carmodels.js';
+import { carModels, loadBuses, loadCars, otherSide } from './carmodels.js';
 import { isCar, parkedCars } from './fleet.js';
 import { Plates } from './plates.js';
+import { Undercar } from './undercar.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
@@ -150,6 +151,7 @@ export async function loadAssets(progress) {
   whileWaiting(out, scans, () => allHere).catch(e => console.error(e));
   await Promise.all([
     loadCars().then(cars => (out.cars = cars)),
+    loadBuses().then(buses => (out.buses = buses)),
     ...people.map(async m => {
       const [b, t] = await Promise.all([get(m.n + '.bin'), tex(m.n + '.webp', false)]);
       let o = 0;
@@ -182,6 +184,7 @@ export async function loadAssets(progress) {
         }
       }
       m.hold = addPoses(pd, nd, m.v, m.h);
+      m.reach = reachOf(pd, m.v);
       const pt = new T.DataTexture(
         Int16Array.from(pd, v => v * 1e4),
         m.v,
@@ -385,6 +388,7 @@ export class View {
     this.tx = drawnTextures();
     this.props = streetProps();
     Object.assign(this.props, carModels(assets.cars));
+    Object.assign(this.props, carModels(assets.buses));
     for (const k in this.props) {
       const c =
         isCar(k) || /^(taxi|cab|truck|bus\w*?)(_lo)?$|^tram(Cab|Mid)/.test(k)
@@ -824,6 +828,7 @@ export class View {
     this.parked = parkedCars(o, S.path);
     this.sim.veh.forEach((v, i) => (v.plate = i));
     this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
+    this.under = new Undercar(this, this.sim.veh.length + this.parked.length);
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
     tramBuild(this);
     this.ext = {};
@@ -900,6 +905,7 @@ export class View {
         this.crowd.find(c => c.p === p).l.push(q);
       }
     }
+    for (const c of this.crowd) for (const q of c.l) if (q.in) q.x = keepInside(q, c.p.m.reach);
     this.held = heldBy(this, all);
     for (const c of this.crowd) {
       const n = c.l.length;
@@ -1148,7 +1154,9 @@ export class View {
       m3 = (this.m3 ||= new T.Vector3());
     this.dress();
     this.plates.begin();
+    this.under.begin();
     this.parked.forEach((q, i) => {
+      this.under.add(q.k, q.m);
       if (Math.hypot(q.m[12] - this.cam.position.x, q.m[14] - this.cam.position.z) < 45 * this.fine)
         this.plates.add(q.k, q.m, i + this.sim.veh.length);
     });
@@ -1186,6 +1194,7 @@ export class View {
         const to = [im, lo, out][v.far],
           i = n[v.far]++;
         set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.off ? 0 : 1);
+        if (!v.off) this.under.add(k, m.elements);
         if (!v.off && Math.hypot(p[0] - c.x, p[1] - c.z) < 45 * this.fine)
           this.plates.add(k, m.elements, v.plate);
         if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3);
@@ -1200,6 +1209,7 @@ export class View {
       });
     }
     this.plates.end();
+    this.under.end();
     tramPlace(this, set);
     for (const k in this.ext) {
       const { l, im } = this.ext[k],
@@ -1251,8 +1261,8 @@ export class View {
           const [X, Z, tx, tz] = t,
             co = Math.cos(o.face),
             si = Math.sin(o.face);
-          x = X + tz * o.x + tx * o.z;
-          z = Z - tx * o.x + tz * o.z;
+          x = X + tz * a.x + tx * o.z;
+          z = Z - tx * a.x + tz * o.z;
           y = o.y;
           fx = tx * co + tz * si;
           fz = tz * co - tx * si;

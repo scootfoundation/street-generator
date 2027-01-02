@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { Bld } from './geoms.js';
 import { wrap } from './textures.js';
-import { TRAM } from './lightrail.js';
+import { TRAM, nextTrams } from './lightrail.js';
 import { place } from './figures.js';
 const b = () => new Bld(), HW = TRAM.w / 2, BLACK = '#14130f', YEL = '#e8d012', PANEL = '#d5d9d8', ROOF = '#b9bebd', SEAL = '#0c0b0a', FL = .34;
 const curve = l => y => { let i = 1; while (i < l.length - 1 && y > l[i][0]) i++; const [a, p] = l[i - 1], [c, q] = l[i]; return p + (q - p) * Math.max(0, Math.min(1, (y - a) / (c - a))) };
@@ -87,12 +87,13 @@ export function railProps(P) {
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return wrap(c) };
 export function railMats({ M, std, G, t }) {
   const text = (k, w, h, l) => { const m = canvas(w, h, c => { c.fillStyle = '#0b0a08'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffb640'; c.textBaseline = 'middle'; for (const [s, x, y, z, al] of l) { c.font = `700 ${z}px Overpass, Arial, sans-serif`; c.textAlign = al || 'center'; c.fillText(s, x, y) } }); const old = M[k]; if (old) { old.map?.dispose(); old.map = old.emissiveMap = m; old.needsUpdate = true } else M[k] = std({ map: m, emissive: '#fff', emissiveMap: m, emissiveIntensity: .9, roughness: .4 }) };
-  const fits = (s, z, w) => Math.min(z, w / Math.max(1, s.length) / .6); let shown = ''; // where trams are going: on the vehicles and the stop signs
-  const signs = (a, b) => { if (shown === a + '|' + b) return; shown = a + '|' + b; text('tramdest', 512, 120, [[a.toUpperCase(), 256, 66, fits(a, 100, 490)]]); text('tramdest2', 512, 120, [[b.toUpperCase(), 256, 66, fits(b, 80, 490)]]); text('tramtime', 460, 270, [[a, 24, 70, fits(a, 62, 260), 'left'], ['4 min', 436, 70, 62, 'right'], [b, 24, 190, fits(b, 62, 260), 'left'], ['Due', 436, 190, 62, 'right']]) };
-  signs('City', 'Mt Roskill'); M.tramdest.userData.signs = signs;
+  const fits = (s, z, w) => Math.min(z, w / Math.max(1, s.length) / .6); let shown = '', to = [], told = ''; // where trams are going: on the vehicles and the stop signs
+  const signs = (a, b) => { if (shown === a + '|' + b) return; shown = a + '|' + b; to = [a, b]; told = ''; text('tramdest', 512, 120, [[a.toUpperCase(), 256, 66, fits(a, 100, 490)]]); text('tramdest2', 512, 120, [[b.toUpperCase(), 256, 66, fits(b, 80, 490)]]); times('4 min', '4 min') };
+  const times = (...w) => { if (told === w.join()) return; told = w.join(); text('tramtime', 460, 270, w.flatMap((v, i) => [[to[i], 24, 70 + i * 120, fits(to[i], 62, 260), 'left'], [v, 436, 70 + i * 120, 62, 'right']])) }; // when the next one leaves, each way
+  signs('City', 'Mt Roskill'); Object.assign(M.tramdest.userData, { signs, times });
   const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }; G('groove', t.paintbase, '#3a3937', .9, off); M.rail = std({ color: '#aab0b3', roughness: .28, metalness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); 
 }
 /** instances for every part of every tram; each part follows the curve of the track by itself */
 export function tramBuild(view) { { const g = view.S.geo, p = (g?.place || '').split(', ').filter(s => s && s.length < 19); view.M.tramdest.userData.signs(...(g ? [p.at(-1) || 'City', p.length > 1 ? p[0] : 'City'] : ['City', 'Mt Roskill'])) }
   view.trams = []; for (const dir of [-1, 1]) { const l = view.sim.veh.filter(v => v.k === 'tram' && v.d === dir); if (l.length) view.trams.push({ l, im: TRAM.mods.map(([k, z, d]) => ({ z, d, P: view.props[k], at: [], q: view.props[k].map(p => view.mkInst(p.g, view.M[p.m === 'tramdest' && dir < 0 ? 'tramdest2' : p.m], l.length)) })) }) } }
-export function tramPlace(view, set) { for (const V of view.trams || []) for (const { z, d, q, at } of V.im) { V.l.forEach((v, i) => { const s = v.s + z * v.d, x = e => { const l = view.sim.lane(v, e); return l ? (l.x0 + l.x1) / 2 : v.x }, a = view.S.path.pos(s - 2, x(s - 2)), b = view.S.path.pos(s + 2, x(s + 2)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = v.d * d / l; at[i] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (b[0] - a[0]) * g, (b[1] - a[1]) * g]; set(q, i, (a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, (b[0] - a[0]) * g, (b[1] - a[1]) * g, v.off ? 0 : 1) }); for (const m of q) m.instanceMatrix.needsUpdate = true } }
+export function tramPlace(view, set) { if (view.trams?.length && !view.rendering) { const c = view.cam.position; view.M.tramdest.userData.times(...nextTrams(view.sim, view.S.path.nearest(c.x, c.z).s)) } for (const V of view.trams || []) for (const { z, d, q, at } of V.im) { V.l.forEach((v, i) => { const s = v.s + z * v.d, x = e => { const l = view.sim.lane(v, e); return l ? (l.x0 + l.x1) / 2 : v.x }, a = view.S.path.pos(s - 2, x(s - 2)), b = view.S.path.pos(s + 2, x(s + 2)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = v.d * d / l; at[i] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (b[0] - a[0]) * g, (b[1] - a[1]) * g]; set(q, i, (a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, (b[0] - a[0]) * g, (b[1] - a[1]) * g, v.off ? 0 : 1) }); for (const m of q) m.instanceMatrix.needsUpdate = true } }
