@@ -35,6 +35,7 @@ import { fetchSurvey } from './around/survey.js';
 import { groundPictures, level, plainLand, spread } from './around/ground-paint.js';
 import { Bounce, skyRadiance } from './gi.js';
 import { clearSpot, GAZE } from './clear-spot.js';
+import { startSkins, skinsReady } from './skinahead.js';
 import { drawnTextures, streetProps, whileWaiting } from './early.js';
 import { askForAll, noSurroundings } from './shaders.js';
 import { clearestSpot } from './first-look.js';
@@ -145,6 +146,7 @@ export async function loadAssets(progress) {
   let scansHere,
     allHere = false;
   const scans = new Promise(r => (scansHere = r));
+  startSkins();
   whileWaiting(out, scans, () => allHere).catch(e => console.error(e));
   await Promise.all([
     loadCars().then(cars => (out.cars = cars)),
@@ -275,6 +277,8 @@ export async function loadAssets(progress) {
     })(),
   ]);
   allHere = true;
+  performance.mark('street: files read');
+  await skinsReady();
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
   out.people.push(
     ...inOtherClothes(out.people, (canvas, like) => {

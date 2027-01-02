@@ -96,6 +96,6 @@ export async function start(c) {
   C = c; await new Promise(r => { const l = el('link'); l.rel = 'stylesheet'; l.href = 'js/screens.css'; l.onload = l.onerror = r; document.head.append(l) }); build(); bring();
   const q = new URLSearchParams(location.search), to = location.hash === '#design' ? 'design' : 'preview', p = (q.get('place') || '').split(',').map(Number), s = history.state;
   if (s?.screen && (s.screen !== 'start' || !location.hash)) { const r = read()?.find(r => r.id === s.id); if (r || SAMPLES[s.sample] || s.screen === 'start' || s.screen === 'place') return restore(s, 'replace') }
-  if (p.length === 2 && Math.abs(p[0]) < 80 && Math.abs(p[1]) <= 180) return straight(p, q.get('pack'), to);
+  if (p.length === 2 && Math.abs(p[0]) < 80 && Math.abs(p[1]) <= 180) return void straight(p, q.get('pack'), to);
   const k = q.get('sample'); if (Object.hasOwn(SAMPLES, k || '')) return openSample(k, { to, how: 'replace' }); show('start', 'replace');
 }
