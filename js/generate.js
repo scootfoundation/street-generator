@@ -14,6 +14,7 @@ import { city } from './real/city.js';
 import { skyline } from './real/landmarks.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
+import { inUse } from './inuse.js';
 import { company } from './people.js';
 import { chance, gutterLeaves, parked } from './strewn.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
@@ -203,7 +204,8 @@ export function generate(R) {
       f = dir(s, d);
     o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell);
   };
-  const ny = !akl && !R.geo,
+  const neat = R.ver === 'after',
+    ny = !akl && !R.geo,
     strew = (k, s, x, road, len, h = 1, y = 0.004, col = [1, 1, 1]) => {
       const p = W(s, x, y),
         f = dir(s, -road);
@@ -713,7 +715,15 @@ export function generate(R) {
         [1, 1, rk && T[B.b + 1]],
       ])
         if (t && /lane|park|bus|bike|buf/.test(t.t))
-          gutterLeaves(strew, g0, g1, s => ends(s)[k], road, akl ? 0.5 : 0.85, akl ? 0.3 : 0);
+          gutterLeaves(
+            strew,
+            g0,
+            g1,
+            s => ends(s)[k],
+            road,
+            (akl ? 0.3 : 0.45) * (neat ? 0.6 : 1),
+            akl ? 0.3 : 0,
+          );
       chan = B.a === 0 || B.b === T.length - 1;
       if (lk) kerb(edge(0), 0.15);
       if (rk) kerb(edge(1).reverse(), 0.15);
@@ -907,7 +917,7 @@ export function generate(R) {
             grid('soil', [s - 0.75, s + 0.75], () => [x - h, x + h], 0.158);
             tree(s, x, 0.14);
             if (ny && chance(k, side, 21) < 0.7) strew('treeguard', s, x, -side, 1, 1, 0.155);
-            if (chance(k, side, 22) < 0.6) strew('leafspot', s + 0.3, x, -side, 0.8, 1, 0.16);
+            if (chance(k, side, 22) < (neat ? 0.15 : 0.3)) strew('leafspot', s + 0.3, x, -side, 0.8, 1, 0.16);
           },
           7,
         );
@@ -939,7 +949,8 @@ export function generate(R) {
               }
             } else if (m === 2) placeSide('planter', s, x, 0.15, side);
             else if (rnd() < 0.5) placeSide('bin', s, x, 0.15, side);
-            else if (ny) strew(chance(k, side, 23) < 0.5 ? 'rubbish' : 'rubbish2', s, x, -side, 1, 1, 0.15);
+            else if (ny && !neat && chance(k, side, 27) < 0.3)
+              strew(chance(k, side, 23) < 0.5 ? 'rubbish' : 'rubbish2', s, x, -side, 1, 1, 0.15);
           },
           6.8,
         );
@@ -1220,7 +1231,7 @@ export function generate(R) {
               if (ny) {
                 grid('soil', [s - 0.7, s + 0.7], () => [x - 0.5, x + 0.5], 0.158);
                 if (chance(s, side, 24) < 0.6) strew('treeguard', s, x, -side, 0.93, 1, 0.155);
-                if (chance(s, side, 25) < 0.45)
+                if (chance(s, side, 25) < (neat ? 0 : 0.12))
                   strew(chance(s, side, 26) < 0.5 ? 'rubbish' : 'rubbish2', s + 3.4, x, -side, 1, 1, 0.15);
               }
               tree(s, x, 0.14, 0.8);
@@ -1719,6 +1730,7 @@ export function generate(R) {
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
+  inUse(o, R);
   company(o, R);
   if (o.plots)
     o.people = o.people.filter(
