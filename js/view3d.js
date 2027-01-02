@@ -1157,7 +1157,9 @@ export class View {
           p = path.pos(s, X + b * w.d),
           f = path.at(w.s),
           Y = this.step(p[0], Y0, p[1]);
-        set(im, i, p[0], Y, p[1], f.tx * w.d, f.tz * w.d);
+        const at = [p[0], Y, p[1], f.tx * w.d, f.tz * w.d],
+          far = Math.hypot(p[0] - this.cam.position.x, p[1] - this.cam.position.z);
+        set(im, i, ...(this.lapse ? this.lapse.stir({ w, r: w.r }, 0, far, ...at) : at));
       });
       for (const q of im) q.instanceMatrix.needsUpdate = true;
     }
@@ -1266,8 +1268,7 @@ export class View {
         };
         const d = this.lapse ? this.lapse.once(a, look) : look();
         if (d < 0) continue;
-        if (this.lapse)
-          [x, y, z, fx, fz] = this.lapse.stir(a, !a.v && f0 > 11 && f0 < 30, d, x, y, z, fx, fz);
+        if (this.lapse) [x, y, z, fx, fz] = this.lapse.stir(a, f0, d, x, y, z, fx, fz);
         if (q.p.m.child && f0 > 17) continue;
         const far = this.fine <= 1 && Math.hypot(d, y - c.y) > (a.in ? 12 : 38) * this.fine,
           go = () => {

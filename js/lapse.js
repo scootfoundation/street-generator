@@ -13,7 +13,7 @@
 export const LAPSES = {
   light: { secs: 0.25, moments: 16, frames: 4, bikes: 0.5, sway: 0, turn: 0, away: 0 },
   strong: { secs: 0.9, moments: 64, frames: 1, bikes: 0.35, sway: 0.008, turn: 0.03, away: 0, soft: 1 },
-  soft: { secs: 0.45, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, away: 0.2, near: 10, fast: 1.5, soft: 1 },
+  soft: { secs: 0.45, moments: 48, frames: 2, bikes: 0.4, sway: 0.05, turn: 0.22, away: 0, near: 10, fast: 1.5, soft: 1 },
 };
 
 const fract = v => v - Math.floor(v);
@@ -76,12 +76,15 @@ export class Lapse {
     if (!this.memo.has(a)) this.memo.set(a, f());
     return this.memo.get(a);
   }
-  /** the small movements of somebody d metres away: a is one of the crowd, still is true for anyone not walking or riding. Returns [x, y, z, fx, fz] */
-  stir(a, still, d, x, y, z, fx, fz) {
+  /**
+   * the small movements of somebody d metres away: a is one of the crowd, or { w, r } for what a walker
+   * has with them, such as a dog or a pram, which then moves as they do. f: the pose they are in. Returns [x, y, z, fx, fz] */
+  stir(a, f, d, x, y, z, fx, fz) {
     const { o, k } = this;
     if (k < 0 || a.in) return [x, y, z, fx, fz];
     const r = j => fract(a.r * (91.7 + j * 37.3) + x0(a) + (k + 1) * [0.7548777, 0.5698403, 0.8191725, 0.4142136][j]),
-      size = (a.st?.seat ? 0.5 : 1) * this.size(d),
+      still = a.w ? a.w.go === false || a.w.k === 'chair' : !a.v && f > 11 && f < 30,
+      size = (a.st?.seat ? 0.5 : 1) * this.once(a.w || a.st || a.c || a.v, () => this.size(d)),
       th = bell(r(2)) * o.turn * 0.5 * size * (still ? 1 : 0.3),
       c = Math.cos(th),
       s = Math.sin(th);
