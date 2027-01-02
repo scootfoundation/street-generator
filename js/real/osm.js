@@ -2,6 +2,7 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
+import { median, shutAt, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
 import { housesAlong, toFence, verge } from './reserve.js';
 
@@ -253,7 +254,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       (t.amenity === 'parking' || /^(retail|commercial|industrial)$/.test(t.landuse || '')) &&
       !/underground|multi-storey|rooftop/.test(t.parking || '')
     )
-      lots.push({ k: t.amenity ? 'parking' : 'paved', use: t.amenity ? '' : t.landuse, p: p.slice(0, -1) });
+      lots.push({
+        k: t.amenity ? 'parking' : 'paved',
+        use: t.amenity ? '' : t.landuse,
+        side: /^(street_side|lane|(half_)?on_kerb|shoulder)$/.test(t.parking || ''),
+        p: p.slice(0, -1),
+      });
     else if (p.length > 3 && !t.amenity)
       (t.natural === 'water' ? water : green).push({
         p: p.slice(0, -1),
@@ -455,7 +461,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   row.forEach((m, i) => {
     if (i) {
       const g = m.off - row[i - 1].off - (m.w + row[i - 1].w) / 2;
-      if (g > 0.5) put([{ t: g > 2.2 ? 'furn' : g > 1.2 ? 'green' : 'med', w: Math.min(g, 14), d: 1 }]);
+      if (g > 0.5 && (cc === 'nz' || cc === 'au')) put([median(g)]);
+      else if (g > 0.5) put([{ t: g > 2.2 ? 'furn' : g > 1.2 ? 'green' : 'med', w: Math.min(g, 14), d: 1 }]);
     }
     put(m.st);
   });
@@ -556,7 +563,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         w = Math.max(0.6, q.w + room());
       if (w >= q.w) break;
       q.w = w;
-      q.t = w < 1.2 ? 'med' : q.t;
+      q.t = w < 1.2 && !/^[gc]med$/.test(q.t) ? 'med' : q.t;
     }
     while (room() < 0 && s.filter(q => q.t === 'park').length)
       s.splice(
@@ -582,6 +589,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       tree = (f > 3.4 && near > (hi - lo) / 45) || f > 6.5,
       fw = r2(tree ? Math.min(2, f * 0.36) : 0),
       a = r2(f - fw);
+    if (cars.length > 1 && (cc === 'nz' || cc === 'au') && f > 3.4) return verges(s, W);
     if (homes) {
       const l = verge(f).map(q => ({ ...q, w: r2(q.w) })),
         r = verge(r2(rest - sum(l))).map(q => ({ ...q, w: r2(q.w) }));
@@ -800,6 +808,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   }
   cross.sort((a, b) => a.u - b.u);
   const ends = cross.map(c => [c.c0, c.c1]);
+  if (cars.length > 1 && (cc === 'nz' || cc === 'au'))
+    shutAt(
+      cross,
+      roads.filter(w => !ids.has(w.id)),
+      path,
+    );
   for (const c of cross) {
     delete c.c0;
     delete c.c1;
@@ -822,7 +836,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       trees: [],
       green: green.map(g => ({ p: rd(thin(g.p, 0.3)), ...(g.wood ? { wood: 1 } : {}) })),
       water: water.map(g => ({ p: rd(thin(g.p, 0.5)) })),
-      lots: lots.map(g => ({ k: g.k, ...(g.use ? { use: g.use } : {}), p: rd(thin(g.p, 0.5)) })),
+      lots: lots.map(g => ({
+        k: g.k,
+        ...(g.use ? { use: g.use } : {}),
+        ...(g.side ? { side: 1 } : {}),
+        p: rd(thin(g.p, 0.5)),
+      })),
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js
       heights: null,
     };
@@ -848,6 +867,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       k,
       ...(f && b && k === 'car' && rank(w.t) > 1 ? { mid: 1 } : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
+      ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
     });
   }
   const level = t => {
@@ -939,7 +959,15 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (i) put(edge(r.a - lo0, 1));
       if (i < runs.length - 1) put(edge(r.b - lo0, -1));
     });
-  else secs.push({ id: id(), u: 0.5, strips: plainS(today) });
+  else {
+    const ways = s => (bins.get(Math.round((s + lo0) / 8)) || []).filter(m => m.kind === 'car'),
+      near = ends.map((c, i) => ({ s: (c[0] + c[1]) / 2, hw: (c[1] - c[0]) / 2, minor: cross[i].minor })),
+      turns =
+        (cc === 'nz' || cc === 'au') &&
+        turningSections({ usual: plainS(today), cross: near, L, ways, left, read: { oneway, lanes } });
+    for (const q of turns || [{ s: L / 2, strips: today }])
+      secs.push({ id: id(), u: Math.min(0.999, Math.max(0.001, q.s / L)), strips: plainS(q.strips) });
+  }
   secs.sort((a, b) => a.u - b.u);
   const us = cc === 'us' || cc === 'ca',
     nz = cc === 'nz' || cc === 'au';

@@ -1,6 +1,7 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { AKL, AKL_STRIPS, aklBed } from './places/auckland.js';
+import { ART_STRIPS, carryOver } from './places/auckland-arterial.js';
 import { aklBackdrop } from './places/auckland-around.js';
 import { CARS, Out, hex } from './street/out.js';
 import { ISL, raised } from './street/raised.js';
@@ -36,7 +37,7 @@ import { streetSigns } from './places/auckland-signage.js';
 import { through } from './places/auckland-road.js';
 
 // what stands on each type of strip. A new type's function goes in the file it belongs to
-const STRIPS = { ...STREET_STRIPS, ...RAIL_STRIPS, ...AKL_STRIPS };
+const STRIPS = { ...STREET_STRIPS, ...RAIL_STRIPS, ...AKL_STRIPS, ...ART_STRIPS };
 
 export function generate(R) {
   const o = new Out();
@@ -219,6 +220,7 @@ export function generate(R) {
       }
     }
     if (cr && akl) through({ T, at, sa, sb, line });
+    if (cr?.shut) carryOver({ T, at, rows, grid, kerb: tools.kerb });
     if (cr) {
       T.forEach((q, i) => {
         if (q.t === 'plat')

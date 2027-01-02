@@ -22,8 +22,9 @@ export function raised(c) {
     const lk = B.a > 0,
       rk = B.b < T.length - 1,
       sd = !lk ? -1 : !rk ? 1 : 0,
-      j0 = c0 && corner(c0, sd, 1),
-      j1 = c1 && corner(c1, sd, -1),
+      past = c => c?.shut && !sd && /^[gc]med$/.test(T[B.a].t), // a median that runs on past a small side street
+      j0 = c0 && !past(c0) && corner(c0, sd, 1),
+      j1 = c1 && !past(c1) && corner(c1, sd, -1),
       isl = lk && rk ? ISL : 0,
       ends = s => {
         const A = at(s);

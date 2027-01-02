@@ -67,4 +67,7 @@ export default {
   'strip:plat': 'anywhere',
   'strip:peak': 'nz',
   'strip:flush': 'nz',
+  'strip:gmed': ['nz', null, 'grass medians of divided roads, as on Te Irirangi Drive'],
+  'strip:cmed': 'nz',
+  'strip:turn': 'nz',
 };

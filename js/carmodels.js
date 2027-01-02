@@ -5,6 +5,7 @@ import { getFile } from './keep-trying.js';
 import * as T from 'three';
 import { place } from './figures.js';
 import { isCar } from './fleet.js';
+import { askedToo } from './when-asked.js';
 
 const FILES = new URL('../assets/', import.meta.url);
 export const loadCars = () => load('cars');
@@ -63,10 +64,10 @@ export function carModels({ info, bin }) {
 }
 
 /** the same vehicles with the driver on the other side, for places that drive on the left (the bus has its own version) */
-export const otherSide = P =>
-  Object.fromEntries(
-    Object.entries(P).map(([k, l]) => [k, isCar(k) || /^truck/.test(k) ? l.map(mirrored) : l]),
-  );
+export function otherSide(P) {
+  const turn = (k, l) => (isCar(k) || /^truck/.test(k) ? l.map(mirrored) : l);
+  return askedToo(P, Object.fromEntries(Object.entries(P).map(([k, l]) => [k, turn(k, l)])), turn);
+}
 function mirrored(p) {
   const g = p.g.clone();
   const { position, normal } = g.attributes;

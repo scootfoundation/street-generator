@@ -43,6 +43,10 @@ function fig(q, x0) {
       return w > 2 ? P.tree(x, 4.6) : '';
     case 'green':
       return P.tree(x, 5.8) + P.shrub(x0, w);
+    case 'gmed':
+      return w > 2 ? P.tree(x) : '';
+    case 'turn':
+      return P.car(x, '#6f7f8b');
     case 'bike':
       return w > 2.3 ? P.bike(x0 + w * 0.3) + P.bike(x0 + w * 0.7) : P.bike(x);
     case 'lane':

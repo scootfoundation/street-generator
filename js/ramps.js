@@ -105,7 +105,7 @@ export const onRamp = (ground, dip, y) => (dip && y - ground < .0075 ? ground : 
 /** lower what lies on the footpath, after everything is in place and before it is laid over the hills */
 export function dropKerbs(dip, o) {
   if (!dip.all.length) return;
-  for (const k in o.mesh) if (/^(flags|footseal|slab|pavers|plaza|kerb|edge|tactileY?|service|repair|soil|turf|drive|decal|aklpaint)$/.test(k)) lower(dip, o.mesh[k]);
+  for (const k in o.mesh) if (/^(flags|lawn|footseal|slab|pavers|plaza|kerb|edge|tactileY?|service|repair|soil|turf|drive|decal|aklpaint)$/.test(k)) lower(dip, o.mesh[k]);
   for (const k in o.inst) { const q = o.inst[k]; for (let i = 0; i < q.cell.length; i++) { const y = q.m[i * 16 + 13]; if (y > .1 && y < .24 && !q.fix?.has(i)) q.m[i * 16 + 13] -= dip(q.m[i * 16 + 12], q.m[i * 16 + 14]) } }
   for (const p of o.people) if (p.y > .1 && p.y < .24) p.y -= dip(p.x, p.z);
 }

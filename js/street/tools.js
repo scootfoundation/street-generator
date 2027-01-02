@@ -1,6 +1,7 @@
 // What every part of a street is laid and placed with. s runs along the street, x across it from the middle, y up, all in metres.
 // The parts get these as one object, c, and take out what they need.
 import { AKL, AKL_SURF, aklTree } from '../places/auckland.js';
+import { ART_SURF } from '../places/auckland-arterial.js';
 import { FOLDS, dropped } from '../ramps.js';
 import { RAIL_SURF } from '../lightrail.js';
 import { armOf } from '../model.js';
@@ -113,6 +114,7 @@ export function makeTools(o, R, rnd) {
     buf: 'asphalt',
     ...RAIL_SURF,
     ...AKL_SURF,
+    ...ART_SURF,
   };
   const built = builtNew(R, SURF);
   // kerb: stone top plus vertical face along a polyline of [s,x]; the raised side is on the right
