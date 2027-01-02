@@ -378,7 +378,8 @@ export function front(S, back, doors, wheels, rear) {
   w.rim = 0.014;
   w.put(1.99, 2.59, 0.69, 0.875, { m: 'plain', c: '#15181a', d: 0.075 });
   for (let i = 0; i < 3; i++) w.put(2.43 + i * 0.03, 2.453 + i * 0.03, 0.735, 0.83, { m: 'gloss', c: RED, d: 0.04 });
-  w.put(2.02, 2.42, 0.847, 0.858, { m: 'gloss', c: rear ? '#aab2b6' : '#e6eefa', d: 0.024 }); // daytime lamp
+  const day = { m: 'gloss', c: rear ? '#aab2b6' : '#e6eefa', d: 0.024 }; // daytime lamp: along the top of the strip and down its outer end
+  w.put(2.02, 2.44, 0.842, 0.863, day).put(2.02, 2.05, 0.705, 0.842, day);
   w.lay(S, curved);
   n.lay(S, curved);
   for (const s of [-1, 1]) { lamp(S, 0.755, 0.782, s, WHITE, 1.15); lamp(S, 0.6, 0.782, s, WHITE, 1.15) }
