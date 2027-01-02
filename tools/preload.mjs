@@ -27,7 +27,7 @@ function follow(file, seen, later) {
 const LATER = /maplibre|pathtracer|denois|js\/(trace|still)\.js/; // only for the globe or the Render button
 const first = follow(join(root, 'js/screens.js'), follow(join(root, 'js/main.js'), new Set()));
 const street = [...follow(join(root, 'js/main.js'), new Set(), true)].filter(f => !first.has(f)).map(f => relative(root, f));
-const data = ['models.bin', 'cars.bin', 'cars.json', 'people.json', 'trees.json', 'cafe.json', 'cafe_lo.json'].map(f => 'assets/' + f);
+const data = ['models.bin', 'cars.bin', 'cars.json', 'buses.bin', 'buses.json', 'people.json', 'trees.json', 'cafe.json', 'cafe_lo.json'].map(f => 'assets/' + f);
 
 const tags = [...first].map(f => `<link rel="modulepreload" href="${relative(root, f)}">`);
 tags.push(`<script>

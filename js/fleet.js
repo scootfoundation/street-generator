@@ -79,7 +79,7 @@ export function restock(o, R) {
 
 /** is this street in Auckland? Its buses run nowhere else */
 const inAuckland = R => R.st.place === 'auckland' && (!R.geo || (Math.abs(R.geo.lat + 36.9) < 0.7 && Math.abs(R.geo.lon - 174.8) < 0.7));
-/** the buses of an Auckland street in its own colours, drawn in places/auckland-bus.js: two in five are double deckers */
+/** the buses of an Auckland street in its own colours, in assets/buses.bin: two in five are double deckers */
 function localBuses(R, veh) {
   if (!inAuckland(R)) return;
   for (const v of veh) if (v.k === 'bus') v.k = (v.r * 97) % 1 < 0.4 ? 'busnz2' : 'busnz';

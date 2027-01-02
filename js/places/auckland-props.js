@@ -4,7 +4,6 @@ import { Bld } from '../geoms.js';
 import { wrap, scuffed } from '../textures.js';
 import { poleProps } from './auckland-poles.js';
 import { clutterProps } from './auckland-clutter-props.js';
-import { aklBuses } from './auckland-bus.js';
 import { roadsignMats } from './auckland-signart.js';
 import { drawPaint } from './auckland-marks.js';
 import { nikau } from './auckland-trees.js';
@@ -35,7 +34,6 @@ export function aklProps(P) {
   seatProps(P);
   upperProps(P);
   islandProps(P);
-  Object.assign(P, aklBuses());
   clutterProps(P);
   const one = (g, m = 'tint') => [{ g, m }], geo = g => b().add(g, '#fff').geo(), arch = (r0, k) => geo(ext(s => { half(s); const h = new T.Path(); half(h, .5 - r0, 1 - k); s.lineTo(-.5, 0); h.closePath(); s.holes.push(h) }));
   frontProps(P);
