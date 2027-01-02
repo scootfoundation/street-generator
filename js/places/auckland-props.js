@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Bld } from '../geoms.js';
 import { wrap, scuffed } from '../textures.js';
 import { poleProps } from './auckland-poles.js';
+import { cityProps } from './auckland-city-props.js';
 import { clutterProps } from './auckland-clutter-props.js';
 import { roadsignMats } from './auckland-signart.js';
 import { drawPaint } from './auckland-marks.js';
@@ -16,6 +17,7 @@ import { paperLantern } from './auckland-lantern-props.js';
 import { homeProps } from './homes/props.js';
 import { islandProps } from './auckland-island-props.js';
 import { carparkProps } from '../carpark/props.js';
+import { retailProps } from '../retail/props.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
 const ext = (f, d = 1) => { const s = new T.Shape(); f(s); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }) };
 const half = (s, r = .5, h = 1) => { for (let k = 0; k <= 16; k++) { const a = Math.PI * (1 - k / 16); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * h) } };
@@ -42,10 +44,12 @@ export function aklProps(P) {
   flaxProps(P);
   clutterProps(P);
   carparkProps(P);
+  retailProps(P);
   const one = (g, m = 'tint') => [{ g, m }], geo = g => b().add(g, '#fff').geo(), arch = (r0, k) => geo(ext(s => { half(s); const h = new T.Path(); half(h, .5 - r0, 1 - k); s.lineTo(-.5, 0); h.closePath(); s.holes.push(h) }));
   frontProps(P);
   P.lantern = lantern(); P.norfolk = norfolk(); 
   poleProps(P);
+  cityProps(P);
   P.nikau = nikau(); P.nikau_lo = nikau(1);
   P.archhead = one(geo(ext(s => half(s)))); P.archped = P.archhead; P.archrim = one(arch(.06, .11)); P.triped = one(geo(ext(s => { s.moveTo(-.5, 0); s.lineTo(.5, 0); s.lineTo(0, 1) })));
   { const B = b(), a = Math.atan2(1, .5), l = Math.hypot(.5, 1); for (const s of [-1, 1]) B.box(s * .25, .5, .5, l, .07, 1, '#fff', 0, 0, -s * a); P.tririm = one(geo(ext(s => { s.moveTo(-.54, 0); s.lineTo(-.44, 0); s.lineTo(0, .88); s.lineTo(.44, 0); s.lineTo(.54, 0); s.lineTo(0, 1.09) }))) }

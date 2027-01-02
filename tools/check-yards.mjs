@@ -1,7 +1,9 @@
 // A street of factories made from a small invented map: yards are laid, trucks can cross the footpath, nothing stands on the
 // street, in a wall or inside something else, and few people are about.
+import { fromMap } from '../js/around/record.js';
 import { generate } from '../js/generate.js';
 import { resolve } from '../js/model.js';
+import { shedAt } from '../js/places/auckland-sheds.js';
 import { inside } from '../js/real/geom.js';
 import { readPlace } from '../js/real/osm.js';
 import { addPlace } from '../js/real/store.js';
@@ -17,21 +19,31 @@ const els = [],
   kx = 111320 * Math.cos((LAT * Math.PI) / 180),
   way = (tags, ...p) => els.push({ type: 'way', id: id++, tags, nodes: p.map(() => id++), geometry: p.map(([x, z]) => ({ lat: LAT - z / 110540, lon: LON + x / kx })) }),
   rect = (tags, x, z, w, d) => way(tags, [x, z], [x + w, z], [x + w, z + d], [x, z + d], [x, z]);
-way({ highway: 'residential', name: 'Factory Road' }, [0, 450], [0, 0], [0, -450]);
-for (const side of [-1, 1]) {
-  rect({ landuse: 'industrial' }, side > 0 ? 9 : -169, -440, 160, 880);
-  for (let z = -430, k = 0; z < 400; z += 78, k++) {
-    const d = [60, 30, 90][k % 3],
-      back = [14, 30, 22][k % 3];
-    rect({ building: 'yes' }, side > 0 ? back : -back - d, z, d, 50);
-    way({ highway: 'service' }, [0, z + 64], [side * 120, z + 64]);
+/** the street. homes: with houses along its right side, each with a drive, in place of factories */
+function street(name, homes) {
+  els.length = 0;
+  way({ highway: 'residential', name: 'Factory Road' }, [0, 450], [0, 0], [0, -450]);
+  for (const side of homes ? [-1] : [-1, 1]) {
+    rect({ landuse: 'industrial' }, side > 0 ? 9 : -169, -440, 160, 880);
+    for (let z = -430, k = 0; z < 400; z += 78, k++) {
+      const d = [60, 30, 90][k % 3],
+        back = [14, 30, 22][k % 3];
+      rect({ building: 'yes' }, side > 0 ? back : -back - d, z, d, 50);
+      way({ highway: 'service' }, [0, z + 64], [side * 120, z + 64]);
+    }
   }
+  if (homes)
+    for (let z = -430; z < 420; z += 20) {
+      rect({ building: 'house' }, 16, z, 13, 12);
+      way({ highway: 'service', service: 'driveway' }, [0, z + 15], [30, z + 15]);
+    }
+  const r = readPlace(els, { lat: LAT, lon: LON, cc: 'nz' });
+  if (r.error) throw Error(r.error);
+  r.st.real = addPlace(name, r.geo);
+  const R = resolve(r.st);
+  return { r, R, o: generate(R) };
 }
-const r = readPlace(els, { lat: LAT, lon: LON, cc: 'nz' });
-if (r.error) throw Error(r.error);
-r.st.real = addPlace('check-yards', r.geo);
-const R = resolve(r.st),
-  o = generate(R);
+const { r, R, o } = street('check-yards');
 
 ok(R.area.kind === 'industrial', 'the street is not industrial');
 ok(R.drives.length > 5, `only ${R.drives.length} crossings for 10 lanes`);
@@ -73,6 +85,23 @@ const sim = new Sim(R);
 ok(sim.walk.length < 45, `${sim.walk.length} people on foot`);
 ok(sim.veh.some(v => TRUCKS[v.k]), 'no trucks in the traffic');
 for (const k of ['benchnz', 'pot', 'pottub', 'potbox', 'potclay', 'board']) ok(!o.inst[k], `${k} stands outside a factory`);
+const cars = sim.veh.filter(v => v.t === 'lane').length;
+ok(cars < (R.L + 200) / 15, `${cars} vehicles moving on ${Math.round(R.L)} m of street`);
+
+// past where buildings are drawn in full, a shed has no rows of windows
+const far = fromMap(r.geo, 'nz', () => 0.5, undefined, (x, z, b) => shedAt(R, x, z, b)).bld.filter(b => b.big);
+ok(far.length && far.every(b => b.shed), 'a shed far off is drawn as offices');
+
+// houses across the road from factories get no yard signs or security fences
+{
+  const { R, o } = street('check-yards-homes', true),
+    right = (x, z) => R.path.nearest(x, z).x > 0,
+    p = o.mesh.signs_ind?.p || [];
+  ok(p.length, 'no names across the road from houses');
+  for (let i = 0; i < p.length; i += 3) ok(!right(p[i], p[i + 2]), 'a yard sign in front of a house');
+  for (const k of ['barfence', 'wirefence', 'yardgate'])
+    for (let i = 0, m = o.inst[k]?.m || []; i < m.length; i += 16) ok(!right(m[i + 12], m[i + 14]), `${k} in front of a house`);
+}
 
 for (const m of bad) console.log('FAIL', m);
 console.log(bad.size ? `yards: ${bad.size} problems` : `yards ok: ${all.length} things, ${fences} lengths of fence, ${R.drives.length} crossings, ${sim.walk.length} people`);

@@ -51,6 +51,7 @@ const ALL = [
   ['names'],
   ['cameras'],
   ['carparks'],
+  ['shared'],
   ['stores'],
 ];
 

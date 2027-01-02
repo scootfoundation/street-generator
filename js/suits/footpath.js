@@ -33,6 +33,8 @@ export default {
   treeguard: ['nyc', 'guards'],
   rubbish: ['nyc', 'bags'],
   rubbish2: ['nyc', 'bags'],
+  benchcity: ['auckland @centre', 'seats', 'a block of basalt with a timber top'],
+  bollardcity: ['auckland @centre', null, 'brushed steel, where shared streets begin'],
   benchnz: ['nz', 'seats', 'hardwood and galvanised steel, as Auckland Transport asks for'],
   pottub: 'nz', // half a wine barrel
   potbox: 'anywhere',
