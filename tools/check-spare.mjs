@@ -18,6 +18,15 @@ for (let i = 0; i < shapes.length; i++) {
   });
 }
 
+// numbers lent to several shapes stay when one of them goes
+const all = new Float32Array(13);
+const lent = [0, 1].map(() => new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(all.subarray(0, 12), 3)));
+const L = new T.Scene();
+for (const g of lent) L.add(new T.Mesh(g));
+shed(L);
+lent[0].userData.packed();
+if (lent[1].attributes.position.array.length !== 12 || !all.buffer.byteLength) faults.push('numbers that two shapes share went with the first of them');
+
 // pixels that are not numbers are filled from those beside them, and the rest are left alone
 const W = 5;
 const H = 4;
