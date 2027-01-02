@@ -29,6 +29,8 @@ export default {
   stoop: 'nyc',
   ac: 'us asia?', // in the window
   plaque: 'auckland', // names and dates of real buildings
+  casement: 'nz', // with leaded lights above
+  leadlight: 'nz',
   lantern: 'auckland', // hung along Dominion Road
   cone: 'auckland', // a volcano
   skydish: 'nz',
