@@ -17,7 +17,7 @@ try {
     await p.route(/fonts\.googleapis/, r => r.abort()); await p.route(/js\/view3d\.js/, js(VIEW + REST)); await p.route(/js\/trace\.js/, js('export const able = async () => true'));
     await p.goto(`http://127.0.0.1:${srv.address().port}/?${app}&sample=first`); await p.waitForFunction('window.appReady?.view.S && document.getElementById("load").hidden');
     const save = async (button, want) => { n++; try { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }), p.click(button)]), name = d.suggestedFilename(), png = fs.readFileSync(await d.path()).subarray(1, 4).toString() === 'PNG'; if (name !== want || !png) throw Error(`saved ${name}, ${png ? 'a' : 'not a'} PNG`) } catch (e) { bad++; console.log(`FAIL ${app}: ${want}: ${e.message.split('\n')[0]}`) } };
-    for (const tod of ['day', 'dusk', 'night']) for (const shot of ['before', 'after', 'both']) {
+    for (const tod of ['day', 'golden', 'dusk', 'night']) for (const shot of ['before', 'after', 'both']) {
       if (shot !== 'both') await p.click(`[data-v=${shot}]`); await p.click('#go'); await p.selectOption('#rd', tod); await p.setChecked('#rb', shot === 'both'); await p.click('#rg'); await p.waitForSelector('#out:not([hidden])');
       const end = tod === 'day' ? '' : '-' + tod, name = v => `first-avenue-${v === 'before' ? 'today' : 'proposed'}${end}.png`; await save('#os', name(shot === 'before' ? 'before' : 'after')); if (shot === 'both') await save('#os2', name('before')); await p.click('#oc');
     }

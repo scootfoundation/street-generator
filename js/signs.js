@@ -1,6 +1,7 @@
 // Shop signs. Each place has one sheet of designed signs: long boards for the front of a shop, short ones that hang or
 // stick out, round ones and tall ones. Every sign has its own colours, lettering and layout, and some are older than others.
 // The shops are invented. Fonts are in assets/fonts, cut down to the letters used here (tools/sign-fonts.py).
+import { painted } from './sign-paint.js';
 import { plateLetters } from './places/auckland-fronts.js';
 import { ALSO, MORE } from './places/auckland-signs.js';
 export const SHEET = 2048;
@@ -182,7 +183,7 @@ function age(c, w, h, a, r) { if (a > 0) { rect(c, 0, 0, w, h, `rgba(206,200,186
 /** the finished sheet as a texture; wrap turns a canvas into one */
 export function sheet(place, wrap) {
   const e = document.createElement('canvas'), S = SETS[place], { at, tall } = layoutOf(place); e.width = SHEET; e.height = tall; const c = e.getContext('2d'); rect(c, 0, 0, SHEET, tall, '#777'); let seed = 11;
-  for (const kind in KINDS) { const [w, h, row] = KINDS[kind], y0 = at[kind]; (S[kind] || []).forEach(([look, t, k, p, a, x = {}], i) => { const r = rng(seed += 7919); c.save(); c.translate(i % row * w, y0 + Math.floor(i / row) * h); c.beginPath(); c.rect(0, 0, w, h); c.clip(); LOOK[look](c, w, h, { t, k, p, r, ...x }); age(c, w, h, a, r); c.restore() }) }
+  for (const kind in KINDS) { const [w, h, row] = KINDS[kind], y0 = at[kind]; (S[kind] || []).forEach(([look, t, k, p, a, x = {}], i) => { const r = rng(seed += 7919); c.save(); c.translate(i % row * w, y0 + Math.floor(i / row) * h); c.beginPath(); c.rect(0, 0, w, h); c.clip(); LOOK[look](c, w, h, { t, k, p: painted(p, place, kind), r, ...x }); age(c, w, h, a, r); c.restore() }) }
   const m = wrap(e); m.anisotropy = 8; return m;
 }
 
@@ -190,7 +191,7 @@ export function sheet(place, wrap) {
 /** the two name plates on a corner pole: the avenue along it, the cross street across it. p = foot of the pole, x and z = its own axes */
 export function namePlates(o, p, x, z, n) { const at = (a, d, y) => [p[0] + a[0] * d, p[1] + y, p[2] + a[1] * d]; addSign(o, 'ny', 'street', 0, at(x, .6, 4.95), [x[0], 0, x[1]], [z[0], 0, z[1]], .98, .23, .02, true); addSign(o, 'ny', 'street', 1 + n % 7, at(z, .6, 5.24), [-z[0], 0, -z[1]], [x[0], 0, x[1]], .98, .23, .02, true) }
 /** board colour of a design, as linear r, g, b */
-export const boardColour = (place, kind, i) => { const l = SETS[place][kind], h = l[(i % l.length + l.length) % l.length][3][0], v = h.length < 5 ? [...h.slice(1)].map(x => x + x) : h.slice(1).match(/../g); return v.map(x => (parseInt(x, 16) / 255) ** 2.2) };
+export const boardColour = (place, kind, i) => { const l = SETS[place][kind], h = painted(l[(i % l.length + l.length) % l.length][3], place, kind)[0], v = h.length < 5 ? [...h.slice(1)].map(x => x + x) : h.slice(1).match(/../g); return v.map(x => (parseInt(x, 16) / 255) ** 2.2) };
 /** Add one board to the scene's fixed shapes. at = middle of its face, r = unit vector to the reader's right, n = unit vector out of the face,
     w, h = size in metres, d = thickness; both = readable from behind too. i counts round the kind's designs. */
 export function addSign(o, place, kind, i, at, r, n, w, h, d = .07, both = false) {

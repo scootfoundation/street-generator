@@ -1,6 +1,7 @@
 // The sky: scattered sunlight, and clouds marched through a slab of air with real heights and distances, so they shrink, flatten and
 // pale towards the horizon. One description serves the live view, the light in path-traced pictures, and the sky seen behind the street.
 import * as T from 'three';
+import { skyTint } from './golden.js';
 const RE = 6360e3, RA = 6420e3, BR = [5.8e-6, 13.5e-6, 33.1e-6], OZ = [.65e-6, 1.881e-6, .085e-6], E = 20;
 const top = (y, dy) => { const b = y * dy, c = y * y - RA * RA; return -b + Math.sqrt(Math.max(0, b * b - c)) };
 function depth(h, mu) { // air and haze from height h along a direction with cosine mu
@@ -33,11 +34,11 @@ float perlin(vec3 x,int n){x*=float(n);ivec3 i=ivec3(floor(x));vec3 f=fract(x),w
  return mix(mix(mix(v[0],v[1],w.x),mix(v[2],v[3],w.x),w.y),mix(mix(v[4],v[5],w.x),mix(v[6],v[7],w.x),w.y),w.z);}
 void main(){vec3 p=vec3(u,z);float a=0.,k=.5;int n=4;for(int i=0;i<4;i++){a+=perlin(p,n)*k;k*=.5;n*=2;}a=clamp(a*1.1+.5,0.,1.);
  float w=worley(p,4)*.625+worley(p,8)*.25+worley(p,16)*.125,d=worley(p,6)*.6+worley(p,12)*.27+worley(p,24)*.13;o=vec4(clamp((a-(1.-w)*.55)/(1.-(1.-w)*.55),0.,1.),d,a,1.);}`;
-const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 o;uniform sampler3D N;uniform sampler2D C;uniform vec3 S,sunE,ambT,ambB,cx,cy,cz;uniform float cover,seed,under,amb0;uniform vec3 tint;uniform vec2 jit;uniform int mode;
+const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 o;uniform sampler3D N;uniform sampler2D C;uniform vec3 S,sunE,ambT,ambB,cx,cy,cz;uniform float cover,seed,under,amb0;uniform vec3 tint,rim;uniform vec2 jit;uniform int mode;
 const float B=1.05,H=3.3,R=6360.;
 vec3 air(vec3 d){return texture(C,vec2(atan(d.z,d.x)/6.2831853+.5,.5/48.+sqrt(max(d.y,0.))*47./48.)).rgb;}
 // a camera holds the sky darker and bluer than it lights the street: only the sky that is looked at is tinted, never the light from it, and not the glare round the sun
-vec3 seenAir(vec3 d){vec3 c=air(d);return c*mix(tint*mix(1.,.86,smoothstep(.1,.6,d.y)),vec3(1.),smoothstep(1.6,6.,dot(c,vec3(.2126,.7152,.0722))));}
+vec3 seenAir(vec3 d){vec3 c=air(d);return c*mix(mix(rim,tint,smoothstep(0.,.42,d.y))*mix(1.,.86,smoothstep(.1,.6,d.y)),vec3(1.),smoothstep(1.6,6.,dot(c,vec3(.2126,.7152,.0722))));}
 float remap(float x,float a,float b){return clamp((x-a)/(b-a),0.,1.);}
 // heaps of cumulus: cover says how tall a cloud may grow here, so each one is a dome on a flat base, and round billows of three sizes push its skin outwards
 float den(vec3 p,float h,bool fine){if(h<=0.)return 0.;vec2 w=p.xz+vec2(seed*13.,seed*7.);float m=texture(N,vec3(w*.021,.31)).b*.2+texture(N,vec3(w.yx*.0073+.4,.77)).b*.15+texture(N,vec3(w*.07,.57)).b*.65;float c=(m-.5)*3.6+cover-.78;if(c<=-.3)return 0.;
@@ -65,7 +66,7 @@ export class Sky {
     this.R = R; this.q = new T.Mesh(new T.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.q); this.cam = new T.Camera();
     const n = 96, rt = new T.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = this.N = rt.texture; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; this.noise = rt;
     const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VS, fragmentShader: NOISE }); this.keep(() => { for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + .5) / n; this.pass(m, rt, i) } }); m.dispose();
-    const v3 = () => ({ value: new T.Vector3() }); this.u = { N: { value: t }, C: { value: null }, S: v3(), sunE: v3(), ambT: v3(), ambB: v3(), cx: v3(), cy: v3(), cz: v3(), cover: { value: .5 }, seed: { value: 1 }, under: { value: .65 }, amb0: { value: .3 }, tint: v3(), jit: { value: new T.Vector2() }, mode: { value: 0 } };
+    const v3 = () => ({ value: new T.Vector3() }); this.u = { N: { value: t }, C: { value: null }, S: v3(), sunE: v3(), ambT: v3(), ambB: v3(), cx: v3(), cy: v3(), cz: v3(), cover: { value: .5 }, seed: { value: 1 }, under: { value: .65 }, amb0: { value: .3 }, tint: v3(), rim: v3(), jit: { value: new T.Vector2() }, mode: { value: 0 } };
     this.m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: this.u, vertexShader: VS, fragmentShader: SKY });
     this.float = R.extensions.has('EXT_color_buffer_float') ? T.FloatType : T.HalfFloatType;
   }
@@ -83,7 +84,7 @@ export class Sky {
     u.cover.value = cover; u.seed.value = seed; u.under.value = day ? .65 : .85; u.amb0.value = day ? .52 : .3; return this;
   }
   draw(rt, mode, n, cam, rows) { // n passes, each a fraction of a pixel apart; rows = only this band
-    const u = this.u; u.mode.value = mode; mode === 1 || this.tod !== 'day' ? u.tint.value.set(1, 1, 1) : u.tint.value.set(.38, .51, .84); if (cam) { const t = Math.tan(cam.fov * Math.PI / 360), [x, y, z] = [0, 1, 2].map(i => new T.Vector3().setFromMatrixColumn(cam.matrixWorld, i)); u.cx.value.copy(x).multiplyScalar(t * cam.aspect); u.cy.value.copy(y).multiplyScalar(t); u.cz.value.copy(z).negate() }
+    const u = this.u; u.mode.value = mode; const [high, low] = mode === 1 || this.tod !== 'day' ? [[1, 1, 1], [1, 1, 1]] : skyTint(this.sun.y); u.tint.value.set(...high); u.rim.value.set(...low); if (cam) { const t = Math.tan(cam.fov * Math.PI / 360), [x, y, z] = [0, 1, 2].map(i => new T.Vector3().setFromMatrixColumn(cam.matrixWorld, i)); u.cx.value.copy(x).multiplyScalar(t * cam.aspect); u.cy.value.copy(y).multiplyScalar(t); u.cz.value.copy(z).negate() }
     const gl = this.R; this.keep(() => { gl.setClearColor(0, 0); this.m.blendSrc = T.ConstantAlphaFactor; this.m.blendAlpha = 1 / n; const h = rt.height, b = rows || [0, h], st = 64; if (!rows || !rows[0]) { rt.scissorTest = false; gl.setRenderTarget(rt); gl.clear(true, false, false) } rt.scissorTest = true; for (let y = b[0]; y < b[1]; y += st) { rt.scissor.set(0, y, rt.width, Math.min(st, b[1] - y)); for (let i = 0; i < n; i++) { u.jit.value.set(((i * .7549 + .25) % 1 - .5) / rt.width, ((i * .5698 + .25) % 1 - .5) / rt.height); this.pass(this.m, rt) } if (!rows) gl.getContext().flush() } rt.scissorTest = false });
   }
   target(w, h, type = this.float) { const rt = new T.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); rt.texture.wrapS = T.RepeatWrapping; return rt }
