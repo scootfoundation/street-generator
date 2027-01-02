@@ -9,6 +9,7 @@ import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, throughRuns, turningSections, verges } from './turning.js';
 import { keepSea } from './coast.js';
 import { thin, inside, area, box } from './geom.js';
+import { turningHeads } from './turning-heads.js';
 import { housesAlong, toFence, verge, worksAlong } from './reserve.js';
 
 export const RADIUS = 520; // metres of map read around the pin
@@ -1038,6 +1039,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     });
   }
   geo.bld = geo.bld.filter(b => b.p.length > 2);
+  if (cc === 'nz' || cc === 'au') geo.roads.push(...turningHeads(geo));
   for (const t of trees) {
     const q = path.nearest(...t);
     if (Math.abs(q.x) > half + 0.6 || q.d > half + 0.6) geo.trees.push([r1(t[0]), r1(t[1])]);

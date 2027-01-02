@@ -1,6 +1,6 @@
 // The front of every section along an Auckland suburban street: lawn, driveway, fence or hedge, letterbox, shrubs and the car at
 // home. Where each goes is worked out in plan.js; which kind of fence suits which house is in styles.js. No renderer in here.
-import { planHomes } from './plan.js';
+import { paved, planHomes } from './plan.js';
 import { lin } from '../../around/regions.js';
 
 const CARS = ['#d8d9d8', '#e9e8e4', '#b9bdc0', '#7c8186', '#40464a', '#1c1d20', '#33415c', '#7d1f22', '#5c7d99'].map(lin);
@@ -49,7 +49,7 @@ export function layYards(o, R) {
     flat('turf', l.a0, l.a1, bl, back, 0.1, [green * (0.95 + u(21) * 0.15), green, green * 0.94]);
     for (const d of l.drives) {
       const tone = 0.86 + 0.2 * (Math.abs(Math.sin(d.s * 12.9 + l.side)) % 1);
-      flat('drive', d.s - d.w / 2, d.s + d.w / 2, bl, d.to, 0.135, [tone, tone, tone], 0);
+      flat(paved(l), d.s - d.w / 2, d.s + d.w / 2, bl, d.to, 0.135, [tone, tone, tone], 0);
       const long = d.to - bl;
       if (long > 4.6 && u(22) < 0.6) {
         const s = d.w > 4 ? d.s + (u(23) < 0.5 ? -1.25 : 1.25) : d.s,
