@@ -2,15 +2,16 @@
 // meter boxes that buildings collect. Decided by position alone, after the street is built. No renderer in here; the shapes are in wares.js.
 import { CHALK, chalkFor } from './chalk.js';
 import { cardsAt, dressDoors } from './doorway.js';
+import { NAME_COUNT, namesAt } from './wallname.js';
 import { chance } from './strewn.js';
 import { lean, LEAN } from './offtrue.js';
 import { kindOf } from './shops.js';
 import { rod } from './lightrail.js';
 
 /** the poster sheet: a square of SIDE pixels. [first x, first y, width, height, how many, how many in a row] */
-export const BILLS = { side: 1024, tall: 608 + 352 * 3 + 128, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, CHALK.length, 4], card: cardsAt(608 + 352 * 3) };
+export const BILLS = { side: 1024, tall: 608 + 352 * 3 + 128 + 128 * NAME_COUNT, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, CHALK.length, 4], card: cardsAt(608 + 352 * 3), name: namesAt(608 + 352 * 3 + 128) };
 /** paste a bill: at = its middle, r = to the reader's right, n = out of the wall, w and h in metres, turn = how crooked, round = radius of the pole it is wrapped on */
-function paste(o, kind, i, at, r, n, w, h, { turn = 0, round = 0, up = [0, 1, 0], tone = 1 } = {}) {
+export function paste(o, kind, i, at, r, n, w, h, { turn = 0, round = 0, up = [0, 1, 0], tone = 1 } = {}) {
   const [x0, y0, cw, ch, count, row] = BILLS[kind], S = BILLS.side, H = BILLS.tall; i = (i % count + count) % count; const u0 = (x0 + i % row * cw + 2) / S, v1 = 1 - (y0 + (i / row | 0) * ch + 2) / H, du = (cw - 4) / S, dv = (ch - 4) / H, c = Math.cos(turn), s = Math.sin(turn), k = round ? 5 : 1, m = o.m('bills'), q = m.p.length / 3;
   for (let j = 0; j <= k; j++) for (const y of [-.5, .5]) { const t = j / k - .5, a = round ? t * w / round : 0, X = round ? Math.sin(a) * round : t * w * c - y * h * s, Y = round ? y * h + t * w * s : t * w * s + y * h * c, Z = round ? (Math.cos(a) - 1) * round : 0, C = Math.cos(a), D = Math.sin(a); m.p.push(at[0] + r[0] * X + up[0] * Y + n[0] * Z, at[1] + r[1] * X + up[1] * Y + n[1] * Z, at[2] + r[2] * X + up[2] * Y + n[2] * Z); m.n.push(n[0] * C + r[0] * D, n[1] * C + r[1] * D, n[2] * C + r[2] * D); m.uv.push(u0 + (t + .5) * du, v1 - (.5 - y) * dv); m.c.push(tone, tone, tone) }
   for (let j = 0; j < k; j++) { const a = q + j * 2; m.i.push(a, a + 2, a + 3, a, a + 3, a + 1) }
