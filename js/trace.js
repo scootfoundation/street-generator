@@ -1,6 +1,5 @@
 // Path-traced still: turns the live scene into plain meshes and materials, lights it with one physical
 // sun and sky, and follows light from surface to surface. Needs WebGPU; loaded only when a render starts.
-import { signLight } from './signlight.js';
 import { SHOP, TRADES, shopCell, roomOf, repaint } from './shops.js';
 import { AWAY } from './lapse.js';
 import { isCar } from './fleet.js';
@@ -65,17 +64,14 @@ function bow(g, c) {
     }
 }
 /** lit signs: only the faces with a picture on them give off light, not their backs and edges */
-function dim(m, S, geo, mat, boards) {
+function dim(m, S, geo, mat, map) {
   const k = m.material.name_,
     g = geo(m.geometry),
     u = g.attributes.uv,
     ix = g.index.array,
-    on = new Map(), // by how strongly they glow
-    off = [],
-    mine = boards.filter(b => 'signs_' + b.place === k); // in the order of their corners
-  let n = 0;
+    on = [],
+    off = [];
   for (let i = 0; i < ix.length; i += 3) {
-    while (n + 1 < mine.length && mine[n + 1].from <= ix[i]) n++;
     const [a, b, c] = ix.subarray(i, i + 3),
       flat =
         Math.abs(u.getX(a) - u.getX(b)) +
@@ -83,9 +79,7 @@ function dim(m, S, geo, mat, boards) {
           Math.abs(u.getY(a) - u.getY(b)) +
           Math.abs(u.getY(a) - u.getY(c)) <
         1e-5;
-    const power = flat ? 0 : signLight(mine[n]);
-    if (power && !on.has(power)) on.set(power, []);
-    (power ? on.get(power) : off).push(a, b, c);
+    (flat ? off : on).push(a, b, c);
   }
   const part = (l, M) => {
       if (!l.length) return;
@@ -95,13 +89,10 @@ function dim(m, S, geo, mat, boards) {
     },
     face = mat(m.material, k),
     plain = face.clone();
+  face.emissiveIntensity = LIT.sign;
   plain.emissive.set(0, 0, 0);
   plain.emissiveMap = null;
-  for (const [power, l] of on) {
-    const lit = face.clone();
-    lit.emissiveIntensity = LIT.sign * power;
-    part(l, lit);
-  }
+  part(on, face);
   part(off, plain);
 }
 const f32 = a => {
@@ -356,7 +347,7 @@ export function traceScene(v, tod = 'day', lite = false) {
     }
     if (!m.isInstancedMesh) {
       if (dark && /^signs_/.test(k)) {
-        dim(m, S, geo, mat, v.out.boards || []);
+        dim(m, S, geo, mat, map);
         continue;
       }
       S.add(

@@ -5,7 +5,6 @@ import { SETS, lettersOf } from '../js/signs.js';
 import { nameLetters } from '../js/wallname.js';
 import { TRADES, tradeOf } from '../js/shops.js';
 import { hasLanterns } from '../js/places/auckland-lanterns.js';
-import { signLight } from '../js/signlight.js';
 import { CHALK, chalkFor } from '../js/chalk.js';
 
 const APART = { long: 24, hang: 12 }; // metres between two copies of a design, at least
@@ -30,12 +29,6 @@ for (const version of ['before', 'after']) {
       if (a.hung && b.hung && d < 2.5) hidden++;
     }
   }
-  // every sign once glowed after dark, when in Auckland it is mostly the ones under the verandahs
-  const under = o.boards.filter(b => b.hung),
-    edge = o.boards.filter(b => b.place === 'akl' && b.kind === 'long');
-  if (!under.length || under.some(b => !signLight(b))) fail(`${version}: a sign under a verandah is dark at night`);
-  const glow = edge.filter(signLight).length / edge.length;
-  if (glow < 0.04 || glow > 0.3) fail(`${version}: ${Math.round(glow * 100)}% of the boards along the verandahs glow at night`);
   // lanterns once hung in front of a bicycle shop, across its sign
   const L = o.inst.lantern.m;
   let wrong = 0;
