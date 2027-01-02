@@ -3,6 +3,7 @@
 import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland.js';
+import { taken } from './landmarks.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] }, H = a => a.map(hex), pick = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
 const WALL = { us: H(['#9c5f4a', '#85503f', '#a98468', '#a8957e', '#c9bda8', '#917463', '#d5cbb8', '#8a8176']), gb: H(['#a98468', '#8a6a55', '#9c5f4a', '#b79f80', '#d9d2c2', '#cfc4b0', '#77706a']), nz: H(['#ece5d3', '#d9d4c8', '#c9cdca', '#b8bcb9', '#a9a79e', '#d8cfbd', '#8d9496', '#a65a42']), asia: H(['#dcdad3', '#c9c9c4', '#b9b4a8', '#e6e2d8', '#a8a39a', '#9a8878', '#c2b8a8']), eu: H(['#e2d3b6', '#d8c4a0', '#e6dcc8', '#cdbfa6', '#d9b99a', '#c9c3b6', '#e8e0d0', '#b9a88c']) };
@@ -56,7 +57,7 @@ export function city(o, R) {
   for (const g of geo.green) if (g.wood) { const b = box(g.p); if (b) for (let i = 0; i < Math.min(160, b.A / 60); i++) { const u = (rnd() - .5) * b.w, v = (rnd() - .5) * b.d, x = b.x + u * b.c - v * b.s, z = b.z + u * b.s + v * b.c; if (inside(g.p, x, z) && !(Math.abs(lat(x, z).x) < bl + 2 && lat(x, z).in)) leaf(x, z, 0, 1.15) } }
 
   /* ---- buildings ---- */
-  const B = geo.bld.map(b => { const c = box(b.p); if (!c || c.A < 8) return null; let n = b.p; if (n.reduce((a, p, i) => { const q = n[(i + 1) % n.length]; return a + p[0] * q[1] - q[0] * p[1] }, 0) > 0) n = n.slice().reverse(); return { ...b, p: n, c, rad: Math.hypot(c.w, c.d) / 2, q: lat(c.x, c.z) } }).filter(Boolean);
+  const B = geo.bld.map(b => { const c = box(b.p); if (!c || c.A < 8 || taken(R.sky, c.x, c.z)) return null; let n = b.p; if (n.reduce((a, p, i) => { const q = n[(i + 1) % n.length]; return a + p[0] * q[1] - q[0] * p[1] }, 0) > 0) n = n.slice().reverse(); return { ...b, p: n, c, rad: Math.hypot(c.w, c.d) / 2, q: lat(c.x, c.z) } }).filter(Boolean);
   const cell = 24, grid = new Map(), key = (x, z) => Math.floor(x / cell) + ',' + Math.floor(z / cell); for (const b of B) { const xs = b.p.map(p => p[0]), zs = b.p.map(p => p[1]); for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++) for (let k = Math.floor(Math.min(...zs) / cell); k <= Math.floor(Math.max(...zs) / cell); k++) { const q = i + ',' + k; (grid.get(q) || grid.set(q, []).get(q)).push(b) } }
   const other = (x, z, me) => (grid.get(key(x, z)) || []).find(b => b !== me && inside(b.p, x, z)), onRoad = (x, z) => segs.some(([q, a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], f = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z) < q.w / 2 + 2 });
   const one = (b, n) => {

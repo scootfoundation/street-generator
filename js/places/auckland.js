@@ -256,7 +256,7 @@ function aklMap(o, R, r) {
   for (const [x, z] of TREES) if (Math.abs(lat(x, z)[1]) > bl + 2) o.at(r() < .6 ? 'oakA' : 'locustA', x, 0, z, 0, 1, .8 + r() * .3, [.85, .95, .8]);
 }
 
-/** Low roofs and trees around, two of the volcanic cones, and the Sky Tower to the north (start) of the street. Distant landmarks are drawn nearer and smaller, at about the right angle. */
+/** Low roofs and trees around, and two of the volcanic cones. The Sky Tower and the city centre come from real/landmarks.js. */
 export function aklBackdrop(o, R, r) {
   const map = R.st.lots === 'valley', J = R.cross.find(c => c.name === 'Valley Road'); if (map) aklMap(o, R, r);
   const { path, L, bl } = R, clear = (s, x) => !R.cross.some(c => { const a = c.arms[x < 0 ? 0 : 1]; return a && Math.abs(s - c.s - a.o - a.k * (Math.abs(x) - bl)) < a.hw + 24 });
@@ -267,10 +267,10 @@ export function aklBackdrop(o, R, r) {
     if (k < .55) { const w = 9 + r() * 4, l = 10 + r() * 4, yaw = r() < .5; o.at('farhouse', p[0], 0, p[1], yaw ? f.tx : -f.tz, yaw ? f.tz : f.tx, [w, 1 + (r() < .2 ? .7 : 0), l], pick(r, IRON)) } if (k > .4 || r() < .4) { const z = 2.2 + r() * 3, q = path.pos(s + 9, side * x); o.at('blob', q[0], 0, q[1], Math.sin(k * 9), Math.cos(k * 9), [z, z * (.9 + r() * .5), z], [.8 + r() * .5, .9 + r() * .3, .7 + r() * .4]) }
   }
   for (const [s0, d] of [[-205, -1], [L + 205, 1]]) for (let j = 0; j < 5; j++) for (let i = -2; i <= 2; i++) { const q = path.pos(s0 + d * j * 24, i * 9 + r() * 4); o.at('blob', q[0], 0, q[1], 1, 0, [4, 4.6 + r() * 2, 4], [.8 + r() * .4, 1, .8]) }
-  const G = o.G, put = (k, s, x, sc, c, far) => { const p = path.pos(s, x), f = () => o.at(k, p[0], -1, p[1], 0, 1, sc, c); far && G ? o.fixed(-4.5, f) : f() }; // the city centre is lower than Dominion Road; drawn nearer, it sits at the same angle
+  const G = o.G, put = (k, s, x, sc, c) => { const p = path.pos(s, x); o.at(k, p[0], -1, p[1], 0, 1, sc, c) };
   if (G?.real) { // the real volcanoes are in the ground itself: roofs and trees out to them, thinning on the steep slopes
     for (let i = 0; i < 9000; i++) { const x = -1500 + r() * 3000, z = -1500 + r() * 3000, k = r(), n = path.nearest(x, z); if (Math.hypot(x, z) < 350 || n.d < (Math.abs(x) < 420 && n.s > 0 && n.s < L ? 420 : 28)) continue; if (Math.abs(n.x) < bl + 6) continue; const g = Math.hypot(...G.grad(x, z)), a = Math.floor(r() * 2) * 1.571 + .24; if (g < .15 && k < .5) o.at('farhouse', x, 0, z, Math.sin(a), Math.cos(a), [9 + r() * 5, 1 + (r() < .2 ? .7 : 0), 10 + r() * 5], pick(r, IRON)); else if (k < (g > .2 ? .3 : 1)) { const q = 2.4 + r() * 3.2; o.at('farblob', x, 0, z, Math.sin(k * 99), Math.cos(k * 99), [q, q * (.9 + r() * .5), q], [.8 + r() * .5, .9 + r() * .3, .7 + r() * .4]) } }
   } else { put('cone', -640, -60, [300, 34, 260], [.95, 1, .85]); put('cone', 90, 560, [230, 62, 250], [1, 1, .85]); put('cone', -420, 620, [260, 22, 240], [1, 1, .9]) }
   for (const [s, x, w, d] of [[150, -345, 78, 16], [212, -345, 78, 16]]) put('fartower', s, x, [w, 15, d], [.72, .74, .75]), put('fartower', s, x, [w + 4, 16.4, d * .6], [.9, .9, .9]); for (const s of [120, 244]) for (const x of [-300, -390]) put('fartower', s, x, [1.1, 31, 1.1], [.5, .52, .53]), put('fartower', s, x, [5, 33, 1.5], [.5, .52, .53]);
-  put('skytower', L + 260, L > 400 ? 38 : 56, .215, [.8, .84, .88], 1); for (const [s, x, z] of [[150, 74, .8], [318, -62, .85], [420, 64, .8], [505, -58, .9]]) put('norfolk', s, x, z, [1, 1, 1]); for (let i = 0; i < 34; i++) { const h = 8 + r() ** 2 * 26; put('fartower', L + 560 + r() * 160, 90 + (r() - .5) * 420, [12 + r() * 12, h, 12 + r() * 10], pick(r, H(['#a9b3b8', '#8b98a3', '#d5cbb8', '#c9c9c4', '#6f7f8c'])), 1) }
+  for (const [s, x, z] of [[150, 74, .8], [318, -62, .85], [420, 64, .8], [505, -58, .9]]) put('norfolk', s, x, z, [1, 1, 1]);
 }

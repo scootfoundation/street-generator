@@ -28,16 +28,16 @@ export function makeGround(R) {
   const x0 = Math.floor(Math.min(...xs) / cell) * cell, zz = Math.floor(Math.min(...zs) / cell) * cell, nx = Math.ceil((Math.max(...xs) - x0) / cell) + 1, nz = Math.ceil((Math.max(...zs) - zz) / cell) + 1, data = new Float32Array(nx * nz); for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) data[k * nx + i] = raw(x0 + i * cell, zz + k * cell);
   const H = (x, z) => { const u = (x - x0) / cell, v = (z - zz) / cell; if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return raw(x, z); const i = u | 0, k = v | 0, f = u - i, g = v - k, o = k * nx + i; return (data[o] * (1 - f) + data[o + 1] * f) * (1 - g) + (data[o + nx] * (1 - f) + data[o + nx + 1] * f) * g };
   const sea = (x, z) => !!(on && geo) && real(x, z, geo) + geo.heights.base < .4;
-  return { H, sea, real: !!on, grad: (x, z) => [(H(x + 2, z) - H(x - 2, z)) / 4, (H(x, z + 2) - H(x, z - 2)) / 4], x0, z0: zz, nx, nz, cell, data,
+  return { H, sea, real: !!on, /* metres above sea level at height 0 */ zero: z0 + (on && geo ? geo.heights.base : 0), grad: (x, z) => [(H(x + 2, z) - H(x - 2, z)) / 4, (H(x, z + 2) - H(x, z - 2)) / 4], x0, z0: zz, nx, nz, cell, data,
     /** the land as one sheet: fine by the street, coarse to the horizon */
     sheet() {
-      const line = (a, n, far) => { const l = []; for (let v = -far; v < a - 20; v += 40) l.push(v); for (let i = 0; i < n; i++) l.push(a + i * cell); for (let v = a + (n - 1) * cell + 40; v <= far; v += 40) l.push(v); return [-6000, ...l, 6000] }, X = line(x0, nx, 1640), Y = line(zz, nz, 1640), p = [], c = [], ix = [], n = X.length;
+      const line = (a, n, far) => { const l = []; for (let v = -far; v < a - 20; v += 40) l.push(v); for (let i = 0; i < n; i++) l.push(a + i * cell); for (let v = a + (n - 1) * cell + 40; v <= far; v += 40) l.push(v); return [-24000, ...l, 24000] }, X = line(x0, nx, 1640), Y = line(zz, nz, 1640), p = [], c = [], ix = [], n = X.length;
       for (const z of Y) for (const x of X) { p.push(x, H(x, z) - .1, z); let g = 0; if (on) g = smooth(.13, .24, Math.hypot(raw(clamp(x, -1600, 1600) + 20, z) - raw(clamp(x, -1600, 1600) - 20, z), raw(x, clamp(z, -1600, 1600) + 20) - raw(x, clamp(z, -1600, 1600) - 20)) / 40) * smooth(160, 320, Math.hypot(x, z)); const w = sea(x, z); w ? c.push(.32, .5, .62) : c.push(1 - g * .45, 1 + g * .12, 1 - g * .55) }
       for (let k = 0; k < Y.length - 1; k++) for (let i = 0; i < n - 1; i++) { const a = k * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1) } return { p, c, ix };
     } };
 }
 
-const LEVEL = /farhouse|fartower|skytower|oak|locust|plane|norfolk|nikau|blob|sign|blade|signal|lamp/; // these stand level; anything else tilts with the street
+const LEVEL = /farhouse|fartower|oak|locust|plane|norfolk|nikau|blob|sign|blade|signal|lamp/; // these stand level; anything else tilts with the street
 /** lift one instance matrix (16 numbers at k) onto the ground; verticals stay vertical */
 export function drape(G, m, k, level) { const x = m[k + 12], z = m[k + 14]; if (!level) { const [a, b] = G.grad(x, z); for (let j = 0; j < 12; j += 4) m[k + j + 1] += a * m[k + j] + b * m[k + j + 2] } m[k + 13] += G.H(x, z) }
 export function liftAll(G, o) {

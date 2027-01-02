@@ -6,6 +6,7 @@ import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
 import { liftAll, makeGround } from './ground.js';
 import { city } from './real/city.js';
+import { skyline } from './real/landmarks.js';
 import { drift } from './drift.js';
 import { chance, gutterLeaves, parked } from './strewn.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
@@ -100,7 +101,7 @@ export function generate(R) {
       }
       const round = s => { const [a, b] = ends(s); return Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)) }, g0 = B.s0 + (e0 ? round(B.s0) : 0), g1 = B.s1 - (e1 ? round(B.s1) : 0), edge = (k, r) => [...new Set([...rows, g0, g1])].filter(s => s >= g0 - 1e-6 && s <= g1 + 1e-6) /* straight kerb starts where the rounded end stops, however narrow the strip */.sort((a, b) => a - b).map(s => [s, ends(s)[k]]);
       const cap = (sE, e) => { const [a, b] = ends(sE), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), x = []; if (lk) for (let k = 0; k <= 8; k++) x.push(a + r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(a); if (rk) for (let k = 8; k >= 0; k--) x.push(b - r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(b); return x.map(v => [e(v), v]) };
-      for (const [k, road, t] of [[0, -1, lk && T[B.a - 1]], [1, 1, rk && T[B.b + 1]]]) if (t && /lane|park|bus|bike|buf/.test(t.t)) gutterLeaves(strew, g0, g1, s => ends(s)[k], road, akl ? .5 : .85);
+      for (const [k, road, t] of [[0, -1, lk && T[B.a - 1]], [1, 1, rk && T[B.b + 1]]]) if (t && /lane|park|bus|bike|buf/.test(t.t)) gutterLeaves(strew, g0, g1, s => ends(s)[k], road, akl ? .5 : .85, akl ? .3 : 0);
       if (lk) kerb(edge(0), .15); if (rk) kerb(edge(1).reverse(), .15);
       if (e1) kerb(cap(B.s1, e1), .15); else { const [a, b] = ends(B.s1); kerb([[B.s1, a], [B.s1, b]], .15, -.02, 0) }
       if (e0) kerb(cap(B.s0, e0).reverse(), .15); else { const [a, b] = ends(B.s0); kerb([[B.s0, b], [B.s0, a]], .15, -.02, 0) }
@@ -218,7 +219,7 @@ export function generate(R) {
   /* ---- buildings ---- */
   const pickB = (cfg, r, corner) => /^akl/.test(cfg.mix) ? aklPick(cfg, r, corner) : building.pick(cfg, r, corner), buildB = (o, a) => { const f = () => a.q.akl ? aklBuild(o, a) : building(o, a); a.q.style === 'yard' ? f() : o.seat(a.q.akl ? a : { ...a, k: 0 }, f, a.q.k === 'villa') };
   const B = st.build, DEP = 22;
-  if (R.geo) city(o, R); else for (const side of [-1, 1]) {
+  R.sky = skyline(R); if (R.geo) city(o, R); else for (const side of [-1, 1]) {
     const cfg = B[side < 0 ? 'L' : 'R'], sides = cross.filter(c => armOf(c, side)), edges = [S0, ...sides.flatMap(c => { const A = armOf(c, side); return [c.s + A.o - A.hw - A.fw, c.s + A.o + A.hw + A.fw] }), S1];
     for (let e = 0; e < edges.length; e += 2) {
       const a = edges[e], b = edges[e + 1]; if (b - a < 7) continue; const br = rng(st.seed * 97 + e * 13 + (side > 0 ? 7 : 0));
