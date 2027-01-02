@@ -15,7 +15,7 @@ const K = {
 };
 /** brightness of other lit things after dark: ceiling lights in shops, signs, the picture of a room behind a window */
 export const LIT = { shop: 55, sign: 1.5, room: .8, tube: 40 };
-const BY = { '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#8e1512': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
+const BY = { '#f5f2df': 'lamp', '#f1f4f4': 'head', '#f6f8f6': 'head', '#f4f6f4': 'head', '#f3f5f3': 'head', '#740a08': 'tail', '#a01a16': 'tail', '#b21d18': 'tail', '#21e08a': 'green', '#27d98a': 'green', '#ff3a2c': 'red', '#ffb52e': 'amber', '#d3261c': 'lantern', '#7fb7d6': 'screen', '#f5f2e2': 'cab' };
 const REF = Object.entries(BY).map(([h, k]) => [new T.Color(h).toArray(), k]);
 export const TIMES = ['day', 'dusk', 'night'], at = tod => Math.max(0, TIMES.indexOf(tod));
 // Street lights, as a camera set for night sees them. Auckland Transport specifies 4000 K for most of its lights, close to neutral;

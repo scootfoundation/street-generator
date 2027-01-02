@@ -83,6 +83,8 @@ export function atTables(o) {
   const all = solids(o);
   const things = new Set(all);
   const sitters = o.people.filter(p => p.seat === 2);
+  // steps up to doors, where o.room keeps people clear of them
+  for (const [x, z, r] of o.room || []) things.add({ k: 'steps', x, z, u: [1, 0], w: [0, 1], h: [r * 0.8, r * 0.8] });
   const gone = new Set();
   const lost = new Set();
   for (const A of all.filter(q => q.k === 'cafe')) {
