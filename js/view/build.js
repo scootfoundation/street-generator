@@ -81,6 +81,7 @@ export const building = {
     this.scene.fog.density = o.rec && !o.rec.base ? 0.00024 : G?.real ? 0.0004 : 0.0008; // where there is a neighbourhood to see, the air is clear enough to see it
     this.land(o);
     this.surfaces(o);
+    o.mesh = null; // these are shapes now, and the lists they came from are larger still
     this.marks();
     this.objects(o);
     this.traffic(o);
@@ -91,12 +92,13 @@ export const building = {
     this.placeMoving();
     this.cull(true);
     performance.mark('street: shapes made');
+    this.moved = true;
+    if (this.unseen) return;
     if (!this.scene.environment) this.scene.environment = (this.envRT = noSurroundings(this)).texture;
     askForAll(this);
     performance.mark('street: programs asked for');
     this.capture();
     performance.mark('street: surroundings drawn');
-    this.moved = true;
   },
   /** the land itself, with its picture of lawns and streets where the surroundings are known */
   land(o) {
