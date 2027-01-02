@@ -1,14 +1,15 @@
 // The buildings of central Auckland on their real outlines: which kind stands where, and what they share (shopfronts, a verandah
-// over the footpath, back walls, roof). Each kind draws its own storeys: auckland-city-old.js, -office.js and -flats.js. No renderer in here.
+// over the footpath, back walls, roof). Each kind draws its own storeys: auckland-city-old.js, -small.js, -office.js and -flats.js. No renderer in here.
 import { rod } from '../lightrail.js';
 import { seeded } from '../matter.js';
 import { inside } from '../real/geom.js';
-import { shopBase } from '../shopbase.js';
 import { block } from '../solids.js';
 import { H, kit, pick } from './auckland-kit.js';
 import { flats } from './auckland-city-flats.js';
 import { glass, office } from './auckland-city-office.js';
 import { oldBuilding } from './auckland-city-old.js';
+import { smallBuilding } from './auckland-city-small.js';
+import { CALM, cityBase } from './auckland-city-shopfront.js';
 import { ground } from './auckland-shopfront.js';
 
 /**
@@ -17,7 +18,7 @@ import { ground } from './auckland-shopfront.js';
  * and the whole of any other; canopy: 'all' along the street or only over the 'door'; lobby: has a way in to the floors above;
  * tall: shows its full front on every side
  */
-export const CITY = { old: oldBuilding, office, glass, flats };
+export const CITY = { old: oldBuilding, office, glass, flats, small: smallBuilding };
 const Y = 0.15; // the footpath
 const VY = 3.45; // the verandah's ceiling above it
 const SHOP = 5.6; // metres of street to a shop
@@ -40,11 +41,12 @@ export function inCentre(o, R, b, a, boxy, front) {
 
 /** the kind of city building that suits one on the map, or nothing where the plain patterns do. lv: storeys. boxy: shops() could draw it */
 function cityKind({ lv, home, use, yr, p }, boxy) {
-  if (home || lv < 2 || (lv < 3 && boxy)) return undefined;
+  if (home || (lv < 2 && !boxy)) return undefined;
   const r = seeded(p[0][0] * 1.7, p[0][1] * 1.3);
   r();
   const x = r();
   if (yr && yr < 1946) return 'old';
+  if (lv < 4) return yr || x > (lv > 1 ? 0.6 : 0.35) ? 'small' : 'old';
   if (use === 'flats') return lv > 3 ? 'flats' : 'old';
   if (yr) return yr < 1987 ? 'office' : 'glass';
   if (use === 'office') return x < 0.4 ? 'office' : lv < 7 && x > 0.8 ? 'old' : 'glass';
@@ -83,7 +85,8 @@ export function cityBuilding(o, { O, U, N, w, d, q, faces, roof, walk = 3 }) {
     rnd,
     base: trim,
     trim,
-    finish: shopBase(at, false),
+    finish: cityBase(at),
+    signs: CALM,
     st: 'plaster',
     board: false,
     taken: [],

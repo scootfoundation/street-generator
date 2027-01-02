@@ -55,10 +55,10 @@ export function ground(c_, f, W, k, cut) {
       u0 = u + 0.22,
       u1 = u + uw - 0.22,
       c = flat ? base : trim,
-      tile = pick(rnd, SIGN).map(v => v * 0.7 + 0.03),
+      tile = pick(rnd, c_.signs || SIGN).map(v => v * 0.7 + 0.03),
       door = rnd() < 0.5 ? u0 + 0.62 : u1 - 0.62,
       cell = q.sig ? q.sig[c_.sgn++ % q.sig.length] : (rnd() * 16) | 0,
-      sg = pick(rnd, SIGN);
+      sg = pick(rnd, c_.signs || SIGN);
     const { pier, panel } = finish.shop(i, c, tile),
       tiled = Y + gh + 0.62; // glazed tiles stop level with the top of the shopfront
     for (const [a, b] of [

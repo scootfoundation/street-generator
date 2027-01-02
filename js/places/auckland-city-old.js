@@ -28,7 +28,7 @@ export function oldBuilding(o, K, { q, at, rnd, Y }) {
   const H0 = Y + 4.5;
   const ups = q.fl - 1;
   const parapet = late ? 1.2 : 1.6;
-  const fh = Math.min(4.3, Math.max(3.1, q.h ? (q.h - 4.5 - parapet) / ups : 3.75));
+  const fh = Math.min(4.3, Math.max(3.1, q.h && ups ? (q.h - 4.5 - parapet) / ups : 3.75));
   const top = H0 + ups * fh;
   const par = top + parapet;
   const lights = late ? 1 : rnd() < 0.5 ? 2 : 3;

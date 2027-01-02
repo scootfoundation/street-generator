@@ -1,5 +1,7 @@
 // The city centre's buildings, drawn on awkward outlines: nothing may be missing, lie far outside its plot or hang at head height.
 import { Out } from '../js/street/out.js';
+import { nameShop } from '../js/places/auckland-shopnames.js';
+import { SETS } from '../js/signs.js';
 import { CITY, cityBuilding } from '../js/places/auckland-city.js';
 
 let bad = 0;
@@ -18,8 +20,8 @@ const SHAPES = {
 };
 for (const [shape, list] of Object.entries(SHAPES))
   for (const city of Object.keys(CITY))
-    for (const fl of [2, 5, 9])
-      for (const h of [undefined, fl * 3.2]) {
+    for (const fl of [1, 2, 5, 9])
+      for (const h of [undefined, fl * 3.2, 6.1]) {
         const o = new Out();
         const ring = list.toReversed(); // round the way that city.js gives them, so that walls face out
         const faces = ring.map((a, i) => {
@@ -53,7 +55,14 @@ for (const [shape, list] of Object.entries(SHAPES))
             }
           }
         for (const [k, { m }] of Object.entries(o.inst)) ok(m.every(Number.isFinite), `${name}: ${k} has no place`);
-        ok(o.inst.glass?.cell.length >= fl - 1, name + ': no windows');
+        ok((o.inst.glass?.cell.length || 0) >= fl - 1, name + ': no windows');
       }
+// a shop in the city is not named after a place by Dominion Road
+const street = { anyShops: true };
+for (let i = 0; i < 120; i++) nameShop(street, [i * 5.5, 0, (i % 2) * 20], (i * 7) % 39);
+for (const q of street.shopNames) {
+  const says = SETS.akl[q.kind][q.i][1].join(' ');
+  ok(!/dominion|valley road|mount eden|maungawhau|eden dairy/i.test(says), `a shop in the city is called ${says}`);
+}
 console.log(bad ? `city buildings: ${bad} problems` : 'city buildings ok');
 if (bad) process.exit(1);
