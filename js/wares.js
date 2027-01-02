@@ -1,5 +1,6 @@
 // The shapes and pictures for signs of use: what shops put outside, and the sheet of posters, stickers and chalk boards. inuse.js says where they go.
 import * as T from 'three';
+import { basket } from './basket.js';
 import { Bld } from './geoms.js';
 import { canvas } from './textures.js';
 import { BILLS } from './inuse.js';
@@ -18,7 +19,7 @@ export function wares() {
   r = rng(61);
   { const B = new Bld(), K = ['#274a7a', '#8a2a24', '#3a3d3c', '#2f6244', '#b08a2c']; for (const [x, n, t] of [[-.28, 4, .04], [.18, 2, -.1]]) for (let j = 0; j < n; j++) { const c = of(K); for (const e of [-1, 1]) B.box(x, .13 + j * .27, e * .15, .4, .2, .016, c, 0, t).box(x + e * .2 * Math.cos(t), .13 + j * .27, -e * .2 * Math.sin(t), .016, .2, .31, c, 0, t).box(x, .245 + j * .27, e * .15, .41, .03, .024, c, 0, t); B.box(x, .03 + j * .27, 0, .4, .03, .31, c, 0, t) } for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) B.add(new T.CylinderGeometry(.014, .034, .24, 8), a % 2 ? '#31502f' : '#5a3418', at(.05 + a * .088, .43, -.1 + b * .1)); B.box(-.28, 1.16, 0, .36, .16, .27, '#a98357', 0, .1).box(-.28, 1.242, 0, .36, .004, .05, '#cdb58c', 0, .1); P.goods_crates = one(B) }
   r = rng(91);
-  { const B = new Bld(), K = ['#d8577a', '#e9c43a', '#f0ece2', '#8a4a9c', '#d8452f', '#e08a3a']; B.add(new T.SphereGeometry(.2, 14, 7, 0, 6.3, 1.57, 1.57), '#4a3a2a', at(0, 0, 0)); for (let i = 0; i < 3; i++) { const a = i * 2.09; B.tube([Math.cos(a) * .19, .02, Math.sin(a) * .19], [0, .42, 0], .005, '#22252a', 3) } for (let i = 0; i < 130; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * .33, y = .15 * (1 - (d / .33) ** 2) - Math.max(0, d - .2) * (.4 + r() * .7), x = Math.cos(a) * d, z = Math.sin(a) * d; if (i % 5 < 2) B.add(ball, new T.Color(of(K)).multiplyScalar(.85 + r() * .3), at(x * 1.06, y + .03, z * 1.06, .032 + r() * .012, .024, .032)); else B.box(x, y, z, .085, .005, .05, of(['#4c6f34', '#5f8440', '#3c5a2c']), r() * 1.4 - .7, a, r() * 1.4 - .7) } P.basket = one(B) } // hangs from 0.42 above its middle
+  P.basket = [{ g: basket(), m: 'plain' }]; // hangs from 0.42 above its middle
   return P;
 }
 /** posters for invented events, notices, stickers and chalked menus */

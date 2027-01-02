@@ -47,6 +47,7 @@ export const AKL = {
   exposure: 0.72,
   absent: ['hydrant', 'mailbox'],
   balcony: { back: 34, out: 5.9, y: 9, to: 14, x: 1.8, ty: 1.9 },
+  road: { back: 72, x: -1, y: 2.2, to: -8, tx: 0, ty: 3.4, fov: 60 }, // standing in the road before a junction, both rows of shops in view
   eye: { back: 32.4, x: 8.5, y: 1.7, to: 10.1, tx: 4.5, ty: 2.4 }, // on the footpath under the verandahs on the sunny side, looking towards a junction
   tactile: 'tactileY',
 };
