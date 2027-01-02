@@ -7,6 +7,7 @@ import { hash } from '../noise.js';
 import { rod } from '../lightrail.js';
 import { armOf } from '../model.js';
 import { kerbLane } from './auckland-road.js';
+import { busStops } from './auckland-marks.js';
 
 /** the shared picture, in pixels. Street names fill the top, 16 to a street */
 export const SHEET = { w: 2048, h: 1088 };
@@ -23,6 +24,8 @@ export const CELLS = {
   banner3: [1520, 416, 192, 512],
   back: [1760, 432, 64, 64],
   carpark: [0, 944, 448, 128],
+  busstop: [1760, 512, 192, 282],
+  times: [1760, 810, 160, 256],
 };
 const nameCell = i => [(i % NAMES.row) * NAMES.w, Math.floor(i / NAMES.row) * NAMES.h, NAMES.w, NAMES.h];
 
@@ -105,7 +108,7 @@ export function signalSigns(o, R, c, s, x, side, d, arm) {
   plate(o, CELLS.turning, q, right(X), X, 0.6, 0.6);
 }
 
-const GROUND = /^(lamp|signal|signpost|powerpole|post|bin|bench|rack|bike|board|cabinet|planter|cafe|pot|goods|tram|nikau|titoki|pohutukawa|plane|kiosk|stall|shelter|dock)/;
+const GROUND = /^(lamp|signal|signpost|powerpole|post|bin|bench|wheelie|rack|bike|board|cabinet|planter|cafe|pot|goods|tram|nikau|titoki|pohutukawa|plane|kiosk|stall|shelter|dock)/;
 /** is anything that stands on the footway within r of x, z? */
 function taken(o, x, z, r) {
   for (const k in o.inst) {
@@ -131,19 +134,25 @@ function on(p, y, n = [0, 0], k = 0.036) {
 }
 
 /** put up a post at s, or a little way along if something is there, and hand its foot to signs */
-function post(o, R, s, side, signs, { back = 0.42, tries = [0, 1.4, -1.4, 2.8, -2.8], clear = 5.8 } = {}) {
+function post(o, R, s, side, signs, where) {
+  const p = stand(o, R, 'signpost', s, side, where);
+  if (p) signs(p.foot, axes(R, p.s, side));
+  return !!p;
+}
+/** stands model k on the footway back metres from the kerb, facing the road, with nothing else within room of it. Says where, or null */
+export function stand(o, R, k, s, side, { back = 0.42, tries = [0, 1.4, -1.4, 2.8, -2.8], clear = 5.8, room = 1 } = {}) {
   for (const more of tries) {
     if (R.cross.some(c => Math.abs(s + more - c.s) < c.hw + clear)) continue; // people wait to cross there
     const e = kerbAt(R, s + more, side);
-    if (!e || e.w < 1.6) continue;
+    if (!e || e.w < Math.max(1.6, back + 0.8)) continue;
     const p = R.path.pos(s + more, e.x + side * back);
-    if (taken(o, p[0], p[1], 1)) continue;
-    const { T } = axes(R, s, side);
-    o.at('signpost', p[0], 0.15, p[1], T[0], T[1]);
-    signs(p, axes(R, s + more, side));
-    return true;
+    if (taken(o, p[0], p[1], room)) continue;
+    const { T, Z } = axes(R, s + more, side);
+    const face = k === 'signpost' ? T : Z;
+    o.at(k, p[0], 0.15, p[1], face[0], face[1]);
+    return { foot: p, s: s + more };
   }
-  return false;
+  return null;
 }
 
 /** bus lane hours at each green block, and parking limits between them */
@@ -174,6 +183,20 @@ function kerbSigns(o, R) {
           plate(o, CELLS.parking, on(p, 2.8, n), right(n), n, 0.225, 0.675);
         });
       }
+    }
+}
+
+/** a bus stop: the sign at the head of its box, and the times below it at reading height */
+function stopSigns(o, R) {
+  for (const side of [-1, 1])
+    for (const [a, b] of busStops(R, side)) {
+      const s = side < 0 ? b - 0.4 : a + 0.4; // traffic on the left of the road goes up the street on one side and down on the other
+      const signs = (p, { T }) => {
+        const n = side < 0 ? minus(T) : T;
+        plate(o, CELLS.busstop, on(p, 2.72, n), right(n), n, 0.3, 0.44);
+        plate(o, CELLS.times, on(p, 1.55, n), right(n), n, 0.24, 0.385, { both: true });
+      };
+      post(o, R, s, side, signs, { back: 1.05, tries: [0, 0.7, -0.7, 1.4, -1.4, -2.2] });
     }
 }
 
@@ -232,6 +255,7 @@ function columns(o, R) {
 
 /** everything above, once the street and what stands on it are there */
 export function streetSigns(o, R) {
+  stopSigns(o, R);
   kerbSigns(o, R);
   minorStreets(o, R);
   if (R.st.lots === 'valley') columns(o, R);

@@ -380,7 +380,7 @@ export class View {
     Object.assign(this.props, carModels(assets.cars));
     for (const k in this.props) {
       const c =
-        isCar(k) || /^(taxi|cab|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k)
+        isCar(k) || /^(taxi|cab|truck|bus\w*?)(_lo)?$|^tram(Cab|Mid)/.test(k)
           ? 0.15
           : /^(dog|plant_)/.test(k)
             ? 0.06
@@ -741,7 +741,7 @@ export class View {
       const cells = /^(glass|shop|plaque)$/.test(k);
       if (
         isCar(k) ||
-        /nikau|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
+        /nikau|bike|rack|bench|bin|wheelie|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
         )
       )
@@ -753,7 +753,7 @@ export class View {
           near: this.props[k + '_lo'] ? 75 : 900,
           off: 60,
           out: isCar(k) ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12) : [],
-          far: /goods|basket|rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
+          far: /goods|basket|rack|bin|wheelie|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
             ? 150
             : 400,
           hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)),
@@ -800,7 +800,7 @@ export class View {
       const l = this.sim.veh.filter(v => v.k === k);
       const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k,
         col = l.map(v =>
-          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : k === 'bus' ? [1, 1, 1] : v.paint || this.carCol(v.r),
+          /taxi|cab/.test(k) ? [0.98, 0.48, 0.006] : /^bus/.test(k) ? [1, 1, 1] : v.paint || this.carCol(v.r),
         ),
         mk = n => (this.props[n] || []).map(p => this.mkInst(p.g, this.M[p.m], l.length, null, col.flat()));
       if (l.length)
