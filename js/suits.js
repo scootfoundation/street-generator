@@ -5,10 +5,12 @@
 //   name: ['nz', 'signals', 'a note'],   where it is right, which need it meets (js/suits/needs.js), and a note if one helps
 //   name: 'anywhere',                    where it is right, for things no place would miss
 // Give the widest area where it is truly right (js/suits/areas.js). Several areas have a space between them. A ? means not sure:
+// Add the kinds of area it is made for (js/suits/kinds.js) if it would look wrong in others: 'nz @suburb @shops'. With none it is right in all.
 // 'auckland nz?' is right in Auckland and may be in the rest of New Zealand.
 // Names: a model by its own name; "surface:", "strip:", "building:", "signs:", "plates:" and "mark:" for the rest. One label covers
 // every version of a thing: bin_lo, blob_titoki and white_old use the labels of bin, titoki and white.
 import { AREAS, around } from './suits/areas.js';
+import { KINDS } from './suits/kinds.js';
 import { NEEDS } from './suits/needs.js';
 import poles from './suits/poles.js';
 import road from './suits/road.js';
@@ -17,16 +19,24 @@ import footpath from './suits/footpath.js';
 import buildings from './suits/buildings.js';
 import carparks from './suits/carparks.js';
 
-export { AREAS, NEEDS, around };
+export { AREAS, KINDS, NEEDS, around };
 export const FILES = { poles, road, vehicles, footpath, buildings, carparks };
 
-/** every label, read: { name, areas: [[area, sure]], need, note } */
+/** 'auckland nz? @suburb' as { areas: [[area, sure]], kinds: [] } */
+function read(where) {
+  const words = where.split(' ');
+  return {
+    areas: words.filter(w => w[0] !== '@').map(a => [a.replace('?', ''), !a.endsWith('?')]),
+    kinds: words.filter(w => w[0] === '@').map(w => w.slice(1)),
+  };
+}
+
+/** every label, read: { name, areas: [[area, sure]], kinds, need, note } */
 export const LABELS = new Map();
 for (const list of Object.values(FILES))
   for (const [name, label] of Object.entries(list)) {
     const [where, need, note] = [label].flat();
-    const areas = where.split(' ').map(a => [a.replace('?', ''), !a.endsWith('?')]);
-    LABELS.set(name, { name, areas, need, note });
+    LABELS.set(name, { name, ...read(where), need, note });
   }
 
 /** the label of an asset, or of the thing it is a version of */
@@ -35,12 +45,16 @@ export function labelOf(name) {
   return LABELS.get(name) || LABELS.get(plain);
 }
 
-/** is an asset right in a place? 'yes', 'unsure' or 'no'. place: an area, such as 'wellington', or a country code */
-export function suits(name, place) {
+/**
+ * Is an asset right in a place? 'yes', 'unsure' or 'no'. place: an area, such as 'wellington', or a country code.
+ * kind: the kind of area, as R.area gives it. Leave it out to ask about the place as a whole
+ */
+export function suits(name, place, kind) {
   const label = labelOf(name);
-  return label ? fits(label, around(place)) : 'no';
+  return label ? fits(label, around(place), kind) : 'no';
 }
-function fits({ areas }, inside) {
+function fits({ areas, kinds }, inside, kind) {
+  if (kind && kinds.length && !kinds.includes(kind)) return 'no';
   const hits = areas.filter(([a]) => inside.includes(a));
   return hits.some(([, sure]) => sure) ? 'yes' : hits.length ? 'unsure' : 'no';
 }
@@ -48,13 +62,15 @@ function fits({ areas }, inside) {
 /**
  * What a place has. Every need that applies there is in one of four lists, as { need, words, assets, from }:
  * ready (right there), unsure (may be right), borrowed (right only in the areas in `from`) and missing (nothing to show).
+ * kind: only what one kind of area needs, such as 'suburb'.
  */
-export function standing(place) {
+export function standing(place, kind) {
   const inside = around(place);
   const out = { ready: [], unsure: [], borrowed: [], missing: [] };
   for (const [need, [words, where, undrawn]] of Object.entries(NEEDS)) {
-    if (!inside.includes(where)) continue;
-    const all = [...LABELS.values()].filter(l => l.need === need);
+    const due = read(where);
+    if (!inside.includes(due.areas[0][0]) || (kind && due.kinds.length && !due.kinds.includes(kind))) continue;
+    const all = [...LABELS.values()].filter(l => l.need === need && (!kind || !l.kinds.length || l.kinds.includes(kind)));
     const good = is => all.filter(l => fits(l, inside) === is);
     const put = (list, assets, from = []) => out[list].push({ need, words, assets: assets.map(l => l.name), from });
     if (good('yes').length) put('ready', good('yes'));

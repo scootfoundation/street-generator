@@ -4,7 +4,7 @@ Draw a street in plan, set cross sections along it in metres, see it in 3D, rend
 
 ## Run
 No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks side by side (`node tools/check.mjs clashes` runs one). `npm run check:scene` opens both sample streets in a browser and fails on errors, a missing skyline or stand-in shapes left in a picture. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
-`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target. `trace.html` path traces the same views. Both open the street through `js/open.js`, so a new step needed before a street can be seen goes there.
+`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target. `place=lat,lon` opens a real street in New Zealand in place of a sample, and `map=` a saved answer of the map service. `trace.html` path traces the same views. Both open the street through `js/open.js`, so a new step needed before a street can be seen goes there.
 
 ## Deploy
 Every push to `main` runs the checks and publishes to GitHub Pages at https://scootfoundation.github.io/street-generator/ (`.github/workflows/pages.yml`). Only `index.html`, `CREDITS.txt`, `js/`, `vendor/` and `assets/` are published, so add any new top-level file or folder the app loads to that workflow.
@@ -40,6 +40,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
+- `js/carpark/` car parks on any shape of land, for shops, offices, factories and parks alike. `plan.js` lays one out (its first lines say what to give it), `build.js` draws the plan, `marks.js` is the paint and `props.js` the lights, trolley bays, wheel stops and bollards. `places.js` does all of it for the car parks on the map, and keeps the lanes the map knows. Parked cars are put in by `js/around/around.js`. To add one to something of your own: `carpark(o, layOut({ ring, roads, blocks }))`.
 - `js/places/auckland-seats.js`, `auckland-seat-props.js`: seats by the kerb and the mix of planted tubs.
 - `js/places/parapet-backs.js`: the roof side of the walls that stand above an old shop's roof. `tools/check-roof-edges.mjs` fails if any building is hollow there.
 - `js/places/auckland-fronts.js`, `auckland-front-props.js`: above the verandahs, raised names and dates, sunk panels, casement windows with leaded glass.
@@ -66,7 +67,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/objects.js` how each model is drawn and how much room it takes on the footpath, one line each.
 - `js/where.js` which place's rules a street follows: New Zealand, Auckland, New York or what is borrowed. Everything reads it as `R.where`.
-- `js/suits.js`, `js/suits/` which city, country or wider area each asset is right for, one line each. Anything new needs a line there or `npm run check` fails. `node tools/suits.mjs wellington` lists what a place has ready, borrows and lacks.
+- `js/area.js` what kind of area a street runs through, from its map data: suburb, local shops, city centre, offices, mall or industrial, for the whole street, one side of it or any spot. Everything reads it as `R.area`. The kinds are in `js/suits/kinds.js`.
+- `js/suits.js`, `js/suits/` which city, country or wider area each asset is right for, one line each. Anything new needs a line there or `npm run check` fails. `node tools/suits.mjs wellington` lists what a place has ready, borrows and lacks; add a kind of area, as in `auckland mall`, for only what that needs.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. The map credit goes under the pictures in both, never on them.
 - `js/credits.js` who made the map data of a street. Pictures are clean; the credit is a link in the live view, a line to copy under a finished picture, and an option to print it on the image (`&stamp=1` on `trace.html`). A new data source gets a line there and in `CREDITS.txt`.
 - `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.

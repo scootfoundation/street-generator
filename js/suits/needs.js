@@ -1,4 +1,5 @@
 // What a street needs before it looks like the place it is in, and where each thing is needed: [words, where, where not drawn].
+// A need of some kinds of area only names them too, as in 'nz @suburb' (kinds.js). Where it is needed is one area.
 // "Where not drawn": nothing stands in for it there, so it counts as missing and not as borrowed.
 // A need that no asset meets yet still belongs here, as that is how it gets reported.
 export const NEEDS = {
