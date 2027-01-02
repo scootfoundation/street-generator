@@ -103,7 +103,7 @@ for (const s of SELLS) if (!TRADES.some(t => t[0] === s.trade)) bad.push(`no roo
 }
 // the food is handed out of the wall beside the lane, whichever side of the building that is
 {
-  const ring = rect(0, 0, 20, 12),
+  const ring = rect(0, 0, 20, 12).reverse(),
     all = facesOf(ring);
   for (const [side, p] of [['south', [[-10, 15], [30, 15]]], ['west', [[-3, -10], [-3, 22]]], ['east', [[23, -10], [23, 22]]]]) {
     const f = serving(all, { roads: [{ thru: 1, p }] }),
