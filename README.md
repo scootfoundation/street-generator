@@ -79,6 +79,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 
 ## Real places (`js/real/`)
 "Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
+- `regions.js` where a pin may be dropped: New York City and Auckland, and the rest of New Zealand with a note about what is borrowed. To open a new place, add its name and outline there, and some of its streets to `tools/check-regions.mjs`. Anywhere else is greyed out and a pin or link there says it is not ready. Add `&anywhere` to the address to try out a place before opening it. `open-places.js` draws the list on the globe.
 - `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
 - `packages.js` fits a package to the width there is, and reports what had to be left out.
 - `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.

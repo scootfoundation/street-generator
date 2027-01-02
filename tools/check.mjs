@@ -25,6 +25,7 @@ const ALL = [
   ['models'],
   ['people'],
   ['mapdata'],
+  ['regions'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
