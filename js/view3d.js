@@ -25,7 +25,7 @@ import { Bounce, skyRadiance } from './gi.js';
 T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars_fragment.replace(/return PI \* envMapColor\.rgb \* envMapIntensity;/, 'return vec3(0.0);');
 // Film-like response: highlights run to white, shade keeps its detail. Shade leans cool, sunlight warm.
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) { vec3 x=max(color,0.)*toneMappingExposure; float m=max(x.r,max(x.g,x.b)); x=mix(x,vec3(dot(x,vec3(.3,.6,.1))),smoothstep(1.2,7.,m)*.6);
-  vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.022,.014,-.012)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); return pow(clamp(g,0.,1.),vec3(2.2)); }`);
+  vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.012,.001,.009)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); return pow(clamp(g,0.,1.),vec3(2.2)); }`);
 // One undefined pixel in the reflection picture would spread to every surface, so drop any that appear.
 T.ShaderChunk.opaque_fragment = 'if(!(dot(outgoingLight,vec3(1.))<1e4))outgoingLight=vec3(.2);\n' + T.ShaderChunk.opaque_fragment;
 // Street-scale light volumes (gi.js): sky seen from each place, and sunlight bounced off walls and ground.
@@ -105,9 +105,11 @@ export class View {
   dress() { const full = this.fine > 1; if (full === this.full) return; this.full = full; for (const [q, g, l] of this.dual) q.geometry = full ? g : l }
   /** the skyline round a street; fetched once for each place, then added to the picture */
   marks() {
-    const S = this.S, at = siteOf(S.st); if (!at) return; if (!known(at)) return void (this.sky3 = fetchLandmarks(at).then(l => { if (this.S !== S || !l.length || this.rendering) return; S.sky = skyline(S); if (S.sky.some(q => q.d < 900)) this.onland?.(); else { this.marks(); this.moved = true } })); // one close by takes the place of a plain building, so the street is built again
+    const S = this.S, at = siteOf(S.st); if (!at) return; if (!known(at)) return void (this.sky3 = fetchLandmarks(at).then(l => { if (this.S !== S || !l.length) return; if (this.rendering) return void this.onland?.(); S.sky = skyline(S); if (S.sky.some(q => q.d < 900)) this.onland?.(); else { this.marks(); this.moved = true } })); // one close by takes the place of a plain building, so the street is built again
     this.air.value = .00012 / this.scene.fog.density; for (const g of landmarks(S)) for (const k in g.mesh) { const q = g.mesh[k], b = new T.BufferGeometry(); for (const [n, a, s] of [['position', q.p, 3], ['normal', q.n, 3], ['uv', q.uv, 2], ['color', q.c, 3], ['low', q.f, 1]]) b.setAttribute(n, new T.Float32BufferAttribute(a, s)); b.setIndex(new T.Uint32BufferAttribute(q.i, 1)); const m = new T.Mesh(b, this.M['mark_' + k]); m.castShadow = m.receiveShadow = g.near; m.userData.far = g.near ? 0 : g.d; this.world.add(m) }
   }
+  /** wait until the skyline of a street is there. Call before taking a picture, and before build() where there is no live view to add it later */
+  async ready(st) { const at = siteOf(st); if (!at) return; if (!known(at)) await fetchLandmarks(at); await this.sky3 }
   /** put every shape in the scene in full, for a picture. Call before tracing or drawing one */
   detail() { const r = this.rendering; this.rendering = false; this.fine = 2.2; this.placeMoving(); this.cull(); this.rendering = r }
   /** far copies of a set of shapes */
@@ -121,7 +123,7 @@ export class View {
     this.scene.fog.density = G?.real ? .0004 : .0008;
     const gnd = new T.Mesh(gg, this.gndM ||= this.lit(new T.MeshStandardMaterial({ color: '#8b8c8a', roughness: 1, vertexColors: true }))); gnd.receiveShadow = true; this.gndM.color.set((S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a'); this.world.add(gnd);
     for (const k of ['akl', 'ny']) { const m = this.M['signs_' + k]; if (o.mesh['signs_' + k] && !m.map) { m.map = sheet(k, wrap); m.needsUpdate = true } }
-    for (const k in o.mesh) { const q = o.mesh[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); g.setIndex(q.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.i, 1) : new T.Uint16BufferAttribute(q.i, 1)); const m = new T.Mesh(g, this.M[k]); m.receiveShadow = true; m.castShadow = !/white|yellow|repair|tar$|edge|decal|tactile|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(k); this.world.add(m) }
+    for (const k in o.mesh) { const q = o.mesh[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); g.setIndex(q.p.length / 3 > 65535 ? new T.Uint32BufferAttribute(q.i, 1) : new T.Uint16BufferAttribute(q.i, 1)); const m = new T.Mesh(g, this.M[k]); m.receiveShadow = true; m.castShadow = !/white|yellow|repair|tar$|edge|slab|service|decal|tactile|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(k); this.world.add(m) }
     this.marks();
     // split objects with variants
     const I = o.inst, add = (k, m, c) => { const q = I[k] ||= { m: [], c: [], cell: [] }; q.m.push(...m); q.c.push(...c); q.cell.push(0) };

@@ -3,7 +3,7 @@
 import earcut from '../../vendor/earcut.js';
 import { placeOf } from './store.js';
 import { box, inside } from './geom.js';
-const SIDE = 5, FAR = 20000, MOST = 130, kx = lat => 111320 * Math.cos(lat * Math.PI / 180), KZ = 110540, got = new Map();
+const SIDE = 5, FAR = 20000, MOST = 130, kx = lat => 111320 * Math.cos(lat * Math.PI / 180), KZ = 110540, got = new Map(), coming = new Map();
 /** Dominion Road at Valley Road, where the Auckland street has its origin */
 const AKL = { lat: -36.876, lon: 174.75102 };
 const lin = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
@@ -15,7 +15,8 @@ const name = a => a.lat.toFixed(4) + ',' + a.lon.toFixed(4);
 /** landmarks round a site if they have been fetched: [{ n, x, z, d, h, e, parts }], metres east and south; undefined before that */
 export const known = a => a ? got.get(name(a)) : [];
 /** fetch what can be seen from a site; never fails, as a street without its skyline is still a street */
-export async function fetchLandmarks(a, get = async f => { const r = await fetch('assets/landmarks/' + f); if (!r.ok) throw Error(f + ' ' + r.status); return r.json() }) {
+export function fetchLandmarks(a, get) { const k = name(a); if (!coming.has(k)) coming.set(k, gather(a, get).finally(() => coming.delete(k))); return coming.get(k) } // asked twice at once, fetched once
+async function gather(a, get = async f => { const r = await fetch('assets/landmarks/' + f, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error(f + ' ' + r.status); return r.json() }) {
   const k = name(a); if (got.has(k)) return got.get(k); let list = []; try {
     const have = new Set(await get('index.json')), dy = FAR / KZ, dx = FAR / kx(a.lat), want = new Set(); for (const y of [-dy, dy]) for (const x of [-dx, dx]) { const lon = ((a.lon + x + 540) % 360 + 360) % 360 - 180, f = Math.floor((a.lat + y) / SIDE) * SIDE + '_' + Math.floor(lon / SIDE) * SIDE; if (have.has(f)) want.add(f) }
     for (const c of await Promise.all([...want].map(f => get(f + '.json')))) for (const [n, lat, lon, h, e, s, parts] of c) { let o = lon - a.lon; if (o > 180) o -= 360; if (o < -180) o += 360; const x = o * kx(a.lat), z = (a.lat - lat) * KZ, d = Math.hypot(x, z); if (d < FAR && h > d * .012) list.push({ n, x, z, d, h, e, s, parts }) }
