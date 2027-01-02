@@ -75,9 +75,9 @@ export function inOtherClothes(people, wrap) {
 }
 
 /** Drivers of buses and trams: a pale blue shirt with dark epaulettes, and a dark tie where the collar closes. Auckland's operators publish no
- * description of theirs, so this is a plain one that reads as a uniform through glass. [name, change of cloth or none, height of the shoulders on the picture, tie or not] */
+ * description of theirs, so this is a plain one that reads as a uniform through glass. [name, which cloth is the shirt, height of the shoulders on the picture, tie or not] */
 const DRIVERS = [
-  ['Male_Adult_08', null, 0.447, true],
+  ['Male_Adult_08', [195, 230, 0.2], 0.447, true],
   ['Female_Adult_05', [325, 378, 0.05], 0.395, false],
 ];
 const NAVY = '#16203a', MID = 0.334; // the middle of the front
@@ -97,11 +97,9 @@ export function inUniform(people, wrap) {
     e.height = height;
     const c = e.getContext('2d', { willReadFrequently: true });
     c.drawImage(p.t.image, 0, 0);
-    if (cloth) {
-      const q = c.getImageData(0, 0, width, height);
-      dye(q.data, width, [name, cloth, 211, 0.24, 1, 0.27]);
-      c.putImageData(q, 0, 0);
-    }
+    const q = c.getImageData(0, 0, width, height);
+    dye(q.data, width, [name, cloth, 216, 0.19, 1.15, tie ? 0 : 0.27]);
+    c.putImageData(q, 0, 0);
     trim(c, width, height, top, tie);
     return [{ ...p, m: { ...p.m, n: name + '_driver', job: 'driver' }, t: wrap(e, p.t), twin: p }];
   });

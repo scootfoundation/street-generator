@@ -76,7 +76,7 @@ export const grime = k =>
       }
     : null;
 /** path-tracer version of live material m, called k; map() copies a texture, dark = lights are on */
-export const surface = (m, k, map, tex, dark) => dull(finish(m, tramBase(k), map, tex, dark), k);
+export const surface = (m, k, map, tex, dark) => dull(finish(m, tramBase(k), map, tex, dark), k, dark);
 function finish(m, k, map, tex, dark) {
   k = k.replace(/_(old|fresh)$/, '');
   const q = new T.MeshPhysicalMaterial({
