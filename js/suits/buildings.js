@@ -2,7 +2,8 @@
 export default {
   'building:aklshops': ['auckland nz?', 'shops', 'one and two storeys with a verandah over the footpath'],
   'building:aklvilla': ['auckland nz?', 'houses', 'weatherboard villas'],
-  'building:aklold': ['auckland nz? @centre', 'shops', 'plastered and brick commercial blocks of two to nine storeys, 1900s to 1930s'],
+  'building:aklsmall': ['auckland nz? @centre', 'shops', 'low shops of one to three storeys, built or refronted since the 1950s'],
+  'building:aklold': ['auckland nz? @centre', 'shops', 'plastered and brick commercial blocks of one to nine storeys, 1900s to 1930s'],
   'building:akloffice': ['auckland nz? @centre @offices', 'blocks', 'concrete office towers, 1960s to 1980s'],
   'building:aklglass': ['auckland nz? @centre @offices', 'blocks', 'glass office towers, 1990s on'],
   'building:aklflats': ['auckland nz? @centre', 'blocks', 'apartment towers with balconies, 1990s on'],
