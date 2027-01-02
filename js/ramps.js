@@ -95,6 +95,11 @@ function lower(dip, m) {
   m.i = tris.flat();
   for (let i = 0; i < w.length; i++) if (w[i]) p[i * 3 + 1] -= dip(p[i * 3], p[i * 3 + 2]) * w[i];
 }
+/**
+ * The ground under something at height y beside a ramp. The road meets the ramp at the kerb, and what belongs to the road there is not
+ * lowered: taking it for footpath leaves it a few millimetres too low, and the surface under it shows through.
+ */
+export const onRamp = (ground, dip, y) => (dip && y - ground < .0075 ? ground : ground - dip);
 /** lower what lies on the footpath, after everything is in place and before it is laid over the hills */
 export function dropKerbs(dip, o) {
   if (!dip.all.length) return;

@@ -1,6 +1,7 @@
 // Path-traced still: turns the live scene into plain meshes and materials, lights it with one physical
 // sun and sky, and follows light from surface to surface. Needs WebGPU; loaded only when a render starts.
 import { SHOP, shopCell, repaint } from './shops.js';
+import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime } from './surfaces.js';
@@ -208,7 +209,8 @@ export function traceScene(v, tod = 'day') {
       }
       return M.get(id);
     },
-    rw = unit({ vertexColors: true, roughness: 0.8, side: T.DoubleSide }),
+    // seen from inside only: at a corner, one shop's side wall stands right behind the other shop's glass
+    rw = unit({ vertexColors: true, roughness: 0.8, side: T.FrontSide }),
     rl = unit({
       color: 0,
       emissive: new T.Color(1, 0.82, 0.6),
@@ -274,7 +276,7 @@ export function traceScene(v, tod = 'day') {
             k,
             v.cam.position,
             /^(flags|slab|pavers|plaza|kerb|edge|tactile|service|repair|decal)/.test(k) && v.S.dip
-              ? (x, z) => v.H(x, z) - v.S.dip(x, z)
+              ? (x, z, y) => onRamp(v.H(x, z), v.S.dip(x, z), y)
               : (x, z) => v.H(x, z),
           ),
           mat(m.material, k),

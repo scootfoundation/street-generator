@@ -1,6 +1,7 @@
 // Every material in the live view, by name. surfaces.js says how the path tracer changes them.
 import * as T from 'three';
 import { railMats } from './tram.js';
+import { tramFinish } from './tram-finish.js';
 import { TRADES, DEPTH, SHOP } from './shops.js';
 import { gritMats } from './grit.js';
 import { billMats } from './wares.js';
@@ -299,6 +300,7 @@ export function materials(view) {
   );
   for (const k of ['akl', 'ny']) M['signs_' + k] = std({ vertexColors: true, roughness: 0.42 });
   for (const f of [railMats, aklMats, gritMats, billMats]) f({ M, std, G, wall, cell, t, a });
+  tramFinish(M);
   const thin = T.ShaderChunk.lights_physical_pars_fragment
       .replace(
         'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
