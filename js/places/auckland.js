@@ -736,6 +736,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     ux: U[0],
     uz: U[1],
     w,
+    k: lean,
     d: Math.min(d, 14),
     h: par,
     c: base.map(v => v * 0.72 + 0.03),

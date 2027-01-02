@@ -66,15 +66,15 @@ function weed() {
   const g = new T.BufferGeometry(); for (const [k, v, m] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', U, 2]]) g.setAttribute(k, new T.Float32BufferAttribute(v, m)); g.setIndex(I); return g;
 }
 /* ---- where things meet the ground ---- */
-const STAND = /^(lamp|signal|signalnz|post|bin|mailbox|hydrant|kiosk|cabinet|planter|bench|rack|board|powerpole|pot|tramsign|tramtkt|dock|treeguard|rubbish2?|stoop)$/, FIRM = /^(lamp|signal|signalnz|post|mailbox|hydrant|kiosk|cabinet|powerpole|tramsign|tramtkt|stoop)$/, feet = new WeakMap();
+const STAND = /^(lamp|signal|signalnz|post|bin|mailbox|hydrant|kiosk|cabinet|planter|bench|rack|board|powerpole|pot|tramsign|tramtkt|dock|treeguard|rubbish2?|stoop|goods_\w+)$/, FIRM = /^(lamp|signal|signalnz|post|mailbox|hydrant|kiosk|cabinet|powerpole|tramsign|tramtkt|stoop)$/, feet = new WeakMap();
 /** the patch of ground a model stands on: middle and half-size across x and z, from its lowest 12 cm */
 const foot = P => { if (!feet.has(P)) { const b = [9, -9, 9, -9]; for (const { g } of P) { const a = g.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) < .12) { const x = a.getX(i), z = a.getZ(i); b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], z); b[3] = Math.max(b[3], z) } } feet.set(P, b[1] > b[0] ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[1] - b[0]) / 2, (b[3] - b[2]) / 2] : null) } return feet.get(P) };
 /** soil the ground under everything that stands on it, with a weed at some of the fixed ones. I: what is placed where; add(kind, matrix, colour) */
-export function settle(I, props, add) {
+export function settle(I, props, add, neat = false) { // neat: a street only a few years old
   for (const k of Object.keys(I)) { const F = STAND.test(k) && props[k] && foot(props[k]); if (!F) continue; const m = I[k].m, [cx, cz, hx, hz] = F;
-    for (let i = 0; i < m.length; i += 16) { const M = m.slice(i, i + 16), on = (x, z, y) => [M[12] + M[0] * x + M[8] * z, M[13] + y, M[14] + M[2] * x + M[10] * z], a = chance(M[12], M[14], 61), t = a < .5 ? 1 : -1, w = .22 + .26 * chance(M[12], M[14], 62), X = (hx + w) * 2 * t, Z = (hz + w) * 2 * t, d = .7 + .3 * chance(M[12], M[14], 63);
-      add('grime', [M[0] * X, 0, M[2] * X, 0, 0, 1, 0, 0, M[8] * Z, 0, M[10] * Z, 0, ...on(cx, cz, .004), 1], [d, d, d]);
-      if (FIRM.test(k) && chance(M[12], M[14], 64) < .4) { const s = chance(M[12], M[14], 65) < .5 ? 1 : -1, z = (chance(M[12], M[14], 66) - .5) * 1.4 * hz; const q = .7 + .6 * chance(M[12], M[14], 67); add('weed', [q, 0, 0, 0, 0, q, 0, 0, 0, 0, q, 0, ...on(cx + s * hx, cz + z, 0), 1], [1, 1, 1]) } } }
+    for (let i = 0; i < m.length; i += 16) { const M = m.slice(i, i + 16), on = (x, z, y) => [M[12] + M[0] * x + M[8] * z, M[13] + y, M[14] + M[2] * x + M[10] * z], a = chance(M[12], M[14], 61), t = a < .5 ? 1 : -1, w = .1 + .12 * chance(M[12], M[14], 62), X = (hx + w) * 2 * t, Z = (hz + w) * 2 * t, d = .85 + .15 * chance(M[12], M[14], 63);
+      if (!neat) add('grime', [M[0] * X, 0, M[2] * X, 0, 0, 1, 0, 0, M[8] * Z, 0, M[10] * Z, 0, ...on(cx, cz, .004), 1], [d, d, d]);
+      if (!neat && FIRM.test(k) && chance(M[12], M[14], 64) < .1) { const s = chance(M[12], M[14], 65) < .5 ? 1 : -1, z = (chance(M[12], M[14], 66) - .5) * 1.4 * hz; const q = .7 + .6 * chance(M[12], M[14], 67); add('weed', [q, 0, 0, 0, 0, q, 0, 0, 0, 0, q, 0, ...on(cx + s * hx, cz + z, 0), 1], [1, 1, 1]) } } }
 }
 /** soft ragged dirt: darkest under the object, breaking up towards the edge */
 export function gritMats({ M }) {
