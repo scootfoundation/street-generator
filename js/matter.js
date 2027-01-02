@@ -87,13 +87,22 @@ const PARTS = {
 const TONE = (blotch, streak, splash, foot, age) => mix(1., (.8 + .36 * blotch) * (1. - .2 * streak) * (1. - .12 * splash) * (1. - .14 * foot), age);
 const WARM = (blotch, streak, splash, foot, age) => (splash * .03 + streak * .025) * age;
 /** brightness and warmth of a weathered wall */
-export function weather(u, y, h, age, noise) { const p = Object.values(PARTS).map(f => f(u, y, h, noise)); return [Math.max(.2, TONE(...p, age)), WARM(...p, age)] }
+export function weather(u, y, h, age, noise) {
+  // high up there is no dirt from below, whatever the noise says, and noise takes long
+  const blotch = PARTS.blotch(u, y, h, noise), streak = PARTS.streak(u, y, h, noise);
+  const splash = PARTS.splash(u, y, h, h > 2.6 ? none : noise), foot = PARTS.foot(u, y, h, h > 1 ? none : noise);
+  return [Math.max(.2, TONE(blotch, streak, splash, foot, age)), WARM(blotch, streak, splash, foot, age)];
+}
+const none = () => 0;
 const body = f => String(f).replace(/^[^=]*=>\s*/, '').replace(/(?<![\w.])(\d+)(?![\w.])/g, '$1.');
 // ground: x and z in metres
 const LAND = { wide: (x, z, noise) => noise(x * .11, z * .11), mid: (x, z, noise) => noise(x * .9 + 5., z * .9), spot: (x, z, noise) => smoothstep(.6, .78, noise(x * 3.1, z * 3.1 + 9.)) };
 const LANDTONE = (wide, mid, spot) => (.79 + .38 * wide) * (.9 + .18 * mid) * (1. - .09 * spot), LANDWARM = (wide, mid, spot) => (wide - .47) * .06;
 /** brightness and warmth of ground or a roof, in patches */
-export function groundWeather(x, z, noise) { const p = Object.values(LAND).map(f => f(x, z, noise)); return [LANDTONE(...p), LANDWARM(...p)] }
+export function groundWeather(x, z, noise) {
+  const wide = LAND.wide(x, z, noise), mid = LAND.mid(x, z, noise), spot = LAND.spot(x, z, noise);
+  return [LANDTONE(wide, mid, spot), LANDWARM(wide, mid, spot)];
+}
 /** the same as shader code; needs float noise(float, float) */
 export const weatherGLSL = `vec2 weather(float u,float y,float h,float age){${Object.entries(PARTS).map(([k, f]) => `float ${k}=${body(f)};`).join('')}return vec2(max(.2,${body(TONE)}),${body(WARM)});}
 vec2 groundWeather(float x,float z){${Object.entries(LAND).map(([k, f]) => `float ${k}=${body(f)};`).join('')}return vec2(${body(LANDTONE)},${body(LANDWARM)});}`;

@@ -33,6 +33,9 @@ function freshest(o, kind, n, i, p, only = () => true) {
   return best;
 }
 
+/** is the shop named after a place by Dominion Road? */
+const ofDominion = (kind, i) => /dominion|valley road|mount eden|maungawhau|\beden\b/i.test(JSON.stringify(SETS.akl[kind][i]));
+
 /** names the shop whose front is about p: { kind, i, x, z }, the sign design it is known by. i: where to start looking.
     must: the front board it has to have */
 export function nameShop(o, p, i, must) {
@@ -41,7 +44,7 @@ export function nameShop(o, p, i, must) {
   // Dominion Road is known for its Chinese food: wherever one stands there is some within three doors or so.
   // o.anyShops: a street with no such trade of its own
   const beside = (o.shopNames ||= [], o.anyShops) || o.shopNames.some(q => chinese(q.kind, q.i) && Math.hypot(q.x - p[0], q.z - p[2]) < 16);
-  const only = beside ? undefined : j => chinese(kind, j);
+  const only = o.anyShops ? j => !ofDominion(kind, j) : beside ? undefined : j => chinese(kind, j);
   const shop = { kind, i: must ?? freshest(o, kind, kind === 'long' ? SETS.akl.long.length : OWN, i, p, only), x: p[0], z: p[2] };
   o.shopNames.push(shop);
   return shop;

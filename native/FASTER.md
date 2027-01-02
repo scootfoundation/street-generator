@@ -21,8 +21,9 @@ The benchmark, always the same and timed from start to saved picture:
 | 9 | The browser has one thread to itself while the sky is drawn, which stops when the street is there: the rest is drawn only where no building hides it | street ready at 29 | 27 |
 | 10 | The table of light that rough surfaces lose is a file now. The software graphics card made it again each time, and everything waited | street ready at 27 | 23 |
 | 11 | A ray that asks whether a light is hidden is only sent by chance where that light would hardly show, and counts for more when it is. Colours and the sky's table are looked up, not worked out | 4.76² | 4.22 |
-| | Now, with 8 samples | | 57 |
-| | Now, with 16, the usual since the time allows it: error 35.3, in the tram's windows 28.6 where 8 samples had 26.4 | | 86 |
+| 12 | Weathering of surfaces keeps its numbers in flat rows and remembers the noise it has already worked out: 1 s, not 5, and the same street to the byte. The workers that paint surfaces start with the page, not after the models | street ready at 23 | 19 |
+| | Now, with 8 samples | | 51 |
+| | Now, with 16, the usual since the time allows it: error 35.3, in the tram's windows 28.6 where 8 samples had 26.4 | | 76 |
 
 ¹ Against 160 samples, in decibels: higher is better. 4 samples spread evenly 29.8, by need 30.8. 8 by need look the same to the eye, apart from mirrored scenes in the tram's side windows, which are still softer.
 
@@ -47,7 +48,7 @@ It follows the finished picture's own numbers for dusk and night (`When` in `fin
 
 ## What did not help
 - Giving up faint paths sooner: 4% quicker, and as much worse.
-- Other ways to compile the tracing program (-O3, looser sums): the same.
+- Other ways to compile the tracing program (-O3, looser sums, a recorded profile of a run): the same, or 1% better at most.
 - Leaving all of the sky until the street is there: the browser is 2 s quicker, and the sky then takes 6.
 - Search trees of higher quality (spatial splits): 2 s longer to make, no quicker to trace.
 - Judging each pixel by its own few samples alone: those that happened to agree got no more, and the tram's windscreen looked like frost. Its surroundings of 7 × 7 decide now.
