@@ -40,8 +40,8 @@ const paved = (tex, t, n) => {
   tex.set(t, c);
   return c;
 };
-/** a texture at half size. Used for how shiny each spot is, where nobody sees the difference, and for people far off */
-export const half = (t, tex) => {
+/** how shiny each spot is, at half size: nobody sees the difference, and these take as much memory as the colours do */
+const half = (t, tex) => {
   const key = t.uuid + 'half';
   if (tex.has(key)) return tex.get(key);
   const i = t.image,
@@ -85,7 +85,7 @@ function finish(m, k, map, tex, dark) {
     roughness: Math.max(0.05, m.roughness),
     metalness: m.metalness,
     vertexColors: m.vertexColors,
-    side: k === 'blade' ? T.FrontSide : T.DoubleSide,
+    side: k === 'roadsign' ? T.FrontSide : T.DoubleSide,
   });
   if (m.normalMap) {
     q.normalMap = map(m.normalMap);
@@ -344,8 +344,6 @@ export function wear(g, k, eye, H) {
 
 /** trees with modelled leaves, in the places the live view has its simpler ones: a few of each kind, turned and tinted differently */
 const grown = new Map();
-/** shapes kept from one picture to the next */
-export const keeps = g => [...grown.values()].some(t => t.b === g || t.l === g);
 export function plant(v, S, inst, mat) {
   const leaf = new T.MeshPhysicalMaterial({
     vertexColors: true,

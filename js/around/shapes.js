@@ -138,8 +138,8 @@ function conifer(tiers, boughs, tufts, size, slim = 0.42) {
   s.box(-0.035, 0.035, 0, 1.7, -0.035, 0.035, [0.1, 0.08, 0.06]);
   // boughs close to the trunk are too dense to see through, and dark
   const ring = (y, R) => Array.from({ length: 7 }, (_, i) => [Math.cos(i * 0.8976) * R, y, Math.sin(i * 0.8976) * R]),
-    low = ring(0.3, 0.5),
-    high = ring(1.1, 0.3);
+    low = ring(0.3, 0.34),
+    high = ring(1.1, 0.22);
   for (let i = 0; i < 7; i++) {
     const j = (i + 1) % 7;
     s.face([low[j], low[i], high[i], high[j]], [0.008, 0.013, 0.007]);

@@ -1,5 +1,6 @@
 // The skyline: well-known tall buildings in their mapped shapes, standing where they really are. The shapes come
 // from OpenStreetMap by way of tools/make-landmarks.py and are kept in assets/landmarks, one file per 5 degree square.
+import { getFile } from '../keep-trying.js';
 import earcut from '../../vendor/earcut.js';
 import { placeOf } from './store.js';
 import { box, inside } from './geom.js';
@@ -16,7 +17,7 @@ const name = a => a.lat.toFixed(4) + ',' + a.lon.toFixed(4);
 export const known = a => a ? got.get(name(a)) : [];
 /** fetch what can be seen from a site; never fails, as a street without its skyline is still a street */
 export function fetchLandmarks(a, get) { const k = name(a); if (!coming.has(k)) coming.set(k, gather(a, get).finally(() => coming.delete(k))); return coming.get(k) } // asked twice at once, fetched once
-async function gather(a, get = async f => { const r = await fetch('assets/landmarks/' + f, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error(f + ' ' + r.status); return r.json() }) {
+async function gather(a, get = f => getFile('assets/landmarks/' + f, r => r.json(), [400, 1500])) {
   const k = name(a); if (got.has(k)) return got.get(k); let list = []; try {
     const have = new Set(await get('index.json')), dy = FAR / KZ, dx = FAR / kx(a.lat), want = new Set(); for (const y of [-dy, dy]) for (const x of [-dx, dx]) { const lon = ((a.lon + x + 540) % 360 + 360) % 360 - 180, f = Math.floor((a.lat + y) / SIDE) * SIDE + '_' + Math.floor(lon / SIDE) * SIDE; if (have.has(f)) want.add(f) }
     for (const c of await Promise.all([...want].map(f => get(f + '.json')))) for (const [n, lat, lon, h, e, s, parts] of c) { let o = lon - a.lon; if (o > 180) o -= 360; if (o < -180) o += 360; const x = o * kx(a.lat), z = (a.lat - lat) * KZ, d = Math.hypot(x, z); if (d < FAR && h > d * .012) list.push({ n, x, z, d, h, e, s, parts }) }

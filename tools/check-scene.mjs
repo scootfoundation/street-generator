@@ -46,7 +46,17 @@ S.traverse(m => {
     if (up < -.0025 && up > -.006) sunk++;
   }
 });
+// Fluorescent tubes hang over the street. One further out is something pale taken for a tube.
+let glowing = 0;
+S.traverse(m => {
+  if (!m.isInstancedMesh || !(m.material.emissiveIntensity > 20) || m.material.emissive.getHex() === 0) return;
+  for (let i = 0; i < m.count; i++) {
+    const q = v.S.path.nearest(m.instanceMatrix.array[i * 16 + 12], m.instanceMatrix.array[i * 16 + 14]);
+    if (q.d > 60) glowing++;
+  }
+});
 window.result = {
+  glowing,
   black,
   sunk,
   times, // ms
@@ -82,6 +92,7 @@ async function check(name, query, skyline) {
     if (got.meshes < 100) faults.push(`only ${got.meshes} meshes in the picture`);
     if (skyline && !got.skyline) faults.push('the skyline is missing from the picture');
     if (!got.light) faults.push('the live view has no lighter shapes, so this check no longer tests anything');
+    if (got.glowing) faults.push(`${got.glowing} things away from the street give off light in the picture`);
     if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
     if (got.black > 10) faults.push(`${got.black}% of the live view is black: something in it has no direction or an undefined colour (js/sound-pixels.js)`);
     if (got.left) faults.push(`${got.left} light stand-in shapes are left in the picture`);

@@ -35,6 +35,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
 - `js/stall.js`: a market stall's table, with its crates of fruit and vegetables.
+- `js/wallname.js`: old names painted on the plain walls above verandahs.
 - `js/doorway.js`: shop doors, and the open signs and hours on their glass.
 - `js/cloth.js`: market tents and umbrellas as sewn cloth.
 - `js/chalk.js`: what is chalked on the boards outside shops, to suit the shop.
@@ -50,6 +51,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
 - `js/signals.js` what the traffic lights show in each phase. Poles carry dark lenses; the lit set follows `phase()` in `sim.js`, so lights, traffic and people agree.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
+- `js/suits.js`, `js/suits/` which city, country or wider area each asset is right for, one line each. Anything new needs a line there or `npm run check` fails. `node tools/suits.mjs wellington` lists what a place has ready, borrows and lacks.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.
 - `js/lapse.js` long exposure of people only, for finished pictures: three looks in `LAPSES` (`light`, `strong`, `soft`). Try one with `&people=soft` on `trace.html`, or on `dev.html` with `&n=`.
@@ -75,6 +77,9 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
 - Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
 
+## Files that do not arrive
+`js/keep-trying.js` asks for a file five times, over about 15 seconds, before giving up. Use its `getFile` for anything the app loads. If part of the app itself is missing, `index.html` loads the page again, twice at most, and then shows a button.
+
 ## Real places (`js/real/`)
 "Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
 - `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
@@ -82,6 +87,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - `city.js` close to the street: street grid, buildings on their outlines, parks. Houses, trees and everything further out come from `js/around/`. `geom.js` polygon helpers.
 - `fetch.js` and `mapdata.js` the only files that go online. Map data (`mapdata.js`): ovp.dresel.systems, and overpass.private.coffee as soon as that fails or takes over 7 seconds; answers are kept for a week. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
 - `landmarks.js` the skyline: some 1,200 well-known tall buildings worldwide in their mapped shapes, at their true position, height and bearing, up to 20 km off. A place draws those that would stand out most from the street; one that is close by replaces the plain building on its spot. Dominion Road gets the Sky Tower and central Auckland this way. The shapes are in `assets/landmarks`, made by `tools/make-landmarks.py`, so nothing is fetched from elsewhere. Bridges are left out, as are landmarks whose shape the map does not hold (the script lists them).
+- `../first-look.js` where the opening view of a real street stands: the spot with the least in the way, and the skyline in sight where there is one.
 - `horizon.js` the other tall buildings out to 4.5 km, in any city, from a second map request made once the street is on screen. Closer than 900 m, the street's own map data has them.
 - `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
 - `st.tails` holds the real street past each end of the part being designed; `R.ext` is how far the scene runs there.
@@ -89,6 +95,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 
 ## Places and light rail
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials. `js/places/auckland-road.js` is the paint on the road: the painted median, right-turn bays, where bus lanes stop and start, no-stopping lines, and the cars waiting to turn.
+- `js/places/auckland-poles.js` New Zealand's street poles: yellow signal poles, mast arms, 10 m lighting columns, sign posts and the power poles in side streets. `js/places/auckland-signage.js` says which signs go where (street names, bus lane hours, parking, give way, banners) and `js/places/auckland-signart.js` draws them. Every street in New Zealand uses them; street names come from the street itself. Trams mean no mast arms, as they would foul the wires.
 - `js/places/auckland-trees.js` Auckland's street trees: tītoki, pōhutukawa, London plane and nīkau, grown in code for the live view and, leaf by leaf, for path-traced pictures. Their proportions, leaves and bark were checked against street trees on Google Street View: tītoki on Wallace Street, pōhutukawa on Gwilliam Place, Quay Street and Halsey Street, planes on Franklin Road and nīkau on Queen Street. `js/places/auckland-planting.js` decides which one stands where: one kind between side streets, with nīkau among them. Real streets in New Zealand use them too. `js/places/auckland-far.js` has the same species for the distance, a few hundred triangles each.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).
 - `tools/stops.mjs` checks that everything at a tram stop fits on its platform; the placement and real-place checks both run it.

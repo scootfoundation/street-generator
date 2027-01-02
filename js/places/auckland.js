@@ -6,6 +6,8 @@ import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
 import { kin, SIGHT } from '../shops.js';
+import { paste } from '../inuse.js';
+import { wallName } from '../wallname.js';
 import { shopBase } from '../shopbase.js';
 import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
@@ -84,7 +86,12 @@ export function dominion(preset, id) {
     cross: [
       st(-243, 7.5, { name: 'Ewington Avenue', L: null, R: { k: 0 } }),
       st(-145, 7.5, { name: 'Bellwood Avenue', L: { k: 0.02 }, R: null }),
-      st(0, 12.4, { name: 'Valley Road', minor: 0, L: { o: 2.6, k: 0.46, cw: 12 }, R: { k: -0.02 } }),
+      st(0, 12.4, {
+        name: 'Valley Road',
+        minor: 0,
+        L: { name: 'Walters Road', o: 2.6, k: 0.46, cw: 12 },
+        R: { k: -0.02 },
+      }),
       st(162, 7.5, { name: 'Onslow Road', L: { k: 0.71 }, R: { k: 0 } }),
       st(251, 7.5, { name: 'Bellevue Road', L: null, R: { k: 0 } }),
       st(319, 7.5, { name: 'Lisnoe Avenue', L: null, R: { k: 0 } }),
@@ -209,46 +216,6 @@ export const AKL_STRIPS = {
         v = (u, w) => [p[0] + rx * u * 1.1 + fx * w * 2.4, p[1], p[2] + rz * u * 1.1 + fz * w * 2.4];
       o.quad('buslane', v(-1, -1), v(1, -1), v(1, 1), v(-1, 1), [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1]);
     }
-    // power poles and lines along one side
-    if (left) return;
-    const K = T.length - 1,
-      pole = s => at(s)[K].x0 + 0.45,
-      drop = [
-        [-0.95, 9.14],
-        [-0.35, 9.14],
-        [0.35, 9.14],
-        [0.95, 9.14],
-        [0, 7.7],
-      ],
-      C = [0.03, 0.03, 0.03];
-    const clear = s => {
-      while (c.R.cross.some(q => Math.abs(s - q.s) < q.hw + 6.5)) s += 1;
-      return s;
-    };
-    for (let g = Math.ceil((sa - 10) / 38) * 38 + 10 - 38; g < sb; g += 38) {
-      const s = clear(g),
-        n = clear(g + 38);
-      if (s < sa || s >= sb) continue;
-      place('powerpole', s, pole(s), 0.15, 1);
-      const xn = (x => x ?? pole(s))(c.R.layout(n).at(-1)?.x0 + 0.45);
-      const P0 = W(s, pole(s), 0),
-        P1 = W(n, xn, 0),
-        l0 = lean(P0[0], P0[2], LEAN.powerpole),
-        l1 = lean(P1[0], P1[2], LEAN.powerpole);
-      for (const [dx, y] of drop) {
-        const sag = 0.55 * (0.7 + 0.75 * hash(s + dx * 3, y)),
-          hang = (f, k) => {
-            const b = W(s + (n - s) * f, pole(s) + (xn - pole(s)) * f + dx, y - 4 * sag * f * (1 - f));
-            return [b[0] + (l0[0] * (1 - f) + l1[0] * f) * y, b[1], b[2] + (l0[1] * (1 - f) + l1[1] * f) * y];
-          };
-        let a = hang(0);
-        for (let k = 1; k <= 6; k++) {
-          const b = hang(k / 6);
-          rod(o, a, b, 0.016, C);
-          a = b;
-        }
-      }
-    }
   },
 };
 export { aklTree, sideTree, kerbTree, lampSpot } from './auckland-planting.js';
@@ -361,68 +328,6 @@ export const AKL_LOTS = {
     ],
   },
 };
-/** things only this corner has: street names on the signal poles */
-export function aklNames(o, R, s, x, side) {
-  if (R.st.lots !== 'valley') return;
-  const c = R.cross.find(c => Math.abs(c.s - s) < c.hw + 3),
-    p = R.path.pos(s, x),
-    f = R.path.at(s),
-    u = s < c.s ? 1 : -1,
-    put = (ax, az, y, k) => {
-      const nx = -az,
-        nz = ax;
-      for (const g of [1, -1])
-        o.put(
-          'blade',
-          [
-            ax * 1.5 * g,
-            0,
-            az * 1.5 * g,
-            0,
-            0,
-            0.27,
-            0,
-            0,
-            nx * g,
-            0,
-            nz * g,
-            0,
-            p[0] + ax * 0.8 + nx * 0.02 * g,
-            y,
-            p[1] + az * 0.8 + nz * 0.02 * g,
-            1,
-          ],
-          [1, 1, 1],
-          k,
-        );
-      for (const v of [0.05, 0.2])
-        o.put(
-          'box',
-          [
-            ax * 0.2,
-            0,
-            az * 0.2,
-            0,
-            0,
-            0.035,
-            0,
-            0,
-            nx * 0.19,
-            0,
-            nz * 0.19,
-            0,
-            p[0] + ax * 0.15 - nx * 0.095,
-            y + v,
-            p[1] + az * 0.15 - nz * 0.095,
-            1,
-          ],
-          [0.45, 0.46, 0.47],
-        );
-    },
-    d = side;
-  put(-f.tz * d, f.tx * d, 4.42, side < 0 ? 2 : 1);
-  put(f.tx * -u, f.tz * -u, 3.9, 0);
-}
 const PLASTER = H([
     '#ece5d3',
     '#e3d6b8',
@@ -1214,6 +1119,11 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       box(f, W / 2, par - 0.02, -0.2, W + 0.1, 0.14, 0.36, trim);
       box(f, W / 2, top + 0.1, 0, W, 0.1, 0.14, trim);
       for (const u of [0.09, W - 0.09]) box(f, u, H0, 0, 0.18, par - H0, 0.06, trim);
+      if (!cut && !far)
+        wallName(o, paste, O, (u, v, n) => P(f, u, v, n), f, W / 2, (H0 + par) / 2 + 0.12, [
+          W - 1.2,
+          par - top - 0.45,
+        ]);
       if (!cut) {
         box(f, W / 2, par + 0.1, -0.16, W * 0.5, 0.55, 0.16, base);
         box(f, W / 2, par + 0.65, -0.2, W * 0.54, 0.1, 0.26, trim);

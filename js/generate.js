@@ -33,9 +33,9 @@ import {
   aklBuild,
   aklBackdrop,
   AKL_LOTS,
-  aklNames,
   aklBed,
 } from './places/auckland.js';
+import { signalSigns, streetSigns, sidePoles, poleColour, WIRES } from './places/auckland-signage.js';
 
 const STRIPS = { ...RAIL_STRIPS, ...AKL_STRIPS }; // objects on strip types that live in their own files
 
@@ -197,6 +197,7 @@ export function generate(R) {
     RAD = 1.8,
     ISL = 6.6,
     akl = st.place === 'auckland',
+    nz = akl && (!R.geo || R.geo.cc === 'nz'),
     kcol = akl ? AKL.kerb : undefined;
   const dip = (R.dip = dropped(R)),
     folds = (a, b, k, e) =>
@@ -907,7 +908,7 @@ export function generate(R) {
         [0.85 + rnd() * 0.35, 0.88 + rnd() * 0.24, 0.8 + rnd() * 0.35],
       );
     };
-    const lampAt = (s, x, side) => placeSide('lamp', s, x, 0.15, side > 0 ? -1 : 1);
+    const lampAt = (s, x, side) => placeSide(nz ? 'lampnz' : 'lamp', s, x, 0.15, side > 0 ? -1 : 1);
     T.forEach((q, i) => {
       const r = s => at(s)[i],
         X = (s, f = 0.5) => {
@@ -1218,19 +1219,24 @@ export function generate(R) {
             const edge = E(s),
               x = edge == null ? null : edge + side * 0.35; // far enough back for its base plate to clear the kerb
             if (x != null) {
-              placeSide(
-                akl ? (side * d > 0 ? AKL.signal : 'signalnz0') : 'signal',
-                s,
-                x,
-                0.15,
-                side < 0 ? 1 : -1,
-              );
-              placeSide('siglamp', s, x, 0.15, side < 0 ? 1 : -1);
+              const face = side < 0 ? 1 : -1,
+                arm = side * d > 0, // on the near side of the junction for traffic on this side of the road
+                over = arm && !T.some(q => /^(track|plat)/.test(q.t)), // a mast arm would foul the tram wires
+                p = W(s, x, 0.15);
+              const pole = akl ? (over ? AKL.signal : 'signalnz0') : 'signal';
+              placeSide(pole, s, x, 0.15, face, 1, akl ? poleColour(p[0], p[2], nz) : undefined);
+              if (!akl) placeSide('siglamp', s, x, 0.15, face);
+              else if (arm) placeSide('siglampnz', s, x, 0.15, face);
+              else {
+                const s9 = s + d * 9, // the other two corners are lit by a column of their own
+                  x9 = E(s9);
+                if (x9 != null && s9 > sa && s9 < sb) lampAt(s9, x9, side);
+              }
               place(akl ? 'signalpednz' : 'signalped', s, x, 0.15, -d); // faces the people crossing the side street
-              if (akl) aklNames(o, R, s, x, side);
+              if (nz) signalSigns(o, R, c, s, x, side, d, arm);
               else if (!R.geo) {
-                const e = dir(s, side < 0 ? 1 : -1);
-                namePlates(o, W(s, x, 0.15), e, [-e[1], e[0]], R.cross.indexOf(c));
+                const e = dir(s, face);
+                namePlates(o, p, e, [-e[1], e[0]], R.cross.indexOf(c));
               }
               const s8 = s + d * 7.4,
                 x8 = E(s8);
@@ -1570,11 +1576,11 @@ export function generate(R) {
         run(-0.06, 0.06, at, at + side * 12);
         for (let u = 19; u < FAR - 3; u += 10) run(-0.06, 0.06, at + side * u, at + side * (u + 3));
       }
+      if (nz) sidePoles(o, P, C, side, bl, FAR, WIRES);
       for (let u = 9; u < FAR; u += 9)
         for (const e of [-1, 1]) {
           const p = P(e * (C.hw + 0.9), side * (bl + u), 0.15),
             a = rnd() * 6,
-            nz = akl && (!R.geo || R.geo.cc === 'nz'),
             k = rnd(),
             t = nz ? sideTree(R.cross.indexOf(c), side) : k < 0.5 ? 'locustA' : 'oakA',
             h = (0.5 + rnd() * 0.2) * (nz ? 1.6 : 1);
@@ -1773,6 +1779,7 @@ export function generate(R) {
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
+  if (nz) streetSigns(o, R);
   inUse(o, R);
   atTables(o);
   company(o, R);
