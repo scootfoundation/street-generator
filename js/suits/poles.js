@@ -13,6 +13,7 @@ export default {
   siglamp: ['nyc', 'lights', 'the same light on top of a signal pole'],
   powerpole: ['auckland nz?', 'wires', 'pole types differ between lines companies'],
   lampnz: ['nz', 'lights', 'plain steel column with a curved arm'],
+  lampcity: ['auckland @centre', 'lights', 'slim dark column with a short arm'],
   siglampnz: ['nz', 'lights', 'the same light on top of a signal pole'],
   signpost: ['nz', 'names', 'bare post for the signs in auckland-signage.js'],
   'surface:roadsign': ['auckland nz?', 'names', 'street names, bus lane hours, parking limits, give way and banners share one picture'],

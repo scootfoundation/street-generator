@@ -1,5 +1,6 @@
 // The few shops on a corner of an Auckland suburb: a low row of five metre fronts under one verandah, set back behind a strip of
 // parking. The shops themselves are in local-shops.js. No renderer in here.
+import { sitesFor } from '../../retail/sites.js';
 import { shopRow } from './local-shops.js';
 
 const BAY = 2.6;
@@ -12,7 +13,7 @@ const CARS = ['hybrid', 'suv', 'sedan'];
 const TONES = [0.72, 0.5, 0.2, 0.06, 0.03];
 
 /** is this one of a suburb's own shops, and not part of a mall or a big store? A: m² */
-export const isLocal = (R, b, A) => !!R.geo && R.where.nz && !!b.shop && A < 1500 && b.lv < 3 && !/mall|industrial/.test(b.use || '') && R.area.kind === 'suburb';
+export const isLocal = (R, b, A) => !!R.geo && R.where.nz && !!b.shop && A < 1500 && b.lv < 3 && !/mall|industrial/.test(b.use || '') && R.area.kind === 'suburb' && !sitesFor(R.geo).stations.some(q => q.shop === b);
 
 /** how far back from the building line the front of one may stand and still be drawn in full */
 export const SET_BACK = 26;

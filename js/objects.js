@@ -26,6 +26,7 @@ export const OBJECTS = {
   powerpole: { room: 0.5, solid: [0.2, 0.2] },
   lampnz: { far: 400, room: 0.5, solid: [0.2, 0.2] },
   siglampnz: { far: 400 },
+  lampcity: { far: 400, room: 0.5, solid: [0.2, 0.2] },
   signpost: { far: 150, room: 0.5, solid: [0.1, 0.1] },
   keepleft: {},
   keepright: {},
@@ -85,6 +86,9 @@ export const OBJECTS = {
 
   // car parks
   lotlamp: { far: 400, room: 0.5, solid: [0.27, 0.27] },
+  fuelpump: { far: 250, r: 1.2, room: 0.8, solid: [0.5, 0.3] },
+  drivemenu: { far: 200, r: 2.5, room: 1.5 },
+  heightbar: { far: 200, r: 2.5 },
   trolleybay: { far: 250, room: 2 },
   trolleys: { far: 170, near: 30, r: 1.3, shade: 0.06, room: 1.35 },
   wheelstop: { far: 90, r: 1, shadow: false },
@@ -123,6 +127,8 @@ export const OBJECTS = {
   treeguard: { far: 150, near: 26, r: 1, room: 1.05, solid: [0.77, 0.77] },
   rubbish: { far: 150, near: 26, r: 1, room: 1.05 },
   rubbish2: { far: 150, near: 26, r: 1, room: 1.05 },
+  benchcity: { far: 150, room: 1.35, solid: [1.05, 0.25] },
+  bollardcity: { far: 150, r: 1, room: 0.4, solid: [0.06, 0.06] },
   benchnz: { far: 150, room: 1.35, solid: [0.95, 0.42] },
   pottub: { far: 150, room: 0.6, solid: [0.42, 0.42] },
   potbox: { far: 150, room: 0.6, solid: [0.48, 0.48] },

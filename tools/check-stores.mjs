@@ -1,8 +1,10 @@
 // Big stores, malls and rows of shops on made-up land: each turns its front to the car park, every board is in the open in front of
 // its wall, no name is used twice while others are free, and nothing is drawn far outside the outline.
 import { Out } from '../js/street/out.js';
+import { parkingBuilding } from '../js/carpark/tower.js';
 import { store, storeKind } from '../js/retail/store.js';
 import { RETAIL, SELLS, designs } from '../js/retail/signs.js';
+import { roadside, sitesFor } from '../js/retail/sites.js';
 import { TRADES } from '../js/shops.js';
 import { box } from '../js/real/geom.js';
 
@@ -61,7 +63,44 @@ const small = o.boards.filter(q => designs('small').includes(q.i)).map(q => q.i)
 if (new Set(small).size < small.length) bad.push('two small shops share a name while others are free');
 if (storeKind({ p: rect(0, 0, 50, 40), lv: 2, c: box(rect(0, 0, 50, 40)) }, { where: { nzKit: true }, area: { at: () => 'suburb' } })) bad.push('a big store stands among houses');
 for (const s of SELLS) if (!TRADES.some(t => t[0] === s.trade)) bad.push(`no room is drawn for a shop that sells ${s.trade}`);
+// petrol stations: one under a roof from the map and one that is only a point, each with its sign beside the road and not on it
+{
+  const road = { k: 'car', rank: 4, w: 14, p: [[-200, 0], [200, 0]] },
+    lane = { k: 'svc', w: 4, p: [[-80, 10], [-80, 40]] },
+    shop = rect(-50, 44, 12, 9),
+    geo = { lat: -36.9, lon: 174.8, roads: [road, lane], lots: [], trees: [], bld: [{ p: shop, lv: 1 }], roofs: [rect(-58, 20, 24, 12), rect(60, 60, 20, 3)], fuel: [{ at: [-45, 27] }, { at: [-44, 25] }, { at: [80, 14] }] },
+    { stations, roofs } = sitesFor(geo);
+  if (stations.length !== 2 || roofs.length !== 1) bad.push(`${stations.length} petrol stations and ${roofs.length} other roofs, and not 2 and 1`);
+  if (stations[0]?.shop !== geo.bld[0]) bad.push('the shop of the petrol station is not found');
+  for (const q of stations) {
+    if (Math.abs(q.z) - q.d / 2 < 7) bad.push('a petrol station stands on the road');
+    const at = roadside(geo, q.x, q.z);
+    if (!at) bad.push('there is no room for a price sign');
+    else if (Math.abs(at.z) < 9 || Math.abs(at.z) > 20 || Math.abs(at.x + 80) < 3) bad.push(`a price sign stands at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+  }
+}
+// a parking building on a slope: cars on every floor, none of them in the ground or outside the walls
+{
+  const q = new Out(),
+    ring = rect(0, 0, 60, 34).reverse(),
+    slope = (x, z) => (34 - z) * -0.2; // it falls away from the road, which is at z = 40
+  q.G = { H: slope };
+  const b = { p: ring, lv: 4, k: 1, sells: 'park', c: box(ring) },
+    geo = { lat: -36.9, lon: 174.8, bld: [b], roads: [{ k: 'car', rank: 3, w: 9, p: [[-50, 42], [110, 42]] }], lots: [] };
+  const made = parkingBuilding(q, { b, ring, faces: facesOf(ring), geo });
+  if (made.h < 12 || made.h > 15) bad.push(`a parking building of four floors is ${made.h} m high`);
+  const floors = new Set();
+  for (const k of ['hybrid', 'suv', 'sedan', 'pickup'])
+    for (let i = 0; i < (q.inst[k]?.cell.length || 0); i++) {
+      const [x, , z] = q.inst[k].m.slice(i * 16 + 12, i * 16 + 15),
+        y = q.inst[k].fix.get(i) + q.inst[k].m[i * 16 + 13];
+      floors.add(Math.round(y / 3));
+      if (x < 2 || x > 58 || z < 2 || z > 32) bad.push('a car sticks out of a parking building');
+      if (y < slope(x, z) - 0.7) bad.push('a car on a floor of a parking building is in the ground');
+    }
+  if (floors.size < 6) bad.push(`there are cars on ${floors.size} floors of a parking building, and it has 4, a roof and one or two below the road`);
+}
 // letters the cut-down fonts do not have
-for (const [, t, [font]] of RETAIL.long) if (/[^A-Z&7 ]|[JX]/.test(t.join(' ')) || (font === 'soft' && /Q/.test(t[0]))) bad.push(`"${t.join(', ')}" has letters that are not in assets/fonts: see tools/sign-fonts.py`);
+for (const [, t, [font]] of RETAIL.long) if (/[^A-Z&7 ]|[JX]/.test(t.join(' ')) || (font === 'soft' && /Q/.test(t[0])) ) bad.push(`"${t.join(', ')}" has letters that are not in assets/fonts: see tools/sign-fonts.py`);
 console.log(bad.length ? [...new Set(bad)].join('\n') : `${CASES.length} stores, ${o.boards.length} names`);
 if (bad.length) process.exit(1);

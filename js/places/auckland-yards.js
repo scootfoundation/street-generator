@@ -6,6 +6,7 @@ import { layOut } from '../carpark/plan.js';
 import { area, box, inside, minus, plus, poly, rings, tris } from '../real/geom.js';
 import { hash } from '../noise.js';
 import { addSign } from '../signs.js';
+import { planHomes } from './homes/plan.js';
 import { yardBeside } from '../street/yard-drives.js';
 import { PARKED, TRUCKS } from '../truck-sizes.js';
 import { H } from './auckland-kit.js';
@@ -67,13 +68,17 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
     zone = (geo.lots || []).filter(l => l.use === 'industrial').map(l => l.p);
 
   /* ---- the ground ---- */
+  /** whether somebody's front garden is there: homes/yard.js has laid it */
+  const lots = planHomes(R).lots,
+    homely = (s, side) => lots.some(l => l.side === side && s > l.a0 - 0.5 && s < l.a1 + 0.5),
+    gardens = lots.length ? plus(...lots.map(l => strip(l.side, -0.5, DEEP, l.a0, l.a1))) : [];
   /** paving stays where there are shops */
   const shops = [];
   for (const side of [-1, 1]) for (let s = lo; s < hi; s += 6) if (!yardBeside(R, s + 3, side)) shops.push(strip(side, -0.5, 15, s - 0.05, Math.min(hi, s + 6.05)));
-  const paving = shops.length ? minus(plus(...shops), own, keep, lanes) : [];
+  const paving = shops.length ? minus(plus(...shops), own, keep, lanes, gardens) : [];
   lay(o, 'flags', paving, PATH, [1, 1, 1]);
   const gap = drives.length ? plus(...drives.map(d => strip(d.side, -0.1, VERGE + 0.2, d.s - d.half, d.s + d.half))) : [],
-    open = minus(both(0, VERGE), own, keep, paving),
+    open = minus(both(0, VERGE), own, keep, paving, gardens),
     fall = (x, z) => {
       const v = Math.abs(lat(x, z).x) - bl;
       return PATH - (PATH - SEAL) * Math.min(1, Math.max(0, v / VERGE));
@@ -82,7 +87,7 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
     seal = [tone, tone, tone * 0.98];
   lay(o, 'asphalt', within(open, gap), fall, seal, 4);
   lay(o, 'turf', minus(open, gap, built), fall, [1, 1, 1], 4);
-  let back = minus(both(VERGE, DEEP), own, keep, lanes, built, paving);
+  let back = minus(both(VERGE, DEEP), own, keep, lanes, built, paving, gardens);
   if (zone.length) back = within(back, plus(poly(zone), both(VERGE, 14))); // what the map calls industrial often stops short of the footpath
   lay(o, 'asphalt', back, SEAL, seal);
 
@@ -241,11 +246,12 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
 
   /* ---- along the footpath: hedges, fences, gates, trees and the names at the gate ---- */
   for (const side of [-1, 1]) {
-    const gate = s => drives.find(d => d.side === side && Math.abs(d.s - s) < d.half + 0.4),
+    const working = s => /industrial|offices/.test(R.area.beside(s, side)),
+      gate = s => drives.find(d => d.side === side && Math.abs(d.s - s) < d.half + 0.4),
       clear = (s, v) => {
         if (cross.some(c => Math.abs(s - c.s) < c.hw + 5)) return false;
         const p = path.pos(s, side * (bl + v));
-        return !other(...p) && !other(...path.pos(s, side * (bl + v + 1))) && !parks.some(r => inside(r, ...p)) && !greens.some(r => inside(r, ...p)) && off(solid, ...p) && yardBeside(R, s, side);
+        return !other(...p) && !other(...path.pos(s, side * (bl + v + 1))) && !parks.some(r => inside(r, ...p)) && !greens.some(r => inside(r, ...p)) && off(solid, ...p) && yardBeside(R, s, side) && !homely(s, side);
       };
     // each stretch between gates belongs to one yard, with one kind of edge
     const ends = [lo, ...drives.filter(d => d.side === side).map(d => d.s), hi].sort((a, b) => a - b);
@@ -256,7 +262,7 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
           kind = id < 0.3 ? 'grass' : id < 0.58 ? 'hedge' : id < 0.82 ? 'barfence' : 'wirefence';
         if (/fence/.test(kind))
           for (let s = a + 1.5; s < b - 1.5; s += 3) {
-            if ([-1.5, 0, 1.5].some(d => gate(s + d) || !clear(s + d, VERGE - 0.3))) continue;
+            if (!working(s) || [-1.5, 0, 1.5].some(d => gate(s + d) || !clear(s + d, VERGE - 0.3))) continue;
             const p = path.pos(s, side * (bl + VERGE - 0.3)),
               t = path.at(s);
             put(kind, p[0], p[1], -t.tz * side, t.tx * side, undefined, PATH - 0.13);
@@ -283,7 +289,7 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
         e = id < 0.5 ? -1 : 1,
         s = d.s + e * (d.half + 1.5),
         t = path.at(s);
-      if (!clear(s, 1)) continue;
+      if (!working(d.s) || !clear(s, 1)) continue;
       const p = path.pos(s, side * (bl + 1.1)),
         tall = 2.6 + id * 1.2;
       addSign(o, 'ind', 'tall', drives.indexOf(d) * 5 + Math.floor(tone * 90), [p[0], 0.2 + tall / 2, p[1]], [t.tz, 0, -t.tx], [t.tx, 0, t.tz], tall * 0.37, tall, 0.18, true);

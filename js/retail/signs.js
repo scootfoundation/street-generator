@@ -52,9 +52,40 @@ const CENTRES = [
 ];
 const board = ([name, line, font, back, ink, second]) => ['plain', line ? [name, line] : [name], [font, 'caps'], [back, ink, second], 0.06, { f: line ? 0.5 : 0.46, sp: font === 'fat' ? 0 : 0.05 }];
 
-export const RETAIL = { long: [...NAMES, ...CENTRES].map(board) };
+/** petrol stations: [name, board, lettering, band] */
+export const FUEL = [
+  ['HALFWAY', '#2b4f63', '#f0eee6', '#d9a646'],
+  ['TIDE', '#2f5f55', '#f0eee6', '#e4e2da'],
+  ['PIT STOP', '#6b3f39', '#f2ede2', '#e4e2da'],
+];
+/** places to eat with a drive-through: [two words of a name, board, lettering, second colour] */
+export const FAST = [
+  ['BUN', 'DEPOT', '#3a3330', '#f0e3c8', '#b9803a'],
+  ['HOT', 'WING', '#6d3a33', '#f4ecdc', '#3a2c28'],
+  ['TACO', 'SHED', '#2f5148', '#f2ead6', '#c98f45'],
+  ['THE', 'FRYER', '#e9e5da', '#6d3a33', '#cfc7b6'],
+];
+const LISTED = [[0, 3, 7, 12, 20], [1, 11, 9, 18, 13], [2, 10, 8, 14, 25], [0, 6, 5, 22, 17]]; // who is on each centre's sign
+const pylons = [
+  ...FUEL.map(([n, back, ink, band], i) => ['prices', [n, '91', `2.${58 + i * 2}`, '95', `2.${74 + i * 2}`, 'DSL', `1.9${4 + i}`, 'OPEN 24 HR'], ['tight', 'caps'], [back, ink, band], 0.05]),
+  ...CENTRES.map(([n, , font, back, ink, second], i) => ['tenants', [n, ...LISTED[i].map(q => NAMES[q][0])], [font, 'caps'], [back, ink, second], 0.06, { tones: LISTED[i].map(q => NAMES[q].slice(3, 5)) }]),
+  ...FAST.map(([a, b, back, ink, second]) => ['post', [a, b, 'DRIVE', 'THRU'], ['tight', 'caps'], [back, ink, second], 0.05]),
+];
+/** where each group starts among the pylons */
+export const PYLON = { fuel: 0, centre: FUEL.length, fast: FUEL.length + CENTRES.length };
+
+export const RETAIL = {
+  long: [...NAMES, ...CENTRES, ...FUEL.map(([n, ...c]) => [n, 'SHOP & COFFEE', 'tight', ...c]), ...FAST.map(([a, b, ...c]) => [`${a} ${b}`, '', 'tight', ...c])].map(board),
+  pylon: pylons,
+};
+/** the long boards of petrol stations and places to eat */
+export const LONG = { fuel: NAMES.length + CENTRES.length, fast: NAMES.length + CENTRES.length + FUEL.length };
 /** by design number: what it sells and the size of shop it belongs to */
 export const SELLS = NAMES.map(n => ({ trade: n[6], size: n[7] }));
-export const isCentre = i => i >= NAMES.length;
+/** which of the centres' names a mall with its middle at x, z has: an index for its long board and its tall sign */
+export const centreAt = (x, z) => {
+  const k = Math.floor(Math.abs(x * 1.3 + z * 0.7)) % CENTRES.length;
+  return { long: NAMES.length + k, pylon: PYLON.centre + k, side: CENTRES[k][3] };
+};
 /** the designs for one size of shop: big, food, small or centre */
 export const designs = size => (size === 'centre' ? CENTRES.map((_, i) => NAMES.length + i) : SELLS.flatMap((s, i) => (s.size === size ? [i] : [])));

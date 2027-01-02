@@ -2,15 +2,20 @@
 // metal band along the top, a canopy on posts over the glazed front, a raised entrance with the name on it, roller doors round the
 // back and a metal roof with its plant behind a parapet. Invented names (signs.js). No renderer in here.
 import { area, inside, poly, tris } from '../real/geom.js';
-import { block } from '../solids.js';
 import { seeded } from '../matter.js';
-import { addSign, boardColour } from '../signs.js';
+import { boardColour } from '../signs.js';
 import { TRADES } from '../shops.js';
 import { hex } from '../street/out.js';
+import { roofParking } from '../carpark/tower.js';
+import { brandOf, hatch, tower } from './fast.js';
 import { fronts } from './fronts.js';
-import { SELLS, designs } from './signs.js';
+import { P, bar, level, sheet, sign, solid } from './pieces.js';
+import { FUEL, LONG, SELLS, centreAt, designs } from './signs.js';
+import { sitesFor } from './sites.js';
 
 const H = a => a.map(hex);
+/** the parking on the roof of a building, as an outline, where the map has some */
+const onRoof = (geo, ring) => geo?.decks?.find(p => inside(ring, ...p.reduce((m, q) => [m[0] + q[0] / p.length, m[1] + q[1] / p.length], [0, 0])));
 const WALL = H(['#eceae3', '#e3e2dc', '#d6d8d5', '#e6dfd0', '#c9cdcb', '#dbd3c4']),
   BAND = H(['#3a4144', '#4a4f50', '#2f3a40', '#565450', '#4b5a5e', '#6a6f70']),
   ROOF = H(['#b9bdbc', '#a7adad', '#c6c8c4', '#8f9797']),
@@ -26,14 +31,21 @@ const GLASS = 2.72, // height of the glazed fronts
   WALLTOP = 0.26; // thickness of the walls where they stand up past the roof
 
 /**
- * Is this building one of these, and which? 'mall', 'food' (a supermarket), 'big' or 'row', or nothing.
+ * Is this building one of these, and which? 'mall', 'food' (a supermarket), 'big', 'row', 'fast' (a drive-through) 'fuel' (the
+ * shop of a petrol station) or 'park' (a parking building, drawn by js/carpark/tower.js), or nothing.
  * b: a building from the map, with its middle c and the size of its box. R: the street
  */
 export function storeKind(b, R) {
+  if (b.sells === 'park' && R.where.nzKit) return 'park';
+  if (R.where.nzKit && R.geo && !b.home) {
+    if (b.sells === 'fast') return 'fast';
+    if (sitesFor(R.geo).stations.some(q => q.shop === (b.src || b))) return 'fuel';
+  }
+  if (R.where.nzKit && b.lv < 4 && !b.home && onRoof(R.geo, b.p)) return Math.abs(area(b.p)) > 1000 ? 'big' : 'row';
   if (b.home || b.lv > 3 || (b.k && b.lv > 2) || !R.where.nzKit || !R.area) return;
   const kind = R.area.at(b.c.x, b.c.z),
     A = Math.abs(area(b.p));
-  if (kind !== 'mall' && !(kind === 'shops' && b.shop && A > 900)) return;
+  if (kind !== 'mall' && !(kind === 'shops' && A > 900)) return;
   if (A < 240) return;
   if (b.use === 'mall' || A > 12000) return 'mall';
   if (b.sells === 'food') return 'food';
@@ -48,64 +60,55 @@ export function storeKind(b, R) {
  * street. Returns its height and colour
  */
 export function store(o, { b, kind, ring, faces, geo, near = true }) {
-  const main = fronts(faces, { geo, me: b.src || b, all: kind === 'mall' });
+  const main = fronts(faces, { geo, me: b.src || b, all: kind === 'mall', open: kind === 'fast' });
+  const deck = onRoof(geo, ring);
   const ground = f => [0.05, 0.5, 0.95].map(k => o.G?.H(f.ox + f.ux * f.W * k + f.nx * 2, f.oz + f.uz * f.W * k + f.nz * 2) ?? 0);
   const at = ground(main).sort((p, q) => p - q)[1],
     low = Math.min(...faces.flatMap(ground)) - at - 0.3;
   let made;
   o.fixed(at, () => {
-    made = build(o, { b, kind, ring, faces, main, near });
+    made = build(o, { b, kind, ring, faces, main, near, geo, deck });
     if (low > -0.35) return;
     for (const f of faces) sheet({ o }, 'tiltslab', f, 0, low, f.W, 0.02, 0, made.c.map(v => v * 0.8));
   });
+  if (deck) roofParking(o, deck, at + made.low + 0.06, near);
   return made;
 }
-function build(o, { b, kind, ring, faces, main, near }) {
+function build(o, { b, kind, ring, faces, main, near, geo, deck }) {
   const r = seeded(b.c.x, b.c.z),
     pick = l => l[Math.min(l.length - 1, Math.floor(r() * l.length))];
+  const low = /row|fast|fuel/.test(kind);
   const s = {
     o,
     kind,
+    middle: [b.c.x, b.c.z],
+    geo,
     near,
     pick,
     r,
     wall: pick(WALL),
     band: pick(BAND),
-    ribs: kind !== 'row' && r() < 0.65, // metal sheet over the lower panels on the sides and back
-    h: b.h ? Math.max(4.4, b.h) : { row: 4.7, big: 7.2, food: 7.4, mall: 9 }[kind] + r() * (kind === 'row' ? 0.7 : 1.4),
+    ribs: !low && r() < 0.65, // metal sheet over the lower panels on the sides and back
+    h: b.h && !/fast|fuel/.test(kind) ? Math.max(4.4, b.h) : { row: 4.7, big: 7.2, food: 7.4, mall: 9, fast: 4.3, fuel: 4 }[kind] + r() * (low ? 0.7 : 1.4),
   };
-  s.low = s.h - (kind === 'row' ? 0.7 : 1); // where the roof is, behind the parapet
+  s.low = s.h - (low ? 0.6 : 1); // where the roof is, behind the parapet
   for (const f of faces) {
     if (f.W < 0.2) continue;
-    if (f.front) (kind === 'row' ? row : hall)(s, f, f === main);
+    if (kind === 'fast' || kind === 'fuel') {
+      const side = kind === 'fast' && !f.front && f.W > 7 && f.sees !== 'wall';
+      if (f.front) single(s, f, f === main, b);
+      else plain(s, f);
+      if (side && !s.hatch) ((s.hatch = 1), hatch(s, f, s.band));
+    } else if (f.front) (kind === 'row' ? row : hall)(s, f, f === main);
     else plain(s, f);
     parapet(s, f);
   }
-  roof(s, ring, main);
-  return { h: s.h, c: s.wall };
+  if (kind === 'fast') tower(s, faces, main, brandOf(b));
+  roof(s, ring, main, deck);
+  return { h: s.h, low: s.low, c: s.wall };
 }
 
 /* ---- pieces ---- */
-const P = (f, u, v, n = 0) => [f.ox + f.ux * u + f.nx * n, v, f.oz + f.uz * u + f.nz * n];
-/** a flat piece of wall. across: its ribs run along the wall, not up it */
-function sheet(s, mat, f, u0, v0, u1, v1, n, c, across) {
-  if (u1 - u0 < 0.01 || v1 - v0 < 0.01) return;
-  const uv = across ? [v0, u0, v0, u1, v1, u1, v1, u0] : [u0, v0, u1, v0, u1, v1, u0, v1];
-  s.o.quad(mat, P(f, u0, v0, n), P(f, u1, v0, n), P(f, u1, v1, n), P(f, u0, v1, n), [f.nx, 0, f.nz], uv, c);
-}
-/** a level piece, seen from above, or from below with down */
-function level(s, mat, f, u0, u1, n0, n1, y, c, down) {
-  const a = [P(f, u0, y, n1), P(f, u1, y, n1), P(f, u1, y, n0), P(f, u0, y, n0)],
-    uv = [u0, n1, u1, n1, u1, n0, u0, n0];
-  if (down) s.o.quad(mat, a[3], a[2], a[1], a[0], [0, -1, 0], [u0, n0, u1, n0, u1, n1, u0, n1], c);
-  else s.o.quad(mat, ...a, [0, 1, 0], uv, c);
-}
-const solid = (s, f, u, v, n, su, sv, sn, c, mat = 'trim') => block(s.o, mat, f, u, v, n, su, sv, sn, c, 0.02);
-/** a thin bar: one shape used again for every frame */
-function bar(s, f, u, v, n, su, sv, sn, c = FRAME) {
-  const p = P(f, u, v, n);
-  s.o.put('box', [f.ux * su, 0, f.uz * su, 0, 0, sv, 0, 0, f.nx * sn, 0, f.nz * sn, 0, ...p, 1], c);
-}
 /** the wall from u0 to u1 with openings [from, to, top] left out of it */
 function pierced(s, f, u0, u1, top, holes, mat, c, n = 0) {
   let u = u0;
@@ -181,12 +184,6 @@ function nameFor(s, size) {
   seen[i] = least + 1;
   return i;
 }
-/** a board w metres wide with its middle at u, v */
-function sign(s, f, i, u, v, n, w) {
-  solid(s, f, u, v - w * 0.0703 - 0.04, n, w + 0.08, w * 0.1406 + 0.08, 0.06, METAL);
-  addSign(s.o, 'retail', 'long', i, P(f, u, v, n + 0.11), [f.ux, 0, f.uz], [f.nx, 0, f.nz], w, w * 0.1406, 0.05);
-}
-
 /* ---- fronts ---- */
 /** a big store, or one side of a mall: one raised entrance to every 40 m or so, with glass beside it under a canopy */
 function hall(s, f, main) {
@@ -204,7 +201,7 @@ function hall(s, f, main) {
       mid = u0 + w * (0.38 + s.r() * 0.24),
       a = mid - wide / 2,
       b = mid + wide / 2,
-      d = mall ? nameFor(s, main && !i ? 'centre' : s.r() < 0.4 ? 'food' : 'big') : nameFor(s, s.kind === 'food' && main && !i ? 'food' : 'big'),
+      d = mall ? (main && !i ? centreAt(...s.middle).long : nameFor(s, s.r() < 0.4 ? 'food' : 'big')) : nameFor(s, s.kind === 'food' && main && !i ? 'food' : 'big'),
       trade = SELLS[d]?.trade || 'clothes',
       film = trade === 'market' || s.r() < 0.3; // the windows beside the doors are covered from inside, as shelves stand there
     gate(s, f, a, b, d, trade, deep);
@@ -268,11 +265,32 @@ function row(s, f) {
   pierced(s, f, 0, f.W, s.h, holes, 'tiltslab', s.wall);
 }
 
+/** the front of a place on its own: glass across it, one door, and for a petrol station its name along the top */
+function single(s, f, main, b) {
+  const fuel = s.kind === 'fuel',
+    deep = Math.min(2.2, f.clear - 0.1),
+    a = Math.min(1.2, f.W * 0.1),
+    e = f.W - (fuel ? a : main ? Math.min(5.2, f.W * 0.45) + 0.1 : a),
+    holes = [];
+  path(s, f, 0.05, f.W - 0.05, deep);
+  if (e - a > 1.6) {
+    glazed(s, f, a, e, 0, fuel ? 'dairy' : 'food', main ? (a + e) / 2 : undefined);
+    holes.push([a, e, HEAD]);
+  }
+  if (fuel) {
+    const q = sitesFor(s.geo).stations.find(q => q.shop === (b.src || b)),
+      i = (q?.n || 0) % FUEL.length;
+    canopy(s, f, 0, f.W, HEAD + 0.05, 1.3, 0.2, s.band, 0, 0);
+    if (main && f.W > 4) sign(s, f, LONG.fuel + i, f.W / 2, HEAD + 0.6, 0.04, Math.min(f.W - 1, 4.2));
+  }
+  pierced(s, f, 0, f.W, s.h, holes, 'tiltslab', s.wall);
+}
+
 /* ---- the other sides ---- */
 function plain(s, f) {
   const holes = [];
   // goods come in round the back, where a truck can reach
-  if (s.near && s.kind !== 'row' && f.W > 14 && /lane|cars/.test(f.sees) && f.clear > 3.5 && s.r() < 0.75) {
+  if (s.near && !/row|fast|fuel/.test(s.kind) && f.W > 14 && /lane|cars/.test(f.sees) && f.clear > 3.5 && s.r() < 0.75) {
     const k = s.r() < 0.5 ? 1 : 2,
       u = f.W * (0.2 + s.r() * 0.45);
     for (let i = 0; i < k; i++) holes.push([u + i * 5.2, u + i * 5.2 + 4, 4.3]);
@@ -303,7 +321,7 @@ function parapet(s, f) {
   s.o.quad('tiltslab', P(f, f.W, low - 0.1, -WALLTOP), P(f, 0, low - 0.1, -WALLTOP), P(f, 0, h, -WALLTOP), P(f, f.W, h, -WALLTOP), [-f.nx, 0, -f.nz], [0, 0, f.W, 0, f.W, 1, 0, 1], s.wall.map(v => v * 0.85));
   solid(s, f, f.W / 2, h, -WALLTOP - 0.03, f.W + 0.1, 0.07, WALLTOP + 0.12, s.band);
 }
-function roof(s, ring, f) {
+function roof(s, ring, f, deck) {
   const { o } = s,
     c = s.pick(ROOF),
     t = tris(poly([ring]), 60),
@@ -323,7 +341,7 @@ function roof(s, ring, f) {
   if (s.kind === 'row' && f.W < 12) return;
   // clear sheets that let daylight in, and the plant
   const on = (u, v) => inside(ring, f.ox + f.ux * u - f.nx * v, f.oz + f.uz * u - f.nz * v),
-    clear = (u0, u1, v0, v1) => [u0, u1].every(u => [v0, (v0 + v1) / 2, v1].every(v => on(u, v)));
+    clear = (u0, u1, v0, v1) => [u0, u1].every(u => [v0, (v0 + v1) / 2, v1].every(v => on(u, v) && !(deck && inside(deck, f.ox + f.ux * u - f.nx * v, f.oz + f.uz * u - f.nz * v))));
   let reach = 0;
   for (const [x, z] of ring) reach = Math.max(reach, -((x - f.ox) * f.nx + (z - f.oz) * f.nz));
   const A = Math.abs(area(ring));

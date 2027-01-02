@@ -80,14 +80,26 @@ const app = {
     if (!st.ver[st.active].some(s => s.id === this.sel.sec))
       this.sel = { ...this.sel, sec: st.ver[st.active][0].id };
     this.refresh();
+    this.save();
+    clearTimeout(tmr);
+    tmr = setTimeout(build3d, now ? 0 : 260);
+  },
+  save() {
+    const st = this.st;
     if (flow) flow.save(st, undo.length);
     else
       try {
         localStorage.setItem(KEY, JSON.stringify(st));
         if (st.real) keepPlace(st.real);
       } catch {}
-    clearTimeout(tmr);
-    tmr = setTimeout(build3d, now ? 0 : 260);
+  },
+  /** an edit to what is kept with the street but is no part of how it is built, such as its cameras (native/app): nothing is built again */
+  note(f) {
+    undo.push(JSON.stringify(this.st));
+    redo = [];
+    f(this.st);
+    top();
+    this.save();
   },
   /** swap in another street altogether: nothing to undo back to, and every view starts afresh */
   load(st) {
