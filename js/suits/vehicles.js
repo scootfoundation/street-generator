@@ -22,6 +22,7 @@ export default {
   'mark:bus-stop-sign': ['nz', 'stops', 'sign RP-5 on a post, with the times in Auckland navy below'],
   shelter: ['anywhere?', 'shelters', 'plain glass and steel'],
   tramCab: ['auckland', 'trams', "after the proposal's own pictures"],
+  tramEnd: ['auckland', 'trams', 'the cab at the back, with its red lamps lit'],
   tramMid: ['auckland', 'trams'],
   tramBog: ['auckland', 'trams'],
   tramshelter: ['auckland', 'trams'],
