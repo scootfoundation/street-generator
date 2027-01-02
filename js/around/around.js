@@ -5,6 +5,7 @@ import { look, lin } from './regions.js';
 import { drift } from './plant.js';
 import { REACH } from './record.js';
 import { close } from './close.js';
+import { hills } from './hills.js';
 
 const CARS = ['#d8d9d8', '#e9e8e4', '#b9bdc0', '#7c8186', '#40464a', '#1c1d20', '#33415c', '#7d1f22', '#5c7d99'].map(lin),
   GLINT = [0.5, 0.52, 0.53];
@@ -36,16 +37,6 @@ export function around(R, rec, G, skip, o) {
   };
   for (const b of rec.bld) {
     if (b.near || skip(b.x, b.z, 0)) continue;
-    if (b.echo && level.slope(b.x, b.z) > 0.2) {
-      // nobody knows what stands here, and ground this steep is more often bush than houses
-      for (let i = 0; i < 2; i++) {
-        const k = hash(b.x, i, 1),
-          x = b.x + (k - 0.5) * 12,
-          z = b.z + (hash(b.z, i, 2) - 0.5) * 12;
-        at('tree_round', x, level(x, z) - 0.6, z, Math.cos(k * 9), Math.sin(k * 9), 4 + k * 3, 3.4 + k * 2, 4 + k * 2, [0.85 + k * 0.2, 0.9, 0.8]);
-      }
-      continue;
-    }
     const id = k => hash(b.x, b.z, k),
       wall = (b.big ? L.big : L.wall)(id(1)).map(v => v * (0.86 + id(2) * 0.2)),
       roof = b.roof.map(v => Math.min(0.74, v * 0.92)),
@@ -119,7 +110,7 @@ export function around(R, rec, G, skip, o) {
     const k = hash(i, 3),
       y = level(x, z) - 1.5,
       s = 1 + d / 3000;
-    if (k < 0.3 + L.canopy) {
+    if (k < 0.3 + L.canopy || level.slope(x, z) > 0.1) {
       const t = L.trees[(hash(i, 4) * 3) | 0][0];
       at('tree_' + (t === 'conifer' ? 'round' : t), x, y, z, Math.cos(k * 90), Math.sin(k * 90), (14 + k * 16) * s, 5 + hash(i, 5) * 3, (12 + hash(i, 6) * 18) * s, [0.85, 0.85, 0.85]);
     } else at('flat', x, y + 4 + hash(i, 5) * 3, z, Math.cos(a), Math.sin(a), (12 + k * 20) * s, 6, 16 * s, L.big(hash(i, 6)).map(v => v * 0.8));
@@ -130,7 +121,7 @@ export function around(R, rec, G, skip, o) {
 
 /** put the surroundings of a street into its scene: shapes in o.around for flock.js, the record in o.rec for the ground */
 export function neighbourhood(o, R, rec, skip) {
-  o.rec = rec;
+  o.rec = rec = hills(rec, ground(o.G), o.G?.sea);
   o.around = around(R, rec, o.G, skip, o);
 }
 
