@@ -34,7 +34,7 @@ const KINDS = {
   repair: { draw: 'asphalt', size: 8, relief: .8, rough: 1, lies: 1, over: 1 },  // patches; coloured darker when new, lighter when old
   footseal: { draw: 'seal', size: 4, relief: .6, rough: 1, lies: 1 }, // asphalt footpaths: finer than the road and paler, as nothing heavy rolls it
   // coat: paint or a coloured surface laid over the asphalt, as it looks (sRGB). gone: how much has worn through, 0 to 1; white_old is for where wheels cross
-  bike: { draw: 'coated', size: 8, coat: [66, 124, 88], gone: .1, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [126, 60, 55], gone: .1, relief: .8, rough: 1, lies: 1 },
+  bike: { draw: 'coated', size: 8, coat: [99, 124, 93], gone: .26, relief: .8, rough: 1, lies: 1 }, bus: { draw: 'coated', size: 8, coat: [126, 60, 55], gone: .1, relief: .8, rough: 1, lies: 1 },
   white: { draw: 'coated', size: 8, coat: [216, 215, 208], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 }, yellow: { draw: 'coated', size: 8, coat: [208, 158, 64], gone: .11, line: 1, relief: .8, rough: 1, lies: 1, over: 2 },
   flags: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1 }, slab: { scan: 'flags', size: 6, relief: .7, rough: .95, lies: 1, over: 1 }, // slab: single ones laid over, see footway.js
   pavers: { scan: 'pavers', size: 2.4, relief: .8, rough: .95, lies: 1 }, plaza: { scan: 'plaza', size: 2.4, relief: .8, rough: .95, lies: 1 },

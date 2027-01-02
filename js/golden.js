@@ -1,10 +1,11 @@
 // Golden hour: the last hour before sunset, when the sun is low, its light is warm and shadows run the length of a block.
-// The sky changes with it. At midday a camera holds it a deep blue; with the sun low it is paler, and warm down by the horizon.
+// The sky changes with it. At midday a camera holds it a deep blue, a little paler low down; with the sun low it is paler, and warm down by the horizon.
 
 /** where the time slider stands at golden hour; on Dominion Road in January that is about 7:40 pm */
 export const GOLDEN = 0.98;
 
-const NOON = [0.38, 0.51, 0.84];
+const NOON = [0.4, 0.53, 0.84];
+const NOON_RIM = [0.54, 0.62, 0.84];
 const HIGH = [0.5, 0.55, 0.74];
 const RIM = [0.9, 0.72, 0.67];
 
@@ -17,7 +18,8 @@ export const lowness = y => {
 /** what the sky a camera looks at is multiplied by, overhead and at the horizon */
 export const skyTint = y => {
   const k = lowness(y);
-  return [HIGH, RIM].map(to => NOON.map((c, i) => c + (to[i] - c) * k));
+  const from = (a, b) => a.map((c, i) => c + (b[i] - c) * k);
+  return [from(NOON, HIGH), from(NOON_RIM, RIM)];
 };
 
 /** sets the sun for a picture at golden hour. Gives back the time of day to draw, and how to put the sun back where it was */
