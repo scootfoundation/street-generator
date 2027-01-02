@@ -35,6 +35,7 @@ import { restock } from './fleet.js';
 import { rng } from './model.js';
 import { roadWear } from './roadwear.js';
 import { services, slabs } from './footway.js';
+import { roundabouts } from './street/roundabouts.js';
 import { slipLanes } from './street/slip-lanes.js';
 import { skyline } from './real/landmarks.js';
 import { stock } from './shops.js';
@@ -384,6 +385,7 @@ export function generate(R) {
         }),
     ); // none inside a shop or its base
   slipLanes(o, R);
+  roundabouts(o, R);
   leanAll(o);
   if (sealed(R)) sealFootpaths(o);
   if (inStone(R)) {
