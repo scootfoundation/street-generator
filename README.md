@@ -59,6 +59,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
 - `js/signals.js` what the traffic lights show in each phase. Poles carry dark lenses; the lit set follows `phase()` in `sim.js`, so lights, traffic and people agree.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
+- `js/objects.js` how each model is drawn and how much room it takes on the footpath, one line each.
 - `js/where.js` which place's rules a street follows: New Zealand, Auckland, New York or what is borrowed. Everything reads it as `R.where`.
 - `js/suits.js`, `js/suits/` which city, country or wider area each asset is right for, one line each. Anything new needs a line there or `npm run check` fails. `node tools/suits.mjs wellington` lists what a place has ready, borrows and lacks.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. The map credit goes under the pictures in both, never on them.
