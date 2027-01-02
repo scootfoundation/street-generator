@@ -327,6 +327,8 @@ export function wear(g, k, eye, H) {
 
 /** trees with modelled leaves, in the places the live view has its simpler ones: a few of each kind, turned and tinted differently */
 const grown = new Map();
+/** let the grown trees go: they are the largest shapes in a picture */
+export const forget = () => grown.clear();
 export function plant(v, S, inst, mat) {
   const leaf = new T.MeshPhysicalMaterial({
     vertexColors: true,

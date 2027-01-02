@@ -13,7 +13,7 @@ if(q.get('tiny'))for(const m of [...v.world.children])if(!/^(asphalt|flags|brick
 if(q.get('few'))for(const m of [...v.world.children])if(m.isInstancedMesh&&!/^(box|plain)/.test(m.material.name_||''))m.visible=Math.random()<+q.get('few');
 if(q.get('live')){v.cam.aspect=1.6;v.cam.updateProjectionMatrix();v.rendering=false;v.draw();c.parentElement.style.left=0;document.body.prepend(c.parentElement);o.width=600;o.height=400;o.getContext('2d').drawImage(c,0,0,600,400);window.done=1;throw 'live only'}
 const W=+(q.get('w')||300),H=Math.round(W*+(q.get('a')||2/3)),n=+(q.get('n')||4);let L=0;
-const pick=(k,d)=>+(q.get(k)||d),base={width:W,height:H,samples:n,...(q.get('ev')&&{exposure:2**pick('ev',0)}),tod:q.get('tod')||'day',budget:pick('b',0),secs:pick('t',600),shutter:pick('sh',0),people:q.get('people'),denoise:!q.get('raw')};
+const pick=(k,d)=>+(q.get(k)||d),base={width:W,height:H,samples:n,...(q.get('ev')&&{exposure:2**pick('ev',0)}),tod:q.get('tod')||'day',budget:pick('b',0),secs:pick('t',600),shutter:pick('sh',0),people:q.get('people'),denoise:!q.get('raw'),...(q.get('lite')&&{lite:true})};
 window.render=async(opt={})=>{
 L=0;const a={...base,...opt};if(!opt.height&&opt.width)a.height=Math.round(opt.width*+(q.get('a')||2/3));o.width=a.width;o.height=a.height;
 return v.traced({...a,fov:v.cam.fov,on:(p,i)=>{if(i.secs-L>5){L=i.secs;say(JSON.stringify(i))}},done:r=>{
