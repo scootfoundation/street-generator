@@ -77,12 +77,12 @@ const DRAW = {
   plaster(size) {
     const N = 1024, a = noise(N, 5, 1), b = noise(N, 17, 2), c = noise(N, 70, 3), d = noise(N, 330, 4), k = cracks(N, 9, 42, 77), mend = [[.14, .3, .09, .06], [.62, .72, .05, .1], [.82, .18, .11, .045]];
     return drawn(N, size, (u, v, i) => { const x = u / size, y = v / size; let p = 0; for (const [X, Y, w, h] of mend) { const e = Math.max(Math.abs(x - X) / w, Math.abs(y - Y) / h) + (b[i] - .5) * .25; p = Math.max(p, 1 - ss(.94, 1.02, e)) }
-      const chalk = ss(.5, .8, a[i] * .7 + b[i] * .3), soil = ss(.58, .85, b[i] * .55 + c[i] * .45), pit = ss(.8, .92, d[i] * .7 + c[i] * .3); return [.93 + (c[i] - .5) * .05 + (d[i] - .5) * .05 + chalk * .05 - soil * .09 - k[i] * .34 - pit * .1 + p * .03, soil * .07 - chalk * .02, .8 + chalk * .14 + (c[i] - .5) * .14 - p * .1 + k[i] * .2, a[i] * 5 + b[i] * 3 + c[i] * .9 * (1 - p * .7) + d[i] * .5 - k[i] * 1.1 - pit * .7 + p * .6] });
+      const chalk = ss(.5, .8, a[i] * .7 + b[i] * .3), soil = ss(.58, .85, b[i] * .55 + c[i] * .45), pit = ss(.8, .92, d[i] * .7 + c[i] * .3); return [.93 + (c[i] - .5) * .05 + (d[i] - .5) * .05 + chalk * .05 - soil * .05 - k[i] * .24 - pit * .1 + p * .03, soil * .035 - chalk * .02, .8 + chalk * .14 + (c[i] - .5) * .14 - p * .1 + k[i] * .2, a[i] * 5 + b[i] * 3 + c[i] * .9 * (1 - p * .7) + d[i] * .5 - k[i] * 1.1 - pit * .7 + p * .6] });
   },
   /** painted mouldings, pilasters and sills: brush marks, small chips and grime in the hollows */
   trim(size) {
     const N = 1024, a = noise(N, 6, 11), b = noise(N, 26, 12), c = noise(N, 120, 13), d = noise(N, 400, 14), k = cracks(N, 7, 26, 31, .2);
-    return drawn(N, size, (u, v, i) => { const chip = ss(.78, .82, c[i] * .5 + b[i] * .5 + (a[i] - .5) * .14), soil = ss(.52, .85, a[i] * .5 + b[i] * .5), z = d[(i % N >> 3) + (i / N | 0) * N]; return [.94 + (z - .5) * .05 + (d[i] - .5) * .035 - soil * .09 - chip * .14 - k[i] * .18, soil * .05 + chip * .04, .66 + a[i] * .16 + (c[i] - .5) * .16 + chip * .25, b[i] * 1.6 + c[i] * .5 + z * .25 - chip * .5 - k[i] * .7] });
+    return drawn(N, size, (u, v, i) => { const chip = ss(.78, .82, c[i] * .5 + b[i] * .5 + (a[i] - .5) * .14), soil = ss(.52, .85, a[i] * .5 + b[i] * .5), z = d[(i % N >> 3) + (i / N | 0) * N]; return [.94 + (z - .5) * .05 + (d[i] - .5) * .035 - soil * .035 - chip * .07 - k[i] * .14, soil * .02 + chip * .03, .66 + a[i] * .16 + (c[i] - .5) * .16 + chip * .25, b[i] * 1.6 + c[i] * .5 + z * .25 - chip * .5 - k[i] * .7] });
   },
   /** concrete cast in panels: pores, tie holes, water stains below the joints */
   precast(size) {
@@ -93,6 +93,32 @@ const DRAW = {
   boards(size) {
     const N = 1024, n = 16, a = noise(N, 6, 41), b = noise(N, 30, 42), c = noise(N, 200, 43), g = noise(N, 128, 44), lot = k => Math.abs(Math.sin(k * 91.7) * 4375.5) % 1;
     return drawn(N, size, (u, v, i) => { const y = v / size * n, k = y | 0, t = y - k, x = i % N, end = Math.abs(((u / size + lot(k)) % .5) - .25) * size < .002 ? 1 : 0, grain = g[x + ((y * 23 | 0) % N) * N] * .6 + c[i] * .4, lap = ss(.9, .955, t), soil = ss(.55, .95, t) * ss(.4, .8, b[i]), flake = ss(.79, .83, c[i] * .35 + b[i] * .45 + a[i] * .2); return [.93 + (lot(k + 7) - .5) * .05 + (grain - .5) * .05 - lap * .42 - soil * .14 - end * .3 - flake * .2, soil * .05 + flake * .08, .74 + (a[i] - .5) * .2 + (grain - .5) * .14, (1 - t) * 13 + grain * .5 - end * 2 - flake * .5] });
+  },
+  /** glazed tiles: each fired a little differently and set a little out of true, so they catch the light one by one; joints are dull and darker */
+  tiles(size) {
+    const N = 1024, cols = 6, rows = 12, a = noise(N, 9, 61), b = noise(N, 90, 62), d = noise(N, 300, 63);
+    const lot = (i, j, k) => Math.abs(Math.sin(i * 41.3 + j * 17.9 + k * 7.7 + 1) * 6173.3) % 1;
+    const w = size / cols, t = size / rows;
+    return drawn(N, size, (u, v, i) => {
+      const r = v / t | 0, x0 = u / w + (r % 2) * .5, c = (x0 | 0) % cols;
+      const x = (x0 % 1 - .5) * w, y = (v / t % 1 - .5) * t;
+      const edge = Math.min(w / 2 - Math.abs(x), t / 2 - Math.abs(y)); // metres in from the side of the tile
+      const chipped = lot(c, r, 5) > .965 ? ss(.02, .012, Math.hypot(w / 2 - Math.abs(x), t / 2 - Math.abs(y)) + (b[i] - .5) * .01) : 0;
+      const face = ss(.0012, .0022, edge), round = ss(.006, .0015, edge), pool = ss(.3, .8, a[i]);
+      const tone = .84 + lot(c, r, 1) * .13 + pool * .04 - round * .1 - chipped * .12 + (d[i] - .5) * .03;
+      const tilt = (lot(c, r, 2) - .5) * x * 9 + (lot(c, r, 3) - .5) * y * 14; // mm
+      return [tone * face + (.5 + (b[i] - .5) * .2) * (1 - face), (lot(c, r, 4) - .5) * .06 * face, (.13 + (b[i] - .5) * .06 + chipped * .6) * face + .88 * (1 - face), face * (1.6 - round * .7 + tilt + (a[i] - .5) * .25) - chipped * .5];
+    });
+  },
+  /** painted tongue and groove boards: even paint, a groove at each join, and a board end here and there */
+  lining(size) {
+    const N = 1024, n = 12, a = noise(N, 5, 71), b = noise(N, 28, 72), c = noise(N, 220, 73);
+    const lot = k => Math.abs(Math.sin(k * 77.1 + 2) * 5381.7) % 1;
+    return drawn(N, size, (u, v, i) => {
+      const y = v / size * n, k = y | 0, t = Math.abs(y - k - .5) * 2, groove = ss(.93, .985, t);
+      const end = Math.abs(u / size - lot(k)) * size < .0015 ? 1 : 0, grain = c[(i % N >> 4) + (i / N | 0) * N];
+      return [.94 + (lot(k + 5) - .5) * .05 + (grain - .5) * .04 + (a[i] - .5) * .03 - groove * .36 - end * .25, 0, .56 + (b[i] - .5) * .16 + (grain - .5) * .1, (grain - .5) * .35 - groove * 3.5 - end * 1.5 + (lot(k + 9) - .5) * .6];
+    });
   },
   iron(size) { return metal(size, 40) },
   sheet(size) { return metal(size, 0) },

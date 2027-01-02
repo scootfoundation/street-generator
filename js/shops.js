@@ -1,6 +1,7 @@
 // What is inside a shop. Every trade is drawn once, in four layers set at different depths behind the glass: the back wall,
 // the furniture in the room, the display in the window, and what is stuck on the glass. The live view and the path tracer
 // both build the room from these, so they agree. A shop's trade is read from the words on its own sign.
+import { EATS, WORDS, eats } from './eats.js';
 import { SETS } from './signs.js';
 import { chance } from './strewn.js';
 
@@ -11,34 +12,38 @@ export const TRADES = [
   ['cafe', /coffee|cà phê|bake|bagel|gelato|tea|茶|espresso|cafe/i, '#4b5a4c', '#6b4f38', 0], ['dairy', /dairy|deli\b|grocery/i, '#8a8a80', '#77736a', 1], ['barber', /barber|hair|massage|nail|tattoo|cuts/i, '#5d6a72', '#3b3a3a', 0], ['food', /kitchen|hot pot|noodle|dumpling|bbq|pizza|taq|ramen|sushi|curry|yum cha|restaurant|snack|bánh|fish & chips|grill|pho\b|pie\b|oyster|酒家|飯|面|麵|锅|鍋|笼|식당|福/i, '#6e2c22', '#4a3022', 0],
   ['records', /record|vinyl/i, '#39434f', '#40352c', 0], ['books', /book/i, '#5a4630', '#5f452e', 1], ['hardware', /hardware|paint|keys|lock/i, '#8b7f63', '#6c6a66', 1], ['pharmacy', /pharm|optic|apothec|drugs|藥|眼/i, '#aab4b2', '#8f9492', 1],
   ['laundry', /laund|wash/i, '#7f9aa3', '#8b8d8c', 0], ['market', /fruit|vege|market|greengrocer|bloom|flower|marigold|florist/i, '#6c7452', '#5d5a52', 0], ['office', /travel|realty|property|parking|hotel/i, '#8f8d86', '#4a4f57', 0], ['bar', /liquor|wine|spirits|pint|\bales?\b|vino|bar\b|酒/i, '#7d6450', '#5c4836', 0],
-  ['clothes', /gift|cloth|vintage|tailor|gallery|superfine|shoe|weav/i, '#9a8f84', '#8a6c4e', 0], ['bikes', /cycle|bike/i, '#55606a', '#6f6d69', 0], ['closed', /^$/, '#6f6c66', '#5c5751', 0], ['lobby', /^$/, '#8b8273', '#57504a', 0]
+  ['clothes', /gift|cloth|vintage|tailor|gallery|superfine|shoe|weav/i, '#9a8f84', '#8a6c4e', 0], ['bikes', /cycle|bike/i, '#55606a', '#6f6d69', 0], ['closed', /^$/, '#6f6c66', '#5c5751', 0], ['lobby', /^$/, '#8b8273', '#57504a', 0],
+  ...EATS,
 ];
 const PAINTED = /^(cafe|food|barber|records|clothes|bar)$/;
+/** what is in a shop, from its cell: the room, 32 more if it is the other way round, and 64 or 128 more for other colours on the walls */
+export const roomOf = c => ({ t: c % 32, turned: c % 64 >= 32, hue: c >> 6 });
+/** the broad kind of a shop: every place to eat counts as food or as a cafe */
+export const kindOf = c => TRADES[c % 32][5] || TRADES[c % 32][0];
 /** the walls in another colour: 0 as drawn, 1 greener, 2 paler. Linear colour in and out; the live view has the same sum in its shader */
 export const repaint = (v, [r, g, b]) => v === 1 ? [b * .8 + g * .2, r * .45 + g * .4, g * .6 + b * .4] : v === 2 ? [r * .4 + .3, g * .5 + .27, b * .5 + .22] : [r, g, b];
 const id = n => TRADES.findIndex(t => t[0] === n);
 /** the trade a sign belongs to, or -1 if its words do not say */
-export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const s = l[i % l.length][1].join(' '), order = ['books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
+export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const s = l[i % l.length][1].join(' '), order = [...EATS.map(t => t[0]), 'books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
 /** the second sign of a shop: one of the same trade as the board nearest to p, or else someone who might rent upstairs */
 export function kin(o, place, kind, i, p) {
   let t = -1, best = 5; for (const b of o.boards || []) if (b.kind === 'long' && b.place === place) { const d = Math.hypot(b.x - p[0], b.z - p[2]), q = d < best ? tradeOf(place, 'long', b.i) : -1; if (q >= 0) { best = d; t = q } }
   const all = SETS[place][kind].map((_, k) => k), same = all.filter(k => tradeOf(place, kind, k) === t), up = all.filter(k => [id('office'), id('barber')].includes(tradeOf(place, kind, k))), l = t < 0 ? all : same.length ? same : up.length ? up : all; return l[i % l.length];
 }
-/** fit out every shop front in the street to match the nearest sign on it. 16 is added where the room is the other way round, 32 or 64 for other
- * colours on the walls */
+/** fit out every shop front in the street to match the nearest sign on it. See roomOf for the number */
 export function stock(o) {
   const q = o.inst.shop; if (!q) return; const S = (o.boards || []).map(b => ({ ...b, t: tradeOf(b.place, b.kind, b.i) })).filter(b => b.t >= 0), M = q.m;
   for (let i = 0; i < q.cell.length; i++) { const m = i * 16, w = Math.hypot(M[m], M[m + 2]), ux = M[m] / w, uz = M[m + 2] / w, nx = M[m + 8], nz = M[m + 10], x = M[m + 12], z = M[m + 14]; let t, best = 9;
     if (w < 2.2) t = id('lobby'); else {
       for (const b of S) { const dx = b.x - x, dz = b.z - z; if (Math.abs(dx) + Math.abs(dz) > 14) continue; const a = Math.abs(dx * ux + dz * uz), n = dx * nx + dz * nz; if (n < -.5 || n > 4 || a > 6.5) continue; const s = a + (b.kind === 'long' ? 0 : 2.5) + (n < 2 ? 1.5 : 0); /* the board on the verandah, before one on the wall above for whoever is upstairs */ if (s < best) { best = s; t = b.t } }
-      const r = chance(Math.round(x * 2), Math.round(z * 2), 73); if (r < .05) t = id('closed'); t ??= [0, 3, 12, 10, 3, 0, 5, 2][r * 8 | 0] }
-    q.cell[i] = t + (chance(Math.round(x), Math.round(z), 72) < .5 ? 16 : 0) + (PAINTED.test(TRADES[t][0]) ? 32 * (chance(Math.round(x * 3), Math.round(z * 3), 74) * 3 | 0) : 0) }
+      const r = chance(Math.round(x * 2), Math.round(z * 2), 73); if (r < .05) t = id('closed'); t ??= [0, 3, 12, 10, id('noodle'), id('bakery'), 5, 2][r * 8 | 0] }
+    q.cell[i] = t + (!WORDS.test(TRADES[t][0]) && chance(Math.round(x), Math.round(z), 72) < .5 ? 32 : 0) + (PAINTED.test(TRADES[t][0]) ? 64 * (TRADES[t][0] === 'food' ? (chance(Math.round(x * 3), Math.round(z * 3), 74) < .5 ? 0 : 2) : chance(Math.round(x * 3), Math.round(z * 3), 74) * 3 | 0) : 0) }
 }
 
 /* ---- drawing, in metres from the bottom left of a front 5.2 wide and 2.72 high ---- */
-export const SHOP = { W: 5.2, H: 2.72, CELL: 384, N: 8 };
+export const SHOP = { W: 5.2, H: 2.72, CELL: 408, N: 10 };
 /** where layer l of trade t lies in the sheet: column, row from the top */
-export const shopCell = (t, l) => [(t % 4) * 2 + (l & 1), (t >> 2) * 2 + (l >> 1)];
+export const shopCell = (t, l) => [(t % 5) * 2 + (l & 1), (t / 5 | 0) * 2 + (l >> 1)];
 const BRIGHT = ['#c8342b', '#e0a81e', '#2b6cb0', '#2f8a4b', '#e8e2d2', '#d9682a', '#7a3b8c', '#1f2a44', '#e7c9a0', '#b7d1d8'], BOOKS = ['#7b3b30', '#3c5163', '#a8946c', '#4c5b3e', '#8b6a42', '#2e2d33', '#c9bda2', '#6a2f3b'], GLASS = ['#3a5a34', '#6b3c1e', '#1d2b1c', '#8c6a2a', '#a9b7ae', '#4a2018'];
 export function drawShops(x) { // x: a canvas context, SHOP.CELL * SHOP.N square
   const { W, H, CELL } = SHOP; let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, of = l => l[r() * l.length | 0], sx = CELL / W, sy = CELL / H;
@@ -107,5 +112,6 @@ export function drawShops(x) { // x: a canvas context, SHOP.CELL * SHOP.N square
       () => { x.globalAlpha = 1; for (let i = 0; i < 4; i++) { const a = .05 + i * 1.3; R(a, .46, 1.24 - r() * .06, 1.55 - r() * .12, ['#b59a70', '#ab9068', '#bda37a', '#b0956b'][i]); R(a + .6, .5, .01, 1.4, 'rgba(80,60,30,.4)'); R(a, 1.1, 1.2, .01, 'rgba(80,60,30,.4)') } R(1.75, 1.05, 1.5, .85, '#f4f1e8'); R(1.75, 1.55, 1.5, .35, '#b3241e'); T('TO LET', 2.5, 1.64, .2, '#fff', '900'); for (let i = 0; i < 3; i++) R(1.9, 1.42 - i * .1, .6 + r() * .55, .04, '#33312d'); for (const [a, y] of [[.25, 1.2], [.6, .9], [4.2, 1.3], [4.55, .85], [4.7, 1.5]]) poster(a, y, .3, .42) }],
     lobby: [() => { wall('#a89a82', '#857860'); R(1.2, 0, 1.3, 2.1, '#9aa0a2'); R(1.84, 0, .015, 2.1, '#4a4e50'); R(1.1, 0, .1, 2.2, '#4a4038'); R(2.5, 0, .1, 2.2, '#4a4038'); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { R(3.1 + i * .3, .9 + j * .25, .28, .23, '#b08d4a'); R(3.2 + i * .3, 1 + j * .25, .08, .015, '#4a3a1c') } }, () => { pot(4.4, 0, 1.8, '#3a3a3a'); lamp(2.6, 2.2, '#d9b45a', .25) }, () => { }, () => { }]
   };
+  Object.assign(art, eats({ x, W, H, r, of, R, E, L, O, T, wall, goods, shelves, pot, counter, lamp, chair, table, hours, cards, neon, sheets }));
   TRADES.forEach(([n], t) => art[n].forEach((f, l) => { const [c, q] = shopCell(t, l); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.beginPath(); x.rect(c * CELL, q * CELL, CELL, CELL); x.clip(); x.setTransform(sx, 0, 0, -sy, c * CELL, (q + 1) * CELL); seed = 11 + t * 97 + l * 13; f(); x.restore() }));
 }

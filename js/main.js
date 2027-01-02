@@ -506,7 +506,7 @@ function build3d() {
   if (fresh) {
     fresh = false;
     view.look(
-      'balcony',
+      app.st.place === 'auckland' && !app.R.geo ? 'eye' : 'balcony',
       app.R.geo
         ? (app.R.cross
             .filter(c => !c.minor && c.s > 0 && c.s < app.R.L)
