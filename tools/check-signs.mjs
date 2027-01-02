@@ -4,6 +4,7 @@ import { resolve, sample } from '../js/model.js';
 import { SETS, lettersOf } from '../js/signs.js';
 import { nameLetters } from '../js/wallname.js';
 import { TRADES, tradeOf } from '../js/shops.js';
+import { hasLanterns } from '../js/places/auckland-lanterns.js';
 import { CHALK, chalkFor } from '../js/chalk.js';
 
 const APART = { long: 24, hang: 12 }; // metres between two copies of a design, at least
@@ -28,6 +29,17 @@ for (const version of ['before', 'after']) {
       if (a.hung && b.hung && d < 2.5) hidden++;
     }
   }
+  // lanterns once hung in front of a bicycle shop, across its sign
+  const L = o.inst.lantern.m;
+  let wrong = 0;
+  for (let i = 12; i < L.length; i += 16) {
+    const off = b => Math.hypot(b.x - L[i], b.z - L[i + 2]);
+    const row = o.boards.filter(b => b.kind === 'long').sort((a, b) => off(a) - off(b));
+    const own = row.slice(0, 2).some(b => off(b) < 3.5 && hasLanterns(b.i)); // the last in a row can be nearer the sign next door
+    if (!own || o.boards.some(b => b.hung && off(b) < 0.9)) wrong++;
+  }
+  console.log(version, 'lanterns', L.length / 16, 'in the wrong place', wrong);
+  if (wrong) fail(`${version}: ${wrong} lanterns outside a shop that is no Chinese restaurant, or across a hanging sign`);
   console.log(version, 'boards', count, 'copies too close', close, 'hidden', hidden);
   if (hidden) fail(`${version}: ${hidden} hanging signs right behind another`);
   for (const k in close) if (close[k] > count[k] * 0.04) fail(`${version}: ${close[k]} ${k} signs near a copy of themselves`);
