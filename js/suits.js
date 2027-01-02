@@ -18,9 +18,10 @@ import vehicles from './suits/vehicles.js';
 import footpath from './suits/footpath.js';
 import buildings from './suits/buildings.js';
 import carparks from './suits/carparks.js';
+import industrial from './suits/industrial.js';
 
 export { AREAS, KINDS, NEEDS, around };
-export const FILES = { poles, road, vehicles, footpath, buildings, carparks };
+export const FILES = { poles, road, vehicles, footpath, buildings, carparks, industrial };
 
 /** 'auckland nz? @suburb' as { areas: [[area, sure]], kinds: [] } */
 function read(where) {
