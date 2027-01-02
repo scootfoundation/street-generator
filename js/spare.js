@@ -17,6 +17,18 @@ export function park(view) {
     for (const q of [m.material].flat())
       for (const k in q || {}) if (q[k]?.isTexture && q[k].image && !q[k].isRenderTargetTexture) drop(q[k]);
   });
+  // the shadows and the screen's own buffers are drawn afresh anyway
+  for (const { shadow } of [view.sun, view.sky]) {
+    shadow.map?.dispose();
+    shadow.map = null;
+  }
+  view.R.shadowMap.needsUpdate = true;
+  if (view.post) {
+    view.post.a?.dispose();
+    view.post.b?.dispose();
+    view.post.w = 0;
+  }
+  view.R.getContext().finish(); // or the browser would only get round to it when it next draws
 }
 
 /**
@@ -93,6 +105,22 @@ export async function handOver(R, P) {
   nodes.array = kept;
   const there = R.backend.get(nodes).buffer;
   return () => R.backend.device.queue.writeBuffer(there, 0, nodes.array);
+}
+
+const WORKING = /^(Shadow )?Ray (Data|Queue|Intersections)$/;
+/**
+ * The tracer's own working space starts out blank and only the card ever uses it, yet a copy as large was made here each time
+ * it grew. At 1600 pixels wide that was some 400 MB a time. Now the card makes its own.
+ */
+export function workOnCard(R) {
+  const maker = R.backend.attributeUtils,
+    make = maker.createAttribute;
+  maker.createAttribute = function (a, usage) {
+    if (!WORKING.test(a.name) || a.itemSize < 4) return make.call(this, a, usage);
+    const own = R.backend.get(a);
+    own.buffer ??= R.backend.device.createBuffer({ label: a.name, size: a.array.byteLength, usage });
+    empty(a);
+  };
 }
 
 const BATCH = 48 * 2 ** 20;
