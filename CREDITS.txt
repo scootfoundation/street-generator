@@ -56,6 +56,10 @@ wheels, number plates and taxi markings; the ute and work van are the pack's pic
   "Generic passenger car pack" by Comrade1280. https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5
   "Generic civil service vehicles pack" by Comrade1280. https://sketchfab.com/3d-models/8ff2a13f30914932a70c7950cfa58465
 
+Auckland's buses: both made from the model below, under the same licence. Changed: simplified, recoloured with Auckland Transport's colours, name and
+signs; the double decker is lengthened and given a third axle and an upper deck. The maker does not endorse this app, and nor does Auckland Transport.
+  "Transit Bus | Two Service Doors (variant)" by kurtismedia. https://sketchfab.com/3d-models/80ccd0ba61af4c0cbc862db81b85a3e1
+
 3D library: three.js
 The MIT License
 

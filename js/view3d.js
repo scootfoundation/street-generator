@@ -21,7 +21,7 @@ import { riders } from './figures.js';
 import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
-import { carModels, loadCars, otherSide } from './carmodels.js';
+import { carModels, loadBuses, loadCars, otherSide } from './carmodels.js';
 import { isCar, parkedCars } from './fleet.js';
 import { Plates } from './plates.js';
 import { Undercar } from './undercar.js';
@@ -151,6 +151,7 @@ export async function loadAssets(progress) {
   whileWaiting(out, scans, () => allHere).catch(e => console.error(e));
   await Promise.all([
     loadCars().then(cars => (out.cars = cars)),
+    loadBuses().then(buses => (out.buses = buses)),
     ...people.map(async m => {
       const [b, t] = await Promise.all([get(m.n + '.bin'), tex(m.n + '.webp', false)]);
       let o = 0;
@@ -386,6 +387,7 @@ export class View {
     this.tx = drawnTextures();
     this.props = streetProps();
     Object.assign(this.props, carModels(assets.cars));
+    Object.assign(this.props, carModels(assets.buses));
     for (const k in this.props) {
       const c =
         isCar(k) || /^(taxi|cab|truck|bus\w*?)(_lo)?$|^tram(Cab|Mid)/.test(k)

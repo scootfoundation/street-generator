@@ -26,6 +26,7 @@ export async function assets() {
   aklProps(props);
   add(Object.keys(props), 'js/places/auckland-props.js');
   add(Object.keys(JSON.parse(text('assets/cars.json')).cars), 'assets/cars.json');
+  add(Object.keys(JSON.parse(text('assets/buses.json')).cars), 'assets/buses.json');
   add(JSON.parse(text('assets/trees.json')).map(t => t.n), 'assets/trees.json');
   add(Object.keys(MATTER), 'js/matter.js', 'surface:');
   for (const f of ['js/materials.js', 'js/places/auckland-props.js']) add([...text(f).matchAll(/\bG\('(\w+)'/g)].map(m => m[1]), f, 'surface:');
