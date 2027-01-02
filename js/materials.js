@@ -1,5 +1,4 @@
 // Every material in the live view, by name. surfaces.js says how the path tracer changes them.
-import { glows } from './litlive.js';
 import * as T from 'three';
 import { railMats } from './tram.js';
 import { tramFinish } from './tram-finish.js';
@@ -141,7 +140,7 @@ export function materials(view) {
   ])
     M['mark_' + k] = std({ vertexColors: true, ...q }, clearAir);
   M.plain = std({ vertexColors: true, roughness: 0.7 });
-  M.tint = std({ vertexColors: true, roughness: 0.62 }, glows);
+  M.tint = std({ vertexColors: true, roughness: 0.62 });
   M.tint2 = std({ vertexColors: true, roughness: 0.8, side: T.FrontSide });
   M.metal2 = std({ vertexColors: true, roughness: 0.45, metalness: 0.35 });
   M.gloss = new T.MeshPhysicalMaterial({
