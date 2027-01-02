@@ -73,7 +73,7 @@ export function materials(view) {
   });
   G('soil', t.soil);
   G('wood', t.wood);
-  G('lawn', t.paintbase, '#7f9c52', 0.95);
+  G('lawn', t.paintbase, '#72834b', 0.95);
   M.water = std({ vertexColors: true, color: '#3d5a66', roughness: 0.08, metalness: 0.1 }); // parks and water round a real place
   M.decal = new T.MeshStandardMaterial({
     map: t.decal,

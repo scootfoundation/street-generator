@@ -3,6 +3,8 @@ import { fitRoom } from './rooms.js';
 import { kin } from './shops.js';
 import { addSign, boardColour } from './signs.js';
 import { EXT } from './model.js';
+import { inventBlocks } from './around/record.js';
+import { neighbourhood } from './around/around.js';
 import { brick, under } from './matter.js';
 const hex = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
 const H = a => a.map(hex), pickOf = (r, a) => a[Math.min(a.length - 1, r() * a.length | 0)];
@@ -139,4 +141,9 @@ export function backdrop(o, R, r) {
     tow(s + 8, side * (bl + 128 + r() * 20), 24, 26, 25 + r() ** 2 * 120); if (r() < .6) tow(s, side * (bl + 200 + r() * 40), 30, 30, 50 + r() ** 2 * 170);
   }
   for (const [s, d] of [[-EXT, -1], [L + EXT, 1]]) for (let i = 0; i < 16; i++) { const x = (i - 7.5) * 26; if (Math.abs(x) > bl) tow(s + d * (18 + r() * 20), x, 26, 24, 30 + r() ** 1.5 * 120); if (i % 2) tow(s + d * (140 + r() * 60), x * 1.5, 32, 32, 60 + r() * 150) }
+  const box = (x, z, r) => o.boxes.some(b => { const p = x - b.x, q = z - b.z, u = p * b.ux + q * b.uz, v = p * b.uz - q * b.ux; return u > -r && u < b.w + r && v > -r && v < b.d + r });
+  neighbourhood(o, R, inventBlocks(R, 'us', r, (x, z) => box(x, z, 5)), (x, z, size) => {
+    const q = path.nearest(x, z), X = Math.abs(q.x); if (q.s < -R.ext[0] || q.s > L + R.ext[1] || X > bl + 97) return false;
+    return X < bl + (size ? 2 : 24) || R.cross.some(c => { const a = c.arms[q.x < 0 ? 0 : 1]; return a && Math.abs(q.s - c.s - a.o - a.k * (X - bl)) < a.hw + (size ? 1 : 24) });
+  });
 }

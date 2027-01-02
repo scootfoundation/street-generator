@@ -30,6 +30,9 @@ import { traced, averaged, SUN, SKY } from './still.js';
 import { sunOver, sunsetOver } from './sun.js';
 import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
+import { Flock } from './around/flock.js';
+import { fetchSurvey } from './around/survey.js';
+import { groundPictures, level, plainLand, spread } from './around/ground-paint.js';
 import { Bounce, skyRadiance } from './gi.js';
 import { clearSpot, GAZE } from './clear-spot.js';
 import { drawnTextures, streetProps, whileWaiting } from './early.js';
@@ -512,7 +515,7 @@ export class View {
   async ready(st) {
     const at = siteOf(st);
     if (!at) return;
-    if (!known(at)) await fetchLandmarks(at);
+    await Promise.all([known(at) || fetchLandmarks(at), fetchSurvey(at)]);
     await this.sky3;
     if (!st.real) return;
     await Promise.race([fetchHorizon(at), new Promise(r => setTimeout(r, 12000))]); // a picture is worth a short wait
@@ -526,6 +529,30 @@ export class View {
     this.placeMoving();
     this.cull();
     this.rendering = r;
+  }
+  /** the land itself, with its picture of lawns and streets where the surroundings are known */
+  land(o) {
+    const S = this.S,
+      G = this.G,
+      q = G ? G.sheet() : level();
+    const parts = o.rec ? spread(q) : [plainLand(q)];
+    for (const t of this.pictures || []) t.dispose();
+    this.pictures = o.rec ? groundPictures(o.rec) : [];
+    parts.forEach((g, i) => {
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const M = ((this.gndM ||= [])[i] ||= this.lit(
+        new T.MeshStandardMaterial({ roughness: 1, vertexColors: true }),
+      ));
+      M.name_ = 'gnd' + i;
+      const t = this.pictures[i] || null;
+      if (!!M.map !== !!t) M.needsUpdate = true;
+      M.map = t;
+      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a');
+      const m = new T.Mesh(g, M);
+      m.receiveShadow = true;
+      this.world.add(m);
+    });
+    this.flock = o.around ? new Flock(this, o.around) : null;
   }
   /** far copies of a set of shapes */
   mkFar(P, n, col, cell) {
@@ -559,21 +586,7 @@ export class View {
     this.lod = [];
     this.dual = [];
     this.full = undefined;
-    const G = (this.G = S.ground),
-      gg = G
-        ? new T.BufferGeometry()
-        : new T.PlaneGeometry(3000, 3000, 40, 40).rotateX(-Math.PI / 2).translate(0, -0.08, 0);
-    if (G) {
-      const q = G.sheet();
-      gg.setAttribute('position', new T.Float32BufferAttribute(q.p, 3));
-      gg.setAttribute('color', new T.Float32BufferAttribute(q.c, 3));
-      gg.setIndex(q.ix);
-      gg.computeVertexNormals();
-    } else
-      gg.setAttribute(
-        'color',
-        new T.Float32BufferAttribute(new Float32Array(gg.attributes.position.count * 3).fill(1), 3),
-      );
+    const G = (this.G = S.ground);
     {
       const t = new T.DataTexture(
         G ? Uint16Array.from(G.data, T.DataUtils.toHalfFloat) : new Uint16Array(1),
@@ -594,16 +607,8 @@ export class View {
           1 / (G.nz * G.cell),
         );
     }
-    this.scene.fog.density = G?.real ? 0.0004 : 0.0008;
-    const gnd = new T.Mesh(
-      gg,
-      (this.gndM ||= this.lit(
-        new T.MeshStandardMaterial({ color: '#8b8c8a', roughness: 1, vertexColors: true }),
-      )),
-    );
-    gnd.receiveShadow = true;
-    this.gndM.color.set((S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a');
-    this.world.add(gnd);
+    this.scene.fog.density = o.rec && !o.rec.base ? 0.00024 : G?.real ? 0.0004 : 0.0008; // where there is a neighbourhood to see, the air is clear enough to see it
+    this.land(o);
     for (const k of ['akl', 'ny']) {
       const m = this.M['signs_' + k];
       if (o.mesh['signs_' + k] && !m.map) {
@@ -1344,6 +1349,7 @@ export class View {
     this.dress();
     const live = this.fine <= 1;
     const casts = this.casts();
+    this.flock?.cull(this.cam, fr, this.fine, casts);
     for (const L of this.lod) {
       const src = L.q.m,
         col = L.q.c,
