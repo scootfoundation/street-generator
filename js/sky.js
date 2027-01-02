@@ -37,7 +37,7 @@ const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 
 const float B=1.05,H=3.3,R=6360.;
 vec3 air(vec3 d){return texture(C,vec2(atan(d.z,d.x)/6.2831853+.5,.5/48.+sqrt(max(d.y,0.))*47./48.)).rgb;}
 // a camera holds the sky darker and bluer than it lights the street: only the sky that is looked at is tinted, never the light from it, and not the glare round the sun
-vec3 seenAir(vec3 d){vec3 c=air(d);return c*mix(tint,vec3(1.),smoothstep(1.6,6.,dot(c,vec3(.2126,.7152,.0722))));}
+vec3 seenAir(vec3 d){vec3 c=air(d);return c*mix(tint*mix(1.,.86,smoothstep(.1,.6,d.y)),vec3(1.),smoothstep(1.6,6.,dot(c,vec3(.2126,.7152,.0722))));}
 float remap(float x,float a,float b){return clamp((x-a)/(b-a),0.,1.);}
 // heaps of cumulus: cover says how tall a cloud may grow here, so each one is a dome on a flat base, and round billows of three sizes push its skin outwards
 float den(vec3 p,float h,bool fine){if(h<=0.)return 0.;vec2 w=p.xz+vec2(seed*13.,seed*7.);float m=texture(N,vec3(w*.021,.31)).b*.2+texture(N,vec3(w.yx*.0073+.4,.77)).b*.15+texture(N,vec3(w*.07,.57)).b*.65;float c=(m-.5)*3.6+cover-.78;if(c<=-.3)return 0.;
@@ -91,6 +91,8 @@ export class Sky {
   /** the whole sky as a light, with the sun in it, size degrees across: twice the real one, so shadows stay soft but a pole still throws one */
   light(w = globalThis.skyWidth || 2048, size = 1.2) {
     const h = w / 2, rt = this.target(w, h); this.draw(rt, 1, 1); const D = this.read(rt); rt.dispose();
+    // A camera set for sunlight still shows clear-sky shade about twice as blue as red, not four times: the eye expects that too.
+    if (this.tod === 'day') for (let i = 0; i < D.length; i += 4) { const l = D[i] * .2126 + D[i + 1] * .7152 + D[i + 2] * .0722; for (let k = 0; k < 3; k++) D[i + k] = l + (D[i + k] - l) * .64 }
     if (this.tod === 'day') { const s = this.sun, sunT = pass(depth(10, Math.max(.01, s.y)), this.haze), r = Math.max(size * Math.PI / 360, 5 / w), cr = Math.cos(r), J = (Math.asin(s.y) / Math.PI + .5) * h, hit = []; let om = 0; for (let j = Math.max(0, J - r * h | 0); j < Math.min(h, J + r * h + 2); j++) { const t = ((j + .5) / h - .5) * Math.PI; for (let i = 0; i < w; i++) { const p = ((i + .5) / w - .5) * 2 * Math.PI; if (Math.cos(p) * Math.cos(t) * s.x + Math.sin(t) * s.y + Math.sin(p) * Math.cos(t) * s.z > cr) { hit.push((j * w + i) * 4); om += Math.cos(t) * (2 * Math.PI / w) * (Math.PI / h) } } } for (const q of hit) for (let k = 0; k < 3; k++) D[q + k] += E * sunT[k] * this.strength / om }
     const t = new T.DataTexture(D, w, h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
   }

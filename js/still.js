@@ -51,7 +51,7 @@ export async function traced(view, { width = 2400, height, samples = 128, shutte
     done?.(r);
     r.free();
     const blob = await new Promise(f => credit(view, c, W, H).toBlob(f, 'image/png'));
-    return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times };
+    return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times, exposure: r.exposure };
   } finally {
     back();
     view.fine = fine0;
