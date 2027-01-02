@@ -1,8 +1,28 @@
 //! The renderer: one street on the graphics card, seen by a camera that can move, in a picture whose size can change.
 use crate::{accel, memory, shader, words};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::time::Instant;
 use wgpu::util::DeviceExt;
+
+/// what a street is made of: files in a folder, or pieces that the browser's half of the app has just handed over
+pub enum Parts {
+    Folder(String),
+    Given(HashMap<String, Vec<u8>>),
+}
+
+impl Parts {
+    /// one of them, which a street handed over then no longer holds
+    pub fn take(&mut self, f: &str) -> Vec<u8> {
+        self.maybe(f).unwrap_or_else(|| panic!("the street has no {f}"))
+    }
+    pub fn maybe(&mut self, f: &str) -> Option<Vec<u8>> {
+        match self {
+            Parts::Folder(dir) => std::fs::read(format!("{dir}/{f}")).ok(),
+            Parts::Given(l) => l.remove(f),
+        }
+    }
+}
 
 pub struct Engine {
     pub device: wgpu::Device,
@@ -10,7 +30,7 @@ pub struct Engine {
     pub scene: Value,
     pub trees: Option<accel::Trees>,
     pub objects: Vec<u32>,
-    dir: String,
+    pub parts: Parts,
     wgsl: String,
     settings: Vec<u8>,
     pipeline: wgpu::ComputePipeline,
@@ -37,13 +57,12 @@ struct Near {
 pub const NEAR: (u32, u32) = (96, 64);
 
 impl Engine {
-    pub fn open(dir: &str, bvh: bool, w: u32, h: u32) -> Self {
+    pub fn open(mut parts: Parts, bvh: bool, w: u32, h: u32) -> Self {
         let t0 = Instant::now();
         let lap = |what: &str, since: Instant| {
             println!("{:7.2}s  {what}: {:.2}s   ({})", t0.elapsed().as_secs_f32(), since.elapsed().as_secs_f32(), memory::now());
         };
-        let read = |f: &str| std::fs::read(format!("{dir}/{f}")).unwrap_or_else(|e| panic!("{f}: {e}"));
-        let scene: Value = serde_json::from_slice(&read("scene.json")).unwrap();
+        let scene: Value = serde_json::from_slice(&parts.take("scene.json")).unwrap();
 
         // ---- the card
         let t = Instant::now();
@@ -78,8 +97,9 @@ impl Engine {
 
         // ---- surfaces and shapes, just as the browser handed them over
         let t = Instant::now();
-        let wgsl = String::from_utf8(read("tracer.wgsl")).unwrap();
+        let wgsl = String::from_utf8(parts.maybe("program").unwrap_or_else(|| parts.take("tracer.wgsl"))).unwrap();
         let (mut half, mut settings, mut targets) = (0, vec![], vec![]);
+        let (mut objects, mut materials, mut geometry) = (vec![], vec![], vec![]);
         let mut buffers: Vec<(u32, wgpu::Buffer)> = vec![];
         let mut views: Vec<(u32, wgpu::TextureView)> = vec![];
         let mut samplers: Vec<(u32, wgpu::Sampler)> = vec![];
@@ -91,7 +111,14 @@ impl Engine {
                     if b == 3 && !bvh {
                         continue; // the browser's own search tree: the hardware has one of its own
                     }
-                    let mut data = read(it["file"].as_str().unwrap());
+                    let mut data = parts.take(it["file"].as_str().unwrap());
+                    if b == 4 {
+                        objects = words(&data);
+                    } else if b == 5 {
+                        materials = words(&data);
+                    } else if b == 6 {
+                        geometry = words(&data);
+                    }
                     if b == 0 {
                         shader::settings(&mut data, w, h);
                         settings = data.clone();
@@ -134,7 +161,7 @@ impl Engine {
                         continue;
                     }
                     let (tw, th) = (n("w"), n("h"));
-                    let volume = it["view"]["dimension"].as_str() == Some("3d") || shader::is_volume(&wgsl, b);
+                    let volume = it["volume"] == true || it["view"]["dimension"].as_str() == Some("3d") || shader::is_volume(&wgsl, b);
                     let size = wgpu::Extent3d { width: tw, height: th, depth_or_array_layers: n("layers") };
                     let d = wgpu::TextureDescriptor {
                         label: None,
@@ -149,12 +176,17 @@ impl Engine {
                     };
                     let tex = device.create_texture(&d);
                     {
-                        let mut file = std::fs::File::open(format!("{}/{}", dir, it["file"].as_str().unwrap())).unwrap();
+                        // a large one comes a sheet at a time from a folder
+                        let name = it["file"].as_str().unwrap();
+                        let mut from: Box<dyn std::io::Read> = match &mut parts {
+                            Parts::Folder(dir) => Box::new(std::fs::File::open(format!("{dir}/{name}")).unwrap()),
+                            given => Box::new(std::io::Cursor::new(given.take(name))),
+                        };
                         let px = format.block_copy_size(None).unwrap();
                         let layer = (tw * th * px) as usize;
                         let mut data = vec![0; layer]; // one sheet at a time, as they are large
                         for l in 0..n("layers") {
-                            std::io::Read::read_exact(&mut file, &mut data).unwrap();
+                            std::io::Read::read_exact(&mut from, &mut data).unwrap();
                             queue.write_texture(
                                 wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: 0, origin: wgpu::Origin3d { x: 0, y: 0, z: l }, aspect: wgpu::TextureAspect::All },
                                 &data,
@@ -181,12 +213,11 @@ impl Engine {
 
         // ---- the hardware's search trees
         let t = Instant::now();
-        let mut objects = words(&read("b0_4.bin"));
-        let first = words(&read("objects0.bin"));
-        objects[..first.len()].copy_from_slice(&first);
+        if let Some(first) = parts.maybe("objects0.bin") {
+            let first = words(&first);
+            objects[..first.len()].copy_from_slice(&first);
+        }
         let trees = (!bvh).then(|| {
-            let geometry = words(&read("b0_6.bin"));
-            let materials = words(&read("b0_5.bin"));
             accel::Trees::new(&device, &queue, &wgsl, &scene, &geometry, &materials, &objects)
         });
         if let Some(s) = &trees {
@@ -206,22 +237,19 @@ impl Engine {
             compilation_options: Default::default(),
             cache: None,
         });
+        drop((geometry, materials));
         let used = shader::used(&wgsl);
         let near = trees.is_some().then(|| Near::new(&device));
         lap("program made", t);
         let mut e = Engine {
             device, queue, scene, trees, objects, wgsl, settings, pipeline, buffers, views, samplers, targets, used, near, w, h,
-            dir: dir.to_string(),
+            parts,
             sheets: vec![],
             group: None,
             done: 0,
         };
         e.size(w, h);
         e
-    }
-
-    pub fn file(&self, f: &str) -> Vec<u8> {
-        std::fs::read(format!("{}/{f}", self.dir)).unwrap_or_else(|e| panic!("{f}: {e}"))
     }
 
     /// another size of picture, which starts afresh

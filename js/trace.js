@@ -978,6 +978,7 @@ async function draw(
     secs = 1e9,
     denoise = true,
     lite = false,
+    native = null, // the native app draws it: see native.js
     once = false, // nobody needs the street again after this picture, so it can go as soon as it has been read
     stop,
   },
@@ -1068,17 +1069,19 @@ async function draw(
     removeEventListener() {},
   }); // keeps surface colour and direction for our own denoise at the end
   P.transmissiveBackground = 0;
-  P.setBVHWorker(BvhWorker);
+  P.setBVHWorker(native ? native.boxes() : BvhWorker);
+  native?.watch(P);
   const still = N === 1 && !v.lapse;
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
   const pictures = inBatches(R, P, once ? shrink : null);
   await P.setScene(S, cam);
   stage('search trees built and packed');
-  if (!still) keep(P);
+  if (!still && !native) keep(P);
   fell(S, P);
   await pictures();
   stage('surface pictures on the card');
+  if (native) return native.take(R, P, { v, air, cam });
   const carry = await handOver(R, P);
   // in a long exposure only people move, and nobody carries a light, so the list of lights need not be made again at every moment
   if (v.lapse) P._updateEmissiveTriangles = () => {};

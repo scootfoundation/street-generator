@@ -21,6 +21,10 @@ class Mover extends Camera {
   }
 }
 
+// the app's own line to the page is the quickest; a browser that only looks on has to ask
+const say = s => (window.ipc ? window.ipc.postMessage(s) : fetch('/say', { method: 'POST', body: s }));
+if (location.search.includes('street=')) await (await import('./give.js')).give(new URLSearchParams(location.search), t => (how.textContent = t));
+
 const first = await (await fetch('/first')).json();
 const cam = new T.PerspectiveCamera(first.fov, 1, 0.1, 4000);
 new T.Matrix4().fromArray(first.world).decompose(cam.position, cam.quaternion, cam.scale);
@@ -39,6 +43,7 @@ ctl.home = () => {
   ctl.target.copy(start[1]);
 };
 
+let note = ''; // shown for a while in place of how far the picture is
 let told = '';
 function tell() {
   const k = Math.min(1, Math.sqrt(2.1e6 / (canvas.clientWidth * canvas.clientHeight * devicePixelRatio ** 2)));
@@ -48,7 +53,7 @@ function tell() {
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
   const now = JSON.stringify({ world: cam.matrixWorld.elements, fov: cam.fov, w, h });
-  if (now !== told) window.ipc.postMessage(now);
+  if (now !== told) say(now);
   told = now;
 }
 let was = performance.now();
@@ -60,7 +65,11 @@ function turn(t) {
 }
 requestAnimationFrame(turn);
 
-document.getElementById('save').onclick = () => window.ipc.postMessage('"save"');
+document.getElementById('save').onclick = async () => {
+  note = await (await fetch('/save')).text();
+  how.textContent = note;
+  setTimeout(() => (note = ''), 6000);
+};
 
 let seq = 0;
 for (;;) {
@@ -79,5 +88,5 @@ for (;;) {
     canvas.height = h;
   }
   pen.putImageData(new ImageData(new Uint8ClampedArray(b, 24 + ACROSS * DOWN * 4, w * h * 4), w, h), 0, 0);
-  how.textContent = still ? (samples >= 160 ? 'Finished picture' : `Sharpening, ${samples} of 160`) : `${Math.round(1000 / Math.max(1, ms))} pictures a second`;
+  how.textContent = note ? note : still ? (samples >= 160 ? 'Finished picture' : `Sharpening, ${samples} of 160`) : `${Math.round(1000 / Math.max(1, ms))} pictures a second`;
 }

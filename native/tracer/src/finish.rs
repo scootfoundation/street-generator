@@ -69,10 +69,17 @@ pub struct Denoiser {
     lib: Library,
     device: P,
     pub on: &'static str,
-    made: Option<Made>,
+    made: [Option<Made>; 3],
+}
+/// what a picture is for. The denoiser is kept set up for one size of each
+#[derive(Clone, Copy, PartialEq)]
+pub enum For {
+    Moving,
+    Soon,
+    Good,
 }
 struct Made {
-    of: (usize, usize, bool, bool),
+    of: (usize, usize),
     filter: P,
     buffers: [P; 4],
 }
@@ -90,12 +97,12 @@ impl Denoiser {
             call!(lib, b"oidnCommitDevice", unsafe extern "C" fn(P))(device);
             let kind = call!(lib, b"oidnGetDeviceInt", unsafe extern "C" fn(P, *const c_char) -> i32)(device, c"type".as_ptr());
             let on = ["?", "the processor", "an Intel card", "an NVIDIA card", "an AMD card", "an Apple card"].get(kind as usize).unwrap_or(&"?");
-            Ok(Denoiser { lib, device, on, made: None })
+            Ok(Denoiser { lib, device, on, made: [None, None, None] })
         }
     }
 
-    fn free(&mut self) {
-        if let Some(m) = self.made.take() {
+    fn free(&mut self, slot: usize) {
+        if let Some(m) = self.made[slot].take() {
             unsafe {
                 call!(self.lib, b"oidnReleaseFilter", unsafe extern "C" fn(P))(m.filter);
                 for b in m.buffers {
@@ -105,12 +112,11 @@ impl Denoiser {
         }
     }
 
-    /// quick: a smaller network, for a picture that is only there for a moment. sure: the guides have no grain of their own
-    #[allow(clippy::too_many_arguments)]
-    pub fn run(&mut self, px: &mut [Rgb], albedo: &[Rgb], normal: &[Rgb], w: usize, h: usize, quick: bool, sure: bool) -> Result<(), String> {
+    pub fn run(&mut self, px: &mut [Rgb], albedo: &[Rgb], normal: &[Rgb], w: usize, h: usize, what: For) -> Result<(), String> {
+        let (slot, quick, sure) = (what as usize, what != For::Good, what == For::Good);
         let size = w * h * 12;
-        if self.made.as_ref().is_none_or(|m| m.of != (w, h, quick, sure)) {
-            self.free();
+        if self.made[slot].as_ref().is_none_or(|m| m.of != (w, h)) {
+            self.free(slot);
             unsafe {
                 let filter = call!(self.lib, b"oidnNewFilter", unsafe extern "C" fn(P, *const c_char) -> P)(self.device, c"RT".as_ptr());
                 let image = call!(self.lib, b"oidnSetFilterImage", unsafe extern "C" fn(P, *const c_char, P, i32, usize, usize, usize, usize, usize));
@@ -122,14 +128,16 @@ impl Denoiser {
                 });
                 set(filter, c"hdr".as_ptr(), true);
                 set(filter, c"cleanAux".as_ptr(), sure);
+                let number = call!(self.lib, b"oidnSetFilterInt", unsafe extern "C" fn(P, *const c_char, i32));
+                number(filter, c"maxMemoryMB".as_ptr(), 1200);
                 if quick {
-                    call!(self.lib, b"oidnSetFilterInt", unsafe extern "C" fn(P, *const c_char, i32))(filter, c"quality".as_ptr(), 4);
+                    number(filter, c"quality".as_ptr(), 4);
                 }
                 call!(self.lib, b"oidnCommitFilter", unsafe extern "C" fn(P))(filter);
-                self.made = Some(Made { of: (w, h, quick, sure), filter, buffers });
+                self.made[slot] = Some(Made { of: (w, h), filter, buffers });
             }
         }
-        let m = self.made.as_ref().unwrap();
+        let m = self.made[slot].as_ref().unwrap();
         unsafe {
             let write = call!(self.lib, b"oidnWriteBuffer", unsafe extern "C" fn(P, usize, usize, *const c_void));
             for (b, d) in m.buffers.iter().zip([&*px, albedo, normal]) {
@@ -148,13 +156,13 @@ impl Denoiser {
 
 impl Drop for Denoiser {
     fn drop(&mut self) {
-        self.free();
+        (0..3).for_each(|i| self.free(i));
         unsafe { call!(self.lib, b"oidnReleaseDevice", unsafe extern "C" fn(P))(self.device) };
     }
 }
 
 /// glare round the sun's reflections
-fn glint(px: &mut [Rgb], w: usize, h: usize) {
+fn glint(px: &mut [Rgb], w: usize) {
     let s = ((w as f32 / 750.0).round() as usize).max(1);
     let mut found: std::collections::HashMap<usize, [f64; 6]> = Default::default();
     for (i, p) in px.iter().enumerate() {
@@ -175,21 +183,28 @@ fn glint(px: &mut [Rgb], w: usize, h: usize) {
     let wide = w as f64 * 0.08;
     let core = (w as f64 / 1000.0).powi(2) * 2.0;
     let k = 0.25 / (std::f64::consts::PI * ((1.0 + wide * wide / core).ln() - 1.0));
-    for g in list {
-        let (cx, cy) = (g[0] / g[2], g[1] / g[2]);
-        let r = wide.min((g[3].max(g[4]).max(g[5]) * k / 0.0004).sqrt());
-        for y in (cy - r).ceil().max(0.0) as usize..=((cy + r) as usize).min(h - 1) {
-            for x in (cx - r).ceil().max(0.0) as usize..=((cx + r) as usize).min(w - 1) {
-                let d = (x as f64 - cx).powi(2) + (y as f64 - cy).powi(2);
+    let spots: Vec<_> = list
+        .into_iter()
+        .map(|g| (g[0] / g[2], g[1] / g[2], wide.min((g[3].max(g[4]).max(g[5]) * k / 0.0004).sqrt()), [g[3], g[4], g[5]]))
+        .collect();
+    px.par_chunks_exact_mut(w).enumerate().for_each(|(y, row)| {
+        for (cx, cy, r, light) in &spots {
+            let dy = (y as f64 - cy).powi(2);
+            if dy >= r * r {
+                continue;
+            }
+            let half = (r * r - dy).sqrt();
+            for x in (cx - half).ceil().max(0.0) as usize..=((cx + half) as usize).min(w - 1) {
+                let d = (x as f64 - cx).powi(2) + dy;
                 if d < r * r {
                     let v = k / (d + core) * (1.0 - d / (r * r)).powi(2);
                     for c in 0..3 {
-                        px[y * w + x][c] += (g[3 + c] * v) as f32;
+                        row[x][c] += (light[c] * v) as f32;
                     }
                 }
             }
         }
-    }
+    });
 }
 
 /// smooth look-up in a small picture
@@ -223,13 +238,33 @@ fn even(px: &[Rgb], w: usize, h: usize, amount: f32) -> Vec<f32> {
         })
         .collect();
     let blur = |a: &[f32]| -> Vec<f32> {
-        let r = 16;
-        let mean = |f: &dyn Fn(usize) -> f32, at: usize, len: usize| {
-            let (lo, hi) = (at.saturating_sub(r), (at + r).min(len - 1));
-            (lo..=hi).map(f).sum::<f32>() / (hi - lo + 1) as f32
+        // along rows, then turned over and along rows again
+        let along = |a: &[f32], w: usize, h: usize| -> Vec<f32> {
+            let r = 16;
+            let mut o = vec![0.0; w * h];
+            let rows: Vec<Vec<f32>> = a
+                .par_chunks_exact(w)
+                .map(|row| {
+                    let mut sum = vec![0f64; w + 1];
+                    for i in 0..w {
+                        sum[i + 1] = sum[i] + row[i] as f64;
+                    }
+                    (0..w)
+                        .map(|i| {
+                            let (lo, hi) = (i.saturating_sub(r), (i + r).min(w - 1) + 1);
+                            ((sum[hi] - sum[lo]) / (hi - lo) as f64) as f32
+                        })
+                        .collect()
+                })
+                .collect();
+            for (y, row) in rows.iter().enumerate() {
+                for (x, v) in row.iter().enumerate() {
+                    o[x * h + y] = *v;
+                }
+            }
+            o
         };
-        let t: Vec<f32> = (0..sw * sh).map(|i| mean(&|x| a[i / sw * sw + x], i % sw, sw)).collect();
-        (0..sw * sh).map(|i| mean(&|y| t[y * sw + i % sw], i / sw, sh)).collect()
+        along(&along(a, sw, sh), sh, sw)
     };
     let m = blur(&small);
     let v = blur(&small.iter().map(|a| a * a).collect::<Vec<_>>());
@@ -372,8 +407,7 @@ pub struct How<'a> {
     pub h: usize,
     pub halfway: Option<&'a [u32]>, // the guides with half the samples
     pub sky: &'a [f32],             // behind the street: 4 numbers a pixel, top row first
-    pub quick: bool,
-    pub sure: bool, // with enough samples, the guides can be taken at their word
+    pub what: For,
     pub held: Option<f32>,
 }
 
@@ -399,24 +433,37 @@ pub fn picture(colour: &[u32], ends: &[u32], how: &How, cleaner: Option<&mut Den
     normal.par_iter_mut().for_each(|n| *n = n.map(|v| v * 2.0 - 1.0)); // kept as 0 to 1 until here
     lap("guides ready");
     let mut px = raw.clone();
+    let sky = |px: &mut Vec<Rgb>| {
+        px.par_iter_mut().enumerate().for_each(|(i, p)| {
+            let k = 1.0 - light(i, 3).min(1.0);
+            for c in 0..3 {
+                p[c] += how.sky[i * 4 + c] * k;
+            }
+        });
+    };
+    // with few samples an edge against the sky is stair-stepped, so there the sky goes in first and the cleaning smooths it
+    let few = how.what != For::Good;
+    if few {
+        sky(&mut px);
+    }
     if let Some(c) = cleaner {
-        if let Err(e) = c.run(&mut px, &albedo, &normal, w, h, how.quick, how.sure) {
+        if let Err(e) = c.run(&mut px, &albedo, &normal, w, h, how.what) {
             println!("GRAIN NOT CLEANED: {e}");
         }
     }
     lap("grain cleaned");
-    px.par_iter_mut().zip(&raw).for_each(|(p, r)| {
-        if r[1] > 60.0 && p[0].max(p[1]).max(p[2]) > 30.0 {
-            *p = *r;
-        }
-    });
-    glint(&mut px, w, h);
-    px.par_iter_mut().enumerate().for_each(|(i, p)| {
-        let k = 1.0 - light(i, 3).min(1.0);
-        for c in 0..3 {
-            p[c] += how.sky[i * 4 + c] * k;
-        }
-    });
+    if !few {
+        px.par_iter_mut().zip(&raw).for_each(|(p, r)| {
+            if r[1] > 60.0 && p[0].max(p[1]).max(p[2]) > 30.0 {
+                *p = *r;
+            }
+        });
+    }
+    glint(&mut px, w);
+    if !few {
+        sky(&mut px);
+    }
+    lap("glints");
     let o = develop(&px, w, h, how.held);
     lap("developed");
     o

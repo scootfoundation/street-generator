@@ -2,7 +2,7 @@
 //! but finding what each ray hits with the graphics card's own ray tracing hardware (or, with `--bvh`, as the browser does).
 //!   street-render <folder> [--w 1500] [--n 160] [--bvh] [--still] [--out <folder>]
 use std::time::Instant;
-use street_render::{engine::Engine, finish, memory, words};
+use street_render::{engine::{Engine, Parts}, finish, memory, words};
 
 fn main() {
     let (mut dir, mut out, mut w, mut n, mut bvh, mut still) = (String::new(), String::new(), 1500u32, 160u32, false, false);
@@ -22,7 +22,7 @@ fn main() {
     }
     let t0 = Instant::now();
     let h = (w as f32 * 2.0 / 3.0).round() as u32;
-    let mut e = Engine::open(&dir, bvh, w, h);
+    let mut e = Engine::open(Parts::Folder(dir), bvh, w, h);
 
     // a few samples at each moment of the long exposure of people
     let t = Instant::now();
@@ -33,7 +33,7 @@ fn main() {
     for m in 0..moments {
         if m > 0 {
             let mut now = base.clone();
-            for p in words(&e.file(&format!("moment{m}.bin"))).chunks_exact(2) {
+            for p in words(&e.parts.take(&format!("moment{m}.bin"))).chunks_exact(2) {
                 now[p[0] as usize] = p[1];
             }
             e.place(now);
@@ -57,7 +57,7 @@ fn main() {
     let t = Instant::now();
     let (colour, guides) = e.picture();
     // the sky was written down at one size: for another, every so many dots of it
-    let all = words(&e.file("sky.bin"));
+    let all = words(&e.parts.take("sky.bin"));
     let sw = e.scene["W"].as_u64().unwrap() as usize;
     let sh = all.len() / 4 / sw;
     let sky: Vec<f32> = (0..(w * h) as usize)
@@ -70,7 +70,7 @@ fn main() {
     drop(e);
     let mut cleaner = finish::Denoiser::new().map_err(|e| println!("NO DENOISER: {e}")).ok();
     println!("         grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
-    let how = finish::How { w: w as usize, h: h as usize, halfway: Some(&halfway), sky: &sky, quick: false, sure: true, held: None };
+    let how = finish::How { w: w as usize, h: h as usize, halfway: Some(&halfway), sky: &sky, what: finish::For::Good, held: None };
     let (rgb, exposure) = finish::picture(&colour, &guides, &how, cleaner.as_mut(), true);
     println!("         exposure {exposure:.3}");
     finish::save(&format!("{out}/native.png"), w as usize, h as usize, &rgb);
