@@ -126,7 +126,7 @@ export const building = {
   },
   /** flat and built surfaces: one shape for each material */
   surfaces(o) {
-    for (const k of ['akl', 'ny']) {
+    for (const k of ['akl', 'ny', 'retail']) {
       const m = this.M['signs_' + k];
       if (o.mesh['signs_' + k] && !m.map) {
         m.map = sheet(k, wrap);
