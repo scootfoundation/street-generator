@@ -18,6 +18,7 @@ import { driveThroughs } from '../retail/fast.js';
 import { forecourtsAndRoofs } from '../retail/fuel.js';
 import { forecourts } from '../retail/sites.js';
 import { parkingBuilding } from '../carpark/tower.js';
+import { carYards, yardLand } from '../retail/yards.js';
 import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
@@ -220,7 +221,7 @@ export function city(o, R) {
   // a lane that only just shows past the edge of the designed street is paved over, or it reads as a hole in the footpath
   const C = whole(cut(all));
   const wide = plus(C, own);
-  const K = R.where.nzKit ? plus(carparkLand(geo, R), forecourts(geo)) : carparkLand(geo, R);
+  const K = R.where.nzKit ? plus(carparkLand(geo, R), forecourts(geo), yardLand(geo)) : carparkLand(geo, R);
   const S = whole(minus(ribbons(svc), own, wide, K));
   const homes = car.filter(
       r => R.where.nz && r.rank < 4 && !r.fast && R.area.at(...r.p[r.p.length >> 1]) === 'suburb',
@@ -246,6 +247,7 @@ export function city(o, R) {
   if (R.where.nzKit) {
     forecourtsAndRoofs(o, R, own, wide);
     driveThroughs(o, R);
+    carYards(o, R, own, wide, plus(walks, berm, S, T, P));
   }
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : [];
   R.leafy =

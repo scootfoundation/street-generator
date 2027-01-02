@@ -49,6 +49,7 @@ export const NEEDS = {
   signs: ['shop signs', 'anywhere'],
   fuel: ['petrol stations', 'anywhere @mall @shops @industrial'],
   thru: ['drive-throughs', 'anywhere @mall @shops'],
+  yards: ['cars for sale', 'anywhere'],
   yards: ['fences and goods in yards', 'nz @industrial'],
   bigsigns: ['signs on big stores and malls', 'nz @mall'],
   sheds: ['warehouses, factories and workshops', 'nz @industrial'],

@@ -165,7 +165,7 @@ function parkCars(rec, at, level, skip, beside, o) {
         }
     }
   }
-  for (const l of rec.land) if (l.k === 'parking') for (const q of spaces(l)) if (hash(q.x, q.z, 4) < (l.plan ? busy(q) : 0.6)) l.plan && hash(q.x, q.z, 8) < 0.2 ? car(q.x, q.z, -q.c, -q.s) : car(q.x, q.z, q.c, q.s);
+  for (const l of rec.land) if (l.k === 'parking') for (const q of spaces(l)) if (hash(q.x, q.z, 4) < (l.plan ? (l.plan.sale ? 0.94 : busy(q)) : 0.6)) l.plan && hash(q.x, q.z, 8) < 0.2 ? car(q.x, q.z, -q.c, -q.s) : car(q.x, q.z, q.c, q.s);
 }
 
 /** the spaces of a car park: as it was laid out (js/carpark), or plain rows where nobody did */

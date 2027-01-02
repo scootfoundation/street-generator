@@ -21,7 +21,7 @@ const LEFT = new Set(
 export const drivesLeft = cc => LEFT.has(cc);
 export const query = (lat, lon, r = RADIUS) => {
   const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
-  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity~"^(parking|fuel)$"];way${a}[natural~"^(water|wood)$"];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food|fuel)$"];node${a}[highway=traffic_signals];);out body geom;`;
+  return `[out:json][timeout:40];(way${a}[highway];way${a}[building];relation${a}[building];way${a}[railway~"^(tram|light_rail)$"];way${a}[leisure~"^(park|garden|pitch|playground)$"];way${a}[landuse~"^(grass|forest|cemetery|retail|commercial|industrial)$"];way${a}[amenity~"^(parking|fuel)$"];way${a}[natural~"^(water|wood)$"];way${a}[shop=car][!building];node${a}[natural=tree];node${a}[shop];node${a}[amenity~"^(restaurant|cafe|bar|pub|fast_food|fuel)$"];node${a}[highway=traffic_signals];);out body geom;`;
 };
 
 const CAR = {
@@ -244,6 +244,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     fuel = [],
     roofs = [],
     decks = [],
+    yards = [], // where cars are sold
     towers = [];
   for (const e of els) {
     const t = e.tags || {};
@@ -252,6 +253,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (t.natural === 'tree') trees.push(p);
       else if (t.highway === 'traffic_signals') signals.push(p);
       else if (t.amenity === 'fuel') fuel.push({ at: p });
+      else if (t.shop === 'car') yards.push(p);
       else if (t.shop || t.amenity) shops.push(Object.assign(p, { sells: t.shop || t.amenity }));
       continue;
     }
@@ -268,6 +270,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     const g = e.geometry?.filter(Boolean);
     if (!g || g.length < 2) continue;
     const p = g.map(xz);
+    if (t.shop === 'car' && p.length > 3) yards.push(middle(p.slice(0, -1)));
     if (t.amenity === 'fuel' && p.length > 3)
       fuel.push({ at: middle(p.slice(0, -1)), ...(t.building ? {} : { p: p.slice(0, -1) }) });
     if (t.amenity === 'parking' && p.length > 3 && !t.building) {
@@ -277,7 +280,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     if (t.building === 'roof' && p.length > 3 && !(+t.layer < 0)) roofs.push(p.slice(0, -1));
     if (t.building) {
       if (p.length > 3) bld.push({ r: p.slice(0, -1), t });
-    } else if (t.highway) ways.push({ id: e.id, n: e.nodes || [], p, t });
+    } else if (t.shop === 'car') continue;
+    else if (t.highway) ways.push({ id: e.id, n: e.nodes || [], p, t });
     else if (t.railway) {
       if (!hidden(t)) rail.push({ p, t });
     } else if (
@@ -911,6 +915,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(fuel.length
         ? { fuel: fuel.map(g => ({ at: rd([g.at])[0], ...(g.p ? { p: rd(thin(g.p, 0.3)) } : {}) })) }
         : {}), // petrol stations
+      ...(yards.length ? { yards: rd(yards) } : {}), // where cars are sold
       ...(decks.length ? { decks: decks.map(p => rd(thin(p, 0.5))) } : {}), // where cars park on a roof
       ...(roofs.length ? { roofs: roofs.map(p => rd(p)) } : {}), // on posts, with nothing under them
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js

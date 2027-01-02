@@ -1,7 +1,7 @@
 // The car parks of a real place: which there are on the map, laid out once for the ground picture, the parked cars and the
 // street alike, and drawn in full where they can be seen from the street. No renderer.
 import { area, grow, inside, minus, plus, poly, rings } from '../real/geom.js';
-import { bedsOf, border } from './border.js';
+import { bedsOf, border, toLine } from './border.js';
 import { carpark, covers } from './build.js';
 import { layOut } from './plan.js';
 
@@ -18,6 +18,11 @@ export function plansFor(geo) {
   const plans = (geo.lots || []).map(l =>
     l.k === 'parking' ? layOut({ ring: l.p, lanes, roads, blocks, street: !!l.side, shop: shops.some(b => touches(b, l.p, 40)) }) : null,
   );
+  // where cars are sold beside a small car park, that is where they stand: it is full, with flags along the road
+  for (const [x, z] of geo.yards || []) {
+    const near = plans.filter(p => p && !p.street && p.bays.length > 5 && p.bays.length < 90 && p.ring.some((a, i) => toLine(a, p.ring[(i + 1) % p.ring.length], x, z) < 12)).sort((a, b) => a.bays.length - b.bays.length)[0];
+    if (near) near.sale = true;
+  }
   made.set(geo, plans);
   return plans;
 }

@@ -1,5 +1,7 @@
 // Big stores, malls and rows of shops on made-up land: each turns its front to the car park, every board is in the open in front of
 // its wall, no name is used twice while others are free, and nothing is drawn far outside the outline.
+import { yardsFor } from '../js/retail/yards.js';
+import { plansFor } from '../js/carpark/places.js';
 import { serving } from '../js/retail/fast.js';
 import { Out } from '../js/street/out.js';
 import { parkingBuilding } from '../js/carpark/tower.js';
@@ -110,6 +112,17 @@ for (const s of SELLS) if (!TRADES.some(t => t[0] === s.trade)) bad.push(`no roo
       on = f.nz > 0.9 ? 'south' : f.nx < -0.9 ? 'west' : f.nx > 0.9 ? 'east' : 'north';
     if (on !== side) bad.push(`the lane is on the ${side} side of a drive-through and its window on the ${on} side`);
   }
+}
+// car yards: on free ground beside the road, behind the footpath and off the lanes, or in the small car park they have
+{
+  const road = { k: 'car', rank: 4, w: 12, p: [[-200, 0], [200, 0]] },
+    shop = { p: rect(-20, 24, 40, 20), lv: 1 },
+    lot = { k: 'parking', p: rect(100, 14, 36, 17) },
+    geo = { lat: -36.9, lon: 174.8, roads: [road, { k: 'svc', w: 4, p: [[22, 6], [22, 60]] }], lots: [lot], bld: [shop], yards: [[0, 30], [118, 34]] },
+    q = yardsFor(geo)[0];
+  if (!q) bad.push('no room is found for a car yard');
+  else if (q.z - q.d / 2 < 9.5 || q.z + q.d / 2 > 24 || q.x + q.w / 2 > 20) bad.push(`a car yard lies at ${q.x.toFixed(1)}, ${q.z.toFixed(1)}, on the footpath, the lane or the building`);
+  if (!plansFor(geo)[0].sale) bad.push('the cars for sale are not in the car park beside the shop');
 }
 // letters the cut-down fonts do not have
 for (const [, t, [font]] of RETAIL.long) if (/[^A-Z&7 ]|[JX]/.test(t.join(' ')) || (font === 'soft' && /Q/.test(t[0])) ) bad.push(`"${t.join(', ')}" has letters that are not in assets/fonts: see tools/sign-fonts.py`);

@@ -89,6 +89,8 @@ export const OBJECTS = {
   fuelpump: { far: 250, r: 1.2, room: 0.8, solid: [0.5, 0.3] },
   drivemenu: { far: 200, r: 2.5, room: 1.5 },
   heightbar: { far: 200, r: 2.5 },
+  yardflag: { far: 260, r: 2.2, room: 0.3 },
+  yardrail: { far: 200, r: 1.3 },
   trolleybay: { far: 250, room: 2 },
   trolleys: { far: 170, near: 30, r: 1.3, shade: 0.06, room: 1.35 },
   wheelstop: { far: 90, r: 1, shadow: false },
