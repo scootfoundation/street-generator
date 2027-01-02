@@ -36,7 +36,7 @@ export const high = v => (v <= BEND ? v : BEND + ROLL * Math.sin(turn(v)) + 0.05
 const SIDE = soft([[0.2, 1.235], [0.45, 1.29], [1.05, HW], [1.9, 1.318], [BEND, 1.262]]);
 export const side = v => (v <= BEND ? SIDE(v) : (SIDE(BEND) - 0.03 * Math.sin(turn(v)) - 0.31 * (1 - Math.cos(turn(v)))) * (1 - over(v)));
 /** how far forward the nose reaches in the middle: a chin that tucks under, a windscreen that leans well back, then over the brow in one curve */
-const NOSE = soft([[0.2, 3.66], [0.34, 3.9], [0.56, 4.09], [0.8, 4.19], [0.98, 4.18], [1.2, 4.09], [1.7, 3.83], [2.3, 3.49], [BEND, 3.24]]);
+const NOSE = soft([[0.2, 3.68], [0.32, 3.93], [0.46, 4.11], [0.62, 4.19], [0.8, 4.18], [1, 4.13], [1.2, 4.05], [1.7, 3.83], [2.3, 3.49], [BEND, 3.24]]);
 const nose = v => (v <= BEND ? NOSE(v) : NOSE(BEND) - 0.2 * Math.sin(turn(v)) - 0.42 * (1 - Math.cos(turn(v))) - 0.4 * over(v));
 const FROM = 1.9; // where the nose starts
 // seen from above, the nose is one curve with no corner in it: |x / half width| ^ P + |forward / length| ^ Q = 1
@@ -382,7 +382,9 @@ export function front(S, back, doors, wheels, rear) {
   // a slim dark strip right across the face, with the lamps at both ends of it under one clear cover
   n.put(2, 3, 0.69, 0.875, { ...K, d: 0.012 }).put(2.02, 2.56, 0.702, 0.863, { ...CLEAR, d: 0.008 });
   // the lid over the coupler, the joints of the bumper beside it and the eyes for towing, so that the yellow is panels and not one sheet
-  n.seam(2.45, 0.25, 0.69, 0.006, 0.014).ledge(0.43, 2, 2.45, 0.008, 0.016).ledge(0.62, 2.45, 3, 0.008, 0.016).ledge(0.36, 2.45, 3, 0.008, 0.016).ledge(0.935, 2, 3, 0.006, 0.012);
+  n.seam(2.45, 0.25, 0.69, 0.006, 0.014).ledge(0.43, 2, 2.45, 0.008, 0.016).ledge(0.62, 2.45, 3, 0.008, 0.016).ledge(0.935, 2, 3, 0.006, 0.012);
+  for (let i = 0; i < 4; i++) n.put(2.52, 3, 0.395 + i * 0.05, 0.42 + i * 0.05, { m: 'gloss', c: COL.seal, d: 0.035 }); // air for the cab, through slots in the lid
+  n.put(2.03, 3, SILL - 0.016, SILL - 0.004, { m: 'metal2', c: '#c3c9cb', d: -0.003 }); // a bright strip under the windscreen
   n.put(2.22, 2.28, 0.33, 0.37, { m: 'gloss', c: COL.seal, d: 0.03 });
   n.ledge(0.5, 0, 1, 0.01, 0.018).seam(0.5, 0.25, WAIST, 0.01, 0.016);
   const w = new Skin(1.98, 2.6, steps(1.98, 2.6, 10));
