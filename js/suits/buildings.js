@@ -22,6 +22,7 @@ export default {
   'signs:akl.tall': ['auckland', 'signs'],
   'signs:akl.round': ['auckland', 'signs'],
   'signs:retail.long': ['nz', 'bigsigns', 'big stores, rows of shops and shopping centres, all invented'],
+  'signs:retail.pylon': ['nz', 'bigsigns', 'tall signs at the road: petrol prices, shopping centres and drive-throughs'],
   'signs:ny.long': ['nyc', 'signs'],
   'signs:ny.hang': ['nyc', 'signs'],
   'signs:ny.tall': ['nyc', 'signs'],
