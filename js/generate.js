@@ -882,8 +882,7 @@ export function generate(R) {
         if (!near(s, m)) f(s, Math.round((s - ph) / g));
     };
     const tree = (s, x, y, big = 1) => {
-      if (akl && (!R.geo || R.geo.cc === 'nz'))
-        return aklTree(o, rnd, W(s, x, y), y, big, R.cross.filter(c => c.s < s).length);
+      if (akl && (!R.geo || R.geo.cc === 'nz')) return aklTree(o, rnd, W(s, x, y), y, big);
       const k = rnd(),
         h = (0.68 + rnd() * 0.18) * big * (k >= 0.9 ? 1.5 : 1),
         sc = [h * 0.84, h, h * 0.84],

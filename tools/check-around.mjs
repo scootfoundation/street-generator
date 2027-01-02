@@ -6,6 +6,7 @@ import { generate } from '../js/generate.js';
 import { putSurvey } from '../js/around/survey.js';
 import { carryOn, fromMap, REACH } from '../js/around/record.js';
 import { wings } from '../js/around/wings.js';
+import { grove, regrow } from '../js/around/grove.js';
 
 let bad = 0;
 const ok = (v, m) => {
@@ -19,6 +20,14 @@ function look(name, R) {
   const o = generate(R),
     n = k => (o.around[k]?.m.length || 0) / 16,
     kinds = Object.keys(o.around);
+  // plain tree shapes are flat shards: beside the street, trees are the street's own models
+  let shards = 0;
+  for (const k of kinds.filter(k => /^tree_(round|broad|airy)/.test(k)))
+    for (let i = 0, m = o.around[k].m; i < m.length; i += 16) {
+      const q = R.path.nearest(m[i + 12], m[i + 14]);
+      if (q.d < 69 && q.s > -69 && q.s < R.L + 69) shards++;
+    }
+  ok(!shards, `${name}: ${shards} trees near the street are plain shapes`);
   let wild = 0,
     inRoad = 0,
     trees = 0;
@@ -43,6 +52,22 @@ function look(name, R) {
   ok(quarter.size >= 60, `${name}: trees in only ${quarter.size} of the squares around`);
   ok(trees > 1500 && trees < 110000, `${name}: ${trees} trees`);
   ok(o.rec.bld.length > 900 && o.rec.bld.length < 30000, `${name}: ${o.rec.bld.length} buildings`);
+}
+// a wide crown is several trees, none stretched until its leaves are plates, and in a finished picture none near the camera stays plain
+for (const kind of ['round', 'broad', 'airy'])
+  for (const r of [1.5, 4, 7, 9, 12]) {
+    const l = grove('nz', kind, { x: 5, z: 9, r, h: 8, a: 1 }, [1, 1, 1]);
+    ok(l && l.every(t => t.size[0] < 2.6 && Math.hypot(t.x - 5, t.z - 9) < r), `a ${kind} tree ${r} m in radius: ${JSON.stringify(l?.map(t => t.size))}`);
+  }
+{
+  const at = d => [7, 0, 0, 0, 0, 4, 0, 0, 0, 0, 7, 0, d, 0, 0, 1],
+    into = {},
+    far = regrow(
+      { count: 2, userData: { around: 'tree_broad' }, instanceMatrix: { array: Float32Array.from([...at(90), ...at(900)]) }, instanceColor: { array: new Float32Array(6).fill(1) } },
+      { cam: { position: { x: 0, y: 2, z: 0 } }, out: { rec: { reg: 'nz' } } },
+      into,
+    );
+  ok(far.n === 1 && far.A[12] === 900 && into.pohutukawa.m.length >= 48, 'a finished picture gives the near tree leaves and leaves the far one plain');
 }
 putSurvey('valley-road', JSON.parse(fs.readFileSync(new URL('../assets/around/valley-road.json', import.meta.url))));
 const d = M.sample('dominion');

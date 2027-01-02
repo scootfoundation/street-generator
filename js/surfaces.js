@@ -346,7 +346,7 @@ export function wear(g, k, eye, H) {
 const grown = new Map();
 /** let the grown trees go: they are the largest shapes in a picture */
 export const forget = () => grown.clear();
-export function plant(v, S, inst, mat) {
+export function plant(v, S, inst, mat, more = {}) {
   const leaf = new T.MeshPhysicalMaterial({
     vertexColors: true,
     roughness: 0.55,
@@ -362,11 +362,13 @@ export function plant(v, S, inst, mat) {
   for (const k in v.as.trees) {
     const sp = SPECIES[k],
       bu = /^bush/.test(k),
-      q = v.out.inst[k];
+      own = v.out.inst[k],
+      near = more[k],
+      q = near ? { m: [...(own?.m || []), ...near.m], c: [...(own?.c || []), ...near.c] } : own;
     if (!q || !(sp || bu)) continue;
     const N = sp === k ? 1 : 2, // the Auckland trees have some 300,000 triangles each, and every copy is turned and stretched anyway
       by = Array.from({ length: N }, () => [[], []]),
-      n = q.cell.length;
+      n = q.m.length / 16;
     for (let i = 0; i < n; i++) {
       const m = q.m.slice ? q.m.slice(i * 16, i * 16 + 16) : [],
         d = Math.hypot(m[12] - eye.x, m[14] - eye.z);
