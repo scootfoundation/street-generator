@@ -243,7 +243,7 @@ impl View {
                 let c = self.camera.as_ref().unwrap();
                 self.sky = finish::sky_seen(&self.round, (self.round.len() as f32 / 2.0).sqrt() as usize, &c.world, c.fov, w as usize, h as usize);
             }
-            let how = How { w: w as usize, h: h as usize, halfway: self.halfway.as_deref(), sky: &self.sky, what: For::Good, held: self.quickly.exposure };
+            let how = How { w: w as usize, h: h as usize, halfway: self.halfway.as_deref(), sky: &self.sky, what: For::Good, held: self.quickly.exposure, when: finish::When::Day };
             let (rgb, exposure) = finish::picture(&colour, &guides, &how, self.cleaner.as_mut(), self.say);
             self.quickly.exposure = Some(exposure);
             rgb.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
