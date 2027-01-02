@@ -19,6 +19,7 @@ pub mod accel;
 pub mod engine;
 pub mod finish;
 pub mod memory;
+pub mod moving;
 pub mod shader;
 
 pub fn words(b: &[u8]) -> Vec<u32> {

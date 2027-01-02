@@ -42,6 +42,7 @@ pub struct Engine {
     group: Option<wgpu::BindGroup>,
     used: Vec<u32>,
     near: Option<Near>,
+    pub far: wgpu::Buffer, // metres to what each pixel shows, top row first
     pub w: u32,
     pub h: u32,
     pub done: u32, // samples in the picture so far
@@ -227,6 +228,7 @@ impl Engine {
         // ---- the tracing program
         let t = Instant::now();
         let source = if bvh { shader::as_is(&wgsl) } else { shader::with_hardware(&wgsl) };
+        let source = shader::with_distance(&source);
         let source = if half > 0 { shader::in_halves(&source, half / 4) } else { source };
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(source.into()) });
         let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -241,7 +243,9 @@ impl Engine {
         let used = shader::used(&wgsl);
         let near = trees.is_some().then(|| Near::new(&device));
         lap("program made", t);
+        let far = distances(&device, 64);
         let mut e = Engine {
+            far,
             device, queue, scene, trees, objects, wgsl, settings, pipeline, buffers, views, samplers, targets, used, near, w, h,
             parts,
             sheets: vec![],
@@ -268,7 +272,7 @@ impl Engine {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format,
-                usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
                 texture_binding_view_dimension: None,
             });
@@ -285,7 +289,11 @@ impl Engine {
         if let Some(s) = &self.trees {
             entries.push(wgpu::BindGroupEntry { binding: 3, resource: s.top.as_binding() });
         }
-        entries.retain(|e| self.used.contains(&e.binding) || e.binding == 40);
+        if self.far.size() < (w * h * 4) as u64 {
+            self.far = distances(&self.device, (w * h * 4) as u64);
+        }
+        entries.push(wgpu::BindGroupEntry { binding: 41, resource: self.far.as_entire_binding() });
+        entries.retain(|e| self.used.contains(&e.binding) || e.binding >= 40);
         self.group = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.pipeline.get_bind_group_layout(0), entries: &entries }));
         self.tell();
     }
@@ -332,6 +340,25 @@ impl Engine {
         }
         self.queue.submit([e.finish()]);
         self.done += 1;
+    }
+
+    /// other chances than last time, so that the grain differs from picture to picture
+    pub fn stir(&mut self, n: u32) {
+        self.settings[16..20].copy_from_slice(&n.to_le_bytes());
+        self.tell();
+    }
+
+    /// one of the sheets the tracing program writes: 1 light, 24 what each pixel shows
+    pub fn sheet(&self, binding: u32) -> &wgpu::Texture {
+        &self.sheets.iter().find(|k| k.0 == binding).unwrap().1
+    }
+
+    /// right and up by half the picture, one metre ahead, and where the camera is
+    pub fn eye(&self) -> [f32; 16] {
+        let f = |i: usize| f32::from_le_bytes(self.settings[i..i + 4].try_into().unwrap());
+        let m = |i: usize| f(64 + i * 4);
+        let (x, y) = (f(128), f(148));
+        [m(0) * x, m(1) * x, m(2) * x, 0.0, m(4) * y, m(5) * y, m(6) * y, 0.0, -m(8), -m(9), -m(10), 0.0, m(12), m(13), m(14), 0.0]
     }
 
     pub fn wait(&self) {
@@ -386,10 +413,7 @@ impl Engine {
     /// metres to the nearest thing, on a coarse grid over the picture, top row first. Nothing there: a negative number
     pub fn depths(&self) -> Vec<f32> {
         let (Some(n), Some(s)) = (&self.near, &self.trees) else { return vec![] };
-        let f = |i: usize| f32::from_le_bytes(self.settings[i..i + 4].try_into().unwrap());
-        let m = |i: usize| f(64 + i * 4);
-        let (x, y) = (f(128), f(148));
-        let ask = [m(0) * x, m(1) * x, m(2) * x, 0.0, m(4) * y, m(5) * y, m(6) * y, 0.0, -m(8), -m(9), -m(10), 0.0, m(12), m(13), m(14), 0.0];
+        let ask = self.eye();
         self.queue.write_buffer(&n.ask, 0, bytemuck::cast_slice(&ask));
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
@@ -415,6 +439,10 @@ impl Engine {
         n.back.unmap();
         o
     }
+}
+
+fn distances(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor { label: None, size, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC, mapped_at_creation: false })
 }
 
 impl Near {

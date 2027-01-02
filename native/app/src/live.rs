@@ -5,9 +5,11 @@ use std::time::{Duration, Instant};
 use street_render::engine::{Engine, Parts};
 use street_render::say;
 use street_render::finish::{self, Denoiser, For, How};
+use street_render::moving::Moving;
 
-const AIM: f32 = 0.055; // seconds for each picture while moving
-const STEPS: [u32; 5] = [2, 4, 16, 64, 160]; // when a picture that stands still is shown again
+const AIM: f32 = 0.033; // seconds for each picture while moving
+const STEPS: [u32; 7] = [1, 2, 4, 8, 16, 64, 160];
+const GOOD: u32 = 16; // from here on the grain is cleaned by the slower, better way // when a picture that stands still is shown again
 
 #[derive(Clone, PartialEq)]
 pub struct Camera {
@@ -123,7 +125,7 @@ impl Live {
             b.extend(n.to_le_bytes());
         }
         shot.far.iter().for_each(|f| b.extend(f.to_le_bytes()));
-        shot.rgb.chunks_exact(3).for_each(|p| b.extend([p[0], p[1], p[2], 255]));
+        b.extend(&shot.rgba);
         self.change(|s| {
             s.picture = Arc::new(b);
             s.seq = seq;
@@ -175,16 +177,23 @@ impl Live {
 fn keep(s: &Shot) -> String {
     let dir = [dirs::picture_dir(), dirs::home_dir()].into_iter().flatten().find(|d| d.is_dir()).unwrap_or_default();
     let f = (1..).map(|n| dir.join(format!("Street {n}.png"))).find(|f| !f.exists()).unwrap();
-    finish::save(&f.to_string_lossy(), s.w as usize, s.h as usize, &s.rgb);
+    s.save(&f.to_string_lossy());
     format!("Saved as {}", f.display())
 }
 
 pub struct Shot {
-    pub rgb: Vec<u8>,
+    pub rgba: Vec<u8>,
     pub far: Vec<f32>,
     pub w: u32,
     pub h: u32,
     pub secs: f32,
+}
+
+impl Shot {
+    fn save(&self, file: &str) {
+        let rgb: Vec<u8> = self.rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        finish::save(file, self.w as usize, self.h as usize, &rgb);
+    }
 }
 
 pub struct View {
@@ -196,18 +205,21 @@ pub struct View {
     camera: Option<Camera>,
     scale: f32, // how small the picture is while moving
     moving: (u32, u32),
+    pub goal: f32, // seconds for each picture while moving
     took: Vec<f32>, // seconds for each of the last few
     pub say: bool,  // print what the time goes on
-    exposure: Option<f32>,
+    quickly: Moving,
+    stood: bool, // the picture on the card is of a camera that stands still
 }
 
 impl View {
     pub fn open(parts: Parts) -> Self {
         let mut engine = Engine::open(parts, false, 640, 400);
-        let round = engine.parts.maybe("sky").unwrap_or_else(|| engine.parts.take("sky-round.bin")).chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        let round: Vec<f32> = engine.parts.maybe("sky").unwrap_or_else(|| engine.parts.take("sky-round.bin")).chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        let quickly = Moving::new(&engine, &round);
         let cleaner = Denoiser::new().map_err(|e| say!("NO DENOISER: {e}")).ok();
         say!("grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
-        View { engine, cleaner, round, sky: vec![], halfway: None, camera: None, scale: 0.5, moving: (0, 0), took: vec![], say: false, exposure: None }
+        View { engine, cleaner, round, sky: vec![], halfway: None, camera: None, scale: 0.5, moving: (0, 0), goal: AIM, took: vec![], say: false, quickly, stood: false }
     }
 
     fn aim(&mut self, c: &Camera, w: u32, h: u32) {
@@ -215,21 +227,34 @@ impl View {
             self.engine.size(w, h);
         }
         self.engine.look(&c.world, c.fov);
-        self.sky = finish::sky_seen(&self.round, (self.round.len() as f32 / 2.0).sqrt() as usize, &c.world, c.fov, w as usize, h as usize);
+        self.sky.clear();
         self.halfway = None;
         self.camera = Some(c.clone());
     }
 
-    fn shoot(&mut self, t: Instant, what: For) -> Shot {
-        let (colour, guides) = self.engine.picture();
-        if self.say {
-            say!("         traced and brought back: {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
-        }
+    /// what is on the card, as a picture: the quick way, or the good one
+    fn shoot(&mut self, t: Instant, good: bool, keep: bool) -> Shot {
         let (w, h) = (self.engine.w, self.engine.h);
-        let how = How { w: w as usize, h: h as usize, halfway: self.halfway.as_deref(), sky: &self.sky, what, held: self.exposure };
-        let (rgb, exposure) = finish::picture(&colour, &guides, &how, self.cleaner.as_mut(), self.say);
-        self.exposure = Some(exposure);
-        Shot { rgb, far: self.engine.depths(), w, h, secs: t.elapsed().as_secs_f32() }
+        let traced = t.elapsed();
+        let rgba = if good {
+            let (colour, guides) = self.engine.picture();
+            if self.sky.is_empty() {
+                let c = self.camera.as_ref().unwrap();
+                self.sky = finish::sky_seen(&self.round, (self.round.len() as f32 / 2.0).sqrt() as usize, &c.world, c.fov, w as usize, h as usize);
+            }
+            let how = How { w: w as usize, h: h as usize, halfway: self.halfway.as_deref(), sky: &self.sky, what: For::Good, held: self.quickly.exposure };
+            let (rgb, exposure) = finish::picture(&colour, &guides, &how, self.cleaner.as_mut(), self.say);
+            self.quickly.exposure = Some(exposure);
+            rgb.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
+        } else {
+            self.quickly.picture(&self.engine, keep)
+        };
+        let shown = t.elapsed();
+        let far = self.engine.depths();
+        if self.say {
+            say!("         {} samples: asked for {:.1} ms, all traced and finished {:.1} ms, distances {:.1} ms", self.engine.done, ms(traced), ms(shown), ms(t.elapsed() - shown));
+        }
+        Shot { rgba, far, w, h, secs: t.elapsed().as_secs_f32() }
     }
 
     /// one small picture while the camera moves. Finds by itself how large it can be
@@ -237,11 +262,16 @@ impl View {
         let t = Instant::now();
         let size = |n: u32| ((n as f32 * self.scale / 16.0).round() as u32 * 16).max(64);
         let (w, h) = (size(c.w), size(c.h));
+        if self.stood && self.engine.done > 0 {
+            self.quickly.picture(&self.engine, true); // a good start: all that was gathered while standing still
+        }
+        self.stood = false;
         let resized = self.moving != (w, h);
         self.moving = (w, h);
         self.aim(c, w, h);
+        self.engine.stir(self.quickly.count());
         self.engine.sample();
-        let s = self.shoot(t, For::Moving);
+        let s = self.shoot(t, false, true);
         if resized {
             return s; // setting up another size takes a while of its own, and says nothing of how quick it will be
         }
@@ -251,8 +281,8 @@ impl View {
             let usual = self.took[1];
             self.took.clear();
             // some of the time is the same for any size
-            if !(AIM * 0.75..AIM * 1.15).contains(&usual) {
-                self.scale = (self.scale * (AIM * 0.95 / usual).sqrt().clamp(0.7, 1.4)).clamp(0.25, 1.0);
+            if !(self.goal * 0.75..self.goal * 1.15).contains(&usual) {
+                self.scale = (self.scale * (self.goal * 0.95 / usual).sqrt().clamp(0.7, 1.4)).clamp(0.25, 1.0);
             }
         }
         s
@@ -261,6 +291,7 @@ impl View {
     /// the camera has stopped: start the full picture
     pub fn stand(&mut self, c: &Camera) {
         self.aim(c, c.w, c.h);
+        self.stood = true;
     }
 
     /// carries on to the next picture worth showing, unless the camera moves first
@@ -269,7 +300,7 @@ impl View {
         let to = *STEPS.iter().find(|n| **n > self.engine.done)?;
         self.halfway = None;
         while self.engine.done < to {
-            if to >= 16 && self.engine.done == to / 2 {
+            if to >= GOOD && self.engine.done == to / 2 {
                 self.halfway = Some(self.engine.guides());
             }
             self.engine.sample();
@@ -278,15 +309,23 @@ impl View {
                 return None;
             }
         }
-        Some(self.shoot(t, if to < 16 { For::Soon } else { For::Good }))
+        Some(self.shoot(t, to >= GOOD, false))
     }
+}
+
+fn ms(t: Duration) -> f32 {
+    t.as_secs_f32() * 1000.0
 }
 
 /// moves the camera round by itself, and prints how quick every picture is
 pub fn measure(dir: &str, small: bool) {
     let mut v = View::open(Parts::Folder(dir.into()));
     let (world, fov) = v.engine.first_camera();
-    let (sizes, turns) = if small { (vec![(960, 640)], 3) } else { (vec![(1500, 1000), (1920, 1080)], 90) };
+    if small {
+        v.goal = 1e9; // without a graphics card, to see how it looks
+        v.scale = 1.0;
+    }
+    let (sizes, turns) = if small { (vec![(480, 320)], 8) } else { (vec![(1500, 1000), (1920, 1080)], 90) };
     for (w, h) in sizes {
         say!("\nwindow {w} x {h}");
         let mut c = Camera { world, fov, w, h };
@@ -300,9 +339,9 @@ pub fn measure(dir: &str, small: bool) {
             }
             v.say = i == turns - 1;
             let s = v.quick(&c);
-            if i % 15 == 0 || i == turns - 1 {
+            if i % 15 == 0 || i == turns - 1 || (small && i == 2) {
                 say!("moving, picture {i}: {} x {}, {:.0} ms", s.w, s.h, s.secs * 1000.0);
-                finish::save(&format!("moving-{h}-{i}.png"), s.w as usize, s.h as usize, &s.rgb);
+                s.save(&format!("moving-{h}-{i}.png"));
             }
             all.push(s.secs * 1000.0);
         }
@@ -314,7 +353,14 @@ pub fn measure(dir: &str, small: bool) {
         v.stand(&c);
         while let Some(s) = v.sharper(&|| true) {
             say!("still, {} samples: shown {:.2} s after stopping", v.engine.done, t.elapsed().as_secs_f32());
-            finish::save(&format!("still-{h}-{}.png", v.engine.done), s.w as usize, s.h as usize, &s.rgb);
+            s.save(&format!("still-{h}-{}.png", v.engine.done));
+            if small && v.engine.done == 8 {
+                // the same samples, both ways
+                let quick = v.quickly.exposure.take();
+                v.shoot(t, true, false).save("good.png");
+                say!("exposure: quick {quick:?}, good {:?}", v.quickly.exposure);
+                return;
+            }
         }
     }
     say!("most memory of its own {}", street_render::memory::most());

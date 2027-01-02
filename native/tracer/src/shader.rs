@@ -67,6 +67,18 @@ pub fn as_is(wgsl: &str) -> String {
     wgsl.replace("enable subgroups;", "").replace(",\n\t@builtin( subgroup_size ) subgroupSize : u32", "")
 }
 
+/** also notes how far off the first thing is that each pixel's latest ray hit */
+pub fn with_distance(s: &str) -> String {
+    let put = |s: String, at: &str, more: &str, before: bool| {
+        assert!(s.contains(at), "the tracing program has changed: {at}");
+        s.replacen(at, &if before { format!("{more}\n{at}") } else { format!("{at}\n{more}") }, 1)
+    };
+    let s = put(s.to_string(), "@binding( 6 )", "@binding( 41 ) @group( 0 ) var<storage, read_write> first_far : array<f32>;", true);
+    let s = put(s, "var auxNormal = vec3f( 0.0 );", "var firstDist = 1e30;", false);
+    let s = put(s, "let surfaceDist = select( 1e+30, hitResult.dist, didHitSurface );", "if ( bounce == 0u ) { firstDist = surfaceDist; }", false);
+    put(s, "if ( accumulateAux != 0u ) {", "first_far[ colorIndex.y * targetDimensions.x + colorIndex.x ] = firstDist;", true)
+}
+
 /** which places for buffers and pictures the program really uses */
 pub fn used(wgsl: &str) -> Vec<u32> {
     (0..64)

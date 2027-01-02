@@ -208,7 +208,7 @@ fn glint(px: &mut [Rgb], w: usize) {
 }
 
 /// smooth look-up in a small picture
-fn tap(a: &[Rgb], w: usize, h: usize, u: f32, v: f32) -> Rgb {
+pub fn tap(a: &[Rgb], w: usize, h: usize, u: f32, v: f32) -> Rgb {
     let x = (u * w as f32 - 0.5).max(0.0).min(w as f32 - 1.001);
     let y = (v * h as f32 - 0.5).max(0.0).min(h as f32 - 1.001);
     let (i, j) = (x as usize, y as usize);
@@ -219,24 +219,8 @@ fn tap(a: &[Rgb], w: usize, h: usize, u: f32, v: f32) -> Rgb {
     })
 }
 
-/// local exposure, which follows edges
-fn even(px: &[Rgb], w: usize, h: usize, amount: f32) -> Vec<f32> {
-    let z = ((w as f32 / 360.0).round() as usize).max(1);
-    let (sw, sh) = (w.div_ceil(z), h.div_ceil(z));
-    let lum = |p: &Rgb| ((p[0] * 0.25 + p[1] * 0.65 + p[2] * 0.1).min(40.0) + 0.004).log2();
-    let small: Vec<f32> = (0..sw * sh)
-        .into_par_iter()
-        .map(|i| {
-            let (x, y, mut s, mut n) = (i % sw, i / sw, 0.0, 0.0);
-            for j in y * z..h.min(y * z + z) {
-                for k in x * z..w.min(x * z + z) {
-                    s += lum(&px[j * w + k]);
-                    n += 1.0;
-                }
-            }
-            s / n
-        })
-        .collect();
+/// for a small picture of how bright things are: the two numbers at each place that local exposure is worked out from, and the mean
+pub fn local(small: &[f32], sw: usize, sh: usize) -> (Vec<Rgb>, f32) {
     let blur = |a: &[f32]| -> Vec<f32> {
         // along rows, then turned over and along rows again
         let along = |a: &[f32], w: usize, h: usize| -> Vec<f32> {
@@ -266,12 +250,34 @@ fn even(px: &[Rgb], w: usize, h: usize, amount: f32) -> Vec<f32> {
         };
         along(&along(a, sw, sh), sh, sw)
     };
-    let m = blur(&small);
+    let m = blur(small);
     let v = blur(&small.iter().map(|a| a * a).collect::<Vec<_>>());
     let a: Vec<f32> = m.iter().zip(&v).map(|(q, v)| { let d = (v - q * q).max(0.0); d / (d + 0.5) }).collect();
     let b: Vec<f32> = m.iter().zip(&a).map(|(q, a)| q * (1.0 - a)).collect();
     let both: Vec<Rgb> = blur(&a).into_iter().zip(blur(&b)).map(|(a, b)| [a, b, 0.0]).collect();
     let mean = small.iter().sum::<f32>() / small.len() as f32;
+    (both, mean)
+}
+
+/// local exposure, which follows edges
+fn even(px: &[Rgb], w: usize, h: usize, amount: f32) -> Vec<f32> {
+    let z = ((w as f32 / 360.0).round() as usize).max(1);
+    let (sw, sh) = (w.div_ceil(z), h.div_ceil(z));
+    let lum = |p: &Rgb| ((p[0] * 0.25 + p[1] * 0.65 + p[2] * 0.1).min(40.0) + 0.004).log2();
+    let small: Vec<f32> = (0..sw * sh)
+        .into_par_iter()
+        .map(|i| {
+            let (x, y, mut s, mut n) = (i % sw, i / sw, 0.0, 0.0);
+            for j in y * z..h.min(y * z + z) {
+                for k in x * z..w.min(x * z + z) {
+                    s += lum(&px[j * w + k]);
+                    n += 1.0;
+                }
+            }
+            s / n
+        })
+        .collect();
+    let (both, mean) = local(&small, sw, sh);
     (0..w * h)
         .into_par_iter()
         .map(|i| {
@@ -281,8 +287,8 @@ fn even(px: &[Rgb], w: usize, h: usize, amount: f32) -> Vec<f32> {
         .collect()
 }
 
-/// light scattered in the lens
-fn veil(px: &[Rgb], w: usize, h: usize, glare: f32, top: f32) -> Vec<Rgb> {
+/// what scatters, as a picture half the size
+pub fn scattered(px: &[Rgb], w: usize, h: usize, top: f32) -> (Vec<Rgb>, usize, usize) {
     let mut levels: Vec<(Vec<Rgb>, usize, usize)> = vec![];
     for _ in 0..7 {
         let (a, lw, lh) = levels.last().map_or((px, w, h), |l| (&l.0[..], l.1, l.2));
@@ -335,7 +341,12 @@ fn veil(px: &[Rgb], w: usize, h: usize, glare: f32, top: f32) -> Vec<Rgb> {
             .collect();
         up = Some((o, lw, lh));
     }
-    let (u, uw, uh) = up.unwrap();
+    up.unwrap()
+}
+
+/// light scattered in the lens
+fn veil(px: &[Rgb], w: usize, h: usize, glare: f32, top: f32) -> Vec<Rgb> {
+    let (u, uw, uh) = scattered(px, w, h, top);
     (0..w * h)
         .into_par_iter()
         .map(|i| {
@@ -352,13 +363,9 @@ fn vivid(z: Rgb, gain: f32) -> f32 {
     gain - (gain - 0.9).max(0.0) * t * t * (3.0 - 2.0 * t)
 }
 
-/// film response, by day. held: the exposure of the picture before, which this one only moves towards
-fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) {
-    let px = veil(px, w, h, 0.02, 400.0);
-    let lum = |p: &Rgb| p[0] * 0.2126 + p[1] * 0.7152 + p[2] * 0.0722;
-    let key = (px.par_iter().map(|p| lum(p).clamp(0.004, 4.0).ln() as f64).sum::<f64>() / px.len() as f64).exp() as f32;
+/// from the usual brightness of a picture and a list of how bright its parts are. held: that of the picture before, which this one only moves towards
+pub fn exposure(key: f32, l: &mut [f32], held: Option<f32>) -> f32 {
     let mut exposure = 2.3 * (0.092 / key).powf(0.82);
-    let mut l: Vec<f32> = px.iter().step_by(7).map(lum).collect();
     l.sort_by(f32::total_cmp);
     let hi = 1.2 / l[(l.len() as f32 * 0.9) as usize];
     if hi < exposure {
@@ -367,6 +374,16 @@ fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) 
     if let Some(was) = held {
         exposure = was * (exposure / was).powf(0.3);
     }
+    exposure
+}
+
+/// film response, by day. held: the exposure of the picture before, which this one only moves towards
+fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) {
+    let px = veil(px, w, h, 0.02, 400.0);
+    let lum = |p: &Rgb| p[0] * 0.2126 + p[1] * 0.7152 + p[2] * 0.0722;
+    let key = (px.par_iter().map(|p| lum(p).clamp(0.004, 4.0).ln() as f64).sum::<f64>() / px.len() as f64).exp() as f32;
+    let mut l: Vec<f32> = px.iter().step_by(7).map(lum).collect();
+    let exposure = exposure(key, &mut l, held);
     let local = even(&px, w, h, 0.2);
     const M: [Rgb; 3] = [[0.8424, 0.0784, 0.0792], [0.0423, 0.8786, 0.0791], [0.0424, 0.0784, 0.8792]];
     const I: [Rgb; 3] = [[1.1969, -0.098, -0.099], [-0.0529, 1.1519, -0.0989], [-0.053, -0.098, 1.1511]];
