@@ -17,7 +17,7 @@ import { tramBuild, tramPlace } from './tram.js';
 import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { openView, betweenLanes, insideOf, stepAside } from './elbow-room.js';
-import { riders } from './figures.js';
+import { keepInside, reachOf, riders } from './figures.js';
 import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
@@ -184,6 +184,7 @@ export async function loadAssets(progress) {
         }
       }
       m.hold = addPoses(pd, nd, m.v, m.h);
+      m.reach = reachOf(pd, m.v);
       const pt = new T.DataTexture(
         Int16Array.from(pd, v => v * 1e4),
         m.v,
@@ -904,6 +905,7 @@ export class View {
         this.crowd.find(c => c.p === p).l.push(q);
       }
     }
+    for (const c of this.crowd) for (const q of c.l) if (q.in) q.x = keepInside(q, c.p.m.reach);
     this.held = heldBy(this, all);
     for (const c of this.crowd) {
       const n = c.l.length;
@@ -1259,8 +1261,8 @@ export class View {
           const [X, Z, tx, tz] = t,
             co = Math.cos(o.face),
             si = Math.sin(o.face);
-          x = X + tz * o.x + tx * o.z;
-          z = Z - tx * o.x + tz * o.z;
+          x = X + tz * a.x + tx * o.z;
+          z = Z - tx * a.x + tz * o.z;
           y = o.y;
           fx = tx * co + tz * si;
           fz = tz * co - tx * si;

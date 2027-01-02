@@ -20,6 +20,8 @@ const ALL = [
   ['suits'],
   ['view'],
   ['room'],
+  ['bikes'],
+  ['rails'],
   ['lapse'],
   ['landmarks'],
   ['around'],
@@ -30,6 +32,7 @@ const ALL = [
   ['mapdata'],
   ['regions'],
   ['preload'],
+  ['roof-edges'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
