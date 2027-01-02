@@ -89,7 +89,8 @@ function finish(m, k, map, tex, dark) {
   });
   if (m.normalMap) {
     q.normalMap = map(m.normalMap);
-    q.normalScale.copy(m.normalScale);
+    q.normalScale.setScalar(m.normalScale.x);
+    q.bumpScale = m.normalScale.y; // how deep it is: see relief.js
   }
   if (m.roughnessMap) q.roughnessMap = half(m.roughnessMap, tex);
   if (m.alphaMap) q.alphaMap = map(m.alphaMap);

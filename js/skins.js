@@ -6,7 +6,7 @@ import { drawn } from './skinahead.js';
 
 const made = new Map();
 
-function texture({ D, N, size, srgb }) {
+function texture({ D, N, size, srgb, deep }) {
   const c = document.createElement('canvas');
   c.width = c.height = N;
   c.getContext('2d').putImageData(D.data ? D : new ImageData(new Uint8ClampedArray(D), N, N), 0, 0);
@@ -14,6 +14,7 @@ function texture({ D, N, size, srgb }) {
   o.wrapS = o.wrapT = T.RepeatWrapping;
   o.repeat.set(1 / size, 1 / size);
   o.anisotropy = 8;
+  o.userData.deep = deep; // metres from the lowest spot to the highest, for a picture of relief
   if (srgb) o.colorSpace = T.SRGBColorSpace;
   return o;
 }

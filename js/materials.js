@@ -98,7 +98,7 @@ export function materials(view) {
               ...(holes && { alphaMap: holes, alphaTest: 0.5 }),
               roughnessMap: rough,
               normalMap: normal,
-              normalScale: new T.Vector2(q.relief, q.relief),
+              normalScale: new T.Vector2(q.relief, q.relief * (q.deep || normal.userData.deep || 0)),
               vertexColors: true,
               color: q.tint ? new T.Color(...q.tint) : new T.Color(q.gain || 1, q.gain || 1, q.gain || 1),
               roughness: q.rough,
