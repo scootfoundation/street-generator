@@ -4,6 +4,7 @@ import { mixed } from './fleet.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
 import { pairUp, ways, giveWay } from './people.js';
+import { bikeLine } from './bike-line.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
 const CYC = 38,
   GREEN = 19,
@@ -132,7 +133,7 @@ export class Sim {
           l = this.lane(q, s);
         if (l) {
           q.s = s;
-          q.x = q.px = (l.x0 + l.x1) / 2 + q.j;
+          q.x = q.px = bikeLine(this.R.layout(s), l, q.j);
           q.v = q.vm;
           q.hid = false;
         }
@@ -316,7 +317,14 @@ export class Sim {
         }
         const l = this.lane(q, q.s);
         q.hid = q.wait || (!l && !R.inCross(q.s));
-        if (l) {
+        if (l && q.t === 'bike') {
+          // steering by the lane a little ahead, so that nobody cuts a corner where the lane shifts
+          const to = q.s + q.d * 1.5,
+            n = this.lane(q, to),
+            at = n ? bikeLine(R.layout(to), n, q.j) : bikeLine(R.layout(q.s), l, q.j);
+          q.px = q.x;
+          q.x += (at - q.x) * Math.min(1, dt * q.v * 0.6);
+        } else if (l) {
           const tx = (l.x0 + l.x1) / 2 + Math.max(-l.w / 2 + 0.4, Math.min(l.w / 2 - 0.4, q.j));
           q.px = q.x;
           q.x += (tx - q.x) * Math.min(1, dt * q.v * 0.24);
