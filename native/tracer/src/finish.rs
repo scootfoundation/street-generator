@@ -391,7 +391,7 @@ fn vivid(z: Rgb, gain: f32) -> f32 {
 }
 
 /// from the usual brightness of a picture and a list of how bright its parts are. held: that of the picture before, which this one only moves towards
-pub fn exposure(key: f32, l: &mut [f32], held: Option<f32>) -> f32 {
+fn by_day(key: f32, l: &mut [f32], held: Option<f32>) -> f32 {
     let mut exposure = 2.3 * (0.092 / key).powf(0.82);
     l.sort_by(f32::total_cmp);
     let hi = 1.2 / l[(l.len() as f32 * 0.9) as usize];
@@ -421,6 +421,21 @@ impl When {
         }
     }
 
+    /// how much of the light spreads round bright things, and how bright they count as at most
+    pub fn glare(self) -> (f32, f32) {
+        if self == When::Day { (0.02, 400.0) } else { (0.06, 90.0) }
+    }
+
+    /// how much dark and bright parts are brought together
+    pub fn local(self) -> f32 {
+        if self == When::Dusk { 0.12 } else { 0.2 }
+    }
+
+    /// key: the usual brightness. l: some of the brightnesses. held: the exposure of the picture before
+    pub fn exposure(self, key: f32, l: &mut [f32], held: Option<f32>) -> f32 {
+        if self == When::Day { by_day(key, l, held) } else { self.by_lamps(key) }
+    }
+
     /// by lamplight the exposure goes by the usual brightness alone, and only part of the way, so that the picture stays dark
     fn by_lamps(self, key: f32) -> f32 {
         let (e, k) = if self == When::Dusk { (2.7, 0.06f32) } else { (3.6, 0.015) };
@@ -431,13 +446,13 @@ impl When {
 /// film response. held: the exposure of the picture before, which this one only moves towards
 fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>, when: When) -> (Vec<u8>, f32) {
     let day = when == When::Day;
-    let (glare, top) = if day { (0.02, 400.0) } else { (0.06, 90.0) };
+    let (glare, top) = when.glare();
     let px = veil(px, w, h, glare, top);
     let lum = |p: &Rgb| p[0] * 0.2126 + p[1] * 0.7152 + p[2] * 0.0722;
     let key = (px.par_iter().map(|p| lum(p).clamp(0.004, 4.0).ln() as f64).sum::<f64>() / px.len() as f64).exp() as f32;
     let mut l: Vec<f32> = px.iter().step_by(7).map(lum).collect();
-    let exposure = if day { exposure(key, &mut l, held) } else { when.by_lamps(key) };
-    let local = even(&px, w, h, if when == When::Dusk { 0.12 } else { 0.2 });
+    let exposure = when.exposure(key, &mut l, held);
+    let local = even(&px, w, h, when.local());
     let (red, blue) = match when {
         When::Day => (0.985, 1.05),
         When::Dusk => (0.93, 1.12),
