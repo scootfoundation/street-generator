@@ -16,6 +16,7 @@ import { Sky } from './sky.js';
 import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
+import { drawRoadsigns } from './places/auckland-signart.js';
 import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
@@ -603,6 +604,7 @@ export class View {
         m.needsUpdate = true;
       }
     }
+    if (o.mesh.roadsign) drawRoadsigns(this.M, o.roadNames);
     for (const k in o.mesh) {
       const q = o.mesh[k],
         g = new T.BufferGeometry();
@@ -729,7 +731,7 @@ export class View {
         console.warn('no geometry for', k);
         continue;
       }
-      const cells = /^(glass|shop|plaque|blade)$/.test(k);
+      const cells = /^(glass|shop|plaque)$/.test(k);
       if (
         isCar(k) ||
         /nikau|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
