@@ -15,6 +15,7 @@ import { gardenTree, distant } from './auckland-planting.js';
 import { plate, sunk, casement, casements, dateFor } from './auckland-fronts.js';
 import { faceOf, faceUpper, faceCrown } from './auckland-faces.js';
 import { grown, upperLife } from './auckland-upper.js';
+import { parapetBacks } from './parapet-backs.js';
 import { BUILDINGS, ROADS } from './valley-road-map.js';
 import { siteOf } from '../real/landmarks.js';
 import { inside } from '../real/geom.js';
@@ -1351,7 +1352,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
           );
     }
   }
-  const dr = st === 'flats' ? 16 : 11 + rnd() * 5,
+  const dr = Math.min(d, st === 'flats' ? 16 : 11 + rnd() * 5), // never deeper than its plot
     sR = openR ? sp : 0,
     sL = openL ? sp : 0,
     sh = (f, u) => ({ ...f, ox: f.ox + f.ux * u, oz: f.oz + f.uz * u }),
@@ -1677,6 +1678,22 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     );
   }
   quad(sm, back, 0, 0, w, top, 0, wc);
+  parapetBacks({
+    quad: o.quad.bind(o),
+    P,
+    sides: [
+      [R, openR],
+      [Lf, openL],
+    ],
+    back,
+    w,
+    dr,
+    low: top - 0.2,
+    par,
+    side: [sm, wc],
+    front: [mat, wc],
+    cut: [sR, sL],
+  });
   if (q.fl > 1)
     for (let i = 0; i < n; i++) {
       const u = ((i + 0.5) * w) / n;
@@ -1691,7 +1708,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       }
   if (!openL && !openR) inst('hvac', F, w * 0.3, top + 0.2, -dr + 2, 0.7, 0.7, 0.7, [0.7, 0.71, 0.72]); // on a corner it would stick out through the slanted side wall
   // lean-to and yard behind
-  if ((!far || rnd() < 0.6) && !(Math.abs(lean) > 0.04 && (openL || openR))) {
+  if ((!far || rnd() < 0.6) && d - dr > 1.5 && !(Math.abs(lean) > 0.04 && (openL || openR))) {
     const e = Math.min(d - 0.5, dr + 4.5),
       wl = w * 0.6;
     slope(

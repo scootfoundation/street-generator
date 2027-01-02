@@ -69,6 +69,14 @@ export function tramFree(q, free, R, dt) {
   for (const p of platforms(R)) { const d = (p.s - q.s) * q.d; if (q.done === p || d < -1 || d > free) continue; if (d < .25) { q.v = 0; q.dwell = (q.dwell ?? 14) - dt; if (q.dwell < 0) { q.done = p; q.dwell = undefined } return 0 } free = d + .02 }
   const p = q.done; if (p && (q.s - p.s) * q.d < -5) q.done = null; return free;
 }
+/** what the sign at the stop nearest to s says for trams going up and down the street. Due: it stands there or is about to pull in */
+export function nextTrams(sim, s) {
+  const P = platforms(sim.R).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s))[0];
+  return [1, -1].map(d => {
+    const far = P ? sim.veh.filter(q => q.k === 'tram' && q.d === d && !q.hid && q.done !== P).map(q => (P.s - q.s) * d).filter(m => m > -1) : [], m = Math.min(...far);
+    return m < 90 ? 'Due' : m < 1e9 ? '1 min' : '4 min'; // they run at about 8 m a second
+  });
+}
 /** opening position: one tram at the stop, and one that has just left it towards the viewer and is clear of the junction before the stop */
 export function seedTrams(sim) {
   const t = sim.veh.filter(q => q.k === 'tram'), P = platforms(sim.R)[0]; if (!P) return; sim.veh = sim.veh.filter(q => q.k !== 'tram');
