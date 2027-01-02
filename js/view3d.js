@@ -1559,16 +1559,17 @@ export class View {
         : S.st.place === 'auckland'
           ? AKL.balcony
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
-      const spot = (n, way, side, step = 0) => ({
-        p: W(n - way * (k.back + step), side * (S.bl - k.out), k.y),
-        t: W(n + way * k.to, -side * k.x, k.ty),
-        cost: (Math.abs(n - s) / S.L) * 0.2 + (way === d ? 0 : 0.03) + Math.abs(step) * 0.003,
+      const spot = (n, way, side, step = 0, up = 0) => ({
+        p: W(n - way * (k.back + step), side * (S.bl - k.out), k.y + up),
+        t: W(n + way * k.to, -side * k.x, k.ty + up), // no steeper from higher up, or the skyline drops out of sight
+        cost: (Math.abs(n - s) / S.L) * 0.2 + (way === d ? 0 : 0.03) + Math.abs(step) * 0.003 + up * 0.006,
       });
       const spots = [];
       for (const at of S.geo && this.out ? [n, ...list.slice(1)] : [])
         for (const way of [d, -d])
           for (const side of [-way, way])
-            for (const step of [0, -4, 4, -8, 8]) spots.push(spot(at, way, side, step));
+            for (const step of [0, -4, 4, -8, 8])
+              for (const up of [0, 5]) spots.push(spot(at, way, side, step, up)); // higher where trees fill the street
       ({ p, t } = spots.length ? clearestSpot(this, spots) : spot(n, d, -d));
     } else if (kind === 'road') {
       const k = AKL.road;

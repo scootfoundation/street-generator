@@ -14,7 +14,7 @@ function standing(view) {
     posts = []; // with how much each one spoils: a street light's arm is as high as the camera and crosses the whole picture
   for (const k in inst) {
     const M = inst[k].m;
-    if (/^(lamp|sig(nal|lamp))/.test(k)) for (let i = 0; i < M.length; i += 16) posts.push([M[i + 12], M[i + 14], k === 'lamp' ? 0.5 : 0.2]);
+    if (/^(lamp|sig(nal|lamp))/.test(k)) for (let i = 0; i < M.length; i += 16) posts.push([M[i + 12], M[i + 14], /^(sig)?lamp/.test(k) ? 0.5 : 0.2]);
     if (k === 'nikau') {
       const top = palm(view.props.nikau);
       for (let i = 0; i < M.length; i += 16) {

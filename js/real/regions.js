@@ -1,10 +1,11 @@
 // Where a pin may be dropped: the places the app has the right buses, signs, signals and houses for.
 // To open a new place, add it here. The first one that holds a pin is the one that counts, so a city goes above its country.
 //   id: the same name the list of assets uses for where each one is correct
-//   note: shown with every street there, if something is borrowed from elsewhere
+//   borrows: true to tell people, with every street there, what comes from elsewhere. The list itself comes from js/suits.js
 //   view: where the globe goes when its name is pressed, [lon, lat, zoom]
 //   edge: its outline, [lon, lat] corners. Water inside it does no harm.
 import { inside } from './geom.js';
+import { standing } from '../suits.js';
 
 export const REGIONS = [
   {
@@ -64,7 +65,7 @@ export const REGIONS = [
   {
     id: 'nz',
     name: 'The rest of New Zealand',
-    note: "Some details here are Auckland's, such as the buses, bus stops and street name signs.",
+    borrows: true,
     view: [172.8, -41.2, 4.8],
     edge: [
       [166, -47.6],
@@ -81,6 +82,21 @@ export const REGIONS = [
 
 /** the region a pin falls in, or undefined where the app is not ready yet */
 export const regionAt = (lat, lon) => REGIONS.find(r => inside(r.edge, lon, lat));
+
+const FROM = { nyc: "New York's", auckland: "Auckland's" };
+const list = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0]);
+
+/** what people are told about a region that borrows details, or '' */
+export function noteFor(r) {
+  if (!r?.borrows) return '';
+  const { borrowed } = standing(r.id),
+    say = Object.entries(FROM)
+      .map(([id, whose]) => [whose, borrowed.filter(b => b.from.includes(id)).map(b => b.words)])
+      .filter(([, l]) => l.length)
+      .sort(([a]) => (a === FROM.auckland ? -1 : 1)) // the nearest first
+      .map(([whose, l]) => `${list(l)} are ${whose}`);
+  return say.length ? `Some details here are not local yet: ${say.join('; ')}.` : '';
+}
 
 /** the world with the open regions cut out, for shading the globe, and their outlines */
 export function shade() {

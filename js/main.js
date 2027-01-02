@@ -6,7 +6,7 @@ import { hasRealGround } from './ground.js';
 import { panel } from './share.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
 import { fetchHorizon } from './real/horizon.js';
-import { regionAt } from './real/regions.js';
+import { regionAt, noteFor } from './real/regions.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
 const $ = i => document.getElementById(i),
   KEY =
@@ -509,16 +509,11 @@ function build3d() {
   }
   view.stale = false;
   $('osm').hidden = !app.st.lots && !app.R.geo && app.st.place !== 'auckland';
+  const note = app.R.geo && noteFor(regionAt(app.R.geo.lat, app.R.geo.lon));
   $('osm').textContent =
     'Map data © OpenStreetMap contributors. ' +
-    (app.R.geo
-      ? 'Heights: Terrain Tiles' +
-        (regionAt(app.R.geo.lat, app.R.geo.lon)?.note
-          ? '. ' + regionAt(app.R.geo.lat, app.R.geo.lon).note
-          : '')
-      : app.st.lots
-        ? 'Heights © LINZ, CC BY 3.0 NZ'
-        : '');
+    (app.R.geo ? 'Heights: Terrain Tiles' : app.st.lots ? 'Heights © LINZ, CC BY 3.0 NZ' : '') +
+    (note ? '. ' + note : '');
   if (view.rendering) return void (view.stale = true);
   view.resize();
   if (!make(app.R)) return;

@@ -32,7 +32,7 @@ export function showRegions(G, map, go) {
     filter: ['==', 'k', 'open'],
     paint: { 'line-color': '#1d7a4f', 'line-width': 2.5 },
   });
-  const tags = REGIONS.filter(r => !r.note).map(r => {
+  const tags = REGIONS.filter(r => !r.borrows).map(r => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = r.name;

@@ -3,7 +3,7 @@ import { readPlace } from './osm.js';
 import { PACKS, apply } from './packages.js';
 import { mapData, search, whereIs, heights } from './fetch.js';
 import { addPlace } from './store.js';
-import { regionAt } from './regions.js';
+import { regionAt, noteFor } from './regions.js';
 import { showRegions, placeButtons } from './open-places.js';
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
 const DEF = { transit: '', cars: 1, bike: 0, green: 1, dine: 0, park: 0 };
@@ -81,7 +81,7 @@ export class Picker {
   read() {
     let g; try { g = readPlace(this.els, { lat: this.at[0], lon: this.at[1], ...this.where, length: this.len }) } catch (e) { console.error(e); g = { error: 'The map data here could not be turned into a street. Try another street nearby.' } } if (g.error) { this.got = null; $('rk').hidden = true; this.draw(); return void this.tell(g.error) }
     this.got = g; const n = g.info, i = $('ri'); i.textContent = ''; i.append(el('h3', '', n.name)); if (this.where.place) i.append(el('p', 'mut', this.where.place));
-    const { note } = regionAt(...this.at) || {};
+    const note = noteFor(regionAt(...this.at));
     if (note) i.append(el('p', '', note));
     const w = n.width.toFixed(1);
     i.append(el('p', '', `${w} m between building lines, ${n.length} m long, ${n.cross} side ${n.cross === 1 ? 'street' : 'streets'} and ${n.buildings.toLocaleString()} buildings nearby.`)); i.append(el('p', 'mut', (n.measured ? 'Width measured from building outlines.' : 'Width partly estimated, as buildings do not line both sides.') + ` Heights are mapped for ${n.frontKnown} of the ${n.front} buildings on the street; the rest are estimated. You can change all of it afterwards.`)); $('rk').hidden = false; this.draw();
