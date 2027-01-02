@@ -231,9 +231,9 @@ export function shapes() {
     flat: [flat()],
     block: [new Shape().box(-0.5, 0.5, 0, 1, -0.5, 0.5).geo],
     car: [car()],
-    tree_conifer: [conifer(30, 11, 8, 0.115), conifer(19, 8, 4, 0.2), conifer(11, 6, 2, 0.36), conifer(8, 4, 2, 0.46), conifer(6, 3, 1, 0.8)],
+    tree_conifer: [conifer(38, 13, 11, 0.075), conifer(28, 10, 7, 0.115), conifer(13, 7, 3, 0.26), conifer(8, 4, 2, 0.46), conifer(6, 3, 1, 0.8)],
     tree_palm: [palm(26), palm(17), palm(11), palm(8), palm(5)],
   };
-  for (const k in LEAFY) S['tree_' + k] = [crown(LEAFY[k], 4200, 0.062, true), crown(LEAFY[k], 900, 0.115, true), crown(LEAFY[k], 210, 0.2), crown(LEAFY[k], 64, 0.34), crown({ ...LEAFY[k], parts: LEAFY[k].parts.slice(0, 2).map(([x, y, z, r], i) => [x * 0.6, y, z * 0.6, i ? r : r * 1.25]) }, 22, 0.5)];
+  for (const k in LEAFY) S['tree_' + k] = [crown(LEAFY[k], 6400, 0.048, true), crown(LEAFY[k], 1900, 0.08, true), crown(LEAFY[k], 300, 0.17), crown(LEAFY[k], 64, 0.34), crown({ ...LEAFY[k], parts: LEAFY[k].parts.slice(0, 2).map(([x, y, z, r], i) => [x * 0.6, y, z * 0.6, i ? r : r * 1.25]) }, 22, 0.5)];
   return S;
 }
