@@ -30,6 +30,7 @@ const ALL = [
   ['mapdata'],
   ['regions'],
   ['preload'],
+  ['roof-edges'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
