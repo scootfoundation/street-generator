@@ -187,6 +187,8 @@ export function spread(q) {
       z = (P[t[0] * 3 + 2] + P[t[1] * 3 + 2] + P[t[2] * 3 + 2]) / 3;
     (t.every(j => Math.abs(P[j * 3]) <= NEAR && Math.abs(P[j * 3 + 2]) <= NEAR) ? near : far).push(...t);
   }
+  const nor = plainLand(q); // worked out over the whole, so no seam shows where the parts meet
+  nor.computeVertexNormals();
   const pos = new T.Float32BufferAttribute(P, 3),
     col = new T.Float32BufferAttribute(q.c, 3);
   return [
@@ -200,6 +202,7 @@ export function spread(q) {
       uv[i * 2 + 1] = Math.min(0.9995, Math.max(0.0005, P[i * 3 + 2] / (2 * half) + 0.5));
     }
     g.setAttribute('position', pos);
+    g.setAttribute('normal', nor.attributes.normal);
     g.setAttribute('color', col);
     g.setAttribute('uv', new T.BufferAttribute(uv, 2));
     g.setIndex(ix);

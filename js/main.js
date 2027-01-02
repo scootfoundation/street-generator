@@ -500,7 +500,11 @@ function build3d() {
   $('osm').hidden = !app.st.lots && !app.R.geo && app.st.place !== 'auckland';
   $('osm').textContent =
     'Map data © OpenStreetMap contributors. ' +
-    (app.R.geo ? 'Heights: Terrain Tiles' : app.st.lots ? 'Heights © LINZ, CC BY 3.0 NZ' : '');
+    (app.R.geo
+      ? 'Heights: Terrain Tiles'
+      : app.st.lots
+        ? 'Heights © LINZ, CC BY 3.0 NZ. Roofs and trees © LINZ, Auckland Council, CC BY 4.0'
+        : '');
   if (view.rendering) return void (view.stale = true);
   view.resize();
   if (!make(app.R)) return;

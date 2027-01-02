@@ -499,8 +499,10 @@ export class View {
     for (const t of this.pictures || []) t.dispose();
     this.pictures = o.rec ? groundPictures(o.rec) : [];
     parts.forEach((g, i) => {
-      g.computeVertexNormals();
-      const M = ((this.gndM ||= [])[i] ||= this.lit(new T.MeshStandardMaterial({ roughness: 1, vertexColors: true })));
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const M = ((this.gndM ||= [])[i] ||= this.lit(
+        new T.MeshStandardMaterial({ roughness: 1, vertexColors: true }),
+      ));
       M.name_ = 'gnd' + i;
       const t = this.pictures[i] || null;
       if (!!M.map !== !!t) M.needsUpdate = true;

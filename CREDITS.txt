@@ -103,3 +103,8 @@ Apache License 2.0: Permanent Marker, Special Elite, Yellowtail.
 
 Lane widths and markings on Dominion Road were measured from Auckland 0.075m Urban Aerial Photos (2024-2025),
 sourced from the LINZ Data Service and licensed by Auckland Council for reuse under CC BY 4.0. The photo itself is not included.
+
+Neighbourhood around Dominion Road (assets/around/valley-road.json): height, roof colour, size and position of buildings and trees, measured from
+Auckland LiDAR 1m DEM and DSM (2024) and Auckland 0.075m Urban Aerial Photos (2024), LINZ and Auckland Council, CC BY 4.0,
+https://registry.opendata.aws/nz-elevation and https://registry.opendata.aws/nz-imagery. The photos themselves are not included.
+Streets, land use and building outlines in the same file (c) OpenStreetMap contributors, Open Database Licence 1.0, made available under the same licence.

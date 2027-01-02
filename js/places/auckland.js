@@ -2055,13 +2055,21 @@ export function aklBackdrop(o, R, r) {
     rec = (map && surveyed(siteOf(R.st))) || invent(R, 'nz', r),
     drawn = map ? aklMap(o, R, r, rec) : [],
     near = new Map();
-  for (const d of drawn) for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) {
-    const q = Math.floor(d[0] / 10) + i + ',' + (Math.floor(d[1] / 10) + k);
-    (near.get(q) || near.set(q, []).get(q)).push(d);
-  }
+  for (const d of drawn)
+    for (let i = -1; i < 2; i++)
+      for (let k = -1; k < 2; k++) {
+        const q = Math.floor(d[0] / 10) + i + ',' + (Math.floor(d[1] / 10) + k);
+        (near.get(q) || near.set(q, []).get(q)).push(d);
+      }
   // how far the shops run on each side: all the way, or as far as they really do
   const J = map && surveyed(siteOf(R.st)) && R.cross.find(c => !c.ghost && !c.minor),
-    ends = J ? ['L', 'R'].map(k => { const l = AKL_LOTS.valley[k], o0 = J.s + J.arms[1].o; return [l[0].a + o0 - 2, l.at(-1).b + o0 + 2]; }) : null,
+    ends = J
+      ? ['L', 'R'].map(k => {
+          const l = AKL_LOTS.valley[k],
+            o0 = J.s + J.arms[1].o;
+          return [l[0].a + o0 - 2, l.at(-1).b + o0 + 2];
+        })
+      : null,
     shops = (s, x) => !ends || (s > ends[x < 0 ? 0 : 1][0] && s < ends[x < 0 ? 0 : 1][1]);
   const arm = (s, x) =>
     Math.abs(x) < bl + 95 &&
@@ -2070,13 +2078,20 @@ export function aklBackdrop(o, R, r) {
       return a && Math.abs(s - c.s - a.o - a.k * (Math.abs(x) - bl)) < a.hw + 0.5;
     });
   neighbourhood(o, R, rec, (x, z, size) => {
-    if (size === 0 && near.get(Math.floor(x / 10) + ',' + Math.floor(z / 10))?.some(d => Math.hypot(d[0] - x, d[1] - z) < 7)) return true;
+    if (
+      size === 0 &&
+      near.get(Math.floor(x / 10) + ',' + Math.floor(z / 10))?.some(d => Math.hypot(d[0] - x, d[1] - z) < 7)
+    )
+      return true;
     if (Math.abs(x) > 700 && Math.abs(z) < 300) return false; // well off to the side
     const q = path.nearest(x, z),
       across = Math.abs(q.x);
     if (q.s < -R.ext[0] - 4 || q.s > L + R.ext[1] + 4) return false; // past the end of the scene's own street, the mapped one takes over
     if (across > bl + 95) return false;
-    return across < bl + (shops(q.s, q.x) ? (size ? 15 + size * 0.5 : 19) : size ? 1 + size * 0.3 : 3) || arm(q.s, q.x);
+    return (
+      across < bl + (shops(q.s, q.x) ? (size ? 15 + size * 0.5 : 19) : size ? 1 + size * 0.3 : 3) ||
+      arm(q.s, q.x)
+    );
   });
   if (map) return;
   const put = (k, s, x, sc, c) => {

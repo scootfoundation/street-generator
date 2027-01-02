@@ -26,6 +26,9 @@ export function fetchSurvey(at) {
   return coming.get(n);
 }
 
+/** hand over a survey read some other way, for checks that run without a browser */
+export const putSurvey = (name, d) => got.set(name, unpack(d));
+
 const ints = s => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
 const line = l => {
   const p = [];

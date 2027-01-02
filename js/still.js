@@ -5,12 +5,14 @@ import { CREDIT } from './places/valley-road-map.js';
 import { skyRadiance } from './gi.js';
 import { clearFor } from './vista.js';
 import { roomFor } from './elbow-room.js';
+import { siteOf } from './real/landmarks.js';
+import { surveyed } from './around/survey.js';
 
 /** strength of the sun and of the sky in the live view and in averaged pictures */
 export const SUN = 4.5, SKY = 1.3;
 
 /** map data credit, on pictures of streets laid out from OpenStreetMap */
-export function credit(view, cv, W, H) { if (!view.S.st.lots && !view.S.geo && !view.S.sky?.length) return cv; const credit = CREDIT + (!view.G?.real ? '' : view.S.geo ? '. Heights: Terrain Tiles' : '. Heights © LINZ, CC BY 3.0 NZ'), k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), z = Math.max(11, Math.round(W / 110)); g.drawImage(cv, 0, 0, W, H); g.font = `600 ${z}px Overpass, sans-serif`; g.textAlign = 'right'; const w = g.measureText(credit).width; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(W - w - z * 1.2, H - z * 1.8, w + z * 1.2, z * 1.8); g.fillStyle = '#222'; g.fillText(credit, W - z * .6, H - z * .6); return k; }
+export function credit(view, cv, W, H) { if (!view.S.st.lots && !view.S.geo && !view.S.sky?.length) return cv; const credit = CREDIT + (!view.G?.real ? '' : view.S.geo ? '. Heights: Terrain Tiles' : '. Heights © LINZ, CC BY 3.0 NZ' + (surveyed(siteOf(view.S.st)) ? '. Roofs and trees © LINZ, Auckland Council, CC BY 4.0' : '')), k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), z = Math.max(11, Math.round(W / 110)); g.drawImage(cv, 0, 0, W, H); g.font = `600 ${z}px Overpass, sans-serif`; g.textAlign = 'right'; const w = g.measureText(credit).width; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(W - w - z * 1.2, H - z * 1.8, w + z * 1.2, z * 1.8); g.fillStyle = '#222'; g.fillText(credit, W - z * .6, H - z * .6); return k; }
 
 /** give the picture its own shape (width over height), whatever shape the view on screen is. Returns a way back */
 function frameTo(view, shape, fov) {
