@@ -1,0 +1,19 @@
+# Working here alongside other threads
+
+Several threads change this app at once. README.md says what each file does; this says how not to slow each other down.
+
+## Before you merge
+1. Merge the latest `main` into your branch.
+2. `npm run check`, plus `npm run check:scene` if you touched anything that builds or draws the street. While fixing, run only the one that failed: `node tools/check.mjs clashes`.
+3. Wait for the pull request's own checks to go green. They run on your change combined with everyone else's, which is where breakages between threads show.
+
+## Where to put things
+- Something new gets its own file. Call it with one line from the shared file (`generate.js`, `view3d.js`, `materials.js`, `places/auckland.js`). Those four cause most merge conflicts.
+- In a shared file, put one step on each line. Git can't combine two edits to the same line, however far apart they are.
+- Anything a street needs before it can be looked at goes in `js/open.js`, and `View.ready()` if the app needs it too. Never copy those steps into a test page.
+- A bug that reached `main` gets a check in `tools/`, listed in `tools/check.mjs` or added to `check-scene.mjs`.
+
+## Looking at your change
+- One view, in a browser without a graphics card: `dev.html?st=dominion&p=184,0,5,225,0.3,2.2`, about 12 seconds. Add `&n=2` for a rough still.
+- One model on its own, much quicker: `tools/model.html?k=taxi`.
+- Full path-traced pictures need Scott's PC. Ask the coordinator, name the camera, and carry on with other work while you wait.

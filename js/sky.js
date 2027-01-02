@@ -86,10 +86,10 @@ export class Sky {
   }
   target(w, h, type = this.float) { const rt = new T.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); rt.texture.wrapS = T.RepeatWrapping; return rt }
   read(rt) { const { width: w, height: h } = rt, n = w * h * 4; if (rt.texture.type === T.FloatType) { const a = new Float32Array(n); this.R.readRenderTargetPixels(rt, 0, 0, w, h, a); return a } const a = new Uint16Array(n); this.R.readRenderTargetPixels(rt, 0, 0, w, h, a); return Float32Array.from(a, T.DataUtils.fromHalfFloat) }
-  /** the whole sky as a light, with the sun in it, size degrees across */
-  light(w = globalThis.skyWidth || 2048, size = 3.5) {
+  /** the whole sky as a light, with the sun in it, size degrees across: twice the real one, so shadows stay soft but a pole still throws one */
+  light(w = globalThis.skyWidth || 2048, size = 1.2) {
     const h = w / 2, rt = this.target(w, h); this.draw(rt, 1, 1); const D = this.read(rt); rt.dispose();
-    if (this.tod === 'day') { const s = this.sun, sunT = pass(depth(10, Math.max(.01, s.y)), this.haze), r = size * Math.PI / 360, om = 2 * Math.PI * (1 - Math.cos(r)), cr = Math.cos(r), J = (Math.asin(s.y) / Math.PI + .5) * h; for (let j = Math.max(0, J - r * h | 0); j < Math.min(h, J + r * h + 2); j++) { const t = ((j + .5) / h - .5) * Math.PI; for (let i = 0; i < w; i++) { const p = ((i + .5) / w - .5) * 2 * Math.PI; if (Math.cos(p) * Math.cos(t) * s.x + Math.sin(t) * s.y + Math.sin(p) * Math.cos(t) * s.z > cr) for (let k = 0; k < 3; k++) D[(j * w + i) * 4 + k] += E * sunT[k] * this.strength / om } } }
+    if (this.tod === 'day') { const s = this.sun, sunT = pass(depth(10, Math.max(.01, s.y)), this.haze), r = Math.max(size * Math.PI / 360, 5 / w), cr = Math.cos(r), J = (Math.asin(s.y) / Math.PI + .5) * h, hit = []; let om = 0; for (let j = Math.max(0, J - r * h | 0); j < Math.min(h, J + r * h + 2); j++) { const t = ((j + .5) / h - .5) * Math.PI; for (let i = 0; i < w; i++) { const p = ((i + .5) / w - .5) * 2 * Math.PI; if (Math.cos(p) * Math.cos(t) * s.x + Math.sin(t) * s.y + Math.sin(p) * Math.cos(t) * s.z > cr) { hit.push((j * w + i) * 4); om += Math.cos(t) * (2 * Math.PI / w) * (Math.PI / h) } } } for (const q of hit) for (let k = 0; k < 3; k++) D[q + k] += E * sunT[k] * this.strength / om }
     const t = new T.DataTexture(D, w, h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
   }
   /** what a camera sees of the sky: W x H x rgba, top row first */

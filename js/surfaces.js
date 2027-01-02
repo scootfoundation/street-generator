@@ -16,7 +16,7 @@ export function surface(m, k, map, tex, dark) {
     if (/^(flags|slab|plaza)$/.test(k)) q.map = paved(tex, m.map, k === 'plaza' ? 6 : 4);
     if (k === 'lawn') q.color.set('#67743f'); // in full light the live colour looks like plastic
     if (EARTH.test(k)) q.color.multiplyScalar(.62); else if (ROAD.test(k)) q.color.multiplyScalar(.8); if (COAT.test(k)) { q.metalness = 0; q.roughness = .6; q.color.multiplyScalar(.8); q.clearcoat = 1; q.clearcoatRoughness = k === 'paint' ? .015 : .03 } // painted metal: a duller colour under a clear coat that mirrors the street
-    if (k === 'vglass') { q.metalness = 0; q.roughness = .02; q.ior = 2 } if (k === 'vpane') { q.color.set('#d3dcd7'); q.roughness = 0; q.metalness = 0; q.ior = 1.6; q.transmission = 1; q.thinWall = true; q.transparent = false; q.opacity = 1; return q }
+    if (k === 'vglass') { q.metalness = 0; q.roughness = .02; q.ior = 2 } if (k === 'vpane') { q.color.set('#d3dcd7'); q.roughness = 0; q.metalness = 0; q.ior = 1.45; q.transmission = 1; q.thinWall = true; q.transparent = false; q.opacity = 1; return q }
     if (/^leaf/.test(k)) { q.alphaTest = .4; q.roughness = .6; q.specularIntensity = .4; q.color.set(.95, .88, .72) } else if (m.alphaTest) q.alphaTest = .5; if (dark && /^signs_/.test(k)) { q.emissive.set(1, 1, 1); q.emissiveMap = q.map; q.emissiveIntensity = .55 } if (k === 'foliage') { q.roughness = .55; q.specularIntensity = .5; q.transmission = .3; q.ior = 1.4; q.thinWall = true } if (m.transparent) { q.transparent = true; q.opacity = m.opacity } return q;
 }
 
@@ -38,9 +38,9 @@ export function wear(g, k, eye, H) {
     for (const v of t) { if (seen[v] < 0) { seen[v] = kept.get(v) ?? -1; if (seen[v] < 0) { const q = get(v); kept.set(v, seen[v] = count++); for (const k of ['position', 'normal', 'uv']) out[k].push(...q[k]); out.up.push(q.up); out.color.push(...shade(q)) } } order.push(seen[v]) }
   }
   // the live view keeps layers on the road up to 27 mm apart so they don't flicker; seen from low down in a picture each would be a raised sheet
-  // with a dark gap under it. Here they lie within 2 mm of each other, and further apart only where that is too small to see.
+  // with a dark gap under it. Here they lie within about 1 mm of each other, and further apart only where that is too small to see.
   const O = out.position, N = out.normal; for (let i = 0; i < O.length; i += 3) { if (N[i + 1] < .9) continue; // sides
-    const up = out.up[i / 3], on = up > .14 && up < .17 && (plain || /^tactile/.test(k)) ? .15 : 0, g = H(O[i], O[i + 2]) + on, h = up - on; if (h > -.022 && h < .018) O[i + 1] = g + h * Math.min(1, (h < 0 ? .06 : .15) + Math.hypot(O[i] - eye.x, O[i + 1] - eye.y, O[i + 2] - eye.z) * .004) }
+    if (k === 'service' && out.up[i / 3] > .155) continue; /* sprayed over uneven slabs */ const up = out.up[i / 3], on = up > .14 && up < .17 && (plain || /^tactile/.test(k)) ? .15 : 0, g = H(O[i], O[i + 2]) + on, h = up - on; if (h > -.022 && h < .018) O[i + 1] = g + h * Math.min(1, (h < 0 ? .02 : .07) + Math.hypot(O[i] - eye.x, O[i + 1] - eye.y, O[i + 2] - eye.z) * .002) }
   const r = new T.BufferGeometry(); for (const q of has) r.setAttribute(q, new T.BufferAttribute(Float32Array.from(out[q]), size[q])); r.setIndex(new T.BufferAttribute(Uint32Array.from(order), 1)); return r;
 }
 
