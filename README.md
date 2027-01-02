@@ -28,6 +28,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
+- `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens, on trial at `?new` (see below).
 - `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.
 - `tools/` the scripts that made the assets. They hold absolute paths from the original machine and expect `npm i three@0.187.0 meshoptimizer`, a clone of microsoft/Microsoft-Rocketbox, and the npm packages `@dgreenheck/ez-tree` and `fitout-assets`. Needed only to rebuild assets.
@@ -37,6 +38,13 @@ Asset origins and licences: `CREDITS.txt`.
 ## Adding a place
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
+
+## Separate screens (`?new`)
+Add `?new` to the address for the version with a Start screen, a Design screen and a full-window Preview. Without it nothing in `screens.js` is loaded and the one-screen app runs as before. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
+- `?new&sample=dominion`, `?new&sample=first` and `?new&place=lat,lon&pack=tram` open in Preview. Add `#design` to open in Design.
+- There is one 3D view. Design shows it small and Preview shows it large, so the two never cost twice.
+- The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
+- Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
 
 ## Real places (`js/real/`)
 "Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).

@@ -20,7 +20,7 @@ export class Picker {
   }
   marks() { document.querySelectorAll('#rc .pk').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === this.pack)); document.querySelectorAll('#rt2 [data-o]').forEach(s => { s.value = this.o[s.dataset.o]; s.disabled = this.pack === 'today' }) }
   tell(t, busy) { const i = $('ri'); i.textContent = ''; i.append(el('p', busy ? 'busy' : '', t)) }
-  close() { this.root.hidden = true; this.back?.focus() }
+  close(made) { this.root.hidden = true; this.back?.focus(); if (!made) this.onclose?.() }
   async open() {
     this.back = document.activeElement; this.root.hidden = false; $('rq0').focus(); if (this.map) return void this.map.resize();
     try {
@@ -51,7 +51,7 @@ export class Picker {
   async make() {
     const g = this.got, b = $('rgo'); if (!g) return; b.disabled = true; b.textContent = 'Building'; try {
       const h = await Promise.race([this.high, new Promise(r => setTimeout(() => r(null), 12000))]); g.geo.heights = h; const st = JSON.parse(JSON.stringify(g.st)); st.real = addPlace(`${this.at.map(v => v.toFixed(5)).join()},${this.len}`, g.geo); let miss = []; if (this.pack !== 'today') miss = apply(st, g.geo, this.o);
-      this.close(); this.done(st, miss);
+      this.close(true); this.done(st, miss);
     } finally { b.disabled = false; b.textContent = 'Generate street' }
   }
   /** open straight into a place: ?place=lat,lon&pack=tram */
