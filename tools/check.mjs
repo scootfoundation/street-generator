@@ -34,6 +34,7 @@ const ALL = [
   ['regions'],
   ['preload'],
   ['roof-edges'],
+  ['spare'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));

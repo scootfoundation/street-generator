@@ -7,6 +7,7 @@ import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { keep } from './keep.js';
 import { stage, watch } from './ledger.js';
+import { whole } from './whole.js';
 import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
@@ -1088,6 +1089,9 @@ async function draw(
     done++; // the library only draws these to the screen
   }
   for (const s of sum) for (let j = 0; j < F; j++) s[j] /= done;
+  const bad = whole(sum, W, H);
+  if (bad)
+    console.warn(`${bad} pixels came out as no number at all, and were filled in from those beside them`);
   const t3 = performance.now();
   stage('traced');
   if (lost) throw Error('graphics card stopped: ' + lost);
@@ -1121,6 +1125,7 @@ async function draw(
   } // the sky behind the street, drawn sharp instead of traced
   return {
     px,
+    bad,
     street,
     image: develop(px, W, H, {
       exposure,
