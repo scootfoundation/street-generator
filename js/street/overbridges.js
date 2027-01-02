@@ -11,6 +11,7 @@ const SPAN = 32; // between the columns of a viaduct
 const BANK = 9, // the slope from the edge of the street up to the end of the bridge
   FLAT = 6, // the land keeps its full height this far round the deck
   FADE = 130; // and comes down to where it was over this much more
+const STEEP = 0.07; // a ramp climbs no faster than this
 const CONC = [0.78, 0.77, 0.74],
   STEEL = [0.6, 0.63, 0.66],
   KERB = [0.34, 0.35, 0.36];
@@ -112,7 +113,7 @@ export function risen(R, land, off, line) {
     b.y = own + Math.max(TOP, (ends[0] + ends[1]) / 2 - own);
   }
   for (const b of B) b.y = Math.max(...B.filter(q => Math.abs(q.s - b.s) < 40).map(q => q.y)); // side by side, they are level
-  return (x, z) => {
+  const up = (x, z) => {
     let k = 0,
       y = 0;
     for (const b of B) {
@@ -127,6 +128,65 @@ export function risen(R, land, off, line) {
     }
     const h = land(x, z);
     return k ? h + (y - h) * k * smooth(R.bl, R.bl + BANK, off(x, z)) : h;
+  };
+  return ramped(R, B, up, land, off);
+}
+/** the raised land with the ramps laid through it: level from side to side, no steeper than a car can take, and low where a bridge passes over */
+function ramped(R, B, up, land, off) {
+  const ramps = (R.geo?.roads || []).filter(r => r.slip > 1 && !r.bridge);
+  if (!ramps.length) return up;
+  const all = new Map(), // one height for each place, so that ramps drawn in several pieces join
+    key = p => p.map(v => v.toFixed(1)).join();
+  const lines = ramps.map(r => {
+    const half = (r.w || 5) / 2 + 2.5,
+      P = dense(r.p),
+      H = P.map(p => {
+        const k = key(p);
+        if (!all.has(k)) {
+          const under =
+            B.some(b => gap(b.p, ...p) < b.r.w / 2 + 3) || Math.abs(R.path.nearest(...p).x) < R.bl + half;
+          all.set(k, { h: under ? land(...p) : up(...p) });
+        }
+        return all.get(k);
+      }),
+      x = P.map(p => p[0]),
+      z = P.map(p => p[1]),
+      m = half + BANK;
+    return {
+      P,
+      H,
+      half,
+      box: [Math.min(...x) - m, Math.min(...z) - m, Math.max(...x) + m, Math.max(...z) + m],
+    };
+  });
+  for (let n = 0, more = true; more && n < 20; n++) {
+    more = false;
+    for (const { P, H } of lines)
+      for (const d of [1, -1])
+        for (let i = d > 0 ? 1 : P.length - 2; i >= 0 && i < P.length; i += d) {
+          const most = H[i - d].h + STEEP * Math.hypot(P[i][0] - P[i - d][0], P[i][1] - P[i - d][1]);
+          if (H[i].h > most + 0.001) {
+            H[i].h = most;
+            more = true;
+          }
+        }
+  }
+  return (x, z) => {
+    let best = 1e9,
+      at = 0,
+      half = 0;
+    for (const l of lines) {
+      if (x < l.box[0] || z < l.box[1] || x > l.box[2] || z > l.box[3]) continue;
+      for (let i = 0; i < l.P.length; i++) {
+        const d = Math.hypot(l.P[i][0] - x, l.P[i][1] - z);
+        if (d < best) [best, at, half] = [d, l.H[i].h, l.half];
+      }
+    }
+    const h = up(x, z);
+    if (best >= half + BANK) return h;
+    const l = land(x, z),
+      bed = l + (at - l) * smooth(R.bl, R.bl + 3, off(x, z)); // the street itself stays where it is
+    return bed + (h - bed) * smooth(half, half + BANK, best);
   };
 }
 
@@ -251,8 +311,10 @@ function deck(o, R, b, B) {
     const c = [-edge[-1] + 0.3, edge[1] - 0.3],
       n = Math.max(1, Math.ceil((c[1] - c[0]) / 9));
     beam(o, at(i, c[0], 0), at(i, c[1], 0), y - DEEP - 0.9, y - DEEP, 0.6);
-    for (let j = 0; j < n; j++)
-      column(o, at(i, c[0] + ((c[1] - c[0]) * (j + 0.5)) / n, 0), foot - 0.3, y - DEEP - 0.9, 0.6);
+    for (let j = 0; j < n; j++) {
+      const q = at(i, c[0] + ((c[1] - c[0]) * (j + 0.5)) / n, 0);
+      if (!inRoad(R, q)) column(o, q, foot - 0.3, y - DEEP - 0.9, 0.6);
+    }
   }
   if (car) traffic(o, R, b, { P, N, at, half, y });
 }
@@ -296,6 +358,12 @@ function railing(o, at, P, w, y, h, skip) {
   }
 }
 
+/** is there a road on the ground here, other than the motorway itself, that a column would stand in? */
+const inRoad = (R, [x, , z]) =>
+  R.geo.roads.some(
+    r => !r.bridge && (!r.fast || r.slip > 1) && r.k !== 'path' && gap(r.p, x, z) < (r.w || 5) / 2 + 1,
+  );
+
 /** rows of columns under a deck: in the middle of the street if there is a median to stand on, and behind each edge of the road */
 function piers(o, R, { P, N, at, edge, y }) {
   const A = R.layout(R.path.nearest(...P[P.length >> 1]).s),
@@ -305,24 +373,37 @@ function piers(o, R, { P, N, at, edge, y }) {
       v => v !== undefined,
     );
   for (const x of want) {
-    const X = P.map(p => R.path.nearest(...p).x - x),
-      i = X.findIndex((v, k) => k && v * X[k - 1] <= 0);
-    if (i < 1) continue;
-    const f = R.path.at(R.path.nearest(...P[i]).s),
-      w0 = -edge[-1] + 0.3,
-      w1 = edge[1] - 0.3,
-      // the row runs along the street, however the bridge crosses it
-      k = 1 / Math.max(0.5, Math.abs(N[i][0] * f.tx + N[i][1] * f.tz)),
-      sign = N[i][0] * f.tx + N[i][1] * f.tz > 0 ? 1 : -1,
-      t = Math.abs(X[i - 1]) / (Math.abs(X[i]) + Math.abs(X[i - 1]) || 1),
-      c = [0, 1].map(j => P[i - 1][j] + (P[i][j] - P[i - 1][j]) * t),
-      spot = (w, h) => [c[0] + f.tx * sign * w * k, h, c[1] + f.tz * sign * w * k],
-      n = Math.max(1, Math.ceil((w1 - w0) / 6)),
-      foot = o.G ? o.G.H(...c) : 0;
-    beam(o, spot(w0, 0), spot(w1, 0), y - DEEP - 0.9, y - DEEP, 0.45);
-    for (let j = 0; j < n; j++)
-      column(o, spot(w0 + ((w1 - w0) * (j + 0.5)) / n, 0), foot - 0.3, y - DEEP - 0.9, 0.4);
+    // a row that would stand in a ramp goes to the far side of it
+    const out = x === want[0] ? -1 : x === want.at(-1) ? 1 : 0,
+      rows = Array.from({ length: out ? 24 : 1 }, (_, n) => row(R, { P, N, edge }, x + out * n * 0.5)),
+      q = rows.find(v => v && !v.feet.some(p => inRoad(R, p))) || rows[0];
+    if (!q) continue;
+    const foot = o.G ? o.G.H(q.c[0], q.c[1]) : 0;
+    beam(o, q.a, q.b, y - DEEP - 0.9, y - DEEP, 0.45);
+    for (const p of q.feet) if (!inRoad(R, p)) column(o, p, foot - 0.3, y - DEEP - 0.9, 0.4);
   }
+}
+/** where a row of columns stands under a deck, x from the middle of the street. Null if the deck does not reach there */
+function row(R, { P, N, edge }, x) {
+  const X = P.map(p => R.path.nearest(...p).x - x),
+    i = X.findIndex((v, k) => k && v * X[k - 1] <= 0);
+  if (i < 1) return null;
+  const f = R.path.at(R.path.nearest(...P[i]).s),
+    w0 = -edge[-1] + 0.3,
+    w1 = edge[1] - 0.3,
+    // the row runs along the street, however the bridge crosses it
+    k = 1 / Math.max(0.5, Math.abs(N[i][0] * f.tx + N[i][1] * f.tz)),
+    sign = N[i][0] * f.tx + N[i][1] * f.tz > 0 ? 1 : -1,
+    t = Math.abs(X[i - 1]) / (Math.abs(X[i]) + Math.abs(X[i - 1]) || 1),
+    c = [0, 1].map(j => P[i - 1][j] + (P[i][j] - P[i - 1][j]) * t),
+    spot = w => [c[0] + f.tx * sign * w * k, 0, c[1] + f.tz * sign * w * k],
+    n = Math.max(1, Math.ceil((w1 - w0) / 6));
+  return {
+    c,
+    a: spot(w0),
+    b: spot(w1),
+    feet: Array.from({ length: n }, (_, j) => spot(w0 + ((w1 - w0) * (j + 0.5)) / n)),
+  };
 }
 function column(o, [x, , z], y0, y1, r) {
   const M = 14,

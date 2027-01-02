@@ -213,6 +213,14 @@ function plainCarriageway(m, left) {
       )
     : o;
 }
+/** up to two places that a ramp or a motorway goes to, short enough for a sign */
+const places = v => {
+  const to = (v || '')
+    .split(';')
+    .map(s => s.trim())
+    .filter(s => s && s.length < 19);
+  return to.length ? { to: to.slice(0, 2) } : {};
+};
 const sum = a => a.reduce((n, q) => n + q.w, 0),
   r2 = v => Math.round(v * 100) / 100,
   r1 = v => Math.round(v * 10) / 10;
@@ -934,7 +942,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         ? { slip: 2, w: r1((f + b) * LANE + 2.4) }
         : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
-      ...(/^motorway/.test(h) && (cc === 'nz' || cc === 'au') ? { fast: 1 } : {}), // no footpaths beside it
+      ...(/^motorway/.test(h) && (cc === 'nz' || cc === 'au') ? { fast: 1, ...places(w.t.destination) } : {}), // no footpaths beside it
       ...(kiwi && w.t.bridge && w.t.bridge !== 'no' && !ids.has(w.id) ? { bridge: 1 } : {}),
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
       ...(/^drive.through$/.test(w.t.service || '') ? { thru: 1 } : {}),

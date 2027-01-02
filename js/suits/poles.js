@@ -16,7 +16,7 @@ export default {
   lampcity: ['auckland @centre', 'lights', 'slim dark column with a short arm'],
   siglampnz: ['nz', 'lights', 'the same light on top of a signal pole'],
   signpost: ['nz', 'names', 'bare post for the signs in auckland-signage.js'],
-  'surface:roadsign': ['auckland nz?', 'names', 'street names, bus lane hours, parking limits, give way and banners share one picture'],
+  'surface:roadsign': ['auckland nz?', 'names', 'street names, bus lane hours, parking limits, give way, motorway directions and banners share one picture'],
   'mark:give-way-sign': ['nz', 'priority'],
   'mark:parking-sign': ['nz', 'parking'],
   'signs:ny.street': ['nyc', 'names', 'only the sample street has names'],
