@@ -40,6 +40,23 @@ const paved = (tex, t, n) => {
   tex.set(t, c);
   return c;
 };
+/** a texture at half size. Used for how shiny each spot is, where nobody sees the difference, and for people far off */
+export const half = (t, tex) => {
+  const key = t.uuid + 'half';
+  if (tex.has(key)) return tex.get(key);
+  const i = t.image,
+    c = t.clone();
+  if (i?.width > 256) {
+    const e = document.createElement('canvas');
+    e.width = i.width / 2;
+    e.height = i.height / 2;
+    e.getContext('2d').drawImage(i, 0, 0, e.width, e.height);
+    c.source = new T.Source(e);
+  }
+  c.needsUpdate = true;
+  tex.set(key, c);
+  return c;
+};
 const COAT = /^(paint|gloss)$/;
 /** road dust on painted vehicles: thickest along the sills, gone by window height */
 export const grime = k =>
@@ -74,7 +91,7 @@ function finish(m, k, map, tex, dark) {
     q.normalMap = map(m.normalMap);
     q.normalScale.copy(m.normalScale);
   }
-  if (m.roughnessMap) q.roughnessMap = map(m.roughnessMap);
+  if (m.roughnessMap) q.roughnessMap = half(m.roughnessMap, tex);
   if (m.alphaMap) q.alphaMap = map(m.alphaMap);
   if (dark && k === 'vglass') {
     q.emissive.set(1, 0.85, 0.6);
@@ -327,6 +344,8 @@ export function wear(g, k, eye, H) {
 
 /** trees with modelled leaves, in the places the live view has its simpler ones: a few of each kind, turned and tinted differently */
 const grown = new Map();
+/** shapes kept from one picture to the next */
+export const keeps = g => [...grown.values()].some(t => t.b === g || t.l === g);
 export function plant(v, S, inst, mat) {
   const leaf = new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -345,7 +364,7 @@ export function plant(v, S, inst, mat) {
       bu = /^bush/.test(k),
       q = v.out.inst[k];
     if (!q || !(sp || bu)) continue;
-    const N = 2,
+    const N = sp === k ? 1 : 2, // the Auckland trees have some 300,000 triangles each, and every copy is turned and stretched anyway
       by = Array.from({ length: N }, () => [[], []]),
       n = q.cell.length;
     for (let i = 0; i < n; i++) {

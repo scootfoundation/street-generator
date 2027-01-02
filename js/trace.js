@@ -6,7 +6,7 @@ import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
-import { surface, wear, plant, step, grime } from './surfaces.js';
+import { surface, wear, plant, step, grime, half, keeps } from './surfaces.js';
 import { SPECIES } from './trees.js';
 import {
   WebGPURenderer,
@@ -570,6 +570,12 @@ export function traceScene(v, tod = 'day') {
       const A = c.im.instanceMatrix.array,
         pos = new Map(),
         m = mat(c.p.mat, 'p' + c.p.m.n); // everyone in the same pose shares a shape
+    let near = 1e9;
+    for (let i = 0; i < n; i++) near = Math.min(near, v.cam.position.distanceTo(new T.Vector3().fromArray(A, i * 16 + 12)));
+    if (near > 18 && m.map && !m.userData.half) {
+      m.map = half(c.p.mat.map, tex); // from here on a whole person is at most some 120 dots tall
+      m.userData.half = true;
+    }
       for (let i = 0; i < n; i++) {
         const f0 = c.f.getX(i),
           f1 = c.f.getY(i),
@@ -835,6 +841,21 @@ export const able = async () => {
   }
 };
 
+/**
+ * The tracer works from its own copy of every shape, so ours can go as soon as it has one, and once the graphics card
+ * holds that copy too (P given), so can the tracer's. Some 700 MB on a busy street. Where things stand is kept, for blur.
+ */
+function spare(S, P) {
+  const none = new Float32Array(0);
+  S.traverse(m => {
+    if (!m.isMesh || keeps(m.geometry)) return;
+    for (const k in m.geometry.attributes) m.geometry.attributes[k].array = none;
+    if (m.geometry.index) m.geometry.index.array = new Uint32Array(0);
+  });
+  const packed = P?._bvhData?.storage.geometry?.proxyNode?.value;
+  if (packed?.array.buffer) packed.array = { byteLength: packed.array.byteLength, length: packed.array.length, BYTES_PER_ELEMENT: 4 }; // its size is still asked for
+}
+
 /** put everything that moves where the live view has it now */
 function follow(S, far = 4) {
   let c = 0;
@@ -951,6 +972,7 @@ export async function trace(
   P.transmissiveBackground = 0;
   P.setBVHWorker(BvhWorker);
   await P.setScene(S, cam);
+  spare(S);
   const t2 = performance.now(),
     read = async (i, k) => {
       const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
@@ -993,6 +1015,7 @@ export async function trace(
         await R.backend.device.queue.onSubmittedWorkDone();
         const s = await P.getSampleCountsAsync();
         n = s.min || 0;
+        if (n && !f) spare(S, P);
         on?.((f + Math.min(1, s.avg / per)) / N, {
           compiling: P.compiling,
           n: s.avg,
