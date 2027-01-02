@@ -355,6 +355,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   const street = w => rank(w.t) && !hidden(w.t) && !/^motorway/.test(w.t.highway),
     fast =
       (cc === 'nz' || cc === 'au') &&
+      !ways.some(w => street(w) && w.t.bridge && w.t.bridge !== 'no' && dist(w.p, 0, 0) < 5) && // on a bridge over it
       onMotorway(
         ways.filter(w => !hidden(w.t)),
         p => dist(p, 0, 0),
@@ -954,6 +955,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js
       heights: null,
     };
+  const flown = kiwi && !mway ? ways.filter(w => ids.has(w.id) && w.t.bridge && w.t.bridge !== 'no') : [];
+  if (flown.length) geo.decks = flown.map(w => rd(thin(w.p, 0.15))); // where the street is a bridge itself
   for (const w of ways) {
     if (hidden(w.t)) continue;
     const h = w.t.highway,
@@ -981,7 +984,10 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
       ...(/^motorway/.test(h) && (cc === 'nz' || cc === 'au') ? { fast: 1, ...places(w.t.destination) } : {}), // no footpaths beside it
-      ...(kiwi && w.t.bridge && w.t.bridge !== 'no' && !ids.has(w.id) ? { bridge: 1 } : {}),
+      ...(kiwi && h === 'motorway_link' ? { link: 1 } : {}),
+      ...(kiwi && w.t.bridge && w.t.bridge !== 'no' && !ids.has(w.id)
+        ? { bridge: Math.max(1, +w.t.layer || 1) }
+        : {}),
       ...(oneway(w.t) && k !== 'path' ? { one: oneway(w.t) } : {}), // 1 the way it is drawn, -1 against it
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
       ...(/^drive.through$/.test(w.t.service || '') ? { thru: 1 } : {}),
