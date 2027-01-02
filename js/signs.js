@@ -4,6 +4,7 @@
 import { painted } from './sign-paint.js';
 import { plateLetters } from './places/auckland-fronts.js';
 import { ALSO, MORE } from './places/auckland-signs.js';
+import { asHanging } from './places/auckland-hung.js';
 export const SHEET = 2048;
 export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8] }; // cell width, height, how many in a row
 const laid = {};
@@ -173,6 +174,7 @@ const NY = {
   street: ['1 AV', 'E 6 ST', 'E 7 ST', 'E 9 ST', 'E 10 ST', 'E 12 ST', 'E 13 ST', 'E 4 ST'].map(n => ['street', [n], ['caps'], ['#14603c', '#f1f4f0'], .12])
 };
 for (const kind in MORE) AKL[kind].push(...MORE[kind]);
+AKL.hang.push(...AKL.long.map(asHanging));
 export const SETS = { akl: AKL, ny: NY };
 /** every character drawn with font k, for cutting the fonts down */
 export const lettersOf = k => [...new Set([...(ALSO[k] || ''), ...plateLetters(k), ...Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : [])])].sort().join('');
@@ -195,7 +197,7 @@ export const boardColour = (place, kind, i) => { const l = SETS[place][kind], h 
 /** Add one board to the scene's fixed shapes. at = middle of its face, r = unit vector to the reader's right, n = unit vector out of the face,
     w, h = size in metres, d = thickness; both = readable from behind too. i counts round the kind's designs. */
 export function addSign(o, place, kind, i, at, r, n, w, h, d = .07, both = false) {
-  const [cw, ch, row] = KINDS[kind], { at: start, tall } = layoutOf(place), count = SETS[place][kind].length, y0 = start[kind], m = o.m('signs_' + place); i = (i % count + count) % count; (o.boards ||= []).push({ place, kind, i, x: at[0], z: at[2] }); const px = 1.5, u0 = (i % row * cw + px) / SHEET, u1 = ((i % row + 1) * cw - px) / SHEET, v1 = 1 - (y0 + Math.floor(i / row) * ch + px) / tall, v0 = 1 - (y0 + (Math.floor(i / row) + 1) * ch - px) / tall;
+  const [cw, ch, row] = KINDS[kind], { at: start, tall } = layoutOf(place), count = SETS[place][kind].length, y0 = start[kind], m = o.m('signs_' + place); i = (i % count + count) % count; (o.boards ||= []).push({ place, kind, i, x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], from: m.p.length / 3 }); const px = 1.5, u0 = (i % row * cw + px) / SHEET, u1 = ((i % row + 1) * cw - px) / SHEET, v1 = 1 - (y0 + Math.floor(i / row) * ch + px) / tall, v0 = 1 - (y0 + (Math.floor(i / row) + 1) * ch - px) / tall;
   const P = (x, y, z) => [at[0] + r[0] * x + n[0] * z, at[1] + y, at[2] + r[2] * x + n[2] * z], uv = (x, y) => [u0 + (x + .5) * (u1 - u0), v0 + (y + .5) * (v1 - v0)], face = (pts, N, tx) => { const q = m.p.length / 3; for (let k = 0; k < pts.length; k++) { m.p.push(...pts[k]); m.n.push(...N); m.c.push(1, 1, 1); m.uv.push(...tx[k]) } for (let k = 1; k < pts.length - 1; k++) m.i.push(q, q + k, q + k + 1) };
   const ring = kind === 'round' ? Array.from({ length: 28 }, (_, k) => [Math.cos(k / 28 * 2 * Math.PI) / 2, Math.sin(k / 28 * 2 * Math.PI) / 2]) : [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]], N = n, B = n.map(v => -v);
   face(ring.map(([x, y]) => P(x * w, y * h, 0)), N, ring.map(q => uv(...q))); const back = ring.slice().reverse(); face(back.map(([x, y]) => P(x * w, y * h, -d)), B, back.map(([x, y]) => both ? uv(-x, y) : uv(-.47, -.45)));

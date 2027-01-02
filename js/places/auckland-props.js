@@ -12,11 +12,12 @@ import { frontProps, frontMats } from './auckland-front-props.js';
 import { seatProps } from './auckland-seat-props.js';
 import { upperProps } from './auckland-upper-props.js';
 import { flaxProps } from './auckland-flax-props.js';
+import { paperLantern } from './auckland-lantern-props.js';
 import { islandProps } from './auckland-island-props.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
 const ext = (f, d = 1) => { const s = new T.Shape(); f(s); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }) };
 const half = (s, r = .5, h = 1) => { for (let k = 0; k <= 16; k++) { const a = Math.PI * (1 - k / 16); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * h) } };
-function lantern() { const B = b(), r = '#d3261c'; B.add(new T.SphereGeometry(.17, 14, 10), r, M4().makeScale(1, .86, 1).setPosition(0, -.2, 0)); for (const y of [-.05, -.35]) B.add(new T.CylinderGeometry(.08, .08, .04, 10), '#d8a73a', M4().makeTranslation(0, y, 0)); B.tube([0, 0, 0], [0, -.05, 0], .008, '#222', 4); B.tube([0, -.37, 0], [0, -.55, 0], .02, '#d8a73a', 5); return [{ g: B.geo(), m: 'plain' }] }
+const lantern = () => [{ g: paperLantern(), m: 'plain' }];
 function norfolk() { // Norfolk pine: a straight trunk with level tiers of upswept branches
   const B = b(), H = 21; B.tube([0, 0, 0], [0, H, 0], .32, '#5b5046', 8, .05); for (let k = 0; k < 17; k++) { const y = 3 + k * 1.06, L = 4.1 * (1 - k / 18) ** .8 + .35; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + k * .5, c = Math.cos(a), s = Math.sin(a), up = .1 * L, P = t => [c * L * t, y + up * t * t * 1.6 - .12 * Math.sin(t * 3), s * L * t]; for (let j = 0; j < 4; j++) { const A = P(j / 4), D = P((j + 1) / 4); B.tube(A, D, .17 - j * .02, ['#2f4a2b', '#365432', '#2a4327'][(k + i) % 3], 5, .15 - j * .025); if (j) for (const g of [-1, 1]) { const e = (.95 - j * .17) * L * .26; B.tube(A, [A[0] - s * g * e + c * e * .7, A[1] + .12, A[2] + c * g * e + s * e * .7], .11, ['#35522f', '#3c5c36'][j % 2], 4, .05) } } } } return [{ g: B.geo(), m: 'plain' }];
 }
