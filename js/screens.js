@@ -1,4 +1,4 @@
-// The app as separate screens: Start, Place (the globe), Design and Preview. Loaded only with ?new in the address; without it main.js runs the one-screen app.
+// The app as separate screens: Start, Place (the globe), Design and Preview. With ?old in the address this is not loaded and main.js runs the earlier one-screen app.
 // There is still one street and one 3D view. Design shows that view small, in a corner; Preview gives it the whole window.
 import { sample } from './model.js';
 import { placeOf, addPlace, recallPlace, good } from './real/store.js';
@@ -32,22 +32,22 @@ function bring() {
 }
 
 /* ---- moving between screens. Each one is a step in the browser's history, so Back works and a reload stays put ---- */
-const url = () => location.pathname + '?new' + (screen === 'start' || screen === 'place' ? '' : cur?.link || '') + (screen === 'start' ? '' : '#' + screen);
+const url = () => location.pathname + (screen === 'start' || screen === 'place' ? '' : (cur?.link || '').replace('&', '?')) + (screen === 'start' ? '' : '#' + screen);
 const state = () => ({ screen, id: cur?.id, sample: cur?.sample });
 function show(s, how = 'push') {
   if (screen !== s) snap(); const was = screen; screen = s; document.body.dataset.screen = s; document.title = s === 'start' || s === 'place' || !cur ? TITLE : `${C.app.st.name} · ${TITLE}`; if (how) history[how + 'State'](state(), '', url());
   const v = C.app.view, on = showing(); if (v) v.hidden = !on; C.app.tool('move'); if (s !== 'place' && picker) picker.root.hidden = true; $('opt').setAttribute('aria-pressed', false);
-  if (s === 'start') cards(); if (s === 'place') globe();
+  $('back').textContent = s === 'preview' ? 'Design' : 'Start'; if (s === 'start') cards(); if (s === 'place') globe();
   if (s === 'design') { $('planw').append($('hint'), $('opt')); $('side').append($('set')); $('set').hidden = innerWidth < 900; C.scene() } // what the street is made of sits beside the plan
   if (s === 'preview') { $('V').append($('hint'), $('set')); $('set').hidden = true; $('day').value = C.app.st.sun }
-  if (on && v && (v.stale || !v.S) && !waiting) setTimeout(C.build3d); if (was !== s && was !== 'place' && how !== 'replace') ({ start: $('home').querySelector('button'), design: $('see'), preview: $('edit') })[s]?.focus({ preventScroll: true });
+  if (on && v && (v.stale || !v.S) && !waiting) setTimeout(C.build3d); if (was !== s && was !== 'place' && how !== 'replace') ({ start: $('home').querySelector('button'), design: $('see'), preview: $('back') })[s]?.focus({ preventScroll: true });
 }
 const go = s => { if (!C.busy() && s !== screen) show(s) };
 function wait(t, pic) { waiting = true; const V = $('V'); V.classList.add('wait'); V.style.backgroundImage = pic ? `url(assets/start/${pic}.jpg)` : ''; $('load').hidden = false; if (C.app.view) { $('lt').textContent = t; $('lb').style.width = '92%' } }
 /** the 3D view has finished with a street, or given up on it */
 export function built() { if (!waiting || !cur) return; waiting = false; $('V').classList.remove('wait'); $('V').style.backgroundImage = ''; $('load').hidden = true }
 /** open a street: from a card, a file, the globe or an address */
-export function open(st, { id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sample: s, link = '', kept = true, to = 'preview', how = 'push' } = {}) {
+export function open(st, { id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sample: s, link = '', kept = true, to = 'design', how = 'push' } = {}) {
   if (screen !== 'start') snap(); cur = { id, sample: s, link: link || (s ? '&sample=' + s : ''), kept }; wait('Building the street', s && SAMPLES[s].img); C.app.load(st); show(to, how); C.app.refresh();
 }
 const openSample = (k, o) => open(SAMPLES[k].make(), { sample: k, kept: false, ...o });
@@ -66,7 +66,7 @@ function restore(s, how) {
 /* ---- Place ---- */
 async function getPicker() {
   if (picker) return picker; const { Picker } = await import('./real/picker.js');
-  picker = new Picker((st, miss) => { const k = picker.pack, plain = k !== 'own' && picker.len === 360; open(st, { link: plain ? `&place=${picker.at.map(v => v.toFixed(5)).join()}&pack=${k}` : '', how: want ? 'replace' : 'push', to: want || 'preview' }); want = null; if (miss.length) C.say(`This street is too narrow for everything. Left out: ${miss.join(', ')}.`, 9000) });
+  picker = new Picker((st, miss) => { const k = picker.pack, plain = k !== 'own' && picker.len === 360; open(st, { link: plain ? `&place=${picker.at.map(v => v.toFixed(5)).join()}&pack=${k}` : '', how: want ? 'replace' : 'push', to: want || 'design' }); want = null; if (miss.length) C.say(`This street is too narrow for everything. Left out: ${miss.join(', ')}.`, 9000) });
   picker.onclose = () => { if (screen === 'place') show('start') }; $('rx').textContent = 'Back to start'; return picker;
 }
 async function globe() { try { const p = await getPicker(); if (screen === 'place' && p.root.hidden) p.open() } catch (e) { console.error(e); show('start', 'replace'); note('The map did not load. Check your connection and try again.') } }
@@ -81,11 +81,11 @@ function cards() {
   for (const r of l) { const d = el('div', 'own'), b = el('button', 'cont'); b.type = 'button'; const i = el(r.pic ? 'img' : 'i'); if (r.pic) { i.src = r.pic; i.alt = '' } const t = el('span'); t.append(el('b', '', r.st.name), el('span', 'mut', ago(r.at))); b.append(i, t); b.onclick = () => reopen(r); const x = el('button', 'rm', 'Remove'); x.type = 'button'; x.setAttribute('aria-label', `Remove ${r.st.name}`); x.onclick = () => { if (x.dataset.sure) { write((read() || []).filter(q => q.id !== r.id)); if (cur?.id === r.id) cur.kept = false; cards() } else { x.dataset.sure = 1; x.textContent = 'Remove for good?'; x.onblur = () => { delete x.dataset.sure; x.textContent = 'Remove' } } }; d.append(b, x); m.append(d) }
 }
 function build() {
-  const h = el('section'); h.id = 'home'; h.innerHTML = '<div class="in"><h1>See what a street could become</h1><p class="lead">Look around a street in 3D as it is today and as it could be, then change it yourself.</p><div id="cards"></div><p id="sn" role="status"></p><h2 id="mineh" hidden>Your streets</h2><div id="mine"></div><p class="ft"><button type="button" id="of">Open a street file</button><a href="CREDITS.txt">Credits</a></p></div>'; document.body.prepend(h);
+  const h = el('section'); h.id = 'home'; h.innerHTML = '<div class="in"><h1>See what a street could become</h1><p class="lead">Choose a street, change it, then look around it in 3D.</p><div id="cards"></div><p id="sn" role="status"></p><h2 id="mineh" hidden>Your streets</h2><div id="mine"></div><p class="ft"><button type="button" id="of">Open a street file</button><a href="CREDITS.txt">Credits</a></p></div>'; document.body.prepend(h);
   for (const k in SAMPLES) { const s = SAMPLES[k]; $('cards').append(card(`assets/start/${s.img}.jpg`, s.name, s.where, s.note, () => openSample(k), s.credit)) } $('cards').append(card('assets/start/place.jpg', 'Pick a real place', 'Anywhere in the world', 'Drop a pin on a street and choose what it should become.', () => go('place'), 1));
   const pick = v => { $('file').value = v; $('file').onchange({ target: $('file') }) }; $('of').onclick = () => pick('open'); for (const v of ['dominion', 'reset']) $('file').querySelector(`[value=${v}]`).remove();
-  const H = document.querySelector('header'), bt = (id, t, f, c) => { const b = el('button', c, t); b.id = id; b.type = 'button'; b.onclick = f; return b }; H.prepend(bt('back', 'Start', () => go('start'))); H.append(bt('shr', 'Share', share), bt('edit', 'Edit', () => go('design')), bt('see', 'Preview', () => go('preview'), 'go'));
-  const side = el('aside'); side.id = 'side'; side.append(el('h2', '', 'Surroundings')); document.querySelector('main').append(side); $('edit').append(el('span', 'long', ' this street')); $('V').append(bt('big', 'Open preview', () => go('preview'))); $('opt').textContent = 'Surroundings';
+  const H = document.querySelector('header'), bt = (id, t, f, c) => { const b = el('button', c, t); b.id = id; b.type = 'button'; b.onclick = f; return b }; H.prepend(bt('back', 'Start', () => go(screen === 'preview' ? 'design' : 'start'))); H.append(bt('shr', 'Share', share), bt('see', 'Preview', () => go('preview'), 'go'));
+  const side = el('aside'); side.id = 'side'; side.append(el('h2', '', 'Surroundings')); document.querySelector('main').append(side); $('V').append(bt('big', 'Open preview', () => go('preview'))); $('opt').textContent = 'Surroundings';
   const d = el('label', '', 'Time of day'), r = el('input'); d.id = 'dayl'; r.id = 'day'; r.type = 'range'; r.min = 0; r.max = 1; r.step = .01; r.setAttribute('aria-label', 'Time of day, morning to evening'); r.oninput = () => { C.app.st.sun = +r.value; if (C.app.view?.S) C.app.view.setSun(+r.value) }; r.onchange = () => C.app.changed(); d.append(r); $('cams').append(d);
 }
 /** Share starts with a picture of both versions, so ask for that render and go straight to the share panel afterwards */

@@ -12,6 +12,7 @@ import { city } from './real/city.js';
 import { skyline } from './real/landmarks.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
+import { company } from './people.js';
 import { chance, gutterLeaves, parked } from './strewn.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
 import { AKL, AKL_SURF, AKL_STRIPS, aklTree, aklPick, aklBuild, aklBackdrop, AKL_LOTS, aklNames, aklBed } from './places/auckland.js';
@@ -55,7 +56,7 @@ export function generate(R) {
   const place = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell) };
   const ny = !akl && !R.geo, strew = (k, s, x, road, len, h = 1, y = .004, col = [1, 1, 1]) => { const p = W(s, x, y), f = dir(s, -road); o.at(k, p[0], p[1], p[2], f[0], f[1], [1, h, len], col) }; // local +x points to the road
   const placeSide = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], -f[1], f[0], sc, col, cell) }; // +z faces right when d=1
-  const person = (s, x, y, a, pose, seat = 0) => { const p = W(s, x, y), q = path.nearest(p[0], p[2]); if (near(q.s, .15)) return; if (R.geo && Math.abs(q.x) < bl + .3) { const A = layout(q.s), i = A.findIndex(l => q.x >= l.x0 && q.x < l.x1), l = A[i]; if (!l?.h || !A[i - 1]?.h && q.x < l.x0 + .12 || !A[i + 1]?.h && q.x > l.x1 - .12) return } const f = dir(s), h = Math.atan2(f[0], f[1]) + a; o.people.push({ x: p[0], y: p[1], z: p[2], a: h, pose, seat, r: rnd() }) };
+  const person = (s, x, y, a, pose, seat = 0, loose) => { const p = W(s, x, y), q = path.nearest(p[0], p[2]); if (near(q.s, .15)) return; if (R.geo && Math.abs(q.x) < bl + .3) { const A = layout(q.s), i = A.findIndex(l => q.x >= l.x0 && q.x < l.x1), l = A[i]; if (!l?.h || !A[i - 1]?.h && q.x < l.x0 + .12 || !A[i + 1]?.h && q.x > l.x1 - .12) return } const f = dir(s), h = Math.atan2(f[0], f[1]) + a; o.people.push({ x: p[0], y: p[1], z: p[2], a: h, pose, seat, loose, r: rnd() }) };
 
   // a flat strip between two lateral edges, each row at a given s
   function grid(mat, rows, xs, y, col, sEnd0, sEnd1) { // xs(s) -> lateral positions; sEnd clamp per lateral position
@@ -165,7 +166,7 @@ export function generate(R) {
         loop(13.5, 4, (s, k) => tree(s, X(s, inner ? .2 : .8), .15, .9), 9);
         loop(4.5, 1, (s, k) => { const m = ((k % 6) + 6) % 6, x = X(s, .5); if (m === 2 && r(s).w > 3) { placeSide('canopy', s, x, .15, 1, [1, 1, 1], undefined, k & 3); for (const a of [-1, 1]) person(s + a * .7, x + .3 * a, .15, a > 0 ? 3.1 : 0, 'talk'); placeSide('stall', s + .6, x, .15, side); return }
           if (m === 5) { for (let j = 0; j < 4; j++) { const z = s - 1.5 + j * .9; placeSide('rack', z, x, .15, 1); for (const e of [-.16, .16]) if (rnd() < .6) placeSide('bike', z + e, x, .15, e > 0 ? 1 : -1, 1, hex(CARS[rnd() * 10 | 0])) } return }
-          const n = r(s).w > 3.4 ? 2 : 1; for (let j = 0; j < n; j++) { const xx = X(s, n > 1 ? .28 + j * .44 : .5), z = s + (!j ? 0 : near(s + 1.6, 5.4) ? -1.2 : 1.6); placeSide('cafe', z, xx, .15, rnd() < .5 ? 1 : -1, 1); if (rnd() < .45) placeSide('brolly', z, xx, .15, 1, 1, hex(SHED[rnd() * 5 | 0])); for (const a of [-1, 1]) if (rnd() < st.busy) person(z, xx + a * .84, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 6);
+          const n = r(s).w > 3.4 ? 2 : 1; for (let j = 0; j < n; j++) { const xx = X(s, n > 1 ? .28 + j * .44 : .5), z = s + (!j ? 0 : near(s + 1.6, 5.4) ? -1.2 : 1.6); placeSide('cafe', z, xx, .15, rnd() < .5 ? 1 : -1, 1); if (rnd() < .45) placeSide('brolly', z, xx, .15, 1, 1, hex(SHED[rnd() * 5 | 0])); for (const a of [-1, 1]) if (rnd() < st.busy) person(z, xx + a * .84, .15, a > 0 ? Math.PI / 2 : -Math.PI / 2, 'sit', 2) } }, 6);
         loop(3, 1.5, (s, k) => { if (k % 3) placeSide('planter', s, X(s, inner ? .92 : .08), .15, side) }, 7);
       }
       if (q.t === 'green') {
@@ -174,13 +175,13 @@ export function generate(R) {
       }
       if (q.t === 'foot') {
         const B = f => X(s0, side > 0 ? 1 - f : f); let s0 = 0; const edge = (i === 0 || i === T.length - 1);
-        if (edge) { loop(7.5, 2.5, s => { s0 = s; const z = rnd(); if (z < .34) { placeSide('pot', s, B(.1), .15, 1); plantAt(rnd() < .6 ? 'plant_shrub' : 'plant_grass', s, B(.1), .58, 1.05, 1.3) } else if (z < .46) placeSide('board', s, B(.2), .15, 1); else if (z < .6) { const cx = side * (bl - 1.15); placeSide('cafe', s, cx, .15, 1, .95); for (const a of [-1, 1]) if (rnd() < st.busy) person(s, cx + a * .8, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 6);
-          loop(5.2, 1, s => { s0 = s; if (rnd() > st.busy) return; const w = r(s).w, f = .25 + rnd() * Math.max(0, Math.min(.57, 1 - .85 / w - .25)), n = rnd() < .3 ? 1 : rnd() < .7 ? 2 : 3, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j / n * 6.283; person(s + Math.cos(a) * .6, B(f) + Math.sin(a) * .6, .15, Math.atan2(-Math.sin(a), -Math.cos(a)), n > 1 ? 'talk' : 'idle') } }, 7) }
+        if (edge) { loop(7.5, 2.5, s => { s0 = s; const z = rnd(); if (z < .34) { placeSide('pot', s, B(.1), .15, 1); plantAt(rnd() < .6 ? 'plant_shrub' : 'plant_grass', s, B(.1), .58, 1.05, 1.3) } else if (z < .46) placeSide('board', s, B(.2), .15, 1); else if (z < .6) { const cx = side * (bl - 1.15); placeSide('cafe', s, cx, .15, 1, .95); for (const a of [-1, 1]) if (rnd() < st.busy) person(s, cx + a * .8, .15, a > 0 ? Math.PI / 2 : -Math.PI / 2, 'sit', 2) } }, 6);
+          loop(5.2, 1, s => { s0 = s; if (rnd() > st.busy) return; const w = r(s).w, f = .25 + rnd() * Math.max(0, Math.min(.57, 1 - .85 / w - .25)), n = rnd() < .3 ? 1 : rnd() < .7 ? 2 : 3, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j / n * 6.283; person(s + Math.cos(a) * .6, B(f) + Math.sin(a) * .6, .15, Math.atan2(-Math.sin(a), -Math.cos(a)), n > 1 ? 'talk' : 'idle', 0, 1) } }, 7) }
       }
       if (q.t === 'park') loop(5.9, 1, (s, k) => { if (rnd() < .88) place(parked(rnd() < .42 ? 'hybrid' : rnd() < .35 ? 'sedan' : rnd() < .75 ? 'suv' : 'van', s, X(s), akl), s, X(s) + (rnd() - .5) * .15, 0, q.d, 1, hex(CARS[rnd() * 10 | 0])) }, 8.5);
       if (q.t === 'buf') loop(3, 0, s => place('post', s, X(s), 0, 1), 7);
-      if (q.t === 'stop') loop(26, 9, s => { placeSide('shelter', s, X(s, inner ? .3 : .7), .15, -side); for (let j = 0; j < 4; j++) person(s - 3 + rnd() * 8, X(s, .3 + rnd() * .4), .15, rnd() * 6, j ? 'idle' : 'talk'); if (!near(s + 11, 8)) tree(s + 11, X(s), .15, .8); if (!near(s + 7, 8.5)) placeSide('bench', s + 7, X(s), .15, -side) }, 12);
-      if (q.t === 'dine') loop(7.2, 2, (s, k) => { if (((k % 5) + 5) % 5 === 4) { placeSide('planter', s - 1.5, X(s), .15, side); placeSide('planter', s, X(s), .15, side); placeSide('planter', s + 1.5, X(s), .15, side); return } place('dineshed', s, X(s), .15, 1, [Math.min(1.25, r(s).w / 2.6), 1, 1]); for (const z of [-2, 0, 2]) { placeSide('cafe', s + z, X(s), .15, 1, .92); for (const a of [-1, 1]) if (rnd() < st.busy) person(s + z, X(s) + a * .78, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } }, 8);
+      if (q.t === 'stop') loop(26, 9, s => { placeSide('shelter', s, X(s, inner ? .3 : .7), .15, -side); for (let j = 0; j < 4; j++) person(s - 3 + rnd() * 8, X(s, .3 + rnd() * .4), .15, side * Math.PI / 2 + (rnd() - .5) * 1.5, ['look', 'phone', 'idle', 'text'][j]); if (!near(s + 11, 8)) tree(s + 11, X(s), .15, .8); if (!near(s + 7, 8.5)) placeSide('bench', s + 7, X(s), .15, -side) }, 12);
+      if (q.t === 'dine') loop(7.2, 2, (s, k) => { if (((k % 5) + 5) % 5 === 4) { placeSide('planter', s - 1.5, X(s), .15, side); placeSide('planter', s, X(s), .15, side); placeSide('planter', s + 1.5, X(s), .15, side); return } place('dineshed', s, X(s), .15, 1, [Math.min(1.25, r(s).w / 2.6), 1, 1]); for (const z of [-2, 0, 2]) { placeSide('cafe', s + z, X(s), .15, 1, .92); for (const a of [-1, 1]) if (rnd() < st.busy) person(s + z, X(s) + a * .78, .15, a > 0 ? Math.PI / 2 : -Math.PI / 2, 'sit', 2) } }, 8);
       STRIPS[q.t]?.({ bed: (a, b, x, h, big) => aklBed({ o, W, grid, rnd }, a, b, x, h, big), o, R, st, path, T, q, i, sa, sb, c0, c1, mid, at, W, near, rnd, loop, grid, line, place, placeSide, person, tree, hexCar: v => hex(CARS[v * 10 | 0]) });
       if (q.t === 'med' && r(mid).w > 1.2) loop(12, 5, s => placeSide('planter', s, X(s), .15, 1), 9);
     });
@@ -208,7 +209,7 @@ export function generate(R) {
     const P = (s, x, y) => W(c.s + s, x, y), f = path.at(c.s);
     if (!c.ghost) for (const sd of [-1, 1]) for (const e of [-1, 1]) { // life on the corners
       const ends = layout(c.s + e * (c.hw + 3)), room = Math.min(3.6, (sd < 0 ? ends[0] : ends.at(-1)).w - 1.9), G = (u, x) => [c.s + e * (c.hw + u), sd * (bl - x)];
-      const used = []; for (let i = 0; i < 2 + st.busy * 3; i++) { let s, x, t = 0; do [s, x] = G(.95 + rnd() * 8.5, .6 + rnd() * room); while (used.some(q => Math.hypot(q[0] - s, q[1] - x) < 2.1) && t++ < 14); if (t > 14) continue; used.push([s, x]); const n = rnd() < .45 ? 2 : 1, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j * 3.1416; person(s + Math.cos(a) * .45 * (n - 1), x + Math.sin(a) * .45 * (n - 1), .15, n > 1 ? Math.atan2(-Math.sin(a), -Math.cos(a)) : rnd() * 6.3, n > 1 ? 'talk' : 'idle') } }
+      const used = []; for (let i = 0; i < 2 + st.busy * 3; i++) { let s, x, t = 0; do [s, x] = G(.95 + rnd() * 8.5, .6 + rnd() * room); while (used.some(q => Math.hypot(q[0] - s, q[1] - x) < 2.1) && t++ < 14); if (t > 14) continue; used.push([s, x]); const n = rnd() < .45 ? 2 : 1, a0 = rnd() * 6.3; for (let j = 0; j < n; j++) { const a = a0 + j * 3.1416; person(s + Math.cos(a) * .45 * (n - 1), x + Math.sin(a) * .45 * (n - 1), .15, n > 1 ? Math.atan2(-Math.sin(a), -Math.cos(a)) : rnd() * 6.3, n > 1 ? 'talk' : 'idle', 0, 1) } }
       if (akl) continue; if (R.geo) { const A = layout(c.s + e * (c.hw + 7)), l = sd < 0 ? A : A.slice().reverse(); let w = 0; for (const q of l) { if (!q.h) break; w += q.w } if (w < 4.9) continue } // no room for street furniture on a narrow footway
       const it = rnd(), [s, x] = G(6.6, 3.4); if (it < .34) placeSide('kiosk', s, x, .15, sd); else if (it < .67) placeSide('mailbox', s, x, .15, -sd); else placeSide('cabinet', s, x, .15, -sd); const [s2, x2] = G(7.6, 3.9); placeSide('hydrant', s2, x2, .15, -sd);
     }
@@ -263,8 +264,8 @@ export function generate(R) {
   }
   if (R.geo) for (const k of ['lantern', 'tallsign']) delete o.inst[k]; // these belong to Dominion Road
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
-  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); 
+  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); stock(o); company(o, R);
   if (o.plots) o.people = o.people.filter(q => !o.plots.some(({ O, U, D, w, d }) => { const x = q.x - O[0], z = q.z - O[1], k = U[0] * D[1] - U[1] * D[0], a = (x * D[1] - z * D[0]) / k, b = (U[0] * z - U[1] * x) / k; return a > -.2 && a < w + .2 && b > -.2 && b < d })); // none inside a shop or its base
-  stock(o); leanAll(o); if (o.G) liftAll(o.G, o);
+  leanAll(o); if (o.G) liftAll(o.G, o);
   return o;
 }

@@ -22,6 +22,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
 - `js/shops.js`: what is inside each kind of shop, drawn in four layers and chosen from the words on its sign.
+- `js/people.js`: where people stand and why (queues, windows, groups talking), the lines walkers take round furniture, and how they step aside for each other.
+- `js/poses.js`, `js/carried.js`: extra poses bent from the ones each person comes with, and what people carry (bags, phones, cups, helmets, dog leads).
 - `js/figures.js` where drivers and passengers sit and stand in vehicles. They are the same people as on the pavement.
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
@@ -32,7 +34,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
-- `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens, on trial at `?new` (see below).
+- `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens (see below).
 - `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.
 - `tools/` the scripts that made the assets. They hold absolute paths from the original machine and expect `npm i three@0.187.0 meshoptimizer`, a clone of microsoft/Microsoft-Rocketbox, and the npm packages `@dgreenheck/ez-tree` and `fitout-assets`. Needed only to rebuild assets.
@@ -43,9 +45,9 @@ Asset origins and licences: `CREDITS.txt`.
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
 
-## Separate screens (`?new`)
-Add `?new` to the address for the version with a Start screen, a Design screen and a full-window Preview. Without it nothing in `screens.js` is loaded and the one-screen app runs as before. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
-- `?new&sample=dominion`, `?new&sample=first` and `?new&place=lat,lon&pack=tram` open in Preview. Add `#design` to open in Design.
+## Screens
+The app runs from Start to Design to a full-window Preview. A street chosen on Start opens in Design. `?old` in the address still runs the earlier one-screen app, which loads nothing from `screens.js`. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
+- `?sample=dominion`, `?sample=first` and `?place=lat,lon&pack=tram` open in Preview, as they are usually sent to someone to look at. Add `#design` to open in Design.
 - There is one 3D view. Design shows it small and Preview shows it large, so the two never cost twice.
 - The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
 - Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.

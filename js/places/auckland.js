@@ -47,7 +47,7 @@ export const AKL_STRIPS = {
   garden(c) { // beds and a tree, then a paved bay with tables under umbrellas
     const { at, i, sa, sb, W, near, rnd, st, placeSide, person, tree, bed } = c, RED = H(['#c8584f', '#b9473f', '#d9c9a8']); for (let g = Math.ceil(sa / 12) * 12; g < sb - 6; g += 12) {
       if (near(g - 1, 7) || near(g + 9, 7) || g < sa + 1 || g + 10 > sb) continue; const q = at(g + 4)[i], x = (q.x0 + q.x1) / 2, h = q.w / 2 - .22; if (h < .5) continue; bed(g, g + 6, x, h); tree(g + 3, x, .16, .95);
-      for (const s of [g + 7.6, g + 9.8]) { placeSide('cafe', s, x, .15, 1, .95); for (const a of [-1, 1]) if (rnd() < st.busy + .25) person(s, x + a * .72, .15, a > 0 ? -Math.PI / 2 : Math.PI / 2, 'sit', 2) } placeSide('brolly', g + 7.6, x, .15, 1, .9, pick(rnd, RED)) }
+      for (const s of [g + 7.6, g + 9.8]) { placeSide('cafe', s, x, .15, 1, .95); for (const a of [-1, 1]) if (rnd() < st.busy + .25) person(s, x + a * .72, .15, a > 0 ? Math.PI / 2 : -Math.PI / 2, 'sit', 2) } placeSide('brolly', g + 7.6, x, .15, 1, .9, pick(rnd, RED)) }
   },
   peak(c) {
     const { o, q, at, i, T, sa, sb, c0, c1, W, loop, place, rnd, grid, path, hexCar, placeSide } = c, e = s => at(s)[i], X = s => (e(s).x0 + e(s).x1) / 2, left = X((sa + sb) / 2) < 0;
