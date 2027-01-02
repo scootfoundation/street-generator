@@ -68,7 +68,10 @@ export function textures() {
     c.beginPath(); c.arc(68, 160, 44, 0, 7); c.moveTo(232, 160); c.arc(188, 160, 44, 0, 7); c.moveTo(68, 160); c.lineTo(112, 88); c.lineTo(174, 88); c.lineTo(122, 160); c.lineTo(68, 160); c.moveTo(122, 160); c.lineTo(100, 70); c.moveTo(84, 70); c.lineTo(118, 70); c.moveTo(188, 160); c.lineTo(168, 62); c.lineTo(196, 58); c.stroke();
     for (const [t, y] of [['ONLY', 108], ['BUS', 236]]) { c.save(); c.translate(384, y); c.scale(1, 1); c.font = '700 116px Overpass, Arial, sans-serif'; c.fillText(t, 0, 0, 236); c.restore() }
     c.beginPath(); c.moveTo(640, 8); c.lineTo(716, 104); c.lineTo(662, 104); c.lineTo(662, 250); c.lineTo(618, 250); c.lineTo(618, 104); c.lineTo(564, 104); c.fill();
-    c.lineWidth = 34; c.lineCap = 'butt'; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(790, 190); c.lineTo(896, 84); c.lineTo(1002, 190); c.stroke(); scuffed(c, 1024, 256, .8);
+    c.lineWidth = 34; c.lineCap = 'butt'; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(790, 190); c.lineTo(896, 84); c.lineTo(1002, 190); c.stroke();
+    // right-turn arrow, in the last cell of the lower row
+    c.beginPath(); c.moveTo(856, 500); c.lineTo(856, 400); c.quadraticCurveTo(856, 340, 916, 340); c.lineTo(936, 340); c.stroke(); c.beginPath(); c.moveTo(930, 286); c.lineTo(1004, 340); c.lineTo(930, 394); c.fill();
+    scuffed(c, 1024, 256, .8);
     // manhole cover and an asphalt patch
     { const X = 128, Y = 384; c.save(); c.fillStyle = '#55524e'; c.beginPath(); c.arc(X, Y, 120, 0, 7); c.fill(); c.fillStyle = '#3a3836'; c.beginPath(); c.arc(X, Y, 100, 0, 7); c.fill(); c.fillStyle = '#5d5853'; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) if (Math.hypot(a - 3, b - 3) < 3.3) c.fillRect(X - 91 + a * 26.5, Y - 91 + b * 26.5, 19, 19); c.restore(); c.fillStyle = '#26241f'; c.fillRect(520, 264, 240, 240); c.fillStyle = '#6b665e'; c.fillRect(530, 274, 220, 220); c.fillStyle = '#12110f'; for (let a = 0; a < 9; a++) c.fillRect(546, 286 + a * 23, 188, 12); c.fillStyle = '#6b665e'; c.fillRect(634, 274, 12, 220); c.fillStyle = 'rgba(38,38,40,.5)'; c.fillRect(268, 268, 232, 232); c.strokeStyle = 'rgba(20,20,20,.7)'; c.lineWidth = 5; c.strokeRect(268, 268, 232, 232); c.strokeStyle = '#fff' }
   }));

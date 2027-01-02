@@ -15,6 +15,7 @@ const ALL = [
   ['crossers'],
   ['generate'],
   ['traffic'],
+  ['kerbs'],
   ['view'],
   ['landmarks'],
 ];

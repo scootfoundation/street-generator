@@ -1,6 +1,7 @@
 // Moving things: traffic, bikes and people on foot. Pure numbers, no renderer.
 import { rng, armOf } from './model.js';
 import { spread } from './crossing.js';
+import { waiting } from './places/auckland-road.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
 const CYC = 38,
@@ -158,6 +159,7 @@ export class Sim {
     this.veh = this.veh.filter(q => !q.gone);
     if (R.geo) this.spread();
     seedTrams(this);
+    this.veh.push(...waiting(R));
   }
   /** the opening picture of a real street: a red light upstream can leave the whole view empty, above all on one-way streets, so vehicles from the longest queues are moved into the gaps */
   spread() {
@@ -256,11 +258,12 @@ export class Sim {
       { R, lo, hi } = this,
       span = hi - lo,
       by = {};
-    for (const q of this.veh) (by[q.t + q.d] ||= []).push(q);
-    for (const q of this.veh) {
-      const l = this.lane(q, q.s + q.d * 9) || this.lane(q, q.s);
-      q.tx = l ? (l.x0 + l.x1) / 2 : q.x;
-    }
+    for (const q of this.veh) if (!q.still) (by[q.t + q.d] ||= []).push(q);
+    for (const q of this.veh)
+      if (!q.still) {
+        const l = this.lane(q, q.s + q.d * 9) || this.lane(q, q.s);
+        q.tx = l ? (l.x0 + l.x1) / 2 : q.x;
+      }
     for (const k in by) {
       const a = by[k].sort((p, q) => (p.s - q.s) * p.d); // leader is later in the list
       for (let i = 0; i < a.length; i++) {
