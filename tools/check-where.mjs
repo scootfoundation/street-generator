@@ -41,7 +41,7 @@ for (const f of readdirSync(root, { recursive: true })) {
 }
 /** reading the map decides the country, and picks wall colours for a wider group of countries */
 function ALLOWED(f, l) {
-  return f === 'real/osm.js' || (f === 'real/city.js' && l.includes('export const region'));
+  return f === 'real/osm.js' || (f === 'real/city.js' && l.trim() === ": cc === 'nz' || cc === 'au'");
 }
 console.log(bad.join('\n') || `${PLACES.length} places follow the right rules`);
 process.exit(bad.length ? 1 : 0);
