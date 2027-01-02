@@ -2,7 +2,7 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
-import { joinArms } from './side-roads.js';
+import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
 
@@ -869,6 +869,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       w: r1(Math.min(30, k === 'path' ? 2 : roadWidth(w.t))),
       k,
       ...(f && b && k === 'car' && rank(w.t) > 1 ? { mid: 1 } : {}),
+      ...((cc === 'nz' || cc === 'au') && isSlip(w.t, oneway, lanes) ? { slip: 1, w: SLIP } : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
       ...(/^drive.through$/.test(w.t.service || '') ? { thru: 1 } : {}),
