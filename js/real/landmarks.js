@@ -3,6 +3,7 @@
 import { getFile } from '../keep-trying.js';
 import earcut from '../../vendor/earcut.js';
 import { placeOf } from './store.js';
+import { whereIs } from '../where.js';
 import { box, inside } from './geom.js';
 const SIDE = 5, FAR = 20000, MOST = 330, kx = lat => 111320 * Math.cos(lat * Math.PI / 180), KZ = 110540, got = new Map(), coming = new Map();
 /** Dominion Road at Valley Road, where the Auckland street has its origin */
@@ -10,7 +11,7 @@ const AKL = { lat: -36.876, lon: 174.75102 };
 const lin = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return [f(n >> 16), f(n >> 8 & 255), f(n & 255)] };
 
 /** the point on Earth a street is drawn round, or null for an invented one */
-export const siteOf = st => st.real ? placeOf(st) && atKey(st.real) : st.place === 'auckland' ? AKL : null;
+export const siteOf = st => st.real ? placeOf(st) && atKey(st.real) : whereIs(st).auckland ? AKL : null;
 const atKey = k => { const [lat, lon] = String(k).split(',').map(Number); return isFinite(lat) && isFinite(lon) ? { lat, lon } : null }; // places are filed under their position
 const name = a => a.lat.toFixed(4) + ',' + a.lon.toFixed(4);
 /** landmarks round a site if they have been fetched: [{ n, x, z, d, h, e, parts }], metres east and south; undefined before that */

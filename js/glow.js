@@ -22,10 +22,10 @@ const REF = Object.entries(BY).map(([h, k]) => [new T.Color(h).toArray(), k]);
 export const TIMES = ['day', 'dusk', 'night'], at = tod => Math.max(0, TIMES.indexOf(tod));
 // Street lights, as a camera set for night sees them. Auckland Transport specifies 4000 K for most of its lights, close to neutral;
 // New York fits 3000 K, which is warmer.
-const LAMP = { auckland: [1, 0.9, 0.75] };
+const NZ_LAMP = [1, 0.9, 0.75];
 /** colour and strength of one kind of light at a time of day */
-export const glow = (k, tod, place) => ({
-  color: (k === 'lamp' && LAMP[place]) || K[k][0],
+export const glow = (k, tod, nzKit) => ({
+  color: (k === 'lamp' && nzKit && NZ_LAMP) || K[k][0],
   power: K[k][1][at(tod)],
 });
 /** the glowing faces of a prop, as { kind: geometry }, lifted slightly off the surface they belong to */

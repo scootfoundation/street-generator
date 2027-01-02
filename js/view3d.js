@@ -563,7 +563,7 @@ export class View {
       const t = this.pictures[i] || null;
       if (!!M.map !== !!t) M.needsUpdate = true;
       M.map = t;
-      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a');
+      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.where.nzKit) ? AKL.ground : '#8b8c8a');
       const m = new T.Mesh(g, M);
       m.receiveShadow = true;
       this.world.add(m);
@@ -670,7 +670,7 @@ export class View {
       delete I.canopy;
     }
     if (I.planter) {
-      const fill = S.geo?.cc === 'nz' || (S.st.place === 'auckland' && !S.geo) ? boxful : flowers;
+      const fill = S.where.nz ? boxful : flowers;
       for (let i = 0; i < I.planter.cell.length; i++)
         for (const [e, d] of [-0.5, -0.27, 0, 0.26, 0.5].entries()) {
           const m = I.planter.m.slice(i * 16, i * 16 + 16),
@@ -836,7 +836,7 @@ export class View {
     this.sim.veh.forEach((v, i) => (v.plate = i));
     this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.under = new Undercar(this, this.sim.veh.length + this.parked.length);
-    this.exposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
+    this.exposure = 1.4 * (S.where.nzKit ? AKL.exposure : 1);
     tramBuild(this);
     this.ext = {};
     for (const k of ['chair', 'pram', 'dog']) {
@@ -976,7 +976,7 @@ export class View {
   /** the sky over this street at a time of day; the same clouds every time, so today and proposed compare fairly */
   skyAt(tod = 'day', o = {}) {
     this.skyGen ||= new Sky(this.R);
-    const nz = this.S.st.place === 'auckland';
+    const nz = this.S.where.nzKit;
     return this.skyGen.set({
       sun: tod === 'dusk' ? sunsetOver(this.S, this.sunDir.toArray()) : this.sunDir.toArray(),
       tod,
@@ -1609,7 +1609,7 @@ export class View {
     if (kind === 'balcony') {
       const k = S.geo
         ? { ...AKL.balcony, out: Math.min(5.9, S.bl * 0.8), y: S.bl > 14 ? 15 : 9 }
-        : S.st.place === 'auckland'
+        : S.where.nzKit
           ? AKL.balcony
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       const spot = (n, way, side, step = 0, up = 0) => ({
@@ -1629,14 +1629,7 @@ export class View {
       const from = n - d * k.back;
       p = W(from, betweenLanes(S.layout(from), 0), k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
-    } else if (
-      kind === 'eye' &&
-      !S.geo &&
-      S.st.place === 'auckland' &&
-      c &&
-      !c.minor &&
-      Math.abs(n - s) < 60
-    ) {
+    } else if (kind === 'eye' && !S.geo && S.where.nzKit && c && !c.minor && Math.abs(n - s) < 60) {
       const k = AKL.eye;
       p = W(n - d * k.back, d * k.x, k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);

@@ -5,6 +5,7 @@
 import { RAIL_TYPES } from './lightrail.js';
 import { signalsAtStops } from './stop-access.js';
 import { placeOf } from './real/store.js';
+import { whereIs } from './where.js';
 import { AKL_TYPES, AKL_PRESETS, AKL_PATTERNS, dominion } from './places/auckland.js';
 
 export const TYPES = {
@@ -159,5 +160,5 @@ export function resolve(st, ver = st.active) {
   // places where the list of strips changes
   const br = new Set([-ext[0], L + ext[1]]); for (const z of zones) { br.add(z.m - z.h); br.add(z.m); br.add(z.m + z.h) } for (const c of cross) { br.add(c.s - c.hw); br.add(c.s + c.hw) }
   const breaks = [...br].sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > .02);
-  return { st, ver, path, L, ext, geo, secs, cross, bl, layout, breaks, zones, inCross: s => cross.find(c => Math.abs(s - c.s) < c.hw) };
+  return { st, ver, path, L, ext, geo, where: whereIs(st, geo), secs, cross, bl, layout, breaks, zones, inCross: s => cross.find(c => Math.abs(s - c.s) < c.hw) };
 }

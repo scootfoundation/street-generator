@@ -235,7 +235,7 @@ export function traceScene(v, tod = 'day', lite = false) {
     bulb = (k, pw = 1) => {
       const id = 'glow' + k + pw;
       if (!M.has(id)) {
-        const { color, power } = glow(k, tod, v.S.st.place);
+        const { color, power } = glow(k, tod, v.S.where.nzKit);
         M.set(
           id,
           new T.MeshPhysicalMaterial({
