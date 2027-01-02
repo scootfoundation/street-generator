@@ -972,6 +972,7 @@ async function draw(
     secs = 1e9,
     denoise = true,
     lite = false,
+    native = null, // the native app draws it: see native.js
     once = false, // nobody needs the street again after this picture, so it can go as soon as it has been read
     stop,
   },
@@ -1011,9 +1012,11 @@ async function draw(
     lost ||= e.error.message;
   }); // a failed step would otherwise leave a black picture
   park(v);
+  const air = v.skyAt(tod, light);
+  const lit = native?.sky(air, v.cam, W / H); // the app draws it meanwhile
   const S = traceScene(v, tod, lite);
   if (once) dropLive(v, S);
-  const air = v.skyAt(tod, light);
+  await lit;
   S.environment = air.light();
   haze(S, S.environment, v.cam);
   R.setClearColor(0, 0);
@@ -1060,18 +1063,27 @@ async function draw(
     removeEventListener() {},
   }); // keeps surface colour and direction for our own denoise at the end
   P.transmissiveBackground = 0;
-  P.setBVHWorker(BvhWorker);
+  P.setBVHWorker(native ? native.boxes() : BvhWorker);
+  native?.watch(P);
   const still = N === 1 && !v.lapse;
   leanTangents(S);
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
-  const pictures = inBatches(R, P, once ? shrink : null);
+  const pictures = inBatches(R, P, once ? shrink : null, native ? 1e12 : undefined);
   await P.setScene(S, cam);
   stage('search trees built and packed');
-  if (!still) keep(P);
+  if (!still && !native) keep(P);
   fell(S, P);
   await pictures();
   stage('surface pictures on the card');
+  const moment = f => {
+    pose(S, f);
+    v.lapse.at(f);
+    v.placeMoving();
+    follow(S, 1e9);
+    native ? native.placed(P, S) : P.updateTransforms();
+  };
+  if (native) return native.take(R, P, { air, cam, N, moment });
   const carry = await handOver(R, P);
   // in a long exposure only people move, and nobody carries a light, so the list of lights need not be made again at every moment
   if (v.lapse) P._updateEmissiveTriangles = () => {};
@@ -1114,11 +1126,7 @@ async function draw(
       P.reset();
     }
     if (v.lapse) {
-      pose(S, f);
-      v.lapse.at(f);
-      v.placeMoving();
-      follow(S, 1e9);
-      P.updateTransforms();
+      moment(f);
       carry();
       P.reset();
     }
