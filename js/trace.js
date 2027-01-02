@@ -5,7 +5,7 @@ import { AWAY } from './lapse.js';
 import { isCar } from './fleet.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
-import { park, shed, fell, handOver, half, release } from './spare.js';
+import { park, shed, fell, handOver, half, release, inBatches } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
@@ -986,8 +986,10 @@ async function draw(
   P.setBVHWorker(BvhWorker);
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
+  const pictures = inBatches(R, P);
   await P.setScene(S, cam);
   fell(S, P);
+  await pictures();
   await handOver(R, P, N === 1);
   const t2 = performance.now(),
     read = async (i, k) => {

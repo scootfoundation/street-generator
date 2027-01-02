@@ -86,6 +86,38 @@ export async function handOver(R, P, still) {
   await send(R, nodes.proxyNode.value, !still);
 }
 
+const BATCH = 48 * 2 ** 20;
+/**
+ * The tracer draws every picture onto one large sheet, all in one go, so the card holds each of them twice until the last is
+ * done. This puts that off, and returns a function that does it a few pictures at a time.
+ */
+export function inBatches(R, P) {
+  const sheet = P.getShadingModel().textureAtlas,
+    draw = sheet._renderTextures;
+  let job;
+  sheet._renderTextures = (_, pictures, places) => (job = [pictures, places]);
+  return async () => {
+    delete sheet._renderTextures;
+    if (!job) return;
+    const [pictures, places] = job;
+    try {
+      for (let i = 0; i < pictures.length; ) {
+        let n = i,
+          size = 0;
+        while (n < pictures.length && (n === i || size < BATCH)) size += pictures[n].width * pictures[n++].height * 4;
+        draw.call(sheet, R, pictures.slice(i, n), places.slice(i, n));
+        R.clear = () => {}; // it wipes the whole sheet each time, which only the first batch should do
+        await R.backend.device.queue.onSubmittedWorkDone();
+        i = n;
+      }
+      // drawing a picture counts as changing it, so note them as they are now, or the sheet is drawn again in one go
+      sheet.hashes = pictures.map((p) => `${p.source.uuid}:${p.source.version}:${p.colorSpace}`);
+    } finally {
+      delete R.clear;
+    }
+  };
+}
+
 /** pictures at half their size, a quarter of the memory, for computers that are short of it */
 export function half(image) {
   const { width: w, height: h } = image || {};
