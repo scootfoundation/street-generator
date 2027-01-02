@@ -73,3 +73,34 @@ export function inOtherClothes(people, wrap) {
   }
   return more;
 }
+
+/** Drivers of buses and trams: a pale blue shirt with dark epaulettes, and a dark tie where the collar closes. Auckland's operators publish no
+ * description of theirs, so this is a plain one that reads as a uniform through glass. [name, which cloth is the shirt, height of the shoulders on the picture, tie or not] */
+const DRIVERS = [
+  ['Male_Adult_08', [195, 230, 0.2], 0.447, true],
+  ['Female_Adult_05', [325, 378, 0.05], 0.395, false],
+];
+const NAVY = '#16203a', MID = 0.334; // the middle of the front
+/** where things go on the picture of the clothes, as shares of its width and height: the front hangs from the collar down the middle */
+function trim(c, w, h, top, tie) {
+  const shape = (colour, l) => { c.fillStyle = colour; c.beginPath(); for (const [x, y] of l) c.lineTo(x * w, y * h); c.fill() };
+  for (const s of [-1, 1]) shape(NAVY, [[MID + s * 0.055, top - 0.02], [MID + s * 0.115, top - 0.02], [MID + s * 0.115, top + 0.02], [MID + s * 0.055, top + 0.02]]);
+  if (tie) shape(NAVY, [[-0.012, 0.49], [0.012, 0.49], [0.007, 0.525], [0.018, 0.77], [0, 0.805], [-0.018, 0.77], [-0.007, 0.525]].map(([x, y]) => [MID + x, y]));
+}
+/** people dressed for driving, marked job: 'driver' so that nobody in the street wears it */
+export function inUniform(people, wrap) {
+  return DRIVERS.flatMap(([name, cloth, top, tie]) => {
+    const p = people.find(p => p.m.n === name);
+    if (!p) return [];
+    const { width, height } = p.t.image, e = document.createElement('canvas');
+    e.width = width;
+    e.height = height;
+    const c = e.getContext('2d', { willReadFrequently: true });
+    c.drawImage(p.t.image, 0, 0);
+    const q = c.getImageData(0, 0, width, height);
+    dye(q.data, width, [name, cloth, 216, 0.19, 1.15, tie ? 0 : 0.27]);
+    c.putImageData(q, 0, 0);
+    trim(c, width, height, top, tie);
+    return [{ ...p, m: { ...p.m, n: name + '_driver', job: 'driver' }, t: wrap(e, p.t), twin: p }];
+  });
+}

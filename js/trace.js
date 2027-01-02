@@ -11,11 +11,12 @@ import { stage, watch } from './ledger.js';
 import { whole } from './whole.js';
 import { vivid } from './vivid.js';
 import { glint } from './glint.js';
-import { dropLive, dropPictures } from './last-picture.js';
+import { dropLive, shrink } from './last-picture.js';
 import { BY_DAY, shopPane, wavy } from './window-glass.js';
 import { note, steady } from './guides.js';
-import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
+import { park, shed, fell, handOver, half, release, inBatches, takeTurns, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
+import { beams } from './beams.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
 import { SPECIES } from './trees.js';
@@ -116,6 +117,22 @@ const f32 = a => {
     for (let k = 0; k < a.itemSize; k++) r[i * a.itemSize + k] = a.getComponent(i, k);
   return r;
 };
+let ones = new Float32Array(0);
+/** no colour of its own, for so many corners. One list does for every shape: each gets part of it, which spare.js knows not to let go */
+const white = n => {
+  if (ones.length <= n * 4) ones = new Float32Array(n * 8 + 4).fill(1);
+  return ones.subarray(0, n * 4);
+};
+const lent = new WeakMap();
+/** numbers that several shapes have in common, lent in the same way */
+const shared = a => {
+  if (!lent.has(a)) {
+    const all = new Float32Array(a.count * a.itemSize + 1);
+    all.set(f32(a));
+    lent.set(a, all.subarray(0, -1));
+  }
+  return lent.get(a);
+};
 /** the shape of one person part of the way, t, between two of their poses */
 function figure(p, f0, f1, t) {
   const V = p.m.v,
@@ -132,8 +149,8 @@ function figure(p, f0, f1, t) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(at, 3));
   g.setAttribute('normal', new T.BufferAttribute(nn, 3));
-  g.setAttribute('uv', new T.BufferAttribute(f32(p.g.attributes.uv), 2));
-  g.setAttribute('color', new T.BufferAttribute(new Float32Array(V * 4).fill(1), 4));
+  g.setAttribute('uv', new T.BufferAttribute(shared(p.g.attributes.uv), 2));
+  g.setAttribute('color', new T.BufferAttribute(white(V), 4));
   g.setIndex(new T.BufferAttribute(Uint32Array.from(p.g.index.array), 1));
   return g;
 }
@@ -222,7 +239,9 @@ export function traceScene(v, tod = 'day', lite = false) {
     if (!r.attributes.color)
       r.setAttribute(
         'color',
-        new T.BufferAttribute(new Float32Array(r.attributes.position.count * 4).fill(1), 4),
+        new T.BufferAttribute(
+          fn ? new Float32Array(r.attributes.position.count * 4).fill(1) : white(r.attributes.position.count), // fn may paint on it
+          4),
       );
     r.setIndex(
       new T.BufferAttribute(
@@ -628,6 +647,7 @@ export function traceScene(v, tod = 'day', lite = false) {
     }
   }
   if (trees) plant(v, S, inst, mat, more);
+  beams(v, S, dark);
   if (v.lapse) moments(v, S, inst, mat);
   else
     for (const c of v.crowd) {
@@ -984,6 +1004,7 @@ async function draw(
   await R.init();
   watch(R.backend.device);
   workOnCard(R);
+  takeTurns(R.backend.device);
   stage('start');
   card.device = R.backend.device;
   card.things.push(R);
@@ -1050,15 +1071,16 @@ async function draw(
   const still = N === 1 && !v.lapse;
   shed(S);
   forget(); // the trees are let go too, and grown again for the next picture
-  const pictures = inBatches(R, P);
+  const pictures = inBatches(R, P, once ? shrink : null);
   await P.setScene(S, cam);
   stage('search trees built and packed');
   if (!still) keep(P);
   fell(S, P);
   await pictures();
-  if (once) dropPictures(v, S);
   stage('surface pictures on the card');
   const carry = await handOver(R, P);
+  // in a long exposure only people move, and nobody carries a light, so the list of lights need not be made again at every moment
+  if (v.lapse) P._updateEmissiveTriangles = () => {};
   stage('shapes on the card, compiling next');
   const t2 = performance.now(),
     read = async (i, k, mark) => {

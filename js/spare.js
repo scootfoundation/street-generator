@@ -124,12 +124,37 @@ export function workOnCard(R) {
   };
 }
 
+const AT_ONCE = 2;
+/** the card's programs are large while they are being made, so only a few are made at a time */
+export function takeTurns(device) {
+  const make = device.createComputePipelineAsync.bind(device),
+    waiting = [];
+  let busy = 0;
+  const next = () => {
+    if (busy >= AT_ONCE || !waiting.length) return;
+    busy++;
+    const [d, done, failed] = waiting.shift();
+    make(d)
+      .then(done, failed)
+      .finally(() => {
+        busy--;
+        next();
+      });
+  };
+  device.createComputePipelineAsync = d =>
+    new Promise((done, failed) => {
+      const { module, entryPoint, constants } = d.compute; // three.js clears its own copy as soon as it has asked
+      waiting.push([{ label: d.label, layout: d.layout, compute: { module, entryPoint, ...(constants && { constants }) } }, done, failed]);
+      next();
+    });
+}
+
 const BATCH = 48 * 2 ** 20;
 /**
  * The tracer draws every picture onto one large sheet, all in one go, so the card holds each of them twice until the last is
- * done. This puts that off, and returns a function that does it a few pictures at a time.
+ * done. This puts that off, and returns a function that does it a few pictures at a time. used(image) is called once the card has one.
  */
-export function inBatches(R, P) {
+export function inBatches(R, P, used) {
   const sheet = P.getShadingModel().textureAtlas,
     draw = sheet._renderTextures;
   let job;
@@ -146,6 +171,10 @@ export function inBatches(R, P) {
         draw.call(sheet, R, pictures.slice(i, n), places.slice(i, n));
         R.clear = () => {}; // it wipes the whole sheet each time, which only the first batch should do
         await R.backend.device.queue.onSubmittedWorkDone();
+        if (used) {
+          const later = new Set(pictures.slice(n).map(p => p.image));
+          for (const { image } of pictures.slice(i, n)) if (!later.has(image)) used(image);
+        }
         i = n;
       }
       // drawing a picture counts as changing it, so note them as they are now, or the sheet is drawn again in one go

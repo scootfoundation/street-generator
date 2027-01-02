@@ -5,7 +5,7 @@ import { groundPictures, level, plainLand, spread } from '../around/ground-paint
 import { otherSide } from '../carmodels.js';
 import { heldBy } from '../carried.js';
 import { flowers } from '../drift.js';
-import { keepInside, riders } from '../figures.js';
+import { atWheel, keepInside, riders } from '../figures.js';
 import { parkedCars } from '../fleet.js';
 import { generate } from '../generate.js';
 import { settle } from '../grit.js';
@@ -328,15 +328,24 @@ export const building = {
         ...this.sim.veh.filter(v => v.k === 'rider').map(v => ({ v, r: v.r })),
         ...riders(this),
       ],
-      ad = this.as.people.filter(p => !p.m.child);
+      folk = this.as.people.filter(p => !p.m.job),
+      ad = folk.filter(p => !p.m.child),
+      drivers = this.as.people.filter(p => p.m.job === 'driver');
     this.crowd = this.as.people.map(p => ({ p, l: [] }));
     {
       const near = new Map(),
         path = S.path;
       let qi = 0; // nobody stands near someone who looks the same: everyone takes the look worn furthest from them
       for (const q of all) {
-        const kid = this.as.people.filter(p => p.m.child),
-          set = q.st?.child ? kid : q.in || q.v || q.st || q.w?.k || q.w?.by ? ad : this.as.people,
+        const kid = folk.filter(p => p.m.child),
+          set =
+            atWheel(q) && drivers.length
+              ? drivers
+              : q.st?.child
+                ? kid
+                : q.in || q.v || q.st || q.w?.k || q.w?.by
+                  ? ad
+                  : folk,
           p0 = q.st
             ? [q.st.x, q.st.z]
             : q.w
