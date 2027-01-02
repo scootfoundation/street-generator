@@ -23,6 +23,7 @@ The benchmark, always the same and timed from start to saved picture:
 | 11 | A ray that asks whether a light is hidden is only sent by chance where that light would hardly show, and counts for more when it is. Colours and the sky's table are looked up, not worked out | 4.76² | 4.22 |
 | 12 | Weathering of surfaces keeps its numbers in flat rows and remembers the noise it has already worked out: 1 s, not 5, and the same street to the byte. The workers that paint surfaces start with the page, not after the models | street ready at 23 | 19 |
 | 13 | Which way pictures run across shapes is worked out on plain numbers. Lighter shapes that only the live view and its shadows use are not made for a finished picture. The same street to the byte | street ready at 19 | 17 |
+| 14 | Clear glass follows what it mirrors 3 times as readily, and counts it for a third. The same light on average, in the same time | error in the tram's windows³, 8 samples: 23.6, 16: 26.0 | 25.3, 27.2 |
 | | Now, with 8 samples | | 51 |
 | | Now, with 16, the usual since the time allows it: error 35.3, in the tram's windows 28.6 where 8 samples had 26.4 | | 76 |
 
@@ -31,6 +32,8 @@ The benchmark, always the same and timed from start to saved picture:
 At 3000 × 2000, with 4 samples: 84 in all. It was 105 before the sky was drawn by how many pixels there are (4 times each at 1500 × 1000, once here), which took 17 and now takes 2.
 
 The browser app on the same machine, same view at 1500 × 1000: 2 samples were not done after 580 s.
+
+³ At 900 × 600 against 255 samples. In views without clear glass close by it changes nothing: within 0.1 at night and in another street.
 
 ² 600 wide, 8 samples, runs taken in turns and the quickest of 3: whole runs differ by 5% by themselves. At night 3.63 and 2.84. Over 100 samples it comes out as bright as without, to 0.02 of 255.
 
@@ -61,6 +64,15 @@ The cloud machine itself drifts. The same street and the same program took 54 s 
 - Handing over shapes without the token search trees: 0.3 s of 7.4. Easy to get wrong, too: the renderer takes its number of triangles from them, and a leaf can only count 65,535, so large buildings lost their cornices.
 - A table of where to start looking in the sky's own table, and its sines worked out beforehand: the same picture to the byte, and 1% quicker, which is less than runs differ by themselves.
 - Keeping the grown trees from one version of a street to the next: it would save 0.7 s of each change in the app, and hold over 100 MB for it. Not done.
+
+## The same picture from fewer rays: five ideas
+A sample sends only 2.7 rays: of all rays 37% come from the camera, 33% are the first bounce, 20% go to lights, and all that go deeper are 13%. So paths cannot get much shorter. What error is left by day sits in windows, edges and leaves: the worst twentieth of the pixels holds 60% of it. All at 900 × 600 with 8 samples, which has 31.1 in all and 23.6 in glass, against 255 samples:
+- Sharing samples out in another way (a quarter of them evenly and not half, more at the worst places, or by how noisy the light is): 30.3 to 31.1.
+- Glass follows what it mirrors more readily: 31.3 and 25.3. Kept, row 14. 2 times gives 24.8 in glass, 4 times 25.5, 8 times 25.4 and less elsewhere.
+- Random numbers that are spread evenly over neighbouring pixels: 0.2 worse. The cleaner wants each pixel on its own.
+- The cleaning: some of the uncleaned picture mixed in, guides as they are, a lower limit for stray bright light. Each worse, by 0.02 to 7.
+- One ray from the camera for two bounces where a pixel shows one thing: at most 4% quicker, 0.7 to 1 worse.
+- Choosing the sky more or less often than lamps, by day: no difference.
 
 ## Where the time goes now
 17 s until the street is there, 1 to load it, 28 for 8 samples or about 55 for 16, and 3 to finish. Of the tracing, half is Embree following rays and half the tracing program. The dearest single thing in it, reading surfaces' pictures, is a tenth. There is no slow spot left: what comes next has to need fewer rays.
