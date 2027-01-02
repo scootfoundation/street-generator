@@ -2,6 +2,7 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
+import { isShared, sharedLanes } from '../street/shared.js';
 import { markRounds, throughRounds } from './roundabouts.js';
 import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, throughRuns, turningSections, verges } from './turning.js';
@@ -171,6 +172,10 @@ function ease(L, r, even) {
 
 /** the strips of one carriageway, left to right as seen along the way, then turned to face along the street */
 function carriageway(m, left) {
+  const l = plainCarriageway(m, left);
+  return isShared(m.tags) ? sharedLanes(l) : l;
+}
+function plainCarriageway(m, left) {
   const t = m.tags,
     [nf, nb] = m.lanes || lanes(t),
     one = !nf || !nb,
@@ -611,7 +616,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         return inS(q.s) && Math.abs(q.x - shift) < half;
       }).length,
       f = rest / 2,
-      tree = (f > 3.4 && near > (hi - lo) / 45) || f > 6.5,
+      tree = (isShared(t) && f > 3.2) || (f > 3.4 && near > (hi - lo) / 45) || f > 6.5,
       fw = r2(tree ? Math.min(2, f * 0.36) : 0),
       a = r2(f - fw);
     if (cars.length > 1 && (cc === 'nz' || cc === 'au') && f > 3.4) return verges(s, W);
@@ -638,7 +643,13 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (!m) continue;
       const p = m.tags.highway === 'pedestrian',
         [f, b] = lanes(m.tags),
-        key = p ? 'mall' : m.dir > 0 ? f + ',' + b : b + ',' + f,
+        key = p
+          ? 'mall'
+          : isShared(m.tags)
+            ? 'shared' + oneway(m.tags) * m.dir
+            : m.dir > 0
+              ? f + ',' + b
+              : b + ',' + f,
         l = runs.at(-1);
       if (l?.key === key) {
         l.b = k * 8 + 4;

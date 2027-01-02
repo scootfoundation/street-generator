@@ -3,7 +3,7 @@
 import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland-buildings.js';
-import { industrial } from '../places/auckland-sheds.js';
+import { industrial, shedAt } from '../places/auckland-sheds.js';
 import { works } from '../street/yard-drives.js';
 import { yards } from '../places/auckland-yards.js';
 import { inCentre } from '../places/auckland-city.js';
@@ -544,7 +544,7 @@ export function city(o, R) {
         });
       return;
     }
-    if (reg === 'nz' && R.area.at(c.x, c.z) === 'industrial') {
+    if (reg === 'nz' && shedAt(R, c.x, c.z, b.src)) {
       const near = f => roadFrom(f.ox + (f.ux * f.W) / 2, f.oz + (f.uz * f.W) / 2, f),
         blocked = f => other(f.ox + (f.ux * f.W) / 2 + f.nx * 1.5, f.oz + (f.uz * f.W) / 2 + f.nz * 1.5, b);
       const shed = industrial(o, R, b, {
@@ -718,7 +718,13 @@ export function city(o, R) {
   neighbourhood(
     o,
     R,
-    fromMap(geo, reg, rnd, b => !plain.has(b)),
+    fromMap(
+      geo,
+      reg,
+      rnd,
+      b => !plain.has(b),
+      (x, z) => reg === 'nz' && R.area.at(x, z) === 'industrial',
+    ),
     (x, z, r) => {
       const q = lat(x, z);
       return (

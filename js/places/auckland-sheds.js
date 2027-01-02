@@ -3,6 +3,7 @@
 import { area } from '../real/geom.js';
 import { rod } from '../lightrail.js';
 import { addSign } from '../signs.js';
+import { works } from '../street/yard-drives.js';
 import { H, hex, kit, pick } from './auckland-kit.js';
 import { layRoof, roofOver, underRoof, wall } from './auckland-shed-shape.js';
 
@@ -11,7 +12,7 @@ const PANEL = H(['#d9d9d5', '#cfd0cd', '#e4e3de', '#c3c5c3', '#dcd7cb', '#b4b8b9
   STEEL = H(['#4b5054', '#8b9295', '#a9aeae', '#5f6a70', '#c9cac4', '#6b7068', '#3d4347', '#b9b6a6']), // profiled sheets
   OLDIRON = H(['#a5a79f', '#8c9a90', '#b7ad98', '#9aa6aa', '#8a6f5e', '#c5c0ad', '#6f8078']),
   BLOCKS = H(['#d8d4c8', '#c9c3b4', '#e3e0d6', '#b9bdb9', '#a9b4b8', '#d3c8b0']), // painted blockwork
-  BRICKS = H(['#8f5a48', '#7f4c3d', '#9a6a52', '#a3745c']),
+  BRICKS = H(['#a3806f', '#8f7264', '#b08d79', '#b8998a']), // over bricks that are red already
   NEWROOF = H(['#b9bcbb', '#a9adad', '#c9cac7', '#8d9294', '#b0b4b2']),
   OLDROOF = H(['#9a9c98', '#8a8a84', '#7b4a3e', '#a3a49c', '#6d7773', '#8f6a58', '#b1b0a8']),
   ACCENT = H(['#2f5d7c', '#7c2f2b', '#c07a2c', '#3c6650', '#2b3540', '#5a6b78', '#8c8f8f', '#a6392f']),
@@ -221,6 +222,16 @@ function openings(f, S, role, r, h) {
     if (S.aged) for (let u = 2; u < W - 4; u += 4.5) add(u, 2.4, h * 0.45, h * 0.45 + 1.3, 'steel');
   }
   return out;
+}
+
+/**
+ * whether the building at x, z is a shed or the office of one. b: it, as the map gives it. Everything on industrial land is; on a
+ * street of yards so is a large low building the map says nothing about, or an office
+ */
+export function shedAt(R, x, z, b) {
+  const kind = R.area.at(x, z);
+  if (kind === 'industrial') return true;
+  return /suburb|offices/.test(kind) && works(R) && !b.shop && !b.house && b.lv <= 3 && Math.abs(area(b.p)) > 420 && !/school|church|hospital|apartments|residential/.test(b.use || '');
 }
 
 /**
