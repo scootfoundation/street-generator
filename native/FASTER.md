@@ -32,6 +32,15 @@ The browser app on the same machine, same view at 1500 × 1000: 2 samples were n
 
 ² 600 wide, 8 samples, runs taken in turns and the quickest of 3: whole runs differ by 5% by themselves. At night 3.63 and 2.84. Over 100 samples it comes out as bright as without, to 0.02 of 255.
 
+## The moving picture by lamplight
+It follows the finished picture's own numbers for dusk and night (`When` in `finish.rs`), so nothing jumps when it sharpens. Lone bright specks were cut down to 8 times what stands round them, which by day takes nothing and at night left 27% of the light. Measured with `street-app <folder> --measure small`, one sample a pixel after moving, against the settled picture:
+
+| | light | error |
+|---|---|---|
+| night, before | 27% | 12.6 |
+| night, no such limit, and smoothing that minds differences half as much | 87% | 20.5 |
+| day, before and after | 104%, 102% | 24.0, 24.2 |
+
 ## To measure on a PC with a graphics card
 - 2, in the live view: glass should clear at 1 to 4 samples.
 - 4: the sheet of pictures took 9 s of the 29 s handover there.

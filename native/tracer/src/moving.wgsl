@@ -14,7 +14,8 @@ struct Say {
     exposure: f32,
     mean: f32,
     local: f32,
-    spare: vec2f,
+    glare: f32,
+    when: f32, // 0 day, 1 dusk, 2 night: see develop() in finish.rs, which this follows
 }
 @group(0) @binding(0) var<uniform> say: Say;
 @group(0) @binding(1) var light_in: texture_2d_array<f32>;
@@ -92,7 +93,8 @@ fn before(world: vec3f) -> vec3f {
     let i = at(p);
     let metres = facing[i].w;
     var l = seen[i].rgb;
-    // a lone speck far brighter than all that stands round it is cut down. Cut much harder and the picture would grow dark
+    // a lone speck far brighter than all that stands round it is cut down, but only when it is out of all measure: by lamplight most of the
+    // light comes as such specks, and a lower limit left a quarter of it
     var m1 = vec3f(0.); var m2 = vec3f(0.); var count = 0.;
     for (var y = -2; y <= 2; y++) { for (var x = -2; x <= 2; x++) {
         if (x == 0 && y == 0) { continue; }
@@ -102,7 +104,7 @@ fn before(world: vec3f) -> vec3f {
         m1 += c; m2 += c * c; count += 1.;
     } }
     let b0 = lum(l);
-    let cap = lum(m1) / max(count, 1.) * 8. + .5;
+    let cap = lum(m1) / max(count, 1.) * 60. + 100.;
     if (metres < SKY && b0 > cap) { l *= cap / b0; }
     m1 = (m1 + l) / (count + 1.); m2 = (m2 + l * l) / (count + 1.);
     let wide = sqrt(max(m2 - m1 * m1, vec3f(0.)));
@@ -175,7 +177,8 @@ fn calmed(p: vec2i, stride: i32, c: vec4f) -> vec4f {
         b += lum(d.rgb) * w; spread += d.a * w; t0 += w;
     } }
     b /= t0; spread /= t0;
-    let soft = 1. / (4. * sqrt(max(spread, 0.)) + .01 + b * .03);
+    // by lamplight the chances are rarer, and so further apart
+    let soft = 1. / (select(8., 4., say.when == 0.) * sqrt(max(spread, 0.)) + .01 + b * .03);
     var s = c * vec4f(1., 1., 1., 1.); var t = 1.; 
     var kernel = array<f32, 3>(1., .667, .1667);
     for (var y = -2; y <= 2; y++) { for (var x = -2; x <= 2; x++) {
@@ -278,10 +281,11 @@ fn film(x: vec3f) -> vec3f { let a = x * x; let b = a * a; return 15.5 * b * a -
     let i = at(vec2i(id.xy));
     let p = vec2f(id.xy) + .5;
     var c = spread_out(max(done_now[i].rgb, vec3f(0.)));
-    c = mix(c, tap(p, 1u).rgb, .02);
+    let day = say.when == 0.;
+    c = mix(c, tap(p, 1u).rgb, say.glare);
     let t = tap(p, 0u);
     let b = log2(min(dot(c, vec3f(.25, .65, .1)), 40.) + .004);
-    c *= say.exposure * exp2(clamp((say.mean - (t.x * b + t.y)) * say.local, -1.6, 2.)) * vec3f(.985, 1., 1.05);
+    c *= say.exposure * exp2(clamp((say.mean - (t.x * b + t.y)) * say.local, -1.6, 2.)) * select(select(vec3f(.97, 1., 1.1), vec3f(.93, 1., 1.12), say.when == 1.), vec3f(.985, 1., 1.05), day);
     let M = mat3x3f(.8424, .0423, .0424, .0784, .8786, .0784, .0792, .0791, .8792);
     let I = mat3x3f(1.1969, -.0529, -.053, -.098, 1.1519, -.098, -.099, -.0989, 1.1511);
     c = film(clamp((log2(max(M * c, vec3f(1e-10))) + 12.47393) / 16.5, vec3f(0.), vec3f(1.)));
@@ -291,7 +295,7 @@ fn film(x: vec3f) -> vec3f { let a = x * x; let b = a * a; return 15.5 * b * a -
     let z = y + .65 * 2.6 * y * (1. - y) * select((y - .36) * (1.1 - .45 * y), y - .36, y < vec3f(.36));
     let m = lum(z);
     let top = max(z.x, max(z.y, z.z));
-    let gain = 1.182 - .282 * smoothstep(.3, .8, (top - min(z.x, min(z.y, z.z))) / (top + .08));
-    let r = m + (z - m) * gain + .084 * (1. - m) * (1. - m) * m * vec3f(-.3, .1, 1.) + .03 * m * m * (1.35 - m) * vec3f(.6, .1, -1.);
+    let gain = select(.62 + .46 * smoothstep(0., .4, m), 1.182 - .282 * smoothstep(.3, .8, (top - min(z.x, min(z.y, z.z))) / (top + .08)), day);
+    let r = m + (z - m) * gain + select(0., .084, day) * (1. - m) * (1. - m) * m * vec3f(-.3, .1, 1.) + .03 * m * m * (1.35 - m) * vec3f(.6, .1, -1.);
     out[i] = pack4x8unorm(vec4f(clamp(r, vec3f(0.), vec3f(1.)), 1.));
 }
