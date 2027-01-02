@@ -68,7 +68,7 @@ function finish(m, k, map, tex, dark) {
     roughness: Math.max(0.05, m.roughness),
     metalness: m.metalness,
     vertexColors: m.vertexColors,
-    side: k === 'blade' ? T.FrontSide : T.DoubleSide,
+    side: k === 'roadsign' ? T.FrontSide : T.DoubleSide,
   });
   if (m.normalMap) {
     q.normalMap = map(m.normalMap);

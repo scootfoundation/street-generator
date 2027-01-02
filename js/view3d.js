@@ -2,6 +2,7 @@
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
 import { horizonOf, fetchHorizon, clearOf } from './real/horizon.js';
 import { openPack } from './unpack.js';
+import { getFile, keepTrying } from './keep-trying.js';
 import { soundPixels } from './sound-pixels.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
@@ -16,6 +17,7 @@ import { Sky } from './sky.js';
 import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
+import { drawRoadsigns } from './places/auckland-signart.js';
 import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
@@ -31,6 +33,7 @@ import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
 import { clearSpot, GAZE } from './clear-spot.js';
+import { clearestSpot } from './first-look.js';
 import { inOtherClothes } from './wardrobe.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
@@ -86,10 +89,8 @@ const A = 'assets/',
 let pack,
   onpack = () => {};
 const get = async (f, kind) => {
-  if (!kind) return (await (pack ||= fetch(A + 'models.bin').then(r => openPack(r, s => onpack(s)))))[f];
-  const r = await fetch(A + f);
-  if (!r.ok) throw Error(f + ' ' + r.status);
-  return kind === 'json' ? r.json() : r.text();
+  if (!kind) return (await (pack ||= getFile(A + 'models.bin', r => openPack(r, s => onpack(s)))))[f];
+  return getFile(A + f, r => (kind === 'json' ? r.json() : r.text()));
 };
 
 export async function loadAssets(progress) {
@@ -112,7 +113,7 @@ export async function loadAssets(progress) {
   total = people.length + trees.length + 3;
   const TL = new T.TextureLoader();
   const tex = async (f, flip = true, srgb = true) => {
-    const t = await TL.loadAsync(A + f);
+    const t = await keepTrying(() => TL.loadAsync(A + f));
     t.flipY = flip;
     if (srgb) t.colorSpace = T.SRGBColorSpace;
     t.anisotropy = 4;
@@ -452,7 +453,8 @@ export class View {
     if (!at) return;
     if (!known(at))
       return void (this.sky3 = fetchLandmarks(at).then(l => {
-        if (this.S !== S || !l.length) return;
+        if (this.S !== S) return;
+        if (!l.length) return this.horizon(at);
         if (this.rendering) return void ((this.built = null), this.onland?.());
         S.sky = skyline(S);
         if (S.sky.some(q => q.d < 900)) ((this.built = null), this.onland?.());
@@ -602,6 +604,7 @@ export class View {
         m.needsUpdate = true;
       }
     }
+    if (o.mesh.roadsign) drawRoadsigns(this.M, o.roadNames);
     for (const k in o.mesh) {
       const q = o.mesh[k],
         g = new T.BufferGeometry();
@@ -728,7 +731,7 @@ export class View {
         console.warn('no geometry for', k);
         continue;
       }
-      const cells = /^(glass|shop|plaque|blade)$/.test(k);
+      const cells = /^(glass|shop|plaque)$/.test(k);
       if (
         /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
@@ -1535,9 +1538,11 @@ export class View {
     this.cam.fov = this.w < this.h ? 60 : this.wide || 45;
     this.cam.updateProjectionMatrix();
   }
-  /** camera positions: 'road' | 'balcony' | 'eye' | 'bird'; s = metres along the street */
-  look(kind, s) {
+  /** camera positions: 'road' | 'balcony' | 'eye' | 'bird'; s = metres along the street, or a list to choose the clearest from */
+  look(kind, at) {
     const S = this.S,
+      list = [].concat(at),
+      s = list[0],
       d = s > S.L * 0.62 ? -1 : 1,
       W = (a, x, y) => {
         const p = S.path.pos(a, x);
@@ -1554,8 +1559,17 @@ export class View {
         : S.st.place === 'auckland'
           ? AKL.balcony
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
-      p = W(n - d * k.back, -d * (S.bl - k.out), k.y);
-      t = W(n + d * k.to, d * k.x, k.ty);
+      const spot = (n, way, side, step = 0) => ({
+        p: W(n - way * (k.back + step), side * (S.bl - k.out), k.y),
+        t: W(n + way * k.to, -side * k.x, k.ty),
+        cost: (Math.abs(n - s) / S.L) * 0.2 + (way === d ? 0 : 0.03) + Math.abs(step) * 0.003,
+      });
+      const spots = [];
+      for (const at of S.geo && this.out ? [n, ...list.slice(1)] : [])
+        for (const way of [d, -d])
+          for (const side of [-way, way])
+            for (const step of [0, -4, 4, -8, 8]) spots.push(spot(at, way, side, step));
+      ({ p, t } = spots.length ? clearestSpot(this, spots) : spot(n, d, -d));
     } else if (kind === 'road') {
       const k = AKL.road;
       p = W(n - d * k.back, d * k.x, k.y);
@@ -1578,7 +1592,7 @@ export class View {
     this.wide = kind === 'road' ? AKL.road.fov : 0;
     this.lens();
     if (this.sim) roomFor(this);
-    this.ctl.home = () => this.look(kind, s);
+    this.ctl.home = () => this.look(kind, at);
     this.ctl.update();
     this.moved = true;
   }

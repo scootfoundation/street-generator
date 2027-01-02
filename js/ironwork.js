@@ -6,7 +6,7 @@ import { lit, DIM } from './signals.js';
 const b = () => new Bld(), V = (...a) => new T.Vector3(...a), at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z), W = '#fff';
 
 /** a round bar along points, tapering from r0 to r1 */
-function bar(B, pts, r0, r1, col, sides = 8, steps = 0) {
+export function bar(B, pts, r0, r1, col, sides = 8, steps = 0) {
   const c = new T.CatmullRomCurve3(pts.map(p => V(...p)), false, 'centripetal'), n = steps || (pts.length > 2 ? 18 : 1), fr = c.computeFrenetFrames(n), p = [], N = [], ix = [];
   for (let i = 0; i <= n; i++) { const o = c.getPointAt(i / n), r = r0 + (r1 - r0) * i / n; for (let k = 0; k <= sides; k++) { const a = k / sides * 2 * Math.PI, d = fr.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(fr.binormals[i], Math.sin(a)); N.push(d.x, d.y, d.z); p.push(o.x + d.x * r, o.y + d.y * r, o.z + d.z * r); if (i && k) { const q = i * (sides + 1) + k; ix.push(q, q - 1, q - sides - 2, q, q - sides - 2, q - sides - 1) } } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(ix); return B.add(g, col);
