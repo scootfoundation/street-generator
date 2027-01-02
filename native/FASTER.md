@@ -24,6 +24,7 @@ The benchmark, always the same and timed from start to saved picture:
 | 12 | Weathering of surfaces keeps its numbers in flat rows and remembers the noise it has already worked out: 1 s, not 5, and the same street to the byte. The workers that paint surfaces start with the page, not after the models | street ready at 23 | 19 |
 | 13 | Which way pictures run across shapes is worked out on plain numbers. Lighter shapes that only the live view and its shadows use are not made for a finished picture. The same street to the byte | street ready at 19 | 17 |
 | 14 | Clear glass follows what it mirrors 3 times as readily, and counts it for a third. The same light on average, in the same time | error in the tram's windows³, 8 samples: 23.6, 16: 26.0 | 25.3, 27.2 |
+| 15 | After dark 8 lamps are drawn for each spot the camera sees, and the one that would give it most gets the ray. By day nothing changes | 8 samples, night: error 23.0 in 5.2 s, dusk: 21.1 in 5.3 | 26.4 in 7.7, 25.6 in 8.2⁴ |
 | | Now, with 8 samples | | 51 |
 | | Now, with 16, the usual since the time allows it: error 35.3, in the tram's windows 28.6 where 8 samples had 26.4 | | 76 |
 
@@ -34,6 +35,8 @@ At 3000 × 2000, with 4 samples: 84 in all. It was 105 before the sky was drawn 
 The browser app on the same machine, same view at 1500 × 1000: 2 samples were not done after 580 s.
 
 ³ At 900 × 600 against 255 samples. In views without clear glass close by it changes nothing: within 0.1 at night and in another street.
+
+⁴ 600 × 400, tracing alone, old and new in turns, against 250 samples. Before, 16 samples gave 25.2 at night in 10.5 s.
 
 ² 600 wide, 8 samples, runs taken in turns and the quickest of 3: whole runs differ by 5% by themselves. At night 3.63 and 2.84. Over 100 samples it comes out as bright as without, to 0.02 of 255.
 
@@ -73,6 +76,16 @@ A sample sends only 2.7 rays: of all rays 37% come from the camera, 33% are the 
 - The cleaning: some of the uncleaned picture mixed in, guides as they are, a lower limit for stray bright light. Each worse, by 0.02 to 7.
 - One ray from the camera for two bounces where a pixel shows one thing: at most 4% quicker, 0.7 to 1 worse.
 - Choosing the sky more or less often than lamps, by day: no difference.
+
+### After dark
+There the error is not in windows but everywhere: a spot draws one lamp of hundreds, which mostly lies behind it or far away. All at 600 × 400 with 8 samples, which had 23.0 in 5.2 s:
+- Several lamps are drawn and one gets the ray: 4 give 24.7, 8 give 25.7, 16 give 26.2 in far more time. Drawing them deeper than the first surface adds 0.1 to 0.2 for a third more time. Kept with 8, row 15.
+- A lamp that a bounced ray runs into counts for less by as much as it is likelier to be drawn: 0.5 more, at no cost. Kept.
+- Lamps that would hardly show get a ray less often (80 times what is usual in the picture, and not 2): half a second less, 0.1 more. Kept. 300 to 1000 scored up to 0.7 more at night, probably only because the cleaner darkens even noise less, and the picture itself is noisier, so it is not used.
+
+Dusk and night used to come out too dark with few samples (10 of 255 at dusk), because a few very bright dots held most of the light and the cleaner took them out. That is gone at dusk and halved at night.
+
+Is the light the same on average? With the limit on stray bright light off and 255 samples everywhere, 1, 3 and 8 draws agree within 0.3% for the whole picture, 0.5% for the road and 2% for a wall. With the limit on, that wall was a quarter too dark before and is a seventh too dark now: the limit cuts less off when no sample is that bright.
 
 ## Where the time goes now
 17 s until the street is there, 1 to load it, 28 for 8 samples or about 55 for 16, and 3 to finish. Of the tracing, half is Embree following rays and half the tracing program. The dearest single thing in it, reading surfaces' pictures, is a tenth. There is no slow spot left: what comes next has to need fewer rays.
