@@ -32,6 +32,7 @@ const ALL = [
   ['fleet'],
   ['trucks'],
   ['sheds'],
+  ['yards'],
   ['models'],
   ['people'],
   ['mapdata'],
