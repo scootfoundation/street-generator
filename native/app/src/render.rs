@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 use street_render::cpu::Street;
 use street_render::engine::{Engine, Parts};
-use street_render::finish::{self, Denoiser, For, How};
+use street_render::finish::{self, Denoiser, For, How, When};
 use street_render::{say, sky::Sky, words};
 
 pub struct Order {
@@ -15,9 +15,9 @@ pub struct Order {
 
 /// makes it and saves it. tell(samples so far) says whether to go on. False: it was stopped
 pub fn make(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Result<bool, String> {
-    let Some((colour, guides, sky)) = (if o.card { on_card(parts, o, tell) } else { on_processor(parts, o, tell) }) else { return Ok(false) };
+    let Some((colour, guides, sky, when)) = (if o.card { on_card(parts, o, tell) } else { on_processor(parts, o, tell) }) else { return Ok(false) };
     let mut cleaner = Denoiser::new().map_err(|e| say!("NO DENOISER: {e}")).ok();
-    let how = How { w: o.w as usize, h: o.h as usize, halfway: None, sky: &sky, what: For::Good, held: None };
+    let how = How { w: o.w as usize, h: o.h as usize, halfway: None, sky: &sky, what: For::Good, held: None, when };
     let (rgb, _) = finish::picture(&colour, &guides, &how, cleaner.as_mut(), false);
     if let Some(dir) = o.file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("The folder {} could not be made: {e}", dir.display()))?;
@@ -27,7 +27,7 @@ pub fn make(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Result<bool,
     Ok(true)
 }
 
-type Traced = (Vec<u32>, Vec<u32>, Vec<f32>); // the light, what each pixel shows, and the sky behind it
+type Traced = (Vec<u32>, Vec<u32>, Vec<f32>, When); // the light, what each pixel shows, the sky behind it, and the time of day
 
 fn on_card(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Option<Traced> {
     let mut e = Engine::open(parts, false, o.w, o.h);
@@ -53,7 +53,7 @@ fn on_card(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Option<Traced
     let (colour, guides) = e.picture();
     let (world, fov) = e.first_camera();
     let sky = behind(&mut e.parts, &colour, &world, fov, o);
-    Some((colour, guides, sky))
+    Some((colour, guides, sky, When::named(e.scene["tod"].as_str())))
 }
 
 fn on_processor(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Option<Traced> {
@@ -69,7 +69,7 @@ fn on_processor(parts: Parts, o: &Order, tell: &dyn Fn(u32) -> bool) -> Option<T
     let fov = e.scene["fov"].as_f64().unwrap() as f32;
     let colour = e.sheet(1).to_vec();
     let sky = behind(&mut e.parts, &colour, &world, fov, o);
-    Some((colour, e.sheet(24).to_vec(), sky))
+    Some((colour, e.sheet(24).to_vec(), sky, When::named(e.scene["tod"].as_str())))
 }
 
 /// the sky as this camera sees it: drawn here if the page only described it, otherwise from the page's picture of it all round

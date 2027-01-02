@@ -71,6 +71,18 @@ export const OBJECTS = {
   bike: { far: 400, room: 1.05, solid: [0.31, 0.88] },
   dock: { far: 150 },
 
+  // industrial yards
+  barfence: { far: 260, near: 40, r: 1.8, shade: 0.02 },
+  wirefence: { far: 200, near: 30, r: 1.9, shadow: false },
+  yardgate: { far: 260, near: 40, r: 3.4, shade: 0.02 },
+  pallets: { far: 260, near: 35, r: 1.5, shade: 0.1, room: 1.3 },
+  goods: { far: 320, near: 45, r: 2.3, shade: 0.1, room: 2 },
+  drums: { far: 220, near: 35, r: 0.9, room: 0.9 },
+  cagetank: { far: 260, near: 35, r: 1, shade: 0.05, room: 0.9 },
+  skip: { far: 320, near: 60, r: 2, shade: 0.1, room: 1.9 },
+  lengths: { far: 300, near: 45, r: 3.2, shade: 0.08, room: 2.5 },
+  forklift: { far: 260, near: 45, r: 1.9, shade: 0.06, room: 1.5 },
+
   // car parks
   lotlamp: { far: 400, room: 0.5, solid: [0.27, 0.27] },
   trolleybay: { far: 250, room: 2 },

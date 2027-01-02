@@ -1,7 +1,7 @@
 //! One street on the card and the picture of it: how large it is and how it is cleaned, while the camera moves and once it stands still.
 use std::time::{Duration, Instant};
 use street_render::engine::{Engine, Parts};
-use street_render::finish::{self, Denoiser, For, How};
+use street_render::finish::{self, Denoiser, For, How, When};
 use street_render::moving::Moving;
 use street_render::say;
 
@@ -105,7 +105,7 @@ impl View {
                 let c = self.camera.as_ref().unwrap();
                 self.sky = finish::sky_seen(&self.round, (self.round.len() as f32 / 2.0).sqrt() as usize, &c.world, c.fov, w as usize, h as usize);
             }
-            let how = How { w: w as usize, h: h as usize, halfway: self.halfway.as_deref(), sky: &self.sky, what: For::Good, held: self.quickly.exposure };
+            let how = How { w: w as usize, h: h as usize, halfway: self.halfway.as_deref(), sky: &self.sky, what: For::Good, held: self.quickly.exposure, when: When::named(self.engine.scene["tod"].as_str()) };
             let (rgb, exposure) = finish::picture(&colour, &guides, &how, self.cleaner.as_mut(), self.say);
             self.quickly.exposure = Some(exposure);
             rgb.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()

@@ -6,6 +6,7 @@ import { plateLetters } from './places/auckland-fronts.js';
 import { ALSO, MORE } from './places/auckland-signs.js';
 import { RETAIL } from './retail/signs.js';
 import { asHanging } from './places/auckland-hung.js';
+import { TRADES } from './places/auckland-trades.js';
 export const SHEET = 2048;
 export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8] }; // cell width, height, how many in a row
 const laid = {};
@@ -176,7 +177,7 @@ const NY = {
 };
 for (const kind in MORE) AKL[kind].push(...MORE[kind]);
 AKL.hang.push(...AKL.long.map(asHanging));
-export const SETS = { akl: AKL, ny: NY, retail: RETAIL };
+export const SETS = { akl: AKL, ny: NY, retail: RETAIL, ind: TRADES };
 /** every character drawn with font k, for cutting the fonts down */
 export const lettersOf = k => [...new Set([...(ALSO[k] || ''), ...plateLetters(k), ...Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : [])])].sort().join('');
 
