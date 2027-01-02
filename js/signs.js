@@ -1,6 +1,7 @@
 // Shop signs. Each place has one sheet of designed signs: long boards for the front of a shop, short ones that hang or
 // stick out, round ones and tall ones. Every sign has its own colours, lettering and layout, and some are older than others.
 // The shops are invented. Fonts are in assets/fonts, cut down to the letters used here (tools/sign-fonts.py).
+import { plateLetters } from './places/auckland-fronts.js';
 import { ALSO, MORE } from './places/auckland-signs.js';
 export const SHEET = 2048;
 export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8] }; // cell width, height, how many in a row
@@ -173,7 +174,7 @@ const NY = {
 for (const kind in MORE) AKL[kind].push(...MORE[kind]);
 export const SETS = { akl: AKL, ny: NY };
 /** every character drawn with font k, for cutting the fonts down */
-export const lettersOf = k => [...new Set([...(ALSO[k] || ''), ...Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : [])])].sort().join('');
+export const lettersOf = k => [...new Set([...(ALSO[k] || ''), ...plateLetters(k), ...Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : [])])].sort().join('');
 
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 /** sun, rain and dust: paler, streaked from the top edge, grimy along the bottom, chipped at the rim */
