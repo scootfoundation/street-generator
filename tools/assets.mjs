@@ -35,6 +35,7 @@ export async function assets() {
   add(JSON.parse(text('assets/trees.json')).map(t => t.n), 'assets/trees.json');
   add(Object.keys(MATTER), 'js/matter.js', 'surface:');
   for (const f of ['js/materials.js', 'js/places/auckland-props.js']) add([...text(f).matchAll(/\bG\('(\w+)'/g)].map(m => m[1]), f, 'surface:');
+  add([...text('js/around/harbour.js').matchAll(/sheet\(o, '(\w+)'/g)].map(m => m[1]), 'js/around/harbour.js', 'surface:');
   add([...text('js/plates.js').matchAll(/plates_(\w+)/g)].map(m => m[1]), 'js/plates.js', 'plates:');
   add(Object.keys(M.TYPES), 'TYPES in js/model.js', 'strip:');
   add(building.kinds, 'K in js/buildings.js', 'building:');
