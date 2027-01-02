@@ -19,7 +19,8 @@ import { stock } from './shops.js';
 import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
 import { company } from './people.js';
-import { chance, gutterLeaves, parked } from './strewn.js';
+import { chance, gutterLeaves } from './strewn.js';
+import { restock } from './fleet.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
 import {
   AKL,
@@ -1101,12 +1102,7 @@ export function generate(R) {
           (s, k) => {
             if (rnd() < 0.88)
               place(
-                parked(
-                  rnd() < 0.42 ? 'hybrid' : rnd() < 0.35 ? 'sedan' : rnd() < 0.75 ? 'suv' : 'van',
-                  s,
-                  X(s),
-                  akl,
-                ),
+                rnd() < 0.42 ? 'hybrid' : rnd() < 0.35 ? 'sedan' : rnd() < 0.75 ? 'suv' : 'van', // restock() decides which it is
                 s,
                 X(s) + (rnd() - 0.5) * 0.15,
                 0,
@@ -1801,5 +1797,6 @@ export function generate(R) {
   if (sealed(R)) sealFootpaths(o);
   dropKerbs(dip, o);
   if (o.G) liftAll(o.G, o);
+  restock(o, R);
   return o;
 }

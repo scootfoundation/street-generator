@@ -16,7 +16,7 @@ const [head, tail, plate] = ['head', 'tail', 'plate'].map(k => which(PALETTE[k])
 const LONGEST = { near: 26000, far: 5000 }; // triangles
 const bad = [];
 
-for (const k of ['hybrid', 'sedan', 'suv', 'pickup', 'van', 'truck', 'taxi', 'cab'])
+for (const k of ['hybrid', 'sedan', 'suv', 'pickup', 'van', 'truck', 'taxi', 'cab', 'compact', 'wagon', 'mover', 'workvan', 'ute'])
   for (const name of [k, k + '_lo']) if (!info.cars[name]) bad.push(name + ' is missing');
 
 for (const [name, car] of Object.entries(info.cars)) {

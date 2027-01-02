@@ -2,6 +2,7 @@
 // sun and sky, and follows light from surface to surface. Needs WebGPU; loaded only when a render starts.
 import { SHOP, TRADES, shopCell, roomOf, repaint } from './shops.js';
 import { AWAY } from './lapse.js';
+import { isCar } from './fleet.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
 import { squeeze } from './rooms.js';
@@ -301,9 +302,7 @@ export function traceScene(v, tod = 'day') {
   v.signT ||= {};
   const far = (S.userData.far = []);
   const parked = new Set(
-    (v.lod || [])
-      .filter(l => /^(sedan|hybrid|suv|van|pickup)$/.test(l.k))
-      .flatMap(l => [...l.hi, ...l.lo, ...(l.out || [])]),
+    (v.lod || []).filter(l => isCar(l.k)).flatMap(l => [...l.hi, ...l.lo, ...(l.out || [])]),
   );
   for (const m of list) {
     const k = m.material.name_ || 'gnd';

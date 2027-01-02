@@ -48,7 +48,7 @@ SOFTWARE.
 
 Cars, taxis, utes, vans and trucks: made from the models below, all under the Creative Commons Attribution 4.0 licence
 (https://creativecommons.org/licenses/by/4.0/). Changed: resized, simplified, recoloured with the app's own materials, given other
-wheels, number plates and taxi markings. The makers do not endorse this app.
+wheels, number plates and taxi markings; the ute and work van are the pack's pickup and people mover, reshaped. The makers do not endorse this app.
   "Kiri '10 - Low poly model" by Daniel Zhabotinsky. https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6
   "Urban '10 - Low poly model" by Daniel Zhabotinsky. https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d
   "Ace '11 - Low Poly model" by Daniel Zhabotinsky. https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd
