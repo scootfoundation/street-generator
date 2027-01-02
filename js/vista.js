@@ -1,0 +1,32 @@
+// Keeps a bus, tram or truck beside the camera from hiding the street when a picture is rendered. Nothing is added or taken away: the vehicle changes
+// places with its neighbours in the queue, or if it is on its own it waits a little further along its lane. Pure numbers, no renderer.
+const TALL = { bus: [2.55, 3.2], tram: [2.65, 3.4], truck: [2.4, 3.1], van: [2.1, 2.4] }, NX = 32, NY = 20;
+export const MOST = .1; // share of the picture one tall vehicle may cover
+
+/** share of the picture a vehicle covers. cam: { p: position, m: rotation as three column vectors right, up, back, tx, ty: half the width and height one metre ahead } */
+export function covers(R, q, cam, H = () => 0) {
+  const k = TALL[q.k]; if (!k || q.hid) return 0; const c = R.path.pos(q.s, q.x), f = R.path.at(q.s), h = H(c[0], c[1]), rel = [cam.p[0] - c[0], cam.p[1] - h, cam.p[2] - c[1]]; if (Math.hypot(rel[0], rel[2]) > 70) return 0;
+  const half = [q.len / 2, k[0] / 2], a = [rel[0] * f.tx + rel[2] * f.tz, rel[2] * f.tx - rel[0] * f.tz]; let n = 0;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const u = ((i + .5) / NX * 2 - 1) * cam.tx, v = ((j + .5) / NY * 2 - 1) * cam.ty, d = [0, 1, 2].map(r => cam.m[0][r] * u + cam.m[1][r] * v - cam.m[2][r]), D = [d[0] * f.tx + d[2] * f.tz, d[2] * f.tx - d[0] * f.tz, d[1]]; let t0 = 0, t1 = 1e9;
+    for (const [o, e, lo, hi] of [[a[0], D[0], -half[0], half[0]], [a[1], D[1], -half[1], half[1]], [rel[1], D[2], 0, k[1]]]) { if (Math.abs(e) < 1e-9) { if (o < lo || o > hi) t1 = -1; continue } const p = (lo - o) / e, r = (hi - o) / e; t0 = Math.max(t0, Math.min(p, r)); t1 = Math.min(t1, Math.max(p, r)) } if (t0 < t1) n++ }
+  return n / NX / NY;
+}
+const place = (sim, q, s) => { const l = sim.lane(q, s); if (!l) return false; q.s = s; q.x = q.px = q.tx = (l.x0 + l.x1) / 2 + q.j; q.far = undefined; return true };
+const clear = (sim, q) => sim.R.cross.every(c => c.minor || Math.abs(q.s - c.s) >= c.hw + 5.6 + q.len / 2);
+
+/** move tall vehicles that cover too much of the picture. Returns how many were moved */
+export function clearView(sim, cam, H) {
+  const { R } = sim, seen = q => covers(R, q, cam, H), over = () => sim.veh.reduce((n, q) => n + Math.max(0, seen(q) - MOST), 0); let moved = 0;
+  for (const q of sim.veh.filter(q => seen(q) > MOST).sort((a, b) => seen(b) - seen(a))) {
+    if (q.k === 'tram' && q.dwell !== undefined || seen(q) <= MOST) continue; // a tram at its stop stays there
+    const all = sim.veh, keep = all.map(o => [o.s, o.x, o.px, o.tx, o.v]), back = k => all.forEach((o, i) => { [o.s, o.x, o.px, o.tx, o.v] = k[i]; o.far = undefined }), snap = () => all.map(o => [o.s, o.x, o.px, o.tx, o.v]); let best = null; const was = over(), offer = cost => { const left = over(), sc = left * 1000 + cost; if (left < was - .02 && (!best || sc < best.sc)) best = { sc, at: snap() } };
+    for (const way of [-1, 1]) { back(keep); // -1: let the one behind go ahead
+      for (let n = 1; n <= 6; n++) { const next = all.filter(o => o !== q && o.t === q.t && o.d === q.d && !o.hid && Math.abs(o.x - q.x) < 1.6 && (o.s - q.s) * q.d * way > 0).sort((a, b) => Math.abs(a.s - q.s) - Math.abs(b.s - q.s))[0]; if (!next || next.k === 'tram') break;
+        const e = q.d * way, near = q.s - e * q.len / 2, far = next.s + e * next.len / 2, v = q.v; if (!place(sim, q, far - e * q.len / 2) || !place(sim, next, near + e * next.len / 2)) break; q.v = next.v; next.v = v; if (clear(sim, q) && clear(sim, next)) offer(n) } } // the two together take up the same length of road as before
+    if (!best || best.sc >= 1000 * .02) for (let d = 2; d <= 60; d += 2) for (const e of [-1, 1]) { back(keep); const s = q.s + d * e; if (s < sim.lo || s > sim.hi || !place(sim, q, s) || !clear(sim, q) || all.some(o => o !== q && o.t === q.t && !o.hid && Math.abs(o.x - q.x) < 1.6 && Math.abs(o.s - s) < (o.len + q.len) / 2 + 1.6)) continue; offer(7 + d / 4) }
+    back(best ? best.at : keep); if (best) moved++ }
+  return moved;
+}
+/** the same for a View (see view3d.js), with the camera as it stands and the picture's own shape */
+export function clearFor(v, shape = v.cam.aspect) { const c = v.cam; c.updateMatrixWorld(); const e = c.matrixWorld.elements, ty = Math.tan(c.fov * Math.PI / 360) / (c.zoom || 1); return clearView(v.sim, { p: [e[12], e[13], e[14]], m: [[e[0], e[1], e[2]], [e[4], e[5], e[6]], [e[8], e[9], e[10]]], tx: ty * shape, ty }, (x, z) => v.H(x, z)) }
