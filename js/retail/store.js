@@ -4,7 +4,7 @@
 import { area, inside, poly, tris } from '../real/geom.js';
 import { seeded } from '../matter.js';
 import { boardColour } from '../signs.js';
-import { TRADES } from '../shops.js';
+import { DEPTH, TRADES } from '../shops.js';
 import { hex } from '../street/out.js';
 import { roofParking } from '../carpark/tower.js';
 import { brandOf, hatch, serving, tower } from './fast.js';
@@ -24,6 +24,7 @@ const WALL = H(['#eceae3', '#e3e2dc', '#d6d8d5', '#e6dfd0', '#c9cdcb', '#dbd3c4'
   FRAME = hex('#2a2e31'),
   PALE = hex('#d9d9d4'),
   FILM = hex('#7f8f8c'),
+  DIM = [0.8, 0.88, 0.92],
   PATH = [0.62, 0.61, 0.58],
   DOOR = hex('#8d9393');
 const GLASS = 2.72, // height of the glazed fronts
@@ -82,6 +83,7 @@ function build(o, { b, kind, ring, faces, main, near, geo, deck }) {
   const s = {
     o,
     kind,
+    ring,
     middle: [b.c.x, b.c.z],
     geo,
     near,
@@ -120,6 +122,14 @@ function pierced(s, f, u0, u1, top, holes, mat, c, n = 0) {
   }
   sheet(s, mat, f, u, 0, u1, top, n, c);
 }
+/** is the building deep enough behind this glass for the room drawn there, or would that stick out of another wall? */
+const roomBehind = (s, f, u0, u1, back) =>
+  [0.05, 0.5, 0.95].every(k =>
+    [0.4, 0.7, 1].every(d => {
+      const [x, , z] = P(f, u0 + (u1 - u0) * k, 0, back - (DEPTH[0] + 0.2) * d);
+      return inside(s.ring, x, z);
+    }),
+  );
 /** a shop front in an opening from u0 to u1, set back: glass, frames, a dark panel above and a pair of doors. trade: what is inside */
 function glazed(s, f, u0, u1, n, trade, door) {
   const { o } = s,
@@ -131,6 +141,10 @@ function glazed(s, f, u0, u1, n, trade, door) {
   if (!trade) sheet(s, 'trim', f, u0, 0.14, u1, 0.14 + GLASS, back, FILM);
   else for (let i = 0; i < parts; i++) {
     const p = P(f, u0 + (i + 0.5) * w, 0.14, back);
+    if (!roomBehind(s, f, u0 + i * w, u0 + (i + 1) * w, back)) {
+      sheet(s, 'vglass', f, u0 + i * w, 0.14, u0 + (i + 1) * w, 0.14 + GLASS, back, DIM);
+      continue;
+    }
     o.put('shop', [f.ux * w, 0, f.uz * w, 0, 0, GLASS, 0, 0, f.nx, 0, f.nz, 0, ...p, 1], [1, 1, 1], i % 4);
     if (t >= 0) (o.shopTrades ||= []).push([p[0], p[2], t]);
   }
