@@ -2,6 +2,7 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
+import { markRounds, throughRounds } from './roundabouts.js';
 import { SLIP, isSlip, joinArms } from './side-roads.js';
 import { median, shutAt, throughRuns, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
@@ -280,7 +281,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     for (let i = 1; i < p.length; i++) m = Math.min(m, seg(p[i - 1], p[i], x, z));
     return m;
   };
-  const roads = ways.filter(w => rank(w.t) && !hidden(w.t) && !/^motorway/.test(w.t.highway));
+  const isRoad = w => rank(w.t) && !hidden(w.t) && !/^motorway/.test(w.t.highway),
+    round = cc === 'nz' || cc === 'au' ? throughRounds(ways, isRoad, { oneway, lanes }) : { ways, list: [] },
+    roads = round.ways.filter(isRoad);
   let main = null,
     md = 1e9;
   for (const w of roads) {
@@ -813,6 +816,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     });
   }
   cross.sort((a, b) => a.u - b.u);
+  markRounds(cross, round.list, path, L);
   const ends = cross.map(c => [c.c0, c.c1]);
   if (cars.length > 1 && (cc === 'nz' || cc === 'au'))
     shutAt(
