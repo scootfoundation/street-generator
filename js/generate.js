@@ -27,7 +27,7 @@ import { cutAtRails } from './rail-gap.js';
 import { chance, gutterLeaves } from './strewn.js';
 import { restock } from './fleet.js';
 import { ownRoll, standing } from './same.js';
-import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
+import { RAIL_SURF, RAIL_STRIPS, platforms } from './lightrail.js';
 import {
   AKL,
   AKL_SURF,
@@ -649,10 +649,12 @@ export function generate(R) {
           d = Math.min(lk ? x - a : 1e9, rk ? b - x : 1e9);
         return d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - Math.max(0, d)) ** 2));
       };
-      const e0 = j0 ? x => sa + isl + drop(x, sa + isl) : null,
-        e1 = j1 ? x => sb - isl - drop(x, sb - isl) : null;
-      B.s0 = j0 ? sa + isl : sa;
-      B.s1 = j1 ? sb - isl : sb;
+      const stop = isl && T[B.a].t === 'plat' && platforms(R).find(p => p.a === sa && p.isle),
+        [w0, w1] = stop ? stop.ways : []; // where people come up from a crossing the stop draws its own ramp, and the island starts under the platform
+      const e0 = w0 ? () => w0.s + 0.3 : j0 ? x => sa + isl + drop(x, sa + isl) : null,
+        e1 = w1 ? () => w1.s - 0.3 : j1 ? x => sb - isl - drop(x, sb - isl) : null;
+      B.s0 = w0 ? w0.s + 0.3 : j0 ? sa + isl : sa;
+      B.s1 = w1 ? w1.s - 0.3 : j1 ? sb - isl : sb;
       if (B.s1 - B.s0 < (j0 && j1 && isl ? 6 : j0 || j1 ? 2 : 0.05)) {
         for (let i = B.a; i <= B.b; i++) bare.add(i);
         (R.bare ||= []).push({ sa, sb, a: B.a, b: B.b });

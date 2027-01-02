@@ -2116,7 +2116,7 @@ function aklMap(o, R, r, rec) {
 /** everything beyond the shops: the surveyed neighbourhood on Dominion Road, one laid out to suit anywhere else */
 export function aklBackdrop(o, R, r) {
   const { path, L, bl } = R,
-    map = R.st.lots === 'valley',
+    map = R.st.lots === 'valley' && R.cross.some(c => c.name === 'Valley Road'), // laid out from that junction, which people can take away
     rec = (map && surveyed(siteOf(R.st))) || invent(R, 'nz', r),
     drawn = map ? aklMap(o, R, r, rec) : [],
     near = new Map();

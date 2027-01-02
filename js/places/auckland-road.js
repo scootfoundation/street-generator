@@ -38,7 +38,7 @@ export function flush({ at, i, sa, sb, line: draw, grid, W, o, R }) {
   const { c0, c1, a: A, b: Z } = run(R, sa, sb), line = within(draw, sa, sb), here = s => s >= sa && s < sb;
   const e = s => at(s)[i], M0 = c0 ? A + BAY.stop : A, M1 = c1 ? Z - BAY.stop : Z, all = bays(A, Z, c0, c1);
   const inner = d => s => d > 0 ? e(s).x0 : e(s).x1, outer = d => s => d > 0 ? e(s).x1 : e(s).x0;
-  const isles = R.st.lots === 'valley' ? ISLANDS.map(q => q.map(v => v + R.cross.find(c => !c.minor).s)) : [], island = s => isles.some(([a, b]) => s > a - 4 && s < b + 1);
+  const isles = R.st.lots === 'valley' && R.cross.some(c => !c.minor) ? ISLANDS.map(q => q.map(v => v + R.cross.find(c => !c.minor).s)) : [], island = s => isles.some(([a, b]) => s > a - 4 && s < b + 1);
   const tangent = s => { const f = R.path.at(s); return [f.tx, f.tz] };
   for (const [a, b] of isles) if (b > sa && a < sb) kerbed({ o, W, x: s => mid(e(s)), tangent, left: R.st.drive !== 'right' }, a, b, sa, sb);
   for (const d of [1, -1]) { // each side's line, left open where cars move across into the bay

@@ -80,7 +80,11 @@ function shelter() { // 8 m long, open to both platform edges
 function stopsign() { const X = b(), D = b(); X.tube([0, 0, 0], [0, 2.43, 0], .05, '#3b4144', 8); X.box(0, 2.72, 0, 1, .62, .07, '#14181b'); for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.92, .54), '#fff', new T.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI).setPosition(0, 2.72, s * .038)); return [{ g: X.geo(), m: 'plain' }, { g: D.geo(), m: 'tramtime' }] }
 const ticket = () => [{ g: b().box(0, .8, 0, .42, 1.6, .3, '#1f2e44').box(0, 1.25, .155, .3, .3, .01, '#7fb7d6').box(0, 1.25, -.155, .3, .3, .01, '#7fb7d6').geo(), m: 'plain' }];
 
+/** the push button for people leaving the stop: a short post, the button facing those who walk towards the crossing */
+const stopButton = () => { const B = b(); B.tube([0, 0, 0], [0, 1.16, 0], .038, '#e3b21c', 12); B.box(0, .012, 0, .17, .024, .17, '#4a4f51'); B.add(new T.CylinderGeometry(.044, .044, .03, 12), '#2a2d2f', new T.Matrix4().makeTranslation(0, 1.17, 0)); B.box(0, 1.02, -.06, .11, .24, .07, '#1b1d1f'); const disc = (r, c, y, z) => B.add(new T.CylinderGeometry(r, r, .012, 18).rotateX(Math.PI / 2), c, new T.Matrix4().makeTranslation(0, y, z)); disc(.04, '#e9ebea', 1.07, -.098); disc(.028, '#b9bec0', .97, -.098); return [{ g: B.geo(), m: 'plain' }] };
+
 export function railProps(P) {
+  P.stopbutton = stopButton();
   P.tramCab = cab(); P.tramMid = mid(5.2, [0]); P.tramBog = mid(5.8, [], x => { roof(x, 1.9, 1.3); panto(x) }); P.tramshelter = shelter(); P.tramsign = stopsign(); P.tramtkt = ticket();
   const g = new T.CylinderGeometry(.5, .5, 1, 6).rotateX(Math.PI / 2).translate(0, 0, .5); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); P.rod = [{ g, m: 'tint' }];
 }

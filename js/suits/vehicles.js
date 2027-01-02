@@ -27,6 +27,7 @@ export default {
   tramshelter: ['auckland', 'trams'],
   tramsign: ['auckland', 'trams'],
   tramtkt: ['auckland', 'trams'],
+  stopbutton: ['anywhere?', 'trams', 'the yellow post and button at the foot of a stop ramp'],
   bike: 'anywhere',
   dock: 'nyc',
 };
