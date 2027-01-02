@@ -520,7 +520,7 @@ function build3d() {
   if (fresh) {
     fresh = false;
     view.look(
-      app.st.place === 'auckland' && !app.R.geo ? 'road' : 'balcony',
+      app.R.where.nzKit && app.R.where.made ? 'road' : 'balcony',
       app.R.geo ? junctions(app.R) : (app.R.cross.find(c => c.name && !c.minor)?.s ?? app.R.L * 0.28),
     );
   }

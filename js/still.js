@@ -90,14 +90,35 @@ export async function averaged(view, { width = 2400, samples = 320, shape, peopl
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }` });
-  const halt = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }, [ctr, rad] = view.focus(), t0 = performance.now(), up = new T.Vector3(0, 1, 0), sd = new T.Vector3(), tm = new T.Vector3(), bt = new T.Vector3(); tm.crossVectors(view.sunDir, up).normalize(); bt.crossVectors(tm, view.sunDir); view.sky.visible = true; if (view.skyWant) view.sunRest(); view.bounceStep(1e9); view.sun.intensity = SUN; view.gi.giK.value = 0; view.hemi.intensity = .05; let last = 0, n = 0;
-  for (let i = 0; i < samples && !view.stop; i++) {
-    cam.setViewOffset(W, H, halt(i + 1, 2) - .5, halt(i + 1, 3) - .5, W, H);
-    const r = Math.sqrt(halt(i + 1, 5)) * .042, a = halt(i + 1, 7) * 6.2832; sd.copy(view.sunDir).addScaledVector(tm, Math.cos(a) * r).addScaledVector(bt, Math.sin(a) * r).normalize(); view.aimLight(view.sun, sd, ctr, rad);
-    const y = .03 + .97 * halt(i + 1, 2), ph = halt(i + 1, 3) * 6.2832, c = Math.sqrt(1 - y * y), d = new T.Vector3(c * Math.cos(ph), y, c * Math.sin(ph)); view.aimLight(view.sky, d, ctr, rad * 1.1); const s8 = Math.max(0, d.dot(view.sunDir)) ** 4 * .25, c3 = skyRadiance(y, view.warm), L = SKY * 6.2832; view.sky.color.setRGB(c3[0] + s8, c3[1] + s8 * .85, c3[2] + s8 * .6); view.sky.intensity = L;
-    if (view.lapse) { view.lapse.at(i); view.placeMoving() }
-    R.setRenderTarget(hdr); R.render(view.scene, cam); mix.uniforms.a.value = acc[i % 2].texture; mix.uniforms.k.value = 1 / (i + 1); q.material = mix; R.setRenderTarget(acc[(i + 1) % 2]); R.render(qs, qc); R.setRenderTarget(null); n = i + 1;
-    if (i === samples - 1 || performance.now() - last > 350) { q.material = show; show.uniforms.a.value = acc[(i + 1) % 2].texture; R.render(qs, qc); R.getContext().finish(); last = performance.now(); on?.(n / samples, (last - t0) / 1000); await new Promise(r => setTimeout(r)) }
+  const halt = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }, [ctr, rad] = view.focus(), t0 = performance.now(), up = new T.Vector3(0, 1, 0), sd = new T.Vector3(), tm = new T.Vector3(), bt = new T.Vector3(); tm.crossVectors(view.sunDir, up).normalize(); bt.crossVectors(tm, view.sunDir); view.sky.visible = true; if (view.skyWant) view.sunRest(); view.bounceStep(1e9); view.sun.intensity = SUN; view.gi.giK.value = 0; view.hemi.intensity = .05; let last = 0, n = 0, blob;
+  try {
+    for (let i = 0; i < samples && !view.stop; i++) {
+      cam.setViewOffset(W, H, halt(i + 1, 2) - .5, halt(i + 1, 3) - .5, W, H);
+      const r = Math.sqrt(halt(i + 1, 5)) * .042, a = halt(i + 1, 7) * 6.2832; sd.copy(view.sunDir).addScaledVector(tm, Math.cos(a) * r).addScaledVector(bt, Math.sin(a) * r).normalize(); view.aimLight(view.sun, sd, ctr, rad);
+      const y = .03 + .97 * halt(i + 1, 2), ph = halt(i + 1, 3) * 6.2832, c = Math.sqrt(1 - y * y), d = new T.Vector3(c * Math.cos(ph), y, c * Math.sin(ph)); view.aimLight(view.sky, d, ctr, rad * 1.1); const s8 = Math.max(0, d.dot(view.sunDir)) ** 4 * .25, c3 = skyRadiance(y, view.warm), L = SKY * 6.2832; view.sky.color.setRGB(c3[0] + s8, c3[1] + s8 * .85, c3[2] + s8 * .6); view.sky.intensity = L;
+      if (view.lapse) { view.lapse.at(i); view.placeMoving() }
+      R.setRenderTarget(hdr); R.render(view.scene, cam); mix.uniforms.a.value = acc[i % 2].texture; mix.uniforms.k.value = 1 / (i + 1); q.material = mix; R.setRenderTarget(acc[(i + 1) % 2]); R.render(qs, qc); R.setRenderTarget(null); n = i + 1;
+      if (i === samples - 1 || performance.now() - last > 350) { q.material = show; show.uniforms.a.value = acc[(i + 1) % 2].texture; R.render(qs, qc); R.getContext().finish(); last = performance.now(); on?.(n / samples, (last - t0) / 1000); await new Promise(r => setTimeout(r)) }
+    }
+    q.material = show;
+    show.uniforms.a.value = acc[n % 2].texture;
+    R.render(qs, qc);
+    blob = await new Promise(r => R.domElement.toBlob(r, 'image/png'));
+  } finally {
+    // also when it fails, or the live view would stay at the picture's size and detail
+    R.setRenderTarget(null);
+    cam.clearViewOffset();
+    back();
+    for (const x of [hdr, ...acc, mix, show, q.geometry]) x.dispose();
+    shut(view);
+    view.fine = fine0;
+    R.setPixelRatio(old);
+    view.w = 0;
+    view.rendering = false;
+    view.clock.getDelta();
+    view.resize();
+    view.cull();
+    view.moved = true;
   }
-  q.material = show; show.uniforms.a.value = acc[n % 2].texture; R.render(qs, qc); cam.clearViewOffset(); back(); const blob = await new Promise(r => R.domElement.toBlob(r, 'image/png')); for (const x of [hdr, ...acc, mix, show, q.geometry]) x.dispose(); shut(view); view.fine = fine0; R.setPixelRatio(old); view.w = 0; view.rendering = false; view.clock.getDelta(); view.resize(); view.cull(); view.moved = true; return { blob, W, H, secs: (performance.now() - t0) / 1000, n };
+  return { blob, W, H, secs: (performance.now() - t0) / 1000, n };
 }

@@ -17,6 +17,8 @@ const MODEL = {
 };
 const WIDEST = 1.75; // times its own width
 export const REACH = 320; // metres from the camera; beyond, a shard is smaller than two dots of a large picture
+/** the same through a given lens: a long one brings far trees as close as a wide one has near trees. fov: degrees, top to bottom */
+export const reach = fov => REACH * Math.min(2.5, Math.max(1, Math.tan((50 * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360)));
 const hash = (x, z, k) => {
   const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453;
   return v - Math.floor(v);
@@ -62,10 +64,11 @@ export function regrow(mesh, v, into) {
     C = mesh.instanceColor.array,
     eye = v.cam.position,
     far = [],
+    most = reach(v.cam.fov),
     kind = mesh.userData.around.replace('tree_', '');
   for (let i = 0; i < mesh.count; i++) {
     const m = A.subarray(i * 16, i * 16 + 16),
-      near = Math.hypot(m[12] - eye.x, m[13] - eye.y, m[14] - eye.z) < REACH,
+      near = Math.hypot(m[12] - eye.x, m[13] - eye.y, m[14] - eye.z) < most,
       tree = { x: m[12], z: m[14], r: Math.hypot(m[0], m[2]) / 1.12, h: m[5] * 2, a: Math.atan2(m[2], m[0]) },
       all = near && grove(v.out.rec.reg, kind, tree, [...C.subarray(i * 3, i * 3 + 3)]);
     if (!all) {

@@ -11,11 +11,13 @@ Several threads change this app at once. README.md says what each file does; thi
 - Something new gets its own file. Call it with one line from the shared file (`generate.js`, `view3d.js`, `materials.js`, `places/auckland.js`). Those four cause most merge conflicts.
 - The eight busiest files are laid out one step per line: run `node tools/tidy.mjs` before you commit to one. A branch started before that was done catches up with `node tools/tidy.mjs catch-up`.
 - Every new model, surface, strip, building type or sign set gets one line in `js/suits/` saying where in the world it is right. `js/suits.js` explains the form.
+- Anything that is only right in some places asks `R.where` (`js/where.js`: `nz`, `auckland`, `newYork`, `nzKit`). Never work out the place from `st.place`, a country code or the side people drive on.
 - In any file, put one step on each line. Git can't combine two edits to the same line, however far apart they are.
 - Anything a street needs before it can be looked at goes in `js/open.js`, and `View.ready()` if the app needs it too. Never copy those steps into a test page.
 - A bug that reached `main` gets a check in `tools/`, listed in `tools/check.mjs` or added to `check-scene.mjs`.
 
 ## Looking at your change
+- Moving or rewriting code that should give the same result: `node tools/unchanged.mjs` builds six streets with your code and with main's, and names every kind of thing that differs, in about 30 seconds. Add `look` to compare pictures too. After a change that is meant to show, it tells you whether anything else moved with it.
 - One view, in a browser without a graphics card: `dev.html?st=dominion&p=184,0,5,225,0.3,2.2`, about 12 seconds. Add `&n=2` for a rough still.
 - One model on its own, much quicker: `tools/model.html?k=taxi`.
 - Full path-traced pictures need Scott's PC. Ask the coordinator, name the camera, and carry on with other work while you wait.

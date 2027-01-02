@@ -23,6 +23,19 @@ export const thin = (g, cell) => keep(g, 'thin' + cell, () => tris(g) < 60 ? g :
 
 /** the same shape, with a lighter one behind it in the list that only the shadow pass draws */
 export const shadowed = (g, cell) => keep(g, 'shade' + cell, () => { const full = g.index ? [...g.index.array] : [...Array(g.attributes.position.count).keys()], light = thinIndex(g, cell); if (light.length > full.length * .7) return g; const q = share(g, full.concat(light)); q.setDrawRange(0, full.length); q.userData.light = [full.length, light.length]; return q });
+/** call for a copy of a shape before shadowed(): the copy takes the original's list of triangles, which is slow to work out */
+export const copied = (copy, g, cell) => {
+  const s = shadowed(g, cell);
+  if (s === g) return keep(copy, 'shade' + cell, () => copy);
+  return keep(copy, 'shade' + cell, () => {
+    const q = new T.BufferGeometry();
+    for (const k in copy.attributes) q.setAttribute(k, copy.attributes[k]);
+    q.setIndex(s.index.clone());
+    q.setDrawRange(s.drawRange.start, s.drawRange.count);
+    q.userData.light = s.userData.light;
+    return q;
+  });
+};
 /** round the shadow pass: draw the lighter shape, and only the copies near enough to throw a shadow into view (they come first) */
 export const before = (r, o, c, s, g) => { const l = g.userData.light; if (l) g.setDrawRange(...l); if (o.casting !== undefined) { o.all = o.count; o.count = o.casting } };
 export const after = (r, o, c, s, g) => { const l = g.userData.light; if (l) g.setDrawRange(0, l[0]); if (o.casting !== undefined) o.count = o.all };

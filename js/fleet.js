@@ -24,7 +24,6 @@ const PAINT = [
 ];
 /** work vehicles are mostly white: how much likelier than for other cars */
 const WHITER = { workvan: 12, van: 4, ute: 2, pickup: 2 };
-const isNZ = R => R.st.place === 'auckland' || R.geo?.cc === 'nz';
 const FAR = 32; // metres within which two cars are seen together
 const cell = (x, z) => Math.floor(x / FAR) + ',' + Math.floor(z / FAR);
 const note = (seen, q) => {
@@ -75,16 +74,14 @@ export function restock(o, R) {
   // those outside the street first, so that what is parked in the street can't change them from one design to another
   const own = new Map(cars.map(v => [v, Math.abs(R.path.nearest(v.x, v.z).x) < R.bl]));
   cars.sort((a, b) => own.get(a) - own.get(b) || a.x - b.x || a.z - b.z);
-  choose(cars, isNZ(R));
+  choose(cars, R.where.nzKit);
   for (const v of cars) o.put(v.k, v.m, v.paint, v.cell);
   o.cars = cars;
 }
 
-/** is this street in Auckland? Its buses run nowhere else */
-const inAuckland = R => R.st.place === 'auckland' && (!R.geo || (Math.abs(R.geo.lat + 36.9) < 0.7 && Math.abs(R.geo.lon - 174.8) < 0.7));
 /** the buses of an Auckland street in its own colours, in assets/buses.bin: two in five are double deckers */
 function localBuses(R, veh) {
-  if (!inAuckland(R)) return;
+  if (!R.where.auckland) return;
   for (const v of veh) if (v.k === 'bus') v.k = (v.r * 97) % 1 < 0.4 ? 'busnz2' : 'busnz';
 }
 
@@ -98,7 +95,7 @@ export function mixed(R, veh, parked = []) {
     const [x, z] = R.path.pos(v.s, v.x);
     return { x, z, r: v.r };
   });
-  choose(spots, isNZ(R), seen);
+  choose(spots, R.where.nzKit, seen);
   spots.forEach((q, i) => Object.assign(cars[i], { k: q.k, paint: q.paint }));
 }
 

@@ -53,7 +53,7 @@ export const RAIL_STRIPS = {
     for (let s = sa + (c0 ? 11.5 : 3); s < sb - (c1 ? 11.5 : 3); s += 7) if ((!P || s < a0 - 4 || s > a1 + 4) && Math.min(e(s - 3).w, e(s).w, e(s + 3).w) > 2) { if (!c1) tree(s, X(s), .14, .8); c.bed(s - 2.7, s + 2.7, X(s), .8, 1) }
     if (!P) return;
     // slab raised to the vehicle floor, reaching past the kerb to close the gap, with a ramp at each end
-    const stone = st.place === 'auckland' ? AKL.kerb : undefined, over = .33, y = .3, edge = s => { const q = e(s); return [q.x0 - (tr[0] ? over : 0), q.x1 + (tr[1] ? over : 0)] }, rows = [], N = Math.ceil(P.len / 1.5); for (let k = 0; k <= N; k++) rows.push(a0 + (a1 - a0) * k / N);
+    const stone = R.where.nzKit ? AKL.kerb : undefined, over = .33, y = .3, edge = s => { const q = e(s); return [q.x0 - (tr[0] ? over : 0), q.x1 + (tr[1] ? over : 0)] }, rows = [], N = Math.ceil(P.len / 1.5); for (let k = 0; k <= N; k++) rows.push(a0 + (a1 - a0) * k / N);
     grid('flags', rows, edge, y); for (const k of [0, 1]) if (tr[k]) { const sg = k ? -1 : 1; grid('tactileY', rows, s => { const v = edge(s)[k] + sg * .3, w = v + sg * WARN; return [Math.min(v, w), Math.max(v, w)] }, y + .006); grid('white', rows, s => { const v = edge(s)[k], w = v + sg * .09; return [Math.min(v, w), Math.max(v, w)] }, y + .006) }
     for (const k of [0, 1]) for (let j = 0; j < N; j++) { const A = rows[j], B = rows[j + 1], n = W(A, 1, 0), m = W(A, 0, 0), d = k ? 1 : -1, pa = W(A, edge(A)[k], 0), pb = W(B, edge(B)[k], 0), q = [[pa[0], 0, pa[2]], [pb[0], 0, pb[2]], [pb[0], y, pb[2]], [pa[0], y, pa[2]]]; o.quad('kerb', ...(k ? [q[1], q[0], q[3], q[2]] : q), [(n[0] - m[0]) * d, 0, (n[2] - m[2]) * d], [0, 0, 3, 0, 3, .3, 0, .3], stone) }
     const strip = s => { const q = e(s); return [q.x0, q.x1] };

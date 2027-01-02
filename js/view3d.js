@@ -6,7 +6,7 @@ import { getFile, keepTrying } from './keep-trying.js';
 import { soundPixels } from './sound-pixels.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
-import { thin, shadowed, sparser, tris, before, after } from './thin.js';
+import { copied, thin, shadowed, sparser, tris, before, after } from './thin.js';
 import { generate } from './generate.js';
 import { Sim } from './sim.js';
 import { wrap } from './textures.js';
@@ -406,6 +406,7 @@ export class View {
     }
     this.propsR = this.props; // solid things only: poles and frames would vanish
     this.mats();
+    this.own = new Set();
     this.motion = true;
     this.clock = {
       t: performance.now(),
@@ -450,6 +451,7 @@ export class View {
       q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(col), 3);
     if (cell) {
       q.geometry = g.clone();
+      this.own.add(q.geometry);
       q.geometry.setAttribute('aCell', new T.InstancedBufferAttribute(new Float32Array(cell), 1));
     }
     q.castShadow = q.receiveShadow = true;
@@ -518,6 +520,7 @@ export class View {
           ['low', q.f, 1],
         ])
           b.setAttribute(n, new T.Float32BufferAttribute(a, s));
+        if (q.g) b.userData.glow = new Float32Array(q.g);
         b.setIndex(new T.Uint32BufferAttribute(q.i, 1));
         const m = new T.Mesh(b, this.M['mark_' + k]);
         m.castShadow = m.receiveShadow = g.near;
@@ -561,7 +564,7 @@ export class View {
       const t = this.pictures[i] || null;
       if (!!M.map !== !!t) M.needsUpdate = true;
       M.map = t;
-      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.st.place === 'auckland') ? AKL.ground : '#8b8c8a');
+      M.color.set(t ? '#e4e4e4' : (S.geo ? S.leafy : S.where.nzKit) ? AKL.ground : '#8b8c8a');
       const m = new T.Mesh(g, M);
       m.receiveShadow = true;
       this.world.add(m);
@@ -589,6 +592,11 @@ export class View {
       if (c.isInstancedMesh) c.dispose();
       else c.geometry?.dispose();
     }
+    // Copies made for this street alone go too, each with its stand-in, which uses the same numbers. Shapes that every street
+    // shares stay: letting one go while another shape uses its numbers would leave that one blank.
+    for (const [, g, light] of this.dual || []) if (this.own.has(g)) light.dispose();
+    for (const g of this.own) g.dispose();
+    this.own.clear();
     this.S = null;
     const o = generate(S),
       sim = new Sim(S);
@@ -663,7 +671,7 @@ export class View {
       delete I.canopy;
     }
     if (I.planter) {
-      const fill = S.geo?.cc === 'nz' || (S.st.place === 'auckland' && !S.geo) ? boxful : flowers;
+      const fill = S.where.nz ? boxful : flowers;
       for (let i = 0; i < I.planter.cell.length; i++)
         for (const [e, d] of [-0.5, -0.27, 0, 0.26, 0.5].entries()) {
           const m = I.planter.m.slice(i * 16, i * 16 + 16),
@@ -829,7 +837,7 @@ export class View {
     this.sim.veh.forEach((v, i) => (v.plate = i));
     this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.under = new Undercar(this, this.sim.veh.length + this.parked.length);
-    this.exposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
+    this.exposure = 1.4 * (S.where.nzKit ? AKL.exposure : 1);
     tramBuild(this);
     this.ext = {};
     for (const k of ['chair', 'pram', 'dog']) {
@@ -913,8 +921,11 @@ export class View {
       c.p.g.userData.shade = 0.055;
       const mk = g => {
         const f = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+        const first = g;
         g = g.clone();
         g.setAttribute('aF', f);
+        this.own.add(g);
+        if (g.userData.shade) copied(g, first, g.userData.shade);
         const im = this.mkInst(g, c.p.mat, n);
         im.customDepthMaterial = c.p.depth;
         return [im, f];
@@ -966,7 +977,7 @@ export class View {
   /** the sky over this street at a time of day; the same clouds every time, so today and proposed compare fairly */
   skyAt(tod = 'day', o = {}) {
     this.skyGen ||= new Sky(this.R);
-    const nz = this.S.st.place === 'auckland';
+    const nz = this.S.where.nzKit;
     return this.skyGen.set({
       sun: tod === 'dusk' ? sunsetOver(this.S, this.sunDir.toArray()) : this.sunDir.toArray(),
       tod,
@@ -1599,7 +1610,7 @@ export class View {
     if (kind === 'balcony') {
       const k = S.geo
         ? { ...AKL.balcony, out: Math.min(5.9, S.bl * 0.8), y: S.bl > 14 ? 15 : 9 }
-        : S.st.place === 'auckland'
+        : S.where.nzKit
           ? AKL.balcony
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       const spot = (n, way, side, step = 0, up = 0) => ({
@@ -1619,14 +1630,7 @@ export class View {
       const from = n - d * k.back;
       p = W(from, betweenLanes(S.layout(from), 0), k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
-    } else if (
-      kind === 'eye' &&
-      !S.geo &&
-      S.st.place === 'auckland' &&
-      c &&
-      !c.minor &&
-      Math.abs(n - s) < 60
-    ) {
+    } else if (kind === 'eye' && !S.geo && S.where.nzKit && c && !c.minor && Math.abs(n - s) < 60) {
       const k = AKL.eye;
       p = W(n - d * k.back, d * k.x, k.y);
       t = W(n + d * k.to, d * k.tx, k.ty);
