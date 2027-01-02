@@ -44,6 +44,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
 - `js/carpark/` car parks on any shape of land, for shops, offices, factories and parks alike. `plan.js` lays one out (its first lines say what to give it), `build.js` draws the plan, `marks.js` is the paint and `props.js` the lights, trolley bays, wheel stops and bollards. `places.js` does all of it for the car parks on the map, and keeps the lanes the map knows. Parked cars are put in by `js/around/around.js`. To add one to something of your own: `carpark(o, layOut({ ring, roads, blocks }))`.
 - `js/places/auckland-seats.js`, `auckland-seat-props.js`: seats by the kerb and the mix of planted tubs.
+- `js/places/auckland-sheds.js`, `auckland-shed-shape.js`: industrial buildings of a real place on their own outlines: what kind each is and its offices, roller doors and glazing; and the roof and walls under it, for any outline. `tools/check-sheds.mjs` tries them on awkward shapes.
 - `js/places/parapet-backs.js`: the roof side of the walls that stand above an old shop's roof. `tools/check-roof-edges.mjs` fails if any building is hollow there.
 - `js/places/auckland-fronts.js`, `auckland-front-props.js`: above the verandahs, raised names and dates, sunk panels, casement windows with leaded glass.
 - `js/dairy.js`: the corner dairy, its crowded window. `js/big-cone.js`: the big plastic ice cream outside it.
