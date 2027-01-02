@@ -26,6 +26,10 @@ The benchmark, always the same and timed from start to saved picture:
 
 ¹ Against 160 samples, in decibels: higher is better. 4 samples spread evenly 29.8, by need 30.8. 8 by need look the same to the eye, apart from mirrored scenes in the tram's side windows, which are still softer.
 
+At 3000 × 2000, with 4 samples: 84 in all. It was 105 before the sky was drawn by how many pixels there are (4 times each at 1500 × 1000, once here), which took 17 and now takes 2.
+
+The browser app on the same machine, same view at 1500 × 1000: 2 samples were not done after 580 s.
+
 ² 600 wide, 8 samples, runs taken in turns and the quickest of 3: whole runs differ by 5% by themselves. At night 3.63 and 2.84. Over 100 samples it comes out as bright as without, to 0.02 of 255.
 
 ## To measure on a PC with a graphics card
