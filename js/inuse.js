@@ -36,6 +36,15 @@ export function inUse(o, R) {
     }
     if (BOARD.test(trade) && wide > 2.7 && c(9) < .55) { const a = door + side * (.9 + c(10) * .5), d = .75 + c(11) * .35; if (free(at(a, d), .75) && !near('board', ...at(a, d), 3.5)) put('board', a, d, Math.PI / 2 + (c(12) - .5) * .7, .92) }
   }
+  /** is this spot on a wall in front of a shop's glass? Corner shops have windows down the side street too */
+  const shopfrontAt = (x, z) => {
+    for (let i = 0; i < (S?.m.length || 0); i += 16) {
+      const [ux, uz, dx, dz] = [S.m[i], S.m[i + 2], x - S.m[i + 12], z - S.m[i + 14]];
+      const w = Math.hypot(ux, uz);
+      if (Math.abs(dx * ux + dz * uz) / w < w / 2 + 0.2 && Math.abs(dx * uz - dz * ux) / w < 0.8) return true;
+    }
+    return false;
+  };
   /** what sort of shop is nearest, if one is within 6 m */
   const nextTo = (x, z) => {
     let kind = '', best = 6;
@@ -62,7 +71,7 @@ export function inUse(o, R) {
     /** a pipe down a wall, with a collar at each joint and a shoe at the foot */
     const pipe = ([x, z], [nx, nz], y0, y1, d) => { rod(o, [x, y0, z], [x, y1, z], d, tone); for (let y = y1 - .1; y > y0; y -= 1.9) rod(o, [x, y - .05, z], [x, y + .05, z], d * 1.28, tone.map(v => v * .9)); if (y0 < .3) rod(o, [x, y0 + .12, z], [x + nx * .14, y0 + .02, z + nz * .14], d, tone) };
     if (!glass && b.h > 5) { const [cl, cr] = b.cut || [0, 0], in0 = akl ? .55 : .13, e = (c(112) < .5 && !cl) || cr ? cl + in0 : b.w - in0; if (c(113) < (akl ? .6 : .42)) { const p = front(e, .07), top = b.h - (akl ? 1.45 : 1.5); if (!akl) pipe(p, N, .15, top, .085); else if (top > 5) pipe(p, N, 3.72, top, .085); if (akl && top > 5) o.put('box', [U[0] * .26, 0, U[1] * .26, 0, 0, .2, 0, 0, N[0] * .18, 0, N[1] * .18, 0, ...(q => [q[0], top, q[1]])(front(e, 0)), 1], tone) } }
-    for (const s of [-1, 1]) { if (b.cut?.[s < 0 ? 0 : 1]) continue; /* shopfronts turn that corner */ const A = s < 0 ? 0 : b.w, n = [U[0] * s, U[1] * s], wall = (t, off) => [X + U[0] * A + I[0] * t + n[0] * off, Z + U[1] * A + I[1] * t + n[1] * off], deep = b.d; if (glass || [1, 3, 6].some(t => inside(...wall(Math.min(t, deep - .5), .5)))) continue; const r = [-I[0] * -s, 0, -I[1] * -s], nn = [n[0], 0, n[1]], rl = Math.hypot(r[0], r[2]); r[0] /= rl; r[2] /= rl; const C = k => chance(X * 1.3 + s, Z * 1.7, k), box = (t, y, w, h, d, col) => { const p = wall(t, 0); o.put('box', [r[0] * w, 0, r[2] * w, 0, 0, h, 0, 0, n[0] * d, 0, n[1] * d, 0, p[0], y, p[1], 1], col) };
+    for (const s of [-1, 1]) { if (b.cut?.[s < 0 ? 0 : 1]) continue; /* shopfronts turn that corner */ const A = s < 0 ? 0 : b.w, n = [U[0] * s, U[1] * s], wall = (t, off) => [X + U[0] * A + I[0] * t + n[0] * off, Z + U[1] * A + I[1] * t + n[1] * off], deep = b.d; if (glass || [1, 3, 6].some(t => inside(...wall(Math.min(t, deep - .5), .5)))) continue; if ([.5, 2, 3.5, 5, 6.5].some(t => t < deep && shopfrontAt(...wall(t, 0)))) continue; const r = [-I[0] * -s, 0, -I[1] * -s], nn = [n[0], 0, n[1]], rl = Math.hypot(r[0], r[2]); r[0] /= rl; r[2] /= rl; const C = k => chance(X * 1.3 + s, Z * 1.7, k), box = (t, y, w, h, d, col) => { const p = wall(t, 0); o.put('box', [r[0] * w, 0, r[2] * w, 0, 0, h, 0, 0, n[0] * d, 0, n[1] * d, 0, p[0], y, p[1], 1], col) };
       pipe(wall(.3 + C(120) * .2, .07), n, .15, b.h - .9, .09);
       const my = 1.25, mt = 1.5 + C(121) * 2.5; if (C(122) < .8) { const two = C(123) < .5; for (let j = 0; j <= (two ? 1 : 0); j++) { box(mt + j * .5, my + j * .08, .4, .58 - j * .14, .19, GREY.map(v => v * (1.25 - j * .3))); box(mt + j * .5, my + .3, .2, .16, .196, [.05, .055, .06]) } const p = wall(mt, .03); rod(o, [p[0], my + .5, p[1]], [p[0], 3.5, p[1]], .035, GREY); let a = [p[0], 3.5, p[1]]; for (let j = 1; j <= 6; j++) { const t = mt + (.2 - mt) * j / 6, q = wall(t, .035), e = [q[0], 3.5 - Math.sin(j / 6 * Math.PI * 2 % Math.PI) * .07, q[1]]; rod(o, a, e, .018, DARK); a = e } if (C(124) < .7) for (let j = 1; j <= 5; j++) { const q = wall(mt + (deep * .7 - mt) * j / 5, .035), e = [q[0], 3.5 - (j % 2 ? .12 : 0), q[1]]; rod(o, j > 1 ? a : [p[0], 3.5, p[1]], e, .018, DARK); a = e } }
       if (C(125) < .6) box(4.6 + C(126) * 2, 2.5, .36, .3, .05, [.42, .42, .4]);
