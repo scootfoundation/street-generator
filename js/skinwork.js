@@ -3,6 +3,7 @@
 // They tile, keep real sizes, and are ordinary textures, so the live view and path-traced pictures show the same surface.
 import { noise } from './grain.js';
 import { DIRT } from './matter.js';
+import { tiltslab, tray } from './retail/skins.js';
 const cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t) };
 const sheet = N => {
   if (typeof document === 'undefined') return new OffscreenCanvas(N, N);
@@ -189,6 +190,8 @@ const DRAW = {
       return [tone, moss * -.02 + (a[i] - .5) * .04, .78 + c[i] * .15, roll * 16 + (1 - t) * 14 - side * 3 + (c[i] - .5) * .8];
     });
   },
+  tiltslab: size => tiltslab({ noise, ss, drawn }, size),
+  tray: size => tray({ noise, ss, drawn }, size),
   iron(size) { return metal(size, 40) },
   sheet(size) { return metal(size, 0) },
 };

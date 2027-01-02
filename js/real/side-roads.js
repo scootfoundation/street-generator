@@ -3,6 +3,10 @@
 const WIDE = 34; // no junction is longer than this along the street
 const LANE = 3.1;
 const r1 = v => Math.round(v * 10) / 10;
+export const SLIP = 4.6; // how wide a slip lane is
+/** is this way a slip lane: one lane, one way, off a main road or its side road, and not a ramp up to a motorway? */
+export const isSlip = (t, oneway, lanes) =>
+  /^(primary|secondary|tertiary|trunk)_link$/.test(t.highway) && !!oneway(t) && Math.max(...lanes(t)) === 1 && !(t.bridge && t.bridge !== 'no');
 const link = a => /_link$/.test(a.way.highway);
 
 /**

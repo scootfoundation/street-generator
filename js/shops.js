@@ -53,6 +53,7 @@ function leastSeen(o, kind, l, i, p) {
 function ownTrades(o) {
   const at = new Map();
   for (const q of o.shopNames || []) for (const p of q.rooms || []) at.set(spot(p[0], p[2]), tradeOf('akl', q.kind, q.i));
+  for (const [x, z, t] of o.shopTrades || []) at.set(spot(x, z), t);
   return at;
 }
 const spot = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);

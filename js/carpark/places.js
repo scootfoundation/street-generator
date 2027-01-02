@@ -1,6 +1,6 @@
 // The car parks of a real place: which there are on the map, laid out once for the ground picture, the parked cars and the
 // street alike, and drawn in full where they can be seen from the street. No renderer.
-import { area, inside, minus, poly } from '../real/geom.js';
+import { area, grow, inside, minus, poly, rings } from '../real/geom.js';
 import { carpark, covers } from './build.js';
 import { layOut } from './plan.js';
 
@@ -10,7 +10,7 @@ const made = new WeakMap();
 /** the plans of every car park in a place's map data, in the order of geo.lots. Worked out once */
 export function plansFor(geo) {
   if (made.has(geo)) return made.get(geo);
-  const blocks = geo.bld.map(b => b.p),
+  const blocks = geo.bld.map(b => (b.shop && Math.abs(area(b.p)) > 240 ? apron(b.p) : b.p)),
     shops = geo.bld.filter(b => b.shop && Math.abs(area(b.p)) > 1200).map(b => b.p),
     lanes = geo.roads.filter(r => r.aisle),
     roads = geo.roads.filter(r => !r.aisle && (r.k === 'car' || r.k === 'svc')).map(r => ({ p: r.p, w: Math.max(r.w, 5.4) }));
@@ -20,6 +20,8 @@ export function plansFor(geo) {
   made.set(geo, plans);
   return plans;
 }
+/** a shop with the footpath along its front, which nobody parks on */
+const apron = p => rings(grow(poly([p]), 2.6))[0] || p;
 const touches = (a, b, m) => a.some(p => b.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < m)) || inside(b, ...a[0]);
 
 /** where the surfaces of service lanes must leave room, as an area for geom.js */

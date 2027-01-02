@@ -48,6 +48,7 @@ const ALL = [
   ['homes'],
   ['names'],
   ['carparks'],
+  ['stores'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
