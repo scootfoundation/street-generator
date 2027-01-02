@@ -2,6 +2,8 @@
 // tea counters, cakes, and people at the tables. Each is four pictures, like the other shops in shops.js: the back wall, the furniture,
 // what stands in the window, and what is stuck to the glass.
 
+import { patrons } from './patrons.js';
+
 /** [name, words on a sign, walls, floor, side shelves, which of the older kinds it behaves like] */
 export const EATS = [
   ['roast', /酒家|yum cha|roast duck|燒臘/i, '#a8432f', '#5a4234', 0, 'food'],
@@ -18,41 +20,13 @@ export const EATS = [
 /** rooms with writing inside, which must not be seen the other way round */
 export const WORDS = /^(roast|hotpot|noodle|sushi|grill|dairy|laundry)$/;
 
-const HAIR = ['#17130f', '#17130f', '#2a1c12', '#4a3220', '#8a6a3c', '#6b6864'];
-const SKIN = ['#e0b796', '#d3a27c', '#c08a62', '#8a5a3c', '#e8c4a6'];
-const TOPS = ['#2e3f55', '#b0553a', '#d9cdb5', '#5b6b4a', '#26262a', '#8c3b4a', '#c9c4b8', '#3f6f8a', '#d8a23a', '#7a7f86'];
 const DISH = ['#d9682a', '#b8862f', '#7a9a3a', '#c8402a', '#e6cf8a', '#8a4a24'];
 
 /** the pictures, drawn with the tools in k (see drawShops) */
 export function eats(k) {
   const { x, W, H, r, of, R, E, L, O, T, wall, goods, shelves, pot, counter, lamp, chair, table, hours, cards, neon, sheets } = k;
 
-  /** someone sitting at a table, seen from the side: way = 1 looks to the right */
-  const diner = (a, way, y = 0) => {
-    const top = of(TOPS);
-    const skin = of(SKIN);
-    L([[a, y + 0.47], [a + way * 0.34, y + 0.5], [a + way * 0.36, y + 0.06]], 0.12, '#23262c');
-    L([[a, y + 0.5], [a + way * 0.03, y + 0.92]], 0.27, top);
-    L([[a + way * 0.04, y + 0.9], [a + way * 0.16, y + 0.72], [a + way * 0.4, y + 0.82]], 0.075, top);
-    E(a + way * 0.42, y + 0.83, 0.04, 0.035, skin);
-    R(a - 0.035 + way * 0.04, y + 1.02, 0.08, 0.1, skin);
-    E(a + way * 0.06, y + 1.2, 0.085, 0.115, skin);
-    E(a + way * 0.03, y + 1.25, 0.095, 0.1, of(HAIR));
-    E(a + way * 0.085, y + 1.18, 0.06, 0.085, skin);
-    if (r() < 0.4) E(a - way * 0.04, y + 1.12, 0.06, 0.14, of(HAIR));
-  };
-  /** someone standing behind a counter that is h high, facing us */
-  const cook = (a, h, hat, top = '#e9e7e0') => {
-    const skin = of(SKIN);
-    R(a - 0.2, h, 0.4, 1.38 - h, top);
-    E(a, 1.38, 0.2, 0.1, top);
-    for (const e of [-1, 1]) L([[a + e * 0.19, 1.34], [a + e * 0.25, 1.12], [a + e * 0.12, h + 0.04]], 0.085, top);
-    R(a - 0.045, 1.42, 0.09, 0.1, skin);
-    E(a, 1.6, 0.088, 0.12, skin);
-    E(a, 1.67, 0.096, 0.075, hat || of(HAIR));
-    if (hat) R(a - 0.09, 1.66, 0.18, 0.07, hat);
-    R(a - 0.13, h, 0.26, Math.max(0, 1.2 - h), '#3a4a52');
-  };
+  const { diner, cook } = patrons({ x, r, of });
   /** a board of photographs of dishes, lit from behind */
   const photos = (a, y, w, h, cols, rows, back, ink) => {
     R(a, y, w, h, back);

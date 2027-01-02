@@ -75,7 +75,7 @@ async function check(name, query, skyline) {
   page.on('pageerror', e => faults.push(e.stack || e.message));
   page.on('console', m => { if (/no geometry for|no skyline|WebGLProgram|Shader Error/.test(m.text())) faults.push(m.text().slice(0, 1500)) });
   page.on('response', r => { if (r.status() > 399 && !/favicon/.test(r.url())) faults.push(`${r.status()} ${r.url()}`) });
-  await page.goto(`http://127.0.0.1:${server.address().port}/scene?${query}`, { waitUntil: 'commit' }); // the street builds while the page loads, which takes a slow machine over goto's 30 s. The wait below allows 120 s
+  await page.goto(`http://127.0.0.1:${server.address().port}/scene?${query}`, { waitUntil: 'commit' }); // building the street holds up the load event, sometimes past its 30 s
   const failed = new Promise(r => page.once('pageerror', () => r(null)));
   const got = await Promise.race([failed, page.waitForFunction('window.result', null, { timeout: 120000 }).then(h => h.jsonValue(), e => { faults.push(e.message.split('\n')[0]); return null })]);
   if (got) {

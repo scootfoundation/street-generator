@@ -1,6 +1,7 @@
 // Procedural vehicles and street furniture. Each object is a list of {g: geometry, m: material key}.
 // Materials: 'plain' uses the vertex colours, 'tint' multiplies them by the object's own colour, 'paint' is glossy tinted paint, 'glass' is dark glazing.
 import * as T from 'three';
+import { coat } from './coat.js';
 import { cars } from './cars.js';
 import { ironwork } from './ironwork.js';
 import { facade } from './facade.js';
@@ -59,6 +60,6 @@ export function makeProps() {
   Object.assign(P, cars(), ironwork(), facade(), furniture(), planting(), grit(), carried(), wares());
   { const B = b(), m = '#2a2d31', s = '#9aa0a5'; for (const e of [-1, 1]) { const q = new T.Matrix4().makeRotationY(Math.PI / 2); B.add(new T.TorusGeometry(.29, .022, 6, 24), '#1a1b1d', q.clone().setPosition(e * .29, .31, -.12)).add(new T.TorusGeometry(.24, .008, 4, 24), s, q.clone().setPosition(e * .32, .31, -.12)); for (let k = 0; k < 5; k++) { const a = k * .628; B.tube([e * .29, .31 - Math.sin(a) * .28, -.12 - Math.cos(a) * .28], [e * .29, .31 + Math.sin(a) * .28, -.12 + Math.cos(a) * .28], .004, s, 3) } B.add(new T.CylinderGeometry(.07, .07, .03, 10), '#1a1b1d', new T.Matrix4().makeRotationZ(1.571).setPosition(e * .22, .07, .36)).tube([e * .24, .45, -.25], [e * .24, .92, -.32], .014, m, 5).tube([e * .24, .66, -.24], [e * .24, .66, .12], .018, m, 5).tube([e * .22, .45, .2], [e * .16, .1, .48], .013, m, 5).box(e * .12, .08, .52, .15, .02, .16, m).tube([e * .24, .92, -.32], [e * .24, .94, -.43], .014, '#15171a', 5) } B.box(0, .44, -.03, .46, .05, .46, '#23406e').box(0, .7, -.29, .46, .42, .03, '#23406e', -.13); P.chair = one(B.geo()) }
   { const B = b(), c = '#3a4452', m = '#b3b8bc'; for (const e of [-1, 1]) { for (const [z, r] of [[-.24, .13], [.34, .09]]) B.add(new T.CylinderGeometry(r, r, .04, 14), '#1a1b1d', new T.Matrix4().makeRotationZ(1.571).setPosition(e * .25, r, z)); B.tube([e * .25, .12, .34], [e * .23, .98, -.46], .013, m, 5).tube([e * .25, .14, -.24], [e * .22, .62, .12], .013, m, 5) } B.tube([-.23, .98, -.46], [.23, .98, -.46], .018, '#1c1e21', 6).box(0, .5, .06, .4, .12, .5, c, .15).box(0, .7, -.16, .4, .42, .06, c, -.35).box(0, .2, .02, .36, .12, .4, '#23272c').add(new T.SphereGeometry(.27, 12, 7, 0, 6.3, 0, 1.45), '#a8503f', new T.Matrix4().compose(new T.Vector3(0, .74, -.1), new T.Quaternion().setFromEuler(new T.Euler(-.35, 0, 0)), new T.Vector3(.82, 1, 1))).add(new T.SphereGeometry(.075, 12, 9), '#d2a07e', new T.Matrix4().makeTranslation(0, .78, .0)).add(new T.SphereGeometry(.081, 12, 7, 0, 6.3, 0, 1.5), '#c9b45a', new T.Matrix4().makeTranslation(0, .79, -.008)).add(new T.SphereGeometry(1, 12, 9), '#7f97a8', new T.Matrix4().compose(new T.Vector3(0, .63, .05), new T.Quaternion().setFromEuler(new T.Euler(.5, 0, 0)), new T.Vector3(.13, .1, .17))).add(new T.SphereGeometry(1, 14, 9), '#8fa39a', new T.Matrix4().compose(new T.Vector3(0, .58, .16), new T.Quaternion().setFromEuler(new T.Euler(.15, 0, 0)), new T.Vector3(.17, .075, .2))).tube([-.19, .66, .27], [.19, .66, .27], .014, '#1c1e21', 6); P.pram = one(B.geo()) }
-  P.dog = one(dog(), 'tint');
+  P.dog = one(coat(dog()), 'tint');
   return P;
 }
