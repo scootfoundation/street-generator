@@ -31,7 +31,7 @@ static IN float4 texture(const Flat& C, vec2 p) {
   const int x0 = a < 0 ? C.w - 1 : int(a), x1 = (x0 + 1) % C.w, y0 = b < 0 ? 0 : int(b), y1 = y0 + 1 < C.h ? y0 + 1 : y0;
   return mix(mix(C.at[y0 * C.w + x0], C.at[y0 * C.w + x1], x - a), mix(C.at[y1 * C.w + x0], C.at[y1 * C.w + x1], x - a), y - b);
 }
-#define OWN static thread_local __attribute__((tls_model("initial-exec")))
+#define OWN static thread_local
 OWN Volume N_g, N_b;
 OWN Flat C;
 "#;

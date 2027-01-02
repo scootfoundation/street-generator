@@ -35,6 +35,30 @@ jobs:
       - run: npm i --no-save --no-package-lock playwright-core@1.56.1
       - run: node tools/${{ matrix.part }}
 
+  # The renderer in Rust: it builds, and its picture comes out as the browser's own does
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: native-${{ hashFiles('native/Cargo.lock', 'native/setup.sh') }}
+      - run: npm i --no-save --no-package-lock playwright-core@1.56.1
+      - run: bash native/setup.sh tracer
+      - run: cd native && cargo build --release -p street-render
+      - run: node tools/check-native.mjs pictures
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: pictures
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -52,10 +76,10 @@ jobs:
   # One name that stands for all the checks, so the rule on main needs no change when a check is added here.
   ready:
     if: always()
-    needs: [check, browser, build]
+    needs: [check, browser, native, build]
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RESULTS" = "success success success"
+      - run: test "$RESULTS" = "success success success success"
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
 
