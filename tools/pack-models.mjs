@@ -33,7 +33,7 @@ function bytes(d) {
   return out;
 }
 
-function runs(a, count, n) {
+export function runs(a, count, n) {
   const d = [];
   for (let q = 0; q < n; q++) for (let i = 0; i < count; i++) d.push(a[i * n + q] - (i ? a[(i - 1) * n + q] : 0));
   return bytes(wrap(d, a));
