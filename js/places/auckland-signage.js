@@ -110,7 +110,7 @@ export function signalSigns(o, R, c, s, x, side, d, arm) {
 
 const GROUND = /^(lamp|signal|signpost|powerpole|post|bin|bench|wheelie|rack|bike|board|cabinet|planter|cafe|pot|goods|tram|nikau|titoki|pohutukawa|plane|kiosk|stall|shelter|dock)/;
 /** is anything that stands on the footway within r of x, z? */
-function taken(o, x, z, r) {
+export function taken(o, x, z, r) {
   for (const k in o.inst) {
     if (!GROUND.test(k)) continue;
     const m = o.inst[k].m;
@@ -120,7 +120,7 @@ function taken(o, x, z, r) {
 }
 
 /** the edge of the footway next to the road at s, and the strip beside it */
-function kerbAt(R, s, side) {
+export function kerbAt(R, s, side) {
   const A = R.layout(s);
   const l = side < 0 ? A : A.slice().reverse();
   const i = l.findIndex(q => !q.h);

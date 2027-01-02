@@ -1,5 +1,6 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
+import { furnish } from './places/auckland-seats.js';
 import { kerbLine, through } from './places/auckland-road.js';
 import { clutter, kerbBins } from './places/auckland-clutter.js';
 import { localMarks, patches, raisedTable, sealed, sealFootpaths } from './places/auckland-marks.js';
@@ -1784,6 +1785,7 @@ export function generate(R) {
   stock(o);
   if (nz) streetSigns(o, R);
   if (nz) clutter(o, R);
+  if (nz) furnish(o, R);
   inUse(o, R);
   atTables(o);
   company(o, R);
