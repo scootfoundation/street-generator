@@ -13,6 +13,7 @@ import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
 import { riders } from './figures.js';
+import { otherSide } from './cars.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { CREDIT } from './places/valley-road-map.js';
@@ -89,7 +90,7 @@ export class View {
       }` })); this.dome.frustumCulled = false; this.dome.renderOrder = -1; this.scene.add(this.dome);
     this.pm = new T.PMREMGenerator(R); this.cubeRT = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: false }); this.cube = new T.CubeCamera(.5, 1400, this.cubeRT); this.scene.add(this.cube);
     const e3 = new T.Data3DTexture(new Uint16Array(24), 1, 1, 6); e3.type = T.HalfFloatType; e3.needsUpdate = true; this.gi = { giSky: { value: e3 }, giSun: { value: e3 }, giO: { value: new T.Vector3() }, giN: { value: new T.Vector3(1, 1, 1) }, giOut: { value: new T.Vector3(1, 1, 1) }, giC: { value: 6 }, giK: { value: 1 }, giCam: { value: this.cam.matrixWorld }, giH: { value: null }, giHr: { value: new T.Vector4(0, 0, 1, 1) }, giS: this.skyU.sunDir };
-    this.tx = textures(); this.props = makeProps(); railProps(this.props); aklProps(this.props); for (const k in this.props) { const c = /^(taxi|cab|hybrid|sedan|suv|van|pickup|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k) ? .15 : /^(dog|plant_)/.test(k) ? .06 : 0; if (c) for (const p of this.props[k]) p.g.userData.shade = c } // solid things only: poles and frames would vanish
+    this.tx = textures(); this.props = makeProps(); railProps(this.props); aklProps(this.props); for (const k in this.props) { const c = /^(taxi|cab|hybrid|sedan|suv|van|pickup|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k) ? .15 : /^(dog|plant_)/.test(k) ? .06 : 0; if (c) for (const p of this.props[k]) p.g.userData.shade = c } this.propsR = this.props; // solid things only: poles and frames would vanish
     this.mats(); this.motion = true; this.clock = { t: performance.now(), getDelta() { const n = performance.now(), d = (n - this.t) / 1000; this.t = n; return d } }; this.q = 0; this.fine = 1; this.slow = 0; this.fc = 0; this.dummy = new T.Matrix4(); this.hidden = false;
     const loop = () => { requestAnimationFrame(loop); this.frame() }; loop();
   }
@@ -107,7 +108,7 @@ export class View {
   /** rebuild everything from a resolved street */
   build(S) {
     for (const k in this.M) this.M[k].name_ = k;
-    for (const c of [...this.world.children]) { this.world.remove(c); if (c.isInstancedMesh) c.dispose(); else c.geometry?.dispose() } this.S = null; const o = generate(S), sim = new Sim(S); this.out = o; this.sim = sim; this.S = S; this.lod = []; this.dual = []; this.full = undefined;
+    for (const c of [...this.world.children]) { this.world.remove(c); if (c.isInstancedMesh) c.dispose(); else c.geometry?.dispose() } this.S = null; const o = generate(S), sim = new Sim(S); this.out = o; this.sim = sim; this.S = S; this.props = S.st.drive === 'left' ? this.propsL ||= otherSide(this.propsR) : this.propsR; this.lod = []; this.dual = []; this.full = undefined;
     const G = this.G = S.ground, gg = G ? new T.BufferGeometry() : new T.PlaneGeometry(3000, 3000, 40, 40).rotateX(-Math.PI / 2).translate(0, -.08, 0); if (G) { const q = G.sheet(); gg.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); gg.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); gg.setIndex(q.ix); gg.computeVertexNormals() } else gg.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(gg.attributes.position.count * 3).fill(1), 3));
     { const t = new T.DataTexture(G ? Uint16Array.from(G.data, T.DataUtils.toHalfFloat) : new Uint16Array(1), G ? G.nx : 1, G ? G.nz : 1, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; this.gi.giH.value?.dispose(); this.gi.giH.value = t; if (G) this.gi.giHr.value.set(G.x0 - G.cell / 2, G.z0 - G.cell / 2, 1 / (G.nx * G.cell), 1 / (G.nz * G.cell)) }
     this.scene.fog.density = G?.real ? .0007 : .0015;

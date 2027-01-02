@@ -227,4 +227,7 @@ function bus(o = {}) {
   finish(k, { ...c, spokes: 10 }); return done(k);
 }
 /** each vehicle near to and, as name_lo, from a distance. bus has its doors on the right of the vehicle, busL on the left. */
+/** the same vehicles with the driver on the other side, for places that drive on the left (the bus has its own version) */
+export const otherSide = P => Object.fromEntries(Object.entries(P).map(([k, l]) => [k, !/^(hybrid|sedan|suv|van|pickup|truck)(_lo)?$/.test(k) ? l : l.map(p => { const g = p.g.clone(), A = g.attributes, ix = g.index; for (const a of [A.position, A.normal]) for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, t) }
+  g.userData = { ...p.g.userData }; if (g.userData.places) g.userData.places = g.userData.places.map(q => ({ ...q, x: -q.x })); return { ...p, g } })]));
 export const cars = () => { const P = {}, K = { hybrid: o => hatch(o), taxi: o => hatch({ taxi: 1, ...o }), bus: o => bus({ door: -1, ...o }), busL: o => bus({ door: 1, ...o }) }; for (const k in KINDS) K[k] = o => auto(k, o); for (const k in K) { P[k] = K[k]({}); P[k + '_lo'] = K[k]({ lo: 1 }) } return P };
