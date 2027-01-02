@@ -6,12 +6,16 @@ import { skyRadiance } from './gi.js';
 import { clearFor } from './vista.js';
 import { roomFor } from './elbow-room.js';
 import { open, shut } from './lapse.js';
+import { short } from './spare.js';
 
 /** strength of the sun and of the sky in the live view and in averaged pictures */
 export const SUN = 4.5, SKY = 1.3;
 
 /** map data credit, on pictures of streets laid out from OpenStreetMap */
 export function credit(view, cv, W, H) { if (!view.S.st.lots && !view.S.geo && !view.S.sky?.length) return cv; const credit = CREDIT + (!view.G?.real ? '' : view.S.geo ? '. Heights: Terrain Tiles' : '. Heights © LINZ, CC BY 3.0 NZ'), k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), z = Math.max(11, Math.round(W / 110)); g.drawImage(cv, 0, 0, W, H); g.font = `600 ${z}px Overpass, sans-serif`; g.textAlign = 'right'; const w = g.measureText(credit).width; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(W - w - z * 1.2, H - z * 1.8, w + z * 1.2, z * 1.8); g.fillStyle = '#222'; g.fillText(credit, W - z * .6, H - z * .6); return k; }
+
+/** the same shape, no wider than most */
+const within = (w, h, most) => ({ width: Math.min(w, most), height: Math.round(h * Math.min(1, most / w)) });
 
 /** give the picture its own shape (width over height), whatever shape the view on screen is. Returns a way back */
 function frameTo(view, shape, fov) {
@@ -32,11 +36,11 @@ function frameTo(view, shape, fov) {
  * shape is width over height; height in pixels gives it instead. fov keeps that lens whatever the shape.
  * people: a long exposure of people only, by its name in lapse.js. Any other option goes to trace(). done(r) sees the raw result before it is thrown away.
  */
-export async function traced(view, { width = 2400, height, samples = 128, shutter = 0, tod = 'day', shape, fov, people, on, done, ...rest }) {
+export async function traced(view, { width: wide = 2400, height, samples = 128, shutter = 0, tod = 'day', shape, fov, people, on, done, ...rest }) {
   const { trace } = await import('./trace.js');
   const t0 = performance.now(), fine0 = view.fine;
-  const back = frameTo(view, height ? width / height : shape, fov);
-  const W = Math.round(width), H = height || Math.round(width / view.cam.aspect);
+  const back = frameTo(view, height ? wide / height : shape, fov);
+  const W = Math.round(wide), H = height || Math.round(wide / view.cam.aspect);
   view.rendering = false;
   view.stop = false;
   view.fine = 2.2; // every shape in full
@@ -47,15 +51,25 @@ export async function traced(view, { width = 2400, height, samples = 128, shutte
   view.rendering = true;
   view.cull();
   try {
-    const r = await trace(view, { ...rest, width: W, height: H, samples, shutter, tod, stop: () => view.stop, on });
+    const o = { ...rest, samples, shutter, tod, stop: () => view.stop, on };
+    let lite = short(),
+      r;
+    try {
+      r = await trace(view, { ...o, width: W, height: H, lite });
+    } catch (e) {
+      if (lite || view.stop) throw e;
+      console.warn('Trying again with less memory:', e);
+      lite = true;
+      r = await trace(view, { ...o, ...within(W, H, 1600), lite });
+    }
     const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
+    const { width, height } = r.image;
+    c.width = width;
+    c.height = height;
     c.getContext('2d').putImageData(r.image, 0, 0);
     done?.(r);
-    r.free();
-    const blob = await new Promise(f => credit(view, c, W, H).toBlob(f, 'image/png'));
-    return { blob, W, H, n: samples, secs: (performance.now() - t0) / 1000, times: r.times, exposure: r.exposure };
+    const blob = await new Promise(f => credit(view, c, width, height).toBlob(f, 'image/png'));
+    return { blob, W: width, H: height, n: samples, lite, secs: (performance.now() - t0) / 1000, times: r.times, exposure: r.exposure };
   } finally {
     back();
     shut(view);

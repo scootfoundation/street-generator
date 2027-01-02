@@ -5,9 +5,10 @@ import { AWAY } from './lapse.js';
 import { isCar } from './fleet.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
+import { park, shed, fell, handOver, half } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
-import { surface, wear, plant, step, grime } from './surfaces.js';
+import { surface, wear, plant, step, grime, forget } from './surfaces.js';
 import { SPECIES } from './trees.js';
 import {
   WebGPURenderer,
@@ -155,16 +156,22 @@ function pose(S, k) {
     }
 }
 
-export function traceScene(v, tod = 'day') {
+/** lite: smaller pictures on surfaces and the live view's simpler trees, for computers short of memory */
+export function traceScene(v, tod = 'day', lite = false) {
   v.detail(); // always: a caller may have set v.fine without putting the vehicles back in full
   const S = new T.Scene(),
     M = new Map(),
     G = new Map(),
-    tex = new Map();
+    tex = new Map(),
+    small = new Map();
   const map = t => {
     if (!t) return null;
     if (!tex.has(t)) {
       const c = t.clone();
+      if (lite) {
+        if (!small.has(t.image)) small.set(t.image, half(t.image));
+        c.source = new T.TextureSource(small.get(t.image));
+      }
       c.needsUpdate = true;
       tex.set(t, c);
     }
@@ -289,7 +296,7 @@ export function traceScene(v, tod = 'day') {
       side: T.DoubleSide,
     }),
     cell3 = windowRoom();
-  const trees = !v.plainTrees,
+  const trees = !v.plainTrees && !lite,
     own = new Set();
   if (trees)
     for (const k in v.as.trees)
@@ -336,7 +343,8 @@ export function traceScene(v, tod = 'day') {
             geo(m.geometry),
             k,
             v.cam.position,
-            /^(flags|slab|pavers|plaza|kerb|edge|tactile|service|repair|decal)/.test(k) && v.S.dip
+            /^(flags|footseal|slab|pavers|plaza|kerb|edge|tactile|service|repair|decal|aklpaint)/.test(k) &&
+              v.S.dip
               ? (x, z, y) => onRamp(v.H(x, z), v.S.dip(x, z), y)
               : (x, z) => v.H(x, z),
           ),
@@ -856,7 +864,20 @@ function follow(S, far = 4) {
 }
 
 /** shutter: seconds the camera stays open. Anything moving is caught at `steps` moments through it, so it blurs by how far it really travelled. */
-export async function trace(
+export async function trace(v, o) {
+  const card = { things: [] };
+  card.free = () => {
+    for (const q of card.things.splice(0)) q.dispose();
+    card.device?.destroy?.();
+    card.device = null;
+  };
+  try {
+    return await draw(v, o, card);
+  } finally {
+    card.free(); // also when it fails, so that a second try has the whole card
+  }
+}
+async function draw(
   v,
   {
     width: W,
@@ -871,8 +892,10 @@ export async function trace(
     budget = 0,
     secs = 1e9,
     denoise = true,
+    lite = false,
     stop,
   },
+  card,
 ) {
   const t0 = performance.now(),
     ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }),
@@ -894,6 +917,8 @@ export async function trace(
     requiredLimits,
   });
   await R.init();
+  card.device = R.backend.device;
+  card.things.push(R);
   let lost = '';
   R.backend.device.lost.then(i => {
     lost ||= i.message || i.reason || 'lost';
@@ -901,7 +926,8 @@ export async function trace(
   R.backend.device.addEventListener('uncapturederror', e => {
     lost ||= e.error.message;
   }); // a failed step would otherwise leave a black picture
-  const S = traceScene(v, tod);
+  park(v);
+  const S = traceScene(v, tod, lite);
   const air = v.skyAt(tod, light);
   S.environment = air.light();
   haze(S, S.environment, v.cam);
@@ -935,6 +961,7 @@ export async function trace(
     P.adaptiveFrameBudget = false;
     P.frameBudget = budget;
   }
+  card.things.unshift(P, rt);
   P.setSize(W, H);
   P.setDenoiser({
     useAuxiliaryBuffers: true,
@@ -949,7 +976,10 @@ export async function trace(
   }); // keeps surface colour and direction for our own denoise at the end
   P.transmissiveBackground = 0;
   P.setBVHWorker(BvhWorker);
+  shed(S);
+  forget(); // the trees are let go too, and grown again for the next picture
   await P.setScene(S, cam);
+  fell(S, P);
   const t2 = performance.now(),
     read = async (i, k) => {
       const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
@@ -957,6 +987,7 @@ export async function trace(
       for (let j = 0; j < F; j++) s[j] += p[j] * k;
     };
   let done = 0,
+    handed = false,
     moved = 0,
     late = false;
   let step0 = 0;
@@ -992,6 +1023,10 @@ export async function trace(
         await R.backend.device.queue.onSubmittedWorkDone();
         const s = await P.getSampleCountsAsync();
         n = s.min || 0;
+        if (n && !handed) {
+          handed = true;
+          handOver(P, N === 1);
+        }
         on?.((f + Math.min(1, s.avg / per)) / N, {
           compiling: P.compiling,
           n: s.avg,
@@ -1019,6 +1054,10 @@ export async function trace(
   }
   for (const s of sum) for (let j = 0; j < F; j++) s[j] /= done;
   const t3 = performance.now();
+  if (lost) throw Error('graphics card stopped: ' + lost);
+  const sky = air.seen(cam, W, H);
+  // cleaning up needs a good deal of the card itself, so the street goes first
+  card.free();
   let px = sum[0];
   if (denoise) {
     const d = await loadDenoiser(new URL('../vendor/denoise.tza', import.meta.url), { hdr: true }),
@@ -1033,34 +1072,22 @@ export async function trace(
           for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
       }
   }
-  if (lost) throw Error('graphics card stopped: ' + lost);
   {
     const a = sum[0],
-      b = air.seen(cam, W, H);
+      b = sky;
     for (let i = 0; i < F; i += 4) {
       const k = 1 - Math.min(1, a[i + 3]);
       if (k > 0) for (let c = 0; c < 3; c++) px[i + c] += b[i + c] * k;
     }
   } // the sky behind the street, drawn sharp instead of traced
-  const free = () => {
-    P.dispose();
-    rt.dispose();
-    R.dispose();
-    R.backend.device.destroy?.();
-  };
   return {
     px,
-    free,
-    raw: sum,
     image: develop(px, W, H, {
       exposure,
       tod,
       glare: tod === 'day' ? 0.02 : 0.06,
       local: { day: 0.2, dusk: 0.12, night: 0.2 }[tod],
     }),
-    P,
-    R,
-    S,
     develop,
     exposure: develop.exposure, // what it settled on, so that the other picture of a pair can share it
     times: [t1 - t0, t2 - t1, t3 - t2, performance.now() - t3],

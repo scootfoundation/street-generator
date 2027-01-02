@@ -9,7 +9,7 @@ export const EATS = [
   ['roast', /酒家|yum cha|roast duck|燒臘/i, '#a8432f', '#5a4234', 0, 'food'],
   ['hotpot', /hot ?pot|火锅|火鍋/i, '#8a2c22', '#4a3228', 0, 'food'],
   ['noodle', /noodle|dumpling|面馆|麵|水餃|pho\b/i, '#c9bfa6', '#7a6a58', 0, 'food'],
-  ['boba', /\btea\b|茶/i, '#e3cfc6', '#a08a76', 0, 'cafe'],
+  ['boba', /\btea\b|茶|糖水/i, '#e3cfc6', '#a08a76', 0, 'cafe'],
   ['sushi', /sushi|ramen/i, '#b59a74', '#6b543c', 0, 'food'],
   ['grill', /bbq|korean|갈비|분식|snack bar/i, '#57504a', '#4a4038', 0, 'food'],
   ['viet', /bánh|phở/i, '#8fb0a0', '#8a7a62', 0, 'food'],

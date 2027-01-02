@@ -4,6 +4,7 @@ import { Bld } from '../geoms.js';
 import { wrap, scuffed } from '../textures.js';
 import { poleProps } from './auckland-poles.js';
 import { roadsignMats } from './auckland-signart.js';
+import { drawPaint } from './auckland-marks.js';
 import { nikau } from './auckland-trees.js';
 import { farTrees } from './auckland-far.js';
 import { upperProps } from './auckland-upper-props.js';
@@ -47,5 +48,7 @@ export function aklMats({ M, std, G, wall, cell, t, a }) {
   const years = ['1908', '1911', '1914', '1922', '1924', '1926', '1910', '1928']; M.plaque = std({ map: atlas([...years, 'BRIDGMAN BUILDING', 'WOROTA BUILDING', 'VICTORY BUILDINGS', 'PENROSE BUILDING', "OWEN'S BUILDINGS", 'AUCKLAND MEAT CO', '1907', '1912'], 4, [170, .5]), roughness: .8 }, cell(4, 1));
   roadsignMats(M, std);
   G('grass', t.paintbase, '#7f9c52', .95);
-  const bl = canvas(256, 512, c => { c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [s, y] of [['BUS', 130], ['LANE', 385]]) { c.save(); c.translate(128, y); c.scale(1, 1.9); c.font = '700 100px Overpass, Arial, sans-serif'; c.fillText(s, 0, 0, 240); c.restore() } scuffed(c, 256, 512) }); M.buslane = new T.MeshStandardMaterial({ map: bl, transparent: true, roughness: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const bl = canvas(256, 512, c => { c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [s, y] of [['LANE', 130], ['BUS', 385]]) { c.save(); c.translate(128, y); c.scale(1, 1.9); c.font = '700 100px Overpass, Arial, sans-serif'; c.fillText(s, 0, 0, 240); c.restore() } scuffed(c, 256, 512) }); M.buslane = new T.MeshStandardMaterial({ map: bl, transparent: true, roughness: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  M.aklpaint = M.buslane.clone();
+  M.aklpaint.map = canvas(1024, 512, c => drawPaint(c, scuffed));
 }

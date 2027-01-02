@@ -18,6 +18,7 @@ import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
+import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { carModels, loadCars, otherSide } from './carmodels.js';
@@ -214,6 +215,7 @@ export async function loadAssets(progress) {
       for (const q of cafe) {
         const [g, e] = part(b, o, q);
         o = e;
+        raiseSet(g.attributes.position, g.attributes.normal);
         const lo = g.clone();
         lo.setIndex(cafeLo[out.cafe.length]);
         out.cafe.push({ g, lo, k: /chair/.test(q.m) ? 'chair' : 'table' });
@@ -623,7 +625,7 @@ export class View {
       const m = new T.Mesh(g, this.M[k]);
       m.receiveShadow = true;
       m.castShadow =
-        !/white|yellow|repair|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
+        !/white|yellow|repair|footseal|aklpaint|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
           k,
         );
       this.world.add(m);
