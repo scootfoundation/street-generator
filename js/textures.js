@@ -62,7 +62,7 @@ export function textures() {
       if (k === 3) { const h = Z * (.25 + r(3) * .4); c.fillStyle = `rgb(${cloth})`; c.fillRect(4, 0, Z - 8, h); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(4, h - 10, Z - 8, 3); c.fillRect(Z / 2, h, 2, 26) } // roller blind
       if (k === 4) { for (const [x, s] of [[90, 1], [250, .8], [310, 1.15]]) { c.fillStyle = '#8a5a3c'; c.fillRect(x - 20, Z - 46, 40, 46); for (let b = 0; b < 26; b++) { const a = H(b, i, x) * 3.14, d = (30 + H(b, 3, x) * 62) * s; c.fillStyle = ['#4f6a3a', '#3d5730', '#66804a'][b % 3]; c.beginPath(); c.ellipse(x + Math.cos(a) * d * .7, Z - 50 - Math.sin(a) * d, 15, 7, a, 0, 7); c.fill() } } }
       c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, 0, Z, 7); c.restore() } }));
-  o.shops = wrap(canvas(SHOP.CELL * SHOP.N, SHOP.CELL * SHOP.N, drawShops)); o.shops.premultiplyAlpha = true; // shop interiors, see shops.js
+  o.shops = wrap(canvas(SHOP.CELL * SHOP.COLS, SHOP.CELL * SHOP.ROWS, drawShops)); o.shops.premultiplyAlpha = true; // shop interiors, see shops.js
   o.decal = wrap(canvas(1024, 512, c => {
     c.fillStyle = c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = 15; c.textAlign = 'center';
     c.beginPath(); c.arc(68, 160, 44, 0, 7); c.moveTo(232, 160); c.arc(188, 160, 44, 0, 7); c.moveTo(68, 160); c.lineTo(112, 88); c.lineTo(174, 88); c.lineTo(122, 160); c.lineTo(68, 160); c.moveTo(122, 160); c.lineTo(100, 70); c.moveTo(84, 70); c.lineTo(118, 70); c.moveTo(188, 160); c.lineTo(168, 62); c.lineTo(196, 58); c.stroke();
