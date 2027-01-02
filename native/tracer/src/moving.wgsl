@@ -145,18 +145,32 @@ fn before(world: vec3f) -> vec3f {
     other[i] = vec4f(l, grain);
 }
 
+fn place(p: vec2i) -> vec3f { return normalize(way(vec2f(p) + .5)) * facing[at(p)].w; }
+/// how the surface itself lies, from where its pixels are. For glass `facing` says how what is behind it lies, and that is not the same
+fn lies(p: vec2i, P: vec3f) -> vec3f {
+    let r = place(p + vec2i(1, 0)) - P; let l = P - place(p - vec2i(1, 0));
+    let u = place(p - vec2i(0, 1)) - P; let d = P - place(p + vec2i(0, 1));
+    let n = cross(select(l, r, dot(r, r) < dot(l, l)), select(d, u, dot(u, u) < dot(d, d)));
+    return n / max(length(n), 1e-20);
+}
+
+fn alike(a: vec3f, b: vec3f, sure: f32) -> f32 { let d = dot(a, b); return mix(.6 + .4 * d, d, sure); }
 fn calmed(p: vec2i, stride: i32, c: vec4f) -> vec4f {
     let i = at(p);
     let g = facing[i];
     if (g.w >= SKY) { return c; }
     let here = way(vec2f(p) + .5); let P = normalize(here) * g.w;
     let near = 1. / (g.w * .006 + .01);
+    // glass and leaves: what each pixel happens to show faces all ways, so that says little about which ones belong together
+    let flat = lies(p, P);
+    let sure = smoothstep(.75, .97, abs(dot(g.xyz, flat)));
+    let strict = mix(1., 24., sure);
     // its own brightness and graininess are judged with its neighbours: a lone bright speck would else be kept for being so different
     var b = 0.; var spread = 0.; var t0 = 0.;
     for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
         let j = at(p + vec2i(x, y));
         let h = facing[j];
-        let w = f32((2 - abs(x)) * (2 - abs(y))) * pow(max(dot(g.xyz, h.xyz), 0.), 16.) * exp(-abs(h.w - g.w) * near) + select(0., 1e-4, x == 0 && y == 0);
+        let w = f32((2 - abs(x)) * (2 - abs(y))) * pow(max(alike(g.xyz, h.xyz, sure), 0.), strict * .7) * exp(-abs(h.w - g.w) * near) + select(0., 1e-4, x == 0 && y == 0);
         let d = select(other[j], seen[j], (say.step & 1u) == 1u);
         b += lum(d.rgb) * w; spread += d.a * w; t0 += w;
     } }
@@ -172,7 +186,7 @@ fn calmed(p: vec2i, stride: i32, c: vec4f) -> vec4f {
         if (h.w >= SKY) { continue; }
         let d = select(other[j], seen[j], (say.step & 1u) == 1u);
         let Q = normalize(way(vec2f(q) + .5)) * h.w;
-        let w = kernel[abs(x)] * kernel[abs(y)] * pow(max(dot(g.xyz, h.xyz), 0.), 24.) * exp(-abs(dot(Q - P, g.xyz)) * near - abs(lum(d.rgb) - b) * soft);
+        let w = kernel[abs(x)] * kernel[abs(y)] * pow(max(alike(g.xyz, h.xyz, sure), 0.), strict) * exp(-min(abs(dot(Q - P, g.xyz)), abs(dot(Q - P, flat))) * near - abs(lum(d.rgb) - b) * soft);
         s += d * vec4f(w, w, w, w * w); t += w;
     } }
     return vec4f(s.rgb / t, s.a / (t * t));

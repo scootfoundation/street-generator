@@ -49,17 +49,26 @@ struct Shared {
 pub struct Live(Arc<(Mutex<Shared>, Condvar)>);
 
 impl Live {
-    /// with no folder, it waits for the browser's half to hand a street over
-    pub fn start(dir: Option<String>) -> Self {
+    /// with no folder, it waits for the browser's half to hand a street over, and writes it down in `keep` if there is one.
+    /// slow: there is no graphics card, so moving pictures are made full size however long they take
+    pub fn start(dir: Option<String>, keep: Option<String>, slow: bool) -> Self {
         let live = Live(Default::default());
         let l = live.clone();
         std::thread::spawn(move || {
             let parts = dir.map(Parts::Folder).unwrap_or_else(|| {
                 let mut s = l.0 .1.wait_while(l.0 .0.lock().unwrap(), |s| !s.ready).unwrap();
                 s.ready = false;
-                Parts::Given(std::mem::take(&mut s.given))
+                let given = std::mem::take(&mut s.given);
+                if let Some(to) = keep {
+                    std::fs::create_dir_all(&to).unwrap();
+                    given.iter().for_each(|(name, b)| std::fs::write(format!("{to}/{name}"), b).unwrap());
+                }
+                Parts::Given(given)
             });
             let mut v = View::open(parts);
+            if slow {
+                v.full_size();
+            }
             let (world, fov) = v.engine.first_camera();
             l.change(|s| s.first = Some(serde_json::json!({ "world": world, "fov": fov }).to_string()));
             l.run(&mut v);
@@ -257,6 +266,11 @@ impl View {
         Shot { rgba, far, w, h, secs: t.elapsed().as_secs_f32() }
     }
 
+    fn full_size(&mut self) {
+        self.goal = 1e9;
+        self.scale = 1.0;
+    }
+
     /// one small picture while the camera moves. Finds by itself how large it can be
     pub fn quick(&mut self, c: &Camera) -> Shot {
         let t = Instant::now();
@@ -322,8 +336,7 @@ pub fn measure(dir: &str, small: bool) {
     let mut v = View::open(Parts::Folder(dir.into()));
     let (world, fov) = v.engine.first_camera();
     if small {
-        v.goal = 1e9; // without a graphics card, to see how it looks
-        v.scale = 1.0;
+        v.full_size(); // without a graphics card, to see how it looks
     }
     let (sizes, turns) = if small { (vec![(480, 320)], 8) } else { (vec![(1500, 1000), (1920, 1080)], 90) };
     for (w, h) in sizes {

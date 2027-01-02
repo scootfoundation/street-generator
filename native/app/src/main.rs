@@ -1,6 +1,8 @@
 //! The native app, first step: a window that shows one street, traced live, with a camera you can move.
 //!   street-app [folder of a written-down street] [--street "st=dominion&v=after"] [--measure [small]] [--serve 8123]
 //! --street builds the street with the browser app's own code and hands it over, in place of a folder.
+//! --keep <folder> with --street: also writes that street down, so that it opens without being built next time.
+//! --slow with --serve: moving pictures at full size however long they take, for a computer without a graphics card.
 //! --measure opens no window: it moves the camera by itself and prints how quick each picture was.
 //! --serve opens no window either: it shows the same page to a browser on this computer, for testing.
 #![cfg_attr(windows, windows_subsystem = "windows")] // no black window beside the app
@@ -148,7 +150,7 @@ fn main() {
     }
     // the browser app's files: beside the program, or where it was built
     let web = Some(beside.join("web")).filter(|w| w.exists()).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
-    let live = Live::start(street.is_none().then_some(dir));
+    let live = Live::start(street.is_none().then_some(dir), after("--keep"), args.iter().any(|a| a == "--slow"));
     if let Some(port) = after("--serve") {
         return serve(live, web, port.parse().unwrap());
     }
