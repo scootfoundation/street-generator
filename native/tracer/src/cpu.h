@@ -308,13 +308,13 @@ template <class Met, class F> IN void walk(Met& c, F f) {
 
 /// what the samples of a pixel have shown so far: how much they differ says where more are wanted
 struct Seen {
-  float n, mean[8], kind, light;
+  float n, mean[7], kind;
   IN void add(const metal::float4* q) {
-    const float l = metal::dot(metal::float3(q[2].xyz), metal::float3{.4f, 1.2f, .4f}), a[8] = {q[0].x, q[0].y, q[0].z, q[0].w, q[1].x * .5f, q[1].y * .5f, q[1].z * .5f, l / (1.f + l)};
-    for (int i = 0; i < 8; i++) {
+    const float a[7] = {q[0].x, q[0].y, q[0].z, q[0].w, q[1].x * .5f, q[1].y * .5f, q[1].z * .5f};
+    for (int i = 0; i < 7; i++) {
       const float d = a[i] - mean[i];
       mean[i] += d / (n + 1.f);
-      (i < 7 ? kind : light) += d * (a[i] - mean[i]);
+      kind += d * (a[i] - mean[i]);
     }
   }
 };

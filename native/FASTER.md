@@ -4,9 +4,9 @@ Goal: 120 s or less for the whole job, on a cloud machine of 4 cores (Xeon 2.3 G
 
 The benchmark, always the same and timed from start to saved picture:
 
-    node native/picture.mjs "st=dominion&v=after&cam=207.6,9,1.7,215,3,1.9&fov=40&warm=47&sun=.9&people=soft" out.png --n 4 --say
+    node native/picture.mjs "st=dominion&v=after&cam=207.6,9,1.7,215,3,1.9&fov=40&warm=47&sun=.9&people=soft" out.png --say
 
-1500 × 1000, people blurred. Times are seconds, with nothing else running.
+1500 × 1000, people blurred, 8 samples a pixel (the first rows had 4). Times are seconds, with nothing else running.
 
 | | What changed | Before | After |
 |---|---|---|---|
@@ -14,9 +14,20 @@ The benchmark, always the same and timed from start to saved picture:
 | 2 | The colour and direction guides are cleaned before the picture is: 2 to 4 samples do, where it took 16 or more | 61 (16 samples) | 15 (4 samples) |
 | 3 | Each pixel has its own moment of the people's movement, so a few samples give a smooth blur, not a few ghosts | 48 samples at least | any number |
 | 4 | The renderer draws the sky (js/sky.js's own program, as C++), and puts the surfaces' pictures on their sheet itself | 87 to 100 until the first picture | 51 until tracing starts, 78 in all |
+| 5 | Pieces go to the renderer as Blobs, people's moments work out only the people, and the sky is drawn while the browser works | 78 in all (4 samples) | 55 |
+| 6 | Small shapes that stand still are in one search tree, not 26,000; big arrays in large pages | 4.4 a sample | 3.3 |
+| 7 | After half the samples, the rest go where the samples round a pixel show different things: edges, leaves, glass | error¹ 32.0 | 33.0 |
+| 8 | The light from the sky is drawn while surfaces are made; pictures are not sent in batches | street ready at 35 | 29 |
+| | Now, with 8 samples | | 60 |
+
+¹ Against 160 samples, in decibels: higher is better. 4 samples spread evenly 29.8, by need 30.8. 8 by need look the same to the eye, apart from mirrored scenes in the tram's side windows, which are still softer.
 
 ## To measure on a PC with a graphics card
 - 2, in the live view: glass should clear at 1 to 4 samples.
 - 4: the sheet of pictures took 9 s of the 29 s handover there.
 
 ## What did not help
+- Search trees of higher quality (spatial splits): 2 s longer to make, no quicker to trace.
+- Judging each pixel by its own few samples alone: those that happened to agree got no more, and the tram's windscreen looked like frost. Its surroundings of 7 × 7 decide now.
+- Putting the sky behind before the grain is cleaned: straight edges come out the same, and palm leaves smear.
+- Another HTTP server than tiny_http: just as quick.

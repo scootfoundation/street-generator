@@ -126,7 +126,7 @@ pub fn program(wgsl: &str) -> String {
     }
     format!(
         "#include \"cpu.h\"\n{text}{main}
-static thread_local metal::float4 notes[3];
+static thread_local metal::float4 notes[2];
 /// all: the street at each moment. Every pixel starts at one of its own, and has the next one with every sample.
 /// want: how many samples each pixel is to have. seen: what they showed so far, see Seen
 extern \"C\" void street_row(World* const* all, uint n, Seen* seen, const uint8_t* want, uint x0, uint x1, uint y) {{
@@ -205,9 +205,8 @@ pub struct Street {
 #[derive(Clone, Copy, Default)]
 struct Seen {
     n: f32,
-    mean: [f32; 8],
+    mean: [f32; 7],
     kind: f32, // how much they differ in what they show, all added up
-    light: f32, // and in how light it is
 }
 
 // Safety: the pointers are into what it holds itself
@@ -345,14 +344,13 @@ impl Street {
     /// so many samples a pixel, on average. After the first few, most go where the samples of a pixel show different things:
     /// edges, leaves, and glass that shows both what is behind it and what it mirrors. Cleaning the grain cannot put those right
     pub fn sample(&mut self, n: u32) {
-        let knob = |k: &str, or: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
         let all = (self.w * self.h) as usize;
-        let first = (knob("FIRST", 0.5) * n as f32).round().max(1.0);
-        let most = knob("MOST", 32.0);
+        let first = (n as f32 / 2.0).round().max(1.0);
+        let most = (n as f32 * 8.0).min(250.0);
         self.trace(&vec![first as u8; all]);
         for part in [0.5, 1.0] {
             let goal = first + (n as f32 - first) * part;
-            let need = self.need(knob("LIGHT", 0.0));
+            let need = self.need();
             let want = |k: f32| need.par_iter().zip(&self.seen).map(move |(d, s)| (d * k).min(most).max(s.n));
             let (mut low, mut high) = (0.0, 1e6);
             for _ in 0..40 {
@@ -366,13 +364,13 @@ impl Street {
 
     /// how much the samples round each pixel differ. Round it, not its own: a pixel that got more only if its first few happened
     /// to differ would come out different from one where they agreed, and glass would look like frost
-    fn need(&self, light: f32) -> Vec<f32> {
+    fn need(&self) -> Vec<f32> {
         let (w, h) = (self.w as usize, self.h as usize);
-        let own: Vec<f32> = self.seen.par_iter().map(|s| (s.kind + s.light * light) / (s.n - 1.0).max(1.0)).collect();
-        let round: usize = std::env::var("ROUND").map_or(3, |v| v.parse().unwrap());
+        let own: Vec<f32> = self.seen.par_iter().map(|s| s.kind / (s.n - 1.0).max(1.0)).collect();
+        const ROUND: usize = 3;
         let across = |from: &[f32], w: usize| -> Vec<f32> {
             from.par_chunks_exact(w).flat_map_iter(|r| (0..w).map(move |x| {
-                let l = &r[x.saturating_sub(round)..(x + round + 1).min(w)];
+                let l = &r[x.saturating_sub(ROUND)..(x + ROUND + 1).min(w)];
                 l.iter().sum::<f32>() / l.len() as f32
             })).collect()
         };

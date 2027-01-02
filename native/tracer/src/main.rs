@@ -1,4 +1,4 @@
-//! A test, not the app: renders one street that native/capture wrote down from the browser, with the same tracing program,
+//! A test, not the app: renders one street that was written down (native/picture.mjs --keep), with the same tracing program,
 //! but finding what each ray hits with the graphics card's own ray tracing hardware (or, with `--bvh`, as the browser does).
 //! With `--cpu` it does without a card altogether.
 //! With `--browser` in place of a folder it waits for a browser to hand a street over: native/picture.mjs does all that.
@@ -52,7 +52,6 @@ fn main() {
     let moments = if still || bvh { 1 } else { (e.scene["N"].as_u64().unwrap() as u32).min(n) };
     let per = n.div_ceil(moments);
     let base = e.objects.clone();
-    let mut halfway = vec![]; // the guides as they are with half the samples: what still differs at the end is grain
     for m in 0..moments {
         if m > 0 {
             let mut now = base.clone();
@@ -61,10 +60,7 @@ fn main() {
             }
             e.place(now);
         }
-        for k in 0..per {
-            if m * per + k == per * moments / 2 {
-                halfway = e.guides();
-            }
+        for _ in 0..per {
             e.sample();
         }
         e.wait();
@@ -80,7 +76,7 @@ fn main() {
     let (colour, guides) = e.picture();
     let sky = behind(&mut e.parts, &e.scene, w, h);
     drop(e);
-    last(&colour, &guides, &halfway, &sky, w, h, &out, t0);
+    last(&colour, &guides, &sky, w, h, &out, t0);
 }
 
 /// the sky was written down at one size: for another, every so many dots of it
@@ -111,18 +107,15 @@ fn on_processor(parts: Parts, out: &str, w: u32, h: u32, n: u32, still: bool, t0
     let t = Instant::now();
     let sky = behind(&mut e.parts, &e.scene, w, h);
     say!("{:7.2}s  sky: {:.2}s", t0.elapsed().as_secs_f32(), t.elapsed().as_secs_f32());
-    last(e.sheet(1), e.sheet(24), &[], &sky, w, h, out, t0);
+    last(e.sheet(1), e.sheet(24), &sky, w, h, out, t0);
 }
 
 #[allow(clippy::too_many_arguments)]
-fn last(colour: &[u32], guides: &[u32], halfway: &[u32], sky: &[f32], w: u32, h: u32, out: &str, t0: Instant) {
-    if let Ok(f) = std::env::var("RAW") {
-        std::fs::write(f, bytemuck::cast_slice::<u32, u8>(colour)).unwrap();
-    }
+fn last(colour: &[u32], guides: &[u32], sky: &[f32], w: u32, h: u32, out: &str, t0: Instant) {
     let t = Instant::now();
     let mut cleaner = finish::Denoiser::new().map_err(|e| say!("NO DENOISER: {e}")).ok();
     say!("         grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
-    let how = finish::How { w: w as usize, h: h as usize, halfway: std::env::var("OLD").is_ok().then_some(halfway), sky, what: finish::For::Good, held: None };
+    let how = finish::How { w: w as usize, h: h as usize, halfway: None, sky, what: finish::For::Good, held: None };
     let (rgb, exposure) = finish::picture(colour, guides, &how, cleaner.as_mut(), true);
     say!("         exposure {exposure:.3}");
     finish::save(out, w as usize, h as usize, &rgb);
