@@ -11,6 +11,7 @@ import { farTrees } from './auckland-far.js';
 import { frontProps, frontMats } from './auckland-front-props.js';
 import { seatProps } from './auckland-seat-props.js';
 import { upperProps } from './auckland-upper-props.js';
+import { flaxProps } from './auckland-flax-props.js';
 import { islandProps } from './auckland-island-props.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
 const ext = (f, d = 1) => { const s = new T.Shape(); f(s); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }) };
@@ -34,6 +35,7 @@ export function aklProps(P) {
   seatProps(P);
   upperProps(P);
   islandProps(P);
+  flaxProps(P);
   clutterProps(P);
   const one = (g, m = 'tint') => [{ g, m }], geo = g => b().add(g, '#fff').geo(), arch = (r0, k) => geo(ext(s => { half(s); const h = new T.Path(); half(h, .5 - r0, 1 - k); s.lineTo(-.5, 0); h.closePath(); s.holes.push(h) }));
   frontProps(P);

@@ -13,6 +13,7 @@ import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { gardenTree, distant } from './auckland-planting.js';
 import { plate, sunk, casement, casements, dateFor } from './auckland-fronts.js';
+import { nativeBed } from './auckland-flax.js';
 import { lanterns } from './auckland-lanterns.js';
 import { faceOf, faceUpper, faceCrown } from './auckland-faces.js';
 import { grown, upperLife } from './auckland-upper.js';
@@ -122,7 +123,7 @@ export function dominion(preset, id) {
 }
 
 /* ---- strips ---- */
-/** a low bed of grasses and flowers inside a dark stone edge, from a to b along the street and h either side of x */
+/** a low bed of flax and other native plants inside a dark stone edge, from a to b along the street and h either side of x */
 export function aklBed({ o, W, grid, rnd }, a, b, x, h, big = 1) {
   grid('soil', [a, b], () => [x - h, x + h], 0.2);
   const C = [0.16, 0.17, 0.17];
@@ -133,36 +134,10 @@ export function aklBed({ o, W, grid, rnd }, a, b, x, h, big = 1) {
     [W(b, x - h, 0.22), W(b, x + h, 0.22)],
   ])
     rod(o, p, q, 0.07, C);
+  // as many draws as when flowers grew here, so the rest of the street stays put
   const n = Math.max(1, Math.round((h * 2) / 0.45));
-  for (let s = a + 0.3; s < b - 0.2; s += 0.42)
-    for (let j = 0; j < n; j++) {
-      const p = W(
-          s + (rnd() - 0.5) * 0.25,
-          x + (((j + 0.5) / n) * 2 - 1) * (h - 0.12) + (rnd() - 0.5) * 0.12,
-          0.2,
-        ),
-        k = rnd(),
-        t = (0.75 + rnd() * 0.5) * big,
-        d = rnd() * 6.3,
-        w = Math.sin(s * 0.8 + x) + Math.sin(s * 0.31 + 1),
-        m =
-          k < 0.3
-            ? 'plant_sedge'
-            : k < 0.42
-              ? 'plant_grass'
-              : w > 0.9
-                ? 'plant_spike'
-                : w < -0.7
-                  ? 'plant_daisy'
-                  : k < 0.6
-                    ? 'plant_sedge'
-                    : 'plant_mound';
-      o.at(m, p[0], p[1], p[2], Math.sin(d), Math.cos(d), t * 1.05, [
-        0.8 + rnd() * 0.35,
-        0.85 + rnd() * 0.25,
-        0.7 + rnd() * 0.3,
-      ]);
-    }
+  for (let s = a + 0.3; s < b - 0.2; s += 0.42) for (let j = 0; j < n * 8; j++) rnd();
+  nativeBed(o, W, a, b, () => x, h, 0.2, big);
 }
 export const AKL_STRIPS = {
   flush,

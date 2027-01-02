@@ -18,6 +18,7 @@ import { city } from './real/city.js';
 import { siteOf, skyline } from './real/landmarks.js';
 import { surveyed } from './around/survey.js';
 import { drift } from './drift.js';
+import { nativeBed } from './places/auckland-flax.js';
 import { stock } from './shops.js';
 import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
@@ -1025,26 +1026,28 @@ export function generate(R) {
       if (q.t === 'green') {
         const wd = r(mid).w,
           n = Math.max(1, Math.round(wd / 0.5));
-        loop(
-          0.5,
-          0.2,
-          s => {
-            for (let j = 0; j < n; j++) {
-              const f = (j + 0.5) / n,
-                e = Math.abs(f - 0.5) * 2,
-                [m, t, h] = drift(s, f * wd + i * 9, n > 2 ? e : 0.5, rnd());
-              plantAt(
-                m,
-                s + (rnd() - 0.5) * 0.3,
-                X(s, 0.5 + (f - 0.5) * 0.9) + (rnd() - 0.5) * 0.2,
-                0.1,
-                t,
-                h,
-              );
-            }
-          },
-          7,
-        );
+        if (nz) loop(4, 2, s => nativeBed(o, W, s - 2, s + 2, X, wd / 2 - 0.08, 0.1), 7);
+        else
+          loop(
+            0.5,
+            0.2,
+            s => {
+              for (let j = 0; j < n; j++) {
+                const f = (j + 0.5) / n,
+                  e = Math.abs(f - 0.5) * 2,
+                  [m, t, h] = drift(s, f * wd + i * 9, n > 2 ? e : 0.5, rnd());
+                plantAt(
+                  m,
+                  s + (rnd() - 0.5) * 0.3,
+                  X(s, 0.5 + (f - 0.5) * 0.9) + (rnd() - 0.5) * 0.2,
+                  0.1,
+                  t,
+                  h,
+                );
+              }
+            },
+            7,
+          );
         loop(7.6, 3, s => tree(s, X(s), 0.1, 0.95), 5.5);
       }
       if (q.t === 'foot') {
@@ -1060,7 +1063,20 @@ export function generate(R) {
               const z = rnd();
               if (z < 0.34) {
                 placeSide('pot', s, B(0.1), 0.15, 1);
-                plantAt(rnd() < 0.6 ? 'plant_shrub' : 'plant_grass', s, B(0.1), 0.58, 1.05, 1.3);
+                plantAt(
+                  rnd() < 0.6
+                    ? nz
+                      ? 'plant_flaxlow'
+                      : 'plant_shrub'
+                    : nz
+                      ? 'plant_rengarenga'
+                      : 'plant_grass',
+                  s,
+                  B(0.1),
+                  0.58,
+                  1.05,
+                  1.3,
+                );
               } else if (z < 0.46) placeSide('board', s, B(0.2), 0.15, 1);
               else if (z < 0.6) {
                 const cx = side * (bl - 1.15);
