@@ -61,6 +61,15 @@ for (const k in o.inst)
     const r = from(m[i + 12], m[i + 14]);
     ok(r > q.R || r < 1, `a ${k} stands ${r.toFixed(1)} m from the middle`);
   }
+// an island with a keep left sign on each of its three roads, which the traffic passes without touching
+ok(o.inst.keepleft?.m.length === 48, `${(o.inst.keepleft?.m.length || 0) / 16} keep left signs, not 3`);
+const top = o.mesh.conc;
+for (let i = 0; i < top.p.length; i += 3) {
+  const [x, , z] = top.p.slice(i, i + 3),
+    w = R.path.nearest(x, z);
+  if (from(x, z) < q.R || from(x, z) > q.R + 8 || Math.abs(w.x) > 1.2) continue;
+  for (const d of [1, -1]) ok(Math.abs(roundX(R, w.s, -d * 1.55, d).x - w.x) > 0.95, `traffic going ${d} runs over the island at ${(w.s - q.s).toFixed(1)} m`);
+}
 for (let s = q.s - 30; s < q.s + 30; s += 0.5)
   for (const d of [1, -1]) {
     const v = roundX(R, s, -d * 1.55, d),
