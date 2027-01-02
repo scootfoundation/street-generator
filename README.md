@@ -57,7 +57,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/signals.js` what the traffic lights show in each phase. Poles carry dark lenses; the lit set follows `phase()` in `sim.js`, so lights, traffic and people agree.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/suits.js`, `js/suits/` which city, country or wider area each asset is right for, one line each. Anything new needs a line there or `npm run check` fails. `node tools/suits.mjs wellington` lists what a place has ready, borrows and lacks.
-- `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
+- `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. The map credit goes under the pictures in both, never on them.
+- `js/credits.js` who made the map data of a street. Pictures are clean; the credit is a link in the live view, a line to copy under a finished picture, and an option to print it on the image (`&stamp=1` on `trace.html`). A new data source gets a line there and in `CREDITS.txt`.
 - `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.
 - `js/lapse.js` long exposure of people only, for finished pictures: three looks in `LAPSES` (`light`, `strong`, `soft`). Try one with `&people=soft` on `trace.html`, or on `dev.html` with `&n=`.
 - `js/view3d.js` the live three.js view. `js/still.js` finished pictures, for the Render button and `trace.html` alike; `js/trace.js` the path tracing itself. `js/open.js` opens one street for the test pages. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
@@ -80,7 +81,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - `?sample=dominion`, `?sample=first` and `?place=lat,lon&pack=tram` open in Preview, as they are usually sent to someone to look at. Add `#design` to open in Design.
 - There is one 3D view. Design shows it small and Preview shows it large, so the two never cost twice.
 - The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
-- Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
+- Card pictures are in `assets/start`. The map credit is text on the card, and again at the foot of the screen.
 
 ## The first visit
 - The start screen comes first. `tools/preload.mjs` lists its files at the top of the published page, and keeps the street's files for `fetchStreet()`, which `main.js` calls once that screen is showing. An address with `?sample` or `?place` asks for everything at once.

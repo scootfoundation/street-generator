@@ -1,21 +1,15 @@
 // Finished pictures of a View. The app's Render button and trace.html both come through traced(), so a picture is
-// made the same way everywhere. Anything a picture needs belongs here or in trace.js, never in a page.
+// made the same way everywhere, with no writing on it: who made the map data is told beside it (credits.js). Anything a picture needs belongs here or in trace.js, never in a page.
 import * as T from 'three';
-import { CREDIT } from './places/valley-road-map.js';
 import { skyRadiance } from './gi.js';
 import { clearFor } from './vista.js';
 import { roomFor } from './elbow-room.js';
-import { siteOf } from './real/landmarks.js';
-import { surveyed } from './around/survey.js';
 import { open, shut } from './lapse.js';
 import { short } from './spare.js';
 import { timeFor } from './golden.js';
 
 /** strength of the sun and of the sky in the live view and in averaged pictures */
 export const SUN = 4.5, SKY = 1.3;
-
-/** map data credit, on pictures of streets laid out from OpenStreetMap */
-export function credit(view, cv, W, H) { if (!view.S.st.lots && !view.S.geo && !view.S.sky?.length) return cv; const credit = CREDIT + (!view.G?.real ? '' : view.S.geo ? '. Heights: Terrain Tiles' : '. Heights © LINZ, CC BY 3.0 NZ' + (surveyed(siteOf(view.S.st)) ? '. Roofs and trees © LINZ, Auckland Council, CC BY 4.0' : '')), k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), z = Math.max(11, Math.round(W / 110)); g.drawImage(cv, 0, 0, W, H); g.font = `600 ${z}px Overpass, sans-serif`; g.textAlign = 'right'; const w = g.measureText(credit).width; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(W - w - z * 1.2, H - z * 1.8, w + z * 1.2, z * 1.8); g.fillStyle = '#222'; g.fillText(credit, W - z * .6, H - z * .6); return k; }
 
 /** the same shape, no wider than most */
 const within = (w, h, most) => ({ width: Math.min(w, most), height: Math.round(h * Math.min(1, most / w)) });
@@ -72,7 +66,7 @@ export async function traced(view, { width: wide = 2400, height, samples = 128, 
     c.height = height;
     c.getContext('2d').putImageData(r.image, 0, 0);
     done?.(r);
-    const blob = await new Promise(f => credit(view, c, width, height).toBlob(f, 'image/png'));
+    const blob = await new Promise(f => c.toBlob(f, 'image/png'));
     return { blob, W: width, H: height, n: samples, lite, secs: (performance.now() - t0) / 1000, times: r.times, exposure: r.exposure };
   } finally {
     back();
@@ -105,5 +99,5 @@ export async function averaged(view, { width = 2400, samples = 320, shape, peopl
     R.setRenderTarget(hdr); R.render(view.scene, cam); mix.uniforms.a.value = acc[i % 2].texture; mix.uniforms.k.value = 1 / (i + 1); q.material = mix; R.setRenderTarget(acc[(i + 1) % 2]); R.render(qs, qc); R.setRenderTarget(null); n = i + 1;
     if (i === samples - 1 || performance.now() - last > 350) { q.material = show; show.uniforms.a.value = acc[(i + 1) % 2].texture; R.render(qs, qc); R.getContext().finish(); last = performance.now(); on?.(n / samples, (last - t0) / 1000); await new Promise(r => setTimeout(r)) }
   }
-  q.material = show; show.uniforms.a.value = acc[n % 2].texture; R.render(qs, qc); cam.clearViewOffset(); back(); const cv = credit(view, R.domElement, W, H); const blob = await new Promise(r => cv.toBlob(r, 'image/png')); for (const x of [hdr, ...acc, mix, show, q.geometry]) x.dispose(); shut(view); view.fine = fine0; R.setPixelRatio(old); view.w = 0; view.rendering = false; view.clock.getDelta(); view.resize(); view.cull(); view.moved = true; return { blob, W, H, secs: (performance.now() - t0) / 1000, n };
+  q.material = show; show.uniforms.a.value = acc[n % 2].texture; R.render(qs, qc); cam.clearViewOffset(); back(); const blob = await new Promise(r => R.domElement.toBlob(r, 'image/png')); for (const x of [hdr, ...acc, mix, show, q.geometry]) x.dispose(); shut(view); view.fine = fine0; R.setPixelRatio(old); view.w = 0; view.rendering = false; view.clock.getDelta(); view.resize(); view.cull(); view.moved = true; return { blob, W, H, secs: (performance.now() - t0) / 1000, n };
 }

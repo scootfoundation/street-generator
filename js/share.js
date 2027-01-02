@@ -1,4 +1,5 @@
 // Sharing a finished before and after: one labelled picture, and one file that opens as a slider. Everything is made in the browser; nothing is uploaded.
+import { linked, wrap } from './credits.js';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), FONT = 'Overpass, "Highway Gothic", Arial, sans-serif';
 const blobOf = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(Error('picture too large')), type, q));
 const urlOf = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b) });
@@ -6,8 +7,9 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 
 /** Both pictures on one canvas with the street's name, labels and map credit. Wide pictures are stacked (two at 16:9 make the 4:5 shape of social feeds), others sit side by side. */
 export async function picture({ before, after, name, credit }) {
-  const ims = await Promise.all([before, after].map(s => createImageBitmap(s.blob))), asp = after.W / after.H, stack = asp > 1.2, gap = 6, w = stack ? 1620 : 1000, h = Math.round(w / asp), W = stack ? w : w * 2 + gap, head = 130, foot = credit ? 68 : 0;
+  const ims = await Promise.all([before, after].map(s => createImageBitmap(s.blob))), asp = after.W / after.H, stack = asp > 1.2, gap = 6, w = stack ? 1620 : 1000, h = Math.round(w / asp), W = stack ? w : w * 2 + gap, head = 130;
   try { await Promise.race([Promise.all([800, 700, 600].map(w => document.fonts.load(`${w} 40px Overpass`))), new Promise(r => setTimeout(r, 2500))]) } catch { }
+  const small = `600 24px ${FONT}`, [, m] = canvas(1, 1); m.font = small; const told = credit ? wrap(m, credit, W - 72) : [], foot = told.length && told.length * 32 + 28;
   const [c, g] = canvas(W, head + (stack ? h * 2 + gap : h) + foot); g.fillStyle = '#17191a'; g.fillRect(0, 0, c.width, c.height); g.textBaseline = 'middle';
   const line = (t, x, y, weight, size, room) => { do g.font = `${weight} ${size}px ${FONT}`; while (g.measureText(t).width > room && --size > 12); g.fillText(t, x, y) };
   g.fillStyle = '#fff'; line(name, 36, head / 2 + 5, 800, 66, W - 72);
@@ -15,7 +17,7 @@ export async function picture({ before, after, name, credit }) {
     const x = stack ? 0 : i * (w + gap), y = head + (stack ? i * (h + gap) : 0), t = i ? 'Proposed' : 'Today'; g.drawImage(im, x, y, w, h); im.close();
     g.font = `700 54px ${FONT}`; const b = g.measureText(t).width; g.fillStyle = i ? '#b02a33' : 'rgba(0,0,0,.76)'; g.fillRect(x + 28, y + 28, b + 48, 84); g.fillStyle = '#fff'; g.fillText(t, x + 52, y + 74);
   });
-  if (credit) { g.fillStyle = '#c9cecf'; line(credit, 36, c.height - foot / 2 + 3, 600, 32, W - 72) }
+  g.font = small; g.fillStyle = '#c9cecf'; told.forEach((t, i) => g.fillText(t, 36, c.height - foot + 32 + i * 32));
   return c;
 }
 
@@ -32,7 +34,7 @@ figcaption{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.76);paddi
 #c{display:none}.on #c{display:block;position:absolute;z-index:2;top:0;bottom:0;left:var(--x);width:4px;margin-left:-2px;background:#fff}#c::after{content:"\\2039\\00a0\\203a";position:absolute;top:50%;left:-20px;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:#fff;color:#17191a;font:700 24px/40px Arial,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}#c:focus-visible{outline:3px solid #ffd23e}
 </style></head><body><h1>${n}</h1>
 <div id="f"><figure id="b"><img src="${a}" alt="The street today" draggable="false"><figcaption>Today</figcaption></figure><figure id="a"><img src="${b}" alt="The proposed street" draggable="false"><figcaption>Proposed</figcaption></figure><div id="c" role="slider" tabindex="0" aria-label="How much of today's street to show" aria-valuemin="0" aria-valuemax="100"></div></div>
-${credit ? `<p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${esc(credit)}</a></p>` : ''}
+${credit ? `<p>${linked(credit)}</p>` : ''}
 <script>
 var f=document.getElementById('f'),c=document.getElementById('c'),x=50,down=false;
 function set(v){x=Math.min(100,Math.max(0,v));f.style.setProperty('--x',x+'%');c.setAttribute('aria-valuenow',Math.round(x))}
