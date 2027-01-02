@@ -10,6 +10,7 @@ import { materials } from './materials.js';
 import { objectOf } from './objects.js';
 import { SUN, averaged, traced } from './still.js';
 import { after, before, shadowed, thin, tris } from './thin.js';
+import { truckProps } from './trucks.js';
 import { building } from './view/build.js';
 import { daylight } from './view/daylight.js';
 import { looking } from './view/look.js';
@@ -105,6 +106,7 @@ export class View {
       const { shade } = objectOf(k);
       if (shade) for (const p of this.props[k]) p.g.userData.shade = shade;
     }
+    truckProps(this.props);
     this.propsR = this.props; // solid things only: poles and frames would vanish
     this.mats();
     this.own = new Set();

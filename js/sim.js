@@ -1,6 +1,7 @@
 // Moving things: traffic, bikes and people on foot. Pure numbers, no renderer.
 import { rng, armOf } from './model.js';
 import { mixed } from './fleet.js';
+import { TRUCKS } from './truck-sizes.js';
 import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
 import { pairUp, ways, giveWay } from './people.js';
@@ -69,7 +70,7 @@ export class Sim {
                     ? 2
                     : K === 'truck'
                       ? 7.2
-                      : 5,
+                      : (TRUCKS[K]?.[0] ?? 5),
             r: r(),
             j: (r() - 0.5) * (q.t === 'bike' ? 0.7 : q.t === 'track' ? 0 : 0.2),
           });

@@ -29,6 +29,7 @@ const ALL = [
   ['same'],
   ['cars'],
   ['fleet'],
+  ['trucks'],
   ['models'],
   ['people'],
   ['mapdata'],
