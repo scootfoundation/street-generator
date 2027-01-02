@@ -224,7 +224,8 @@ export function city(o, R) {
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
   sheet(o, 'asphalt', C, -0.012);
   sheet(o, 'asphalt', S, 0.01);
-  sheet(o, 'flags', whole(grow(grow(minus(F, S), -0.45), 0.45)), 0.15); // without the splinters that lanes running close by cut off it
+  const clean = a => whole(grow(grow(a, -0.45), 0.45)); // without the splinters that lanes running close by cut off it
+  sheet(o, 'flags', clean(minus(F, S)), 0.15);
   sheet(o, 'pavers', T, 0.03);
   carparks(o, R, own, wide);
   if (R.where.nzKit) {
@@ -249,7 +250,7 @@ export function city(o, R) {
       a.push(path.pos(s, -e));
       b.push(path.pos(s, e));
     }
-    sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0, K), 0.145);
+    sheet(o, 'flags', clean(minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0, K)), 0.145);
   } // paving up to buildings that stand back a little
   if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S, K), 0.02, { max: 20 });
   if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: 30 });
@@ -530,7 +531,14 @@ export function city(o, R) {
         ) / c.A;
     const sort = storeKind(b, R);
     if (sort) {
-      const made = (sort === 'park' ? parkingBuilding : store)(o, { b, kind: sort, ring, faces, geo, near: dist < L / 2 + 170 });
+      const made = (sort === 'park' ? parkingBuilding : store)(o, {
+        b,
+        kind: sort,
+        ring,
+        faces,
+        geo,
+        near: dist < L / 2 + 170,
+      });
       if (fill > 0.8)
         o.boxes.push({
           x: c.x - (c.c * c.w) / 2 - (c.s * c.d) / 2,

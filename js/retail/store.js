@@ -7,8 +7,9 @@ import { boardColour } from '../signs.js';
 import { TRADES } from '../shops.js';
 import { hex } from '../street/out.js';
 import { roofParking } from '../carpark/tower.js';
-import { brandOf, hatch, tower } from './fast.js';
+import { brandOf, hatch, serving, tower } from './fast.js';
 import { fronts } from './fronts.js';
+import { mallGate, panels } from './mall.js';
 import { P, bar, level, sheet, sign, solid } from './pieces.js';
 import { FUEL, LONG, SELLS, centreAt, designs } from './signs.js';
 import { sitesFor } from './sites.js';
@@ -92,13 +93,13 @@ function build(o, { b, kind, ring, faces, main, near, geo, deck }) {
     h: b.h && !/fast|fuel/.test(kind) ? Math.max(4.4, b.h) : { row: 4.7, big: 7.2, food: 7.4, mall: 9, fast: 4.3, fuel: 4 }[kind] + r() * (low ? 0.7 : 1.4),
   };
   s.low = s.h - (low ? 0.6 : 1); // where the roof is, behind the parapet
+  const window = kind === 'fast' && serving(faces, geo);
   for (const f of faces) {
     if (f.W < 0.2) continue;
     if (kind === 'fast' || kind === 'fuel') {
-      const side = kind === 'fast' && !f.front && f.W > 7 && f.sees !== 'wall';
       if (f.front) single(s, f, f === main, b);
       else plain(s, f);
-      if (side && !s.hatch) ((s.hatch = 1), hatch(s, f, s.band));
+      if (f === window) hatch(s, f, s.band);
     } else if (f.front) (kind === 'row' ? row : hall)(s, f, f === main);
     else plain(s, f);
     parapet(s, f);
@@ -204,10 +205,17 @@ function hall(s, f, main) {
       d = mall ? (main && !i ? centreAt(...s.middle).long : nameFor(s, s.r() < 0.4 ? 'food' : 'big')) : nameFor(s, s.kind === 'food' && main && !i ? 'food' : 'big'),
       trade = SELLS[d]?.trade || 'clothes',
       film = trade === 'market' || s.r() < 0.3; // the windows beside the doors are covered from inside, as shelves stand there
-    gate(s, f, a, b, d, trade, deep);
-    holes.push([a + 0.9, b - 0.9, HEAD]);
+    const grand = mall && main && !i;
+    if (grand) mallGate(s, f, a, b, d, deep, (p, q, door) => glazed(s, f, p, q, 0, trade, door));
+    else gate(s, f, a, b, d, trade, deep);
+    const leg = grand ? 1.3 : 0.9;
+    holes.push([a + leg, b - leg, HEAD]);
     // glass either side, as far as it goes
     const run = Math.min(w * (mall ? 0.16 : 0.24), 13);
+    if (mall) {
+      panels(s, f, u0 + 1, a - run - 2, top);
+      panels(s, f, b + run + 2, u0 + w - 1, top);
+    }
     for (const [p, q] of [
       [Math.max(u0 + 1.2, a - 0.6 - run), a - 0.6],
       [b + 0.6, Math.min(u0 + w - 1.2, b + 0.6 + run)],
@@ -301,6 +309,7 @@ function plain(s, f) {
     bar(s, f, (a + b) / 2, y - 0.02, -0.14, b - a + 0.16, 0.18, 0.22, s.band);
     for (const u of [a - 0.35, b + 0.35]) s.o.at('bollard', ...P(f, u, 0, 0.5), f.nx, f.nz);
   }
+  if (s.kind === 'mall' && !s.ribs && !holes.length) panels(s, f, 1, f.W - 1, s.h - 0.6);
   const foot = s.ribs ? 2.6 : s.h;
   if (!s.ribs) pierced(s, f, 0, f.W, s.h, holes, 'tiltslab', s.wall);
   else {

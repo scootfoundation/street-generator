@@ -257,7 +257,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     const g = e.geometry?.filter(Boolean);
     if (!g || g.length < 2) continue;
     const p = g.map(xz);
-    if (t.amenity === 'fuel' && p.length > 3) fuel.push({ at: middle(p.slice(0, -1)), ...(t.building ? {} : { p: p.slice(0, -1) }) });
+    if (t.amenity === 'fuel' && p.length > 3)
+      fuel.push({ at: middle(p.slice(0, -1)), ...(t.building ? {} : { p: p.slice(0, -1) }) });
     if (t.amenity === 'parking' && p.length > 3 && !t.building) {
       if (t.parking === 'rooftop') decks.push(p.slice(0, -1));
       else if (t.parking === 'multi-storey' && !(+t.layer < 0)) towers.push({ r: p.slice(0, -1), t });
@@ -292,7 +293,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   for (const p of decks.splice(0))
     if (bld.some(b => stands(b) && inside(b.r, ...middle(p)))) decks.push(p);
     else towers.push({ r: p, t: { amenity: 'parking', parking: 'multi-storey', 'building:levels': '1' } });
-  for (const q of towers) if (!bld.some(b => stands(b) && (inside(q.r, ...middle(b.r)) || inside(b.r, ...middle(q.r))))) bld.push(q);
+  for (const q of towers)
+    if (!bld.some(b => stands(b) && (inside(q.r, ...middle(b.r)) || inside(b.r, ...middle(q.r)))))
+      bld.push(q);
 
   /* ---- which street is the pin on? ---- */
   const seg = (a, b, x, z) => {
@@ -883,7 +886,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         ...(g.side ? { side: 1 } : {}),
         p: rd(thin(g.p, 0.5)),
       })),
-      ...(fuel.length ? { fuel: fuel.map(g => ({ at: rd([g.at])[0], ...(g.p ? { p: rd(thin(g.p, 0.3)) } : {}) })) } : {}), // petrol stations
+      ...(fuel.length
+        ? { fuel: fuel.map(g => ({ at: rd([g.at])[0], ...(g.p ? { p: rd(thin(g.p, 0.3)) } : {}) })) }
+        : {}), // petrol stations
       ...(decks.length ? { decks: decks.map(p => rd(thin(p, 0.5))) } : {}), // where cars park on a roof
       ...(roofs.length ? { roofs: roofs.map(p => rd(p)) } : {}), // on posts, with nothing under them
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js
@@ -936,7 +941,9 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   };
   // a place to eat with a drive-through lane round it
   const thru = ways.filter(w => /^drive.through$/.test(w.t.service || ''));
-  const byLane = b => shops.some(p => p.sells === 'fast_food' && inside(b.r, ...p)) && thru.some(w => w.p.some(p => dist([...b.r, b.r[0]], ...p) < 7));
+  const byLane = b =>
+    shops.some(p => p.sells === 'fast_food' && inside(b.r, ...p)) &&
+    thru.some(w => w.p.some(p => dist([...b.r, b.r[0]], ...p) < 7));
   for (const b of walls) {
     const q = b.q.reduce((m, p) => (Math.abs(p.x - shift) < Math.abs(m.x - shift) ? p : m)),
       shop =
@@ -993,9 +1000,10 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         ? { sells: 'food' }
         : b.t.building === 'parking' || (b.t.amenity === 'parking' && /multi-storey/.test(b.t.parking || ''))
           ? { sells: 'park' }
-        : b.A < 900 && (b.t.amenity === 'fast_food' || b.t.drive_through === 'yes' || (b.A > 130 && byLane(b)))
-          ? { sells: 'fast' }
-          : {}),
+          : b.A < 900 &&
+              (b.t.amenity === 'fast_food' || b.t.drive_through === 'yes' || (b.A > 130 && byLane(b)))
+            ? { sells: 'fast' }
+            : {}),
       ...(b.house || small ? { home: 1 } : {}),
     });
   }
