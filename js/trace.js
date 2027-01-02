@@ -9,6 +9,8 @@ import { keep } from './keep.js';
 import { stage, watch } from './ledger.js';
 import { whole } from './whole.js';
 import { vivid } from './vivid.js';
+import { glint } from './glint.js';
+import { note, steady } from './guides.js';
 import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
@@ -971,7 +973,8 @@ async function draw(
     P = new WebGPUPathTracer(R),
     rt = new T.RenderTarget(W, H, { type: T.FloatType, depthBuffer: false }),
     F = W * H * 4,
-    sum = [0, 1, 2].map(() => new Float32Array(F));
+    sum = [0, 1, 2].map(() => new Float32Array(F)),
+    half = [1, 2].map(() => new Float32Array(W * H));
   Object.assign(P, {
     maxBounces: 5,
     clampIndirect: 6,
@@ -1015,12 +1018,29 @@ async function draw(
   const carry = await handOver(R, P);
   stage('shapes on the card, compiling next');
   const t2 = performance.now(),
-    read = async (i, k) => {
+    read = async (i, k, mark) => {
       const p = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H),
         s = sum[i];
-      for (let j = 0; j < F; j++) s[j] += p[j] * k;
+      if (k) for (let j = 0; j < F; j++) s[j] += p[j] * k;
+      if (mark) note(half[i - 1], p, mark);
       release(p.buffer);
     };
+  /** the colour and direction of what each pixel shows. mark: how much of it goes into the halfway mark, see guides.js */
+  const guides = async (k, mark) => {
+    const set = R.setRenderTarget;
+    for (const [i, b] of [
+      [1, 'albedo'],
+      [2, 'normal'],
+    ]) {
+      R.setRenderTarget = (q, ...a) => set.call(R, q || rt, ...a); // the library only draws these to the screen
+      P.renderAuxBuffer(b);
+      R.setRenderTarget = set;
+      await read(i, k, mark);
+    }
+    R.setRenderTarget(null);
+  };
+  let last = 0;
+  let marked = 0; // how many moments, or what share of a single one, are in the halfway mark
   let done = 0,
     moved = 0,
     late = false;
@@ -1055,11 +1075,16 @@ async function draw(
       }
       P.renderSample();
       await new Promise(f => setTimeout(f));
-      if (!(k++ % 6)) {
+      if (!(k++ % (N === 1 && !marked ? 2 : 6))) {
         await R.backend.device.queue.onSubmittedWorkDone();
         const s = await P.getSampleCountsAsync();
         if (!n && s.min) stage('first sample of moment ' + (f + 1));
         n = s.min || 0;
+        if (N === 1 && !marked && n >= per / 2 && n < per) {
+          await guides(0, 1);
+          marked = s.avg;
+        }
+        last = s.avg;
         on?.((f + Math.min(1, s.avg / per)) / N, {
           compiling: P.compiling,
           n: s.avg,
@@ -1072,23 +1097,20 @@ async function draw(
     if (late && f) break;
     P.renderTo(rt, { output: 'accumulated' });
     await read(0, 1);
-    const set = R.setRenderTarget;
-    for (const [i, b] of [
-      [1, 'albedo'],
-      [2, 'normal'],
-    ]) {
-      R.setRenderTarget = (q, ...a) => set.call(R, q || rt, ...a);
-      P.renderAuxBuffer(b);
-      R.setRenderTarget = set;
-      await read(i, 1);
-    }
-    R.setRenderTarget(null);
-    done++; // the library only draws these to the screen
+    await guides(1, N > 1 && f % 2 === 0 ? 1 : 0);
+    done++;
+    if (N > 1 && f % 2 === 0) marked++;
   }
   for (const s of sum) for (let j = 0; j < F; j++) s[j] /= done;
   const bad = whole(sum, W, H);
   if (bad)
     console.warn(`${bad} pixels came out as no number at all, and were filled in from those beside them`);
+  let share = 0;
+  if (N === 1) share = marked / last;
+  else if (marked) {
+    share = marked / done;
+    for (const h of half) for (let i = 0; i < h.length; i++) h[i] /= marked;
+  }
   const t3 = performance.now();
   stage('traced');
   if (lost) throw Error('graphics card stopped: ' + lost);
@@ -1100,16 +1122,26 @@ async function draw(
   if (denoise) {
     const d = await loadDenoiser(new URL('../vendor/denoise.tza', import.meta.url), { hdr: true }),
       im = data => ({ data, width: W, height: H });
-    px = (await d.denoise({ color: im(sum[0]), albedo: im(sum[1]), normal: im(sum[2]) })).output.data;
+    px = (
+      await d.denoise({
+        color: im(sum[0]),
+        albedo: im(steady(sum[1], half[0], W, H, share)),
+        normal: im(steady(sum[2], half[1], W, H, share)),
+      })
+    ).output.data;
     d.dispose();
-    // the denoiser shifts the colour of very bright lamps, which are never grainy: take those as traced, but not stray bright specks, which it has removed
-    if (tod !== 'day')
-      for (let i = 0; i < F; i += 4) {
-        const a = sum[0];
-        if (Math.min(a[i], a[i + 1], a[i + 2]) > 60 && Math.max(px[i], px[i + 1], px[i + 2]) > 30)
-          for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
-      }
+    // the denoiser shifts the colour of very bright lamps and dims the sun's reflections to a fifth. Neither is grainy: take those as traced, but
+    // not stray bright specks, which it has removed
+    for (let i = 0; i < F; i += 4) {
+      const a = sum[0];
+      if (
+        (tod === 'day' ? a[i + 1] : Math.min(a[i], a[i + 1], a[i + 2])) > 60 &&
+        Math.max(px[i], px[i + 1], px[i + 2]) > 30
+      )
+        for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
+    }
   }
+  if (tod === 'day') glint(px, W, H, cam.view?.enabled ? cam.view.fullWidth : W);
   let street = 0; // how much of the picture is street, not sky, from 0 to 1
   {
     const a = sum[0],
