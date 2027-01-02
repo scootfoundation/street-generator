@@ -2,6 +2,7 @@
 // Fire escape and balcony parts: x along the wall, y up, z out from it; platform 3.4 m wide and 1 m deep, stair 2.3 m along and 3 m up.
 import * as T from 'three';
 import { Bld } from './geoms.js';
+import { lit, DIM } from './signals.js';
 const b = () => new Bld(), V = (...a) => new T.Vector3(...a), at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z), W = '#fff';
 
 /** a round bar along points, tapering from r0 to r1 */
@@ -42,18 +43,22 @@ function lamp() { // one slender pole that bends over the road, with a flat lamp
   B.add(new T.CylinderGeometry(.05, .05, .2, 10), DARK, new T.Matrix4().makeRotationX(Math.PI / 2 - .05).setPosition(0, 9, 2.45)); const h = new T.BoxGeometry(.3, .09, .72, 1, 1, 3), p = h.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) / .36; p.setX(i, p.getX(i) * (1 - .25 * Math.max(0, -z))); if (p.getY(i) > 0) { p.setX(i, p.getX(i) * .7); p.setY(i, .05 - .022 * z * z) } } h.computeVertexNormals(); B.add(h, '#b3b8ba', at(0, 8.99, 2.82)).add(new T.CylinderGeometry(.035, .035, .07, 8), '#3c4043', at(0, 9.06, 2.66)).box(0, 8.935, 2.84, .2, .02, .46, '#f5f2df'); return B.geo();
 }
 /** three-lamp head facing along `turn` (radians round y), hung at x, y, z */
-function head(B, x, y, z, turn, on = 2) {
+function head(B, x, y, z, turn) {
   const M = (px, py, pz, r) => new T.Matrix4().makeRotationY(turn).setPosition(x, y, z).multiply((r || new T.Matrix4()).setPosition(px, py, pz)), Rx = () => new T.Matrix4().makeRotationX(Math.PI / 2);
-  for (let k = 0; k < 3; k++) { const h = .33 - k * .33; B.add(new T.BoxGeometry(.33, .315, .17), YEL, M(0, h, 0)).add(new T.BoxGeometry(.28, .28, .05), YEL2, M(0, h, -.1)).add(new T.CylinderGeometry(.135, .135, .02, 16), '#17191a', M(0, h, .088, Rx())).add(new T.SphereGeometry(.118, 14, 5, 0, 2 * Math.PI, 0, 1), k === on ? '#21e08a' : ['#5a1210', '#5d4408', '#123d2a'][k], new T.Matrix4().makeRotationY(turn).setPosition(x, y, z).multiply(new T.Matrix4().compose(V(0, h, .05), new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, 0)), V(1, .5, 1))));
+  for (let k = 0; k < 3; k++) { const h = .33 - k * .33; B.add(new T.BoxGeometry(.33, .315, .17), YEL, M(0, h, 0)).add(new T.BoxGeometry(.28, .28, .05), YEL2, M(0, h, -.1)).add(new T.CylinderGeometry(.135, .135, .02, 16), '#17191a', M(0, h, .088, Rx())).add(new T.SphereGeometry(.118, 14, 5, 0, 2 * Math.PI, 0, 1), DIM[k], new T.Matrix4().makeRotationY(turn).setPosition(x, y, z).multiply(new T.Matrix4().compose(V(0, h, .05), new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, 0)), V(1, .5, 1))));
     const v = new T.CylinderGeometry(.142, .15, .2, 14, 1, true, -Math.PI * .78, Math.PI * 1.56), inner = v.clone(); inner.index.array.reverse(); B.add(v, YEL, M(0, h, .19, new T.Matrix4().makeRotationX(Math.PI / 2).multiply(new T.Matrix4().makeRotationY(Math.PI)))); B.add(inner, '#22201a', M(0, h, .19, new T.Matrix4().makeRotationX(Math.PI / 2).multiply(new T.Matrix4().makeRotationY(Math.PI)))) }
 }
 function walk(B, y, turn) { // pedestrian signal on the pole
-  const M = (px, py, pz) => new T.Matrix4().makeRotationY(turn).multiply(at(px, y + py, pz)), bx = (w, h, d, col, ...p) => B.add(new T.BoxGeometry(w, h, d), col, M(...p)); bx(.44, .42, .2, YEL, 0, 0, .27); bx(.48, .03, .18, YEL, 0, .215, .42); for (const s of [-1, 1]) bx(.02, .42, .14, YEL, s * .23, 0, .42); bx(.37, .35, .01, '#121314', 0, 0, .375); bx(.1, .19, .01, '#f4f4f0', .06, 0, .384); bx(.05, .05, .01, '#f4f4f0', .06, .125, .384); bx(.05, .05, .16, DARK, 0, .1, .1); bx(.05, .05, .16, DARK, 0, -.1, .1);
+  const M = (px, py, pz) => new T.Matrix4().makeRotationY(turn).multiply(at(px, y + py, pz)), bx = (w, h, d, col, ...p) => B.add(new T.BoxGeometry(w, h, d), col, M(...p)); bx(.44, .42, .2, YEL, 0, 0, .27); bx(.48, .03, .18, YEL, 0, .215, .42); for (const s of [-1, 1]) bx(.02, .42, .14, YEL, s * .23, 0, .42); bx(.37, .35, .01, '#121314', 0, 0, .375); bx(.05, .05, .16, DARK, 0, .1, .1); bx(.05, .05, .16, DARK, 0, -.1, .1);
 }
+const HEADS = [...[1, -1].flatMap(d => [{ x: d * .13, y: 5.86, z: 5.55, turn: d * Math.PI / 2 }, { x: d * .32, y: 3.9, z: 0, turn: d * Math.PI / 2 }]), { x: 0, y: 3.9, z: .32, turn: 0, side: 1 }];
 function signal() { // arm reaches over the carriageway (+z), held by two rods from the top of the pole
   const B = b(), arm = [[0, 5.7, 0], [0, 6.02, .9], [0, 6.3, 2.3], [0, 6.46, 4], [0, 6.5, 5.9]]; foot(B, .22); bar(B, [[0, .6, 0], [0, 7.5, 0]], .1, .062, STEEL, 10); B.add(new T.SphereGeometry(.07, 10, 6), STEEL, at(0, 7.5, 0)); bar(B, arm, .06, .03, STEEL, 8, 24); B.add(new T.CylinderGeometry(.12, .12, .3, 10), DARK, at(0, 5.72, 0));
   for (const [z, y] of [[2.3, 6.3], [4.4, 6.48]]) B.tube([0, 7.38, 0], [0, y, z], .009, '#60666a', 4); B.add(new T.CylinderGeometry(.09, .09, .05, 10), DARK, at(0, 7.38, 0));
-  for (const t of [Math.PI / 2, -Math.PI / 2]) head(B, Math.sign(t) * .13, 5.86, 5.55, t); B.tube([0, 6.5, 5.55], [0, 6.3, 5.55], .025, DARK, 6).box(0, 6.36, 5.55, .3, .03, .05, DARK); head(B, .32, 3.9, 0, Math.PI / 2); B.box(.16, 4.2, 0, .24, .03, .04, DARK).box(.16, 3.6, 0, .24, .03, .04, DARK);
-  walk(B, 2.55, 0); walk(B, 2.55, Math.PI / 2); B.box(0, 1.08, .13, .13, .24, .08, '#cfd2cf').add(new T.CylinderGeometry(.03, .03, .03, 10), '#2b2e30', new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 1.06, .18)); return B.geo();
+  for (const h of HEADS) head(B, h.x, h.y, h.z, h.turn); B.tube([0, 6.5, 5.55], [0, 6.3, 5.55], .025, DARK, 6).box(0, 6.36, 5.55, .3, .03, .05, DARK); for (const y of [4.2, 3.6]) B.box(0, y, 0, .5, .03, .04, DARK).box(0, y, .14, .04, .03, .28, DARK);
+  walk(B, 2.55, 0); B.box(0, 1.08, .13, .13, .24, .08, '#cfd2cf').add(new T.CylinderGeometry(.03, .03, .03, 10), '#2b2e30', new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 1.06, .18)); return B.geo();
 }
-export const ironwork = () => { const o = (g, m = 'tint') => [{ g, m }]; return { escplat: o(platform()), escplat_lo: o(platform(1)), escstair: o(stair()), escstair_lo: o(stair(1)), escladder: o(ladder()), escladder_lo: o(ladder()), balcony: o(balcony()), balcony_lo: o(balcony(1)), lamp: o(lamp(), 'metal2'), signal: o(signal(), 'metal2') } };
+function signals() { // the pole, and the pedestrian head that faces along the street, which is hung on whichever side the junction is
+  const B = b(), lens = k => [new T.SphereGeometry(.121, 14, 5, 0, 2 * Math.PI, 0, 1).scale(1, .5, 1).rotateX(Math.PI / 2), 0, .33 - k * .33, .053], ped = side => [{ x: 0, y: 2.55, z: .386, turn: 0, side, us: 1 }]; walk(B, 2.55, 0); const s = [{ g: signal(), m: 'metal2' }], p = [{ g: B.geo(), m: 'metal2' }]; s.lit = lit(HEADS, lens, ped(1)); p.lit = lit([], null, ped(0)); return { signal: s, signalped: p };
+}
+export const ironwork = () => { const o = (g, m = 'tint') => [{ g, m }]; return { escplat: o(platform()), escplat_lo: o(platform(1)), escstair: o(stair()), escstair_lo: o(stair(1)), escladder: o(ladder()), escladder_lo: o(ladder()), balcony: o(balcony()), balcony_lo: o(balcony(1)), lamp: o(lamp(), 'metal2'), ...signals() } };
