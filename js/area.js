@@ -27,6 +27,12 @@ const CENTRAL = [
   [174.7515, -36.857],
   [174.753, -36.851],
 ];
+/** the same in metres from a place's pin, where that is near enough to see it */
+export function centralRing(geo) {
+  const kx = 111320 * Math.cos((geo.lat * Math.PI) / 180);
+  const p = CENTRAL.map(([lon, lat]) => [(lon - geo.lon) * kx, (geo.lat - lat) * 110540]);
+  return p.some(q => Math.hypot(...q) < 4000) ? p : null;
+}
 const TALL = 4, // storeys
   HALL = 4000, // m² under one roof: a mall or a barn of a shop
   YARD = 15000; // m² of shopping land from which a car park makes it a mall

@@ -60,6 +60,7 @@ export const OBJECTS = {
   busL: { shade: 0.15 },
   busnz: { shade: 0.15 },
   busnz2: { shade: 0.15 },
+  shelternz: { far: 400, room: 2 },
   shelter: { far: 400, room: 1.05 },
   tramCab: { shade: 0.15 },
   tramEnd: {},
