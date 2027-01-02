@@ -53,10 +53,11 @@ export function shed(S) {
   S.traverse(m => {
     const g = m.geometry;
     if (!g) return;
-    g.userData.packed = () => {
+    const packed = () => {
       for (const k in g.attributes) empty(g.attributes[k]);
       if (g.index) empty(g.index);
     };
+    g.userData = { ...g.userData, packed }; // its own: three.js gives a copied shape the same userData as the first
   });
 }
 
