@@ -42,6 +42,7 @@ const ALL = [
   ['where'],
   ['area'],
   ['names'],
+  ['cameras'],
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
