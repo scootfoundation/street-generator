@@ -27,6 +27,7 @@ follow(join(root, 'js/main.js'));
 
 const tags = [...seen].map(f => `<link rel="modulepreload" href="${relative(root, f)}">`);
 tags.push('<link rel="preload" as="fetch" crossorigin href="assets/models.bin">');
+tags.push('<link rel="preload" as="fetch" crossorigin href="assets/cars.bin">');
 const html = readFileSync(page, 'utf8'),
   mark = '<script type="module"';
 if (!html.includes(mark)) throw Error('index.html has no module script to put the list before');

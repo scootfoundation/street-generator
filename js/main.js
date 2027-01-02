@@ -1,4 +1,5 @@
 import { TYPES, PRESETS, PATTERNS, preset, sample, resolve, width, checks, id } from './model.js';
+import { blurChoice, blurOf } from './lapse.js';
 import { Plan } from './plan.js';
 import { Section } from './section.js';
 import { hasRealGround } from './ground.js';
@@ -613,14 +614,14 @@ $('go').onclick = async () => {
     m => m.able(),
     () => false,
   );
-  s.innerHTML = `<b style="font-size:17px">Render this view</b><label>Image width<select id="rw"><option value="1600">1600 px</option><option value="2400" selected>2400 px</option><option value="3600">3600 px</option></select></label><label>Shape<select id="rshape"><option value="1.7778" selected>Wide, 16:9</option><option value="1.5">Photo, 3:2</option><option value="1">Square</option><option value="">Same as the view on screen</option></select></label><label>Quality<select id="rq"><option value="draft">Draft</option><option value="good" selected>Good</option><option value="best">Best, slowest</option></select></label>${able ? `<label>Time of day<select id="rd"><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>` + box('rt', 1, 'Realistic light (path traced)') + box('rm', 0, 'Motion blur on people and vehicles') : ''}${box('rb', 0, 'Render today and proposed, to compare')}<button class="go" id="rg">Start render</button><span class="mut">${able ? 'Realistic light follows sun and sky light as it bounces around the street.' : 'This browser cannot path trace, so the street is lit with many sun and sky samples.'} The time depends on your graphics card.</span>`;
+  s.innerHTML = `<b style="font-size:17px">Render this view</b><label>Image width<select id="rw"><option value="1600">1600 px</option><option value="2400" selected>2400 px</option><option value="3600">3600 px</option></select></label><label>Shape<select id="rshape"><option value="1.7778" selected>Wide, 16:9</option><option value="1.5">Photo, 3:2</option><option value="1">Square</option><option value="">Same as the view on screen</option></select></label><label>Quality<select id="rq"><option value="draft">Draft</option><option value="good" selected>Good</option><option value="best">Best, slowest</option></select></label>${able ? `<label>Time of day<select id="rd"><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>` + box('rt', 1, 'Realistic light (path traced)') : ''}${blurChoice(able)}${box('rb', 0, 'Render today and proposed, to compare')}<button class="go" id="rg">Start render</button><span class="mut">${able ? 'Realistic light follows sun and sky light as it bounces around the street.' : 'This browser cannot path trace, so the street is lit with many sun and sky samples.'} The time depends on your graphics card.</span>`;
   $('rg').onclick = () => {
     const o = {
         shape: +$('rshape').value || 0,
         width: Math.min(+$('rw').value, view.R.capabilities.maxTextureSize),
         traced: able && $('rt').checked,
         tod: able ? $('rd').value : 'day',
-        shutter: able && $('rm').checked ? 1 / 80 : 0,
+        ...blurOf($('rm').value),
       },
       both = $('rb').checked;
     [o.samples, o.plain] = LV[$('rq').value];
@@ -674,7 +675,13 @@ async function run(o, both) {
           o.traced = false;
           say('Realistic light did not work on this graphics card, so this render uses the standard light.');
         }
-      r ||= await view.render({ width: o.width, shape: o.shape, samples: o.plain || o.samples, on });
+      r ||= await view.render({
+        width: o.width,
+        shape: o.shape,
+        samples: o.plain || o.samples,
+        people: o.people,
+        on,
+      });
       shots[v] = { ...r, url: URL.createObjectURL(r.blob) };
       if (halted && both && v === 'before') halted = false;
     }

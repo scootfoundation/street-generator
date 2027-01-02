@@ -20,7 +20,7 @@ import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
-import { otherSide } from './cars.js';
+import { carModels, loadCars, otherSide } from './carmodels.js';
 import { parkedCars } from './fleet.js';
 import { Plates } from './plates.js';
 import { settle } from './grit.js';
@@ -139,6 +139,7 @@ export async function loadAssets(progress) {
   };
   const out = { people: [], trees: {}, cafe: [] };
   await Promise.all([
+    loadCars().then(cars => (out.cars = cars)),
     ...people.map(async m => {
       const [b, t] = await Promise.all([get(m.n + '.bin'), tex(m.n + '.webp', false)]);
       let o = 0;
@@ -368,6 +369,7 @@ export class View {
     };
     this.tx = textures();
     this.props = makeProps();
+    Object.assign(this.props, carModels(assets.cars));
     railProps(this.props);
     aklProps(this.props);
     for (const k in this.props) {
@@ -1181,7 +1183,9 @@ export class View {
           p = path.pos(s, X + b * w.d),
           f = path.at(w.s),
           Y = this.step(p[0], Y0, p[1]);
-        set(im, i, p[0], Y, p[1], f.tx * w.d, f.tz * w.d);
+        const at = [p[0], Y, p[1], f.tx * w.d, f.tz * w.d],
+          far = Math.hypot(p[0] - this.cam.position.x, p[1] - this.cam.position.z);
+        set(im, i, ...(this.lapse ? this.lapse.stir({ w, r: w.r }, 0, far, ...at) : at));
       });
       for (const q of im) q.instanceMatrix.needsUpdate = true;
     }
@@ -1281,11 +1285,16 @@ export class View {
           if (a.w || a.c) y = this.step(x, y, z);
           if (G) y += G.H(x, z);
         }
-        const d = Math.hypot(x - c.x, z - c.z);
-        if (d > 170) continue;
-        if (d < 0.8 && Math.abs(y + 0.9 - c.y) < 1.5) continue; // the camera is inside them
-        sp.center.set(x, y + 0.9, z);
-        if (d > 25 && !fr.intersectsSphere(sp)) continue;
+        const look = () => {
+          const d = Math.hypot(x - c.x, z - c.z);
+          if (d > 170) return -1;
+          if (d < 0.8 && Math.abs(y + 0.9 - c.y) < 1.5) return -1; // the camera is inside them
+          sp.center.set(x, y + 0.9, z);
+          return d > 25 && !fr.intersectsSphere(sp) ? -1 : d;
+        };
+        const d = this.lapse ? this.lapse.once(a, look) : look();
+        if (d < 0) continue;
+        if (this.lapse) [x, y, z, fx, fz] = this.lapse.stir(a, f0, d, x, y, z, fx, fz);
         if (q.p.m.child && f0 > 17) continue;
         const far = this.fine <= 1 && Math.hypot(d, y - c.y) > (a.in ? 12 : 38) * this.fine,
           go = () => {

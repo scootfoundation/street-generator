@@ -6,6 +6,8 @@ import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
 import { kin, SIGHT } from '../shops.js';
+import { paste } from '../inuse.js';
+import { wallName } from '../wallname.js';
 import { shopBase } from '../shopbase.js';
 import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
@@ -246,7 +248,7 @@ export const AKL_STRIPS = {
     }
   },
 };
-export { aklTree, sideTree, kerbTree } from './auckland-planting.js';
+export { aklTree, sideTree, kerbTree, lampSpot } from './auckland-planting.js';
 
 /* ---- buildings ---- */
 // The shops either side of Valley Road and Walters Road, from building outlines in OpenStreetMap: start and end in metres north (+) or south (-)
@@ -1209,6 +1211,11 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       box(f, W / 2, par - 0.02, -0.2, W + 0.1, 0.14, 0.36, trim);
       box(f, W / 2, top + 0.1, 0, W, 0.1, 0.14, trim);
       for (const u of [0.09, W - 0.09]) box(f, u, H0, 0, 0.18, par - H0, 0.06, trim);
+      if (!cut && !far)
+        wallName(o, paste, O, (u, v, n) => P(f, u, v, n), f, W / 2, (H0 + par) / 2 + 0.12, [
+          W - 1.2,
+          par - top - 0.45,
+        ]);
       if (!cut) {
         box(f, W / 2, par + 0.1, -0.16, W * 0.5, 0.55, 0.16, base);
         box(f, W / 2, par + 0.65, -0.2, W * 0.54, 0.1, 0.26, trim);

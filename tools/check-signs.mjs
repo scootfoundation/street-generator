@@ -1,7 +1,8 @@
 // Shop signs along Dominion Road: how close together two copies of one design stand, and whether one hanging sign hides another.
 import { generate } from '../js/generate.js';
 import { resolve, sample } from '../js/model.js';
-import { SETS } from '../js/signs.js';
+import { SETS, lettersOf } from '../js/signs.js';
+import { nameLetters } from '../js/wallname.js';
 import { TRADES, tradeOf } from '../js/shops.js';
 import { CHALK, chalkFor } from '../js/chalk.js';
 
@@ -35,6 +36,30 @@ for (const kind of ['long', 'hang'])
   SETS.akl[kind].forEach((s, i) => {
     if (tradeOf('akl', kind, i) < 0) fail(`no kind of shop in js/shops.js knows the sign "${s[1].join(' ')}"`);
   });
+// the font files hold only the letters that shop signs use
+for (const font of ['slab', 'tight']) {
+  const missing = [...nameLetters(font)].filter(c => !lettersOf(font).includes(c));
+  if (missing.length) fail(`the names in js/wallname.js need letters the ${font} font lacks: ${missing.join(' ')}`);
+}
+// meter boxes were once fixed across the windows of corner shops
+for (const name of ['dominion', 'first'])
+  for (const version of ['before', 'after']) {
+    const o = generate(resolve(name === 'first' ? sample() : sample(name), version));
+    const S = o.inst.shop.m;
+    const B = o.inst.box.m;
+    let over = 0;
+    for (let j = 0; j < B.length; j += 16) {
+      const [w, h] = [Math.hypot(B[j], B[j + 2]), B[j + 5]];
+      if (w < 0.3 || w > 0.45 || h < 0.4 || h > 0.6) continue;
+      for (let i = 0; i < S.length; i += 16) {
+        const [dx, dz] = [B[j + 12] - S[i + 12], B[j + 14] - S[i + 14]];
+        const W = Math.hypot(S[i], S[i + 2]);
+        const y = B[j + 13] - S[i + 13];
+        if (y > 0.3 && y < 2 && Math.abs(dx * S[i] + dz * S[i + 2]) / W < W / 2 && Math.abs(dx * S[i + 2] - dz * S[i]) / W < 0.8) over++;
+      }
+    }
+    if (over) fail(`${name} ${version}: ${over} meter boxes over shop windows`);
+  }
 // a chalk board with no shop near it once came out blank
 for (const kind of ['', ...TRADES.map(t => t[0])]) if (!CHALK[chalkFor(kind, 0.99)]) fail(`nothing to chalk on a board beside "${kind || 'no shop'}"`);
 process.exit(bad ? 1 : 0);
