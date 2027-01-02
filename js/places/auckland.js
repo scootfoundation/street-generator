@@ -12,6 +12,7 @@ import { rod } from '../lightrail.js';
 import { flush, greenBlock, kerbLane, noStopping } from './auckland-road.js';
 import { brick as bricks, paint, under, seeded } from '../matter.js';
 import { gardenTree, distant } from './auckland-planting.js';
+import { plate, sunk, casement, casements, dateFor } from './auckland-fronts.js';
 import { grown, upperLife } from './auckland-upper.js';
 import { BUILDINGS, ROADS, TREES } from './valley-road-map.js';
 import { block, corrugated, moulding, sweep, panel, archway, PROFILE } from '../solids.js';
@@ -595,7 +596,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     timber = st === 'timber',
     orn = st === 'plaster' || brick,
     sp = openL || openR ? q.sp || 0 : 0,
-    flat = st === 'infill' || st === 'flats';
+    flat = st === 'infill' || st === 'flats',
+    hung = !casements(O, st, q.rich);
   const r = seeded(...O),
     lay = c => bricks({ r, tone: c, scan: q.scan || (q.c || r() < 0.6 ? 'brick_r' : 'brick'), age: 'old' }),
     mat = brick ? lay(BRICK[0]).m : timber ? 'weather' : 'plaster',
@@ -1048,8 +1050,9 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       for (let i = 0; i < k; i++) {
         const c = cols[i % cols.length],
           u = i * uw,
-          m = flat ? 1 : winK,
-          ww = flat ? uw - 1.1 : winK === 3 ? 0.86 : 1.02,
+          m = flat || !hung ? 1 : winK,
+          panes = flat ? 1 : winK,
+          ww = flat ? uw - 1.1 : !hung ? Math.min(2.8, uw - 1.3) : winK === 3 ? 0.86 : 1.02,
           wh = flat ? 1.5 : st === 'deco' ? 1.45 : 1.85,
           gap = flat ? 0 : winK === 3 ? 0.2 : 0.55,
           tot = m * ww + (m - 1) * gap,
@@ -1078,11 +1081,25 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
           quad(mat, f, x, a, u0, b, 0, c);
           x = u1;
           reveal(mat, f, u0, a, u1, b, 0.18, c);
-          inst(ww > 2 ? 'win2' : 'win', f, uc, a, -0.17, ww, wh, 1, frame);
-          inst('glass', f, uc, a, -0.145, ww - 0.06, wh - 0.06, 1, [1, 1, 1], (rnd() * 16) | 0);
+          if (hung) inst(ww > 2 ? 'win2' : 'win', f, uc, a, -0.17, ww, wh, 1, frame);
+          else casement(o, K, f, uc, a, ww, wh, frame, trim, far);
+          const gw = (ww - 0.06) / (hung ? 1 : panes);
+          for (let g = 0; g < (hung ? 1 : panes); g++)
+            inst(
+              'glass',
+              f,
+              hung ? uc : uc + (g - (panes - 1) / 2) * gw,
+              a,
+              -0.145,
+              gw,
+              wh - 0.06,
+              1,
+              [1, 1, 1],
+              (rnd() * 16) | 0,
+            );
           if (!flat) {
             mould(f, uc - ww / 2 - 0.1, uc + ww / 2 + 0.1, a - 0.13, 0, 'sill', trim);
-            if (orn || mission) {
+            if (hung && (orn || mission)) {
               if (ped < 0.5) {
                 const A = archway(uc, b - 0.02, ww + 0.1, 0.3, far ? 6 : 10);
                 gable('trim', f, A, 0, 0.035, trim);
@@ -1148,14 +1165,23 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         gable(mat, f, A, -0.24, 0.02, base);
         rim(f, A, -0.22, 'arch', trim, { k: 1.3, out: 2.6 });
       }
-      inst('plaque', f, W / 2, par + 0.1, 0.04, 2.4, 0.7, 1, trim, q.plq ?? 7);
+      plate(
+        o,
+        { inst: (k, f, u, v, n, ...a) => inst(k, f, u, v, n + 0.02, ...a) },
+        f,
+        W / 2,
+        par + 0.16,
+        2.3,
+        q.plq ?? 7,
+        trim,
+        far,
+      );
       for (const u of [0.25, W * 0.27, W * 0.73, W - 0.25]) {
         box(f, u, H0, 0, 0.42, par - H0 + 0.5, 0.12, base);
         inst('finial', f, u, par + 0.5, -0.08, 1, 1, 1, trim);
       }
     } else if (st === 'deco') {
-      if (q.plq != null && !cut)
-        inst('plaque', f, W / 2, top + 0.02, 0.1, Math.min(W * 0.7, 7), 0.5, 1, trim, q.plq);
+      if (q.plq != null && !cut) plate(o, K, f, W / 2, top + 0.24, Math.min(W * 0.7, 4.4), q.plq, trim, far);
       box(f, W / 2, par, -0.25, W, 0.1, 0.32, trim);
       for (const [s, h] of [
         [0.5, 0.45],
@@ -1164,7 +1190,14 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         const ww = W > 9 ? uw * 1.2 : W;
         box(f, W / 2, par, -0.22, ww * s * 1.3, h, 0.24, cols[k >> 1]);
       }
-      for (const g of [-0.3, 0, 0.3]) box(f, W / 2 + g, top + 0.3, 0, 0.12, par - top + 0.45, 0.07, trim);
+      const mark = q.plq != null && !cut ? par - 0.3 : top + 0.3; // the fins stop above a name
+      for (const g of [-0.3, 0, 0.3]) box(f, W / 2 + g, mark, 0, 0.12, par - mark + 0.75, 0.07, trim);
+      if (!far && !cut)
+        for (const s of [0, 1]) {
+          const a = s ? W / 2 + Math.max(2.4, W * 0.24) : 0.35;
+          const b = s ? W - 0.35 : W / 2 - Math.max(2.4, W * 0.24);
+          sunk(o, K, f, a, b, top + 0.28, par - 0.22, mat, cols[k >> 1], trim, 3);
+        }
     } else {
       mould(f, -0.05, W + 0.05, top - 0.1, 0, 'cornice', trim);
       mould(f, 0, W, top - 0.42, 0, 'band', trim);
@@ -1189,7 +1222,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         const A = archway(W / 2, par + (q.rich ? 0.7 : 0.1), W * 0.82, 1.3, far ? 8 : 18);
         gable(mat, f, A, -0.22, 0.1, cols[0]);
         rim(f, A, -0.2, 'arch', trim, { k: 1.5, out: 3.4 });
-        inst('plaque', f, W / 2, top + 0.5, 0.02, W * 0.72, 0.62, 1, trim, q.yr ?? q.plq ?? 1);
+        plate(o, K, f, W / 2, top + 0.52, W * 0.72, q.yr ?? q.plq ?? 1, trim, far);
         return;
       }
       const mid = k >> 1;
@@ -1203,21 +1236,32 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
           rim(f, A, -0.2, 'arch', trim, { k: 1.5, out: 3.4 });
           {
             const named = q.plq != null && i === (k % 2 ? mid : k > 2 ? 2 : mid),
-              yr = q.yr ?? (rnd() * 8) | 0;
-            inst(
-              'plaque',
+              yr = q.yr ?? dateFor((rnd() * 8) | 0, !hung);
+            plate(
+              o,
+              K,
               f,
               uc,
-              top + 0.48,
-              0.02,
-              named ? uw * 0.86 : Math.min(2.6, uw * 0.6),
-              0.68,
-              1,
-              trim,
+              top + 0.52,
+              named ? uw - 0.7 : Math.min(2.3, uw * 0.6),
               named ? q.plq : yr,
+              trim,
+              far,
             );
           }
-        }
+        } else if (!far)
+          sunk(
+            o,
+            K,
+            f,
+            i * uw + 0.28,
+            (i + 1) * uw - 0.28,
+            top + 0.52,
+            par - 0.2,
+            mat,
+            cols[i % cols.length],
+            trim,
+          );
     }
   }
   const dr = st === 'flats' ? 16 : 11 + rnd() * 5,

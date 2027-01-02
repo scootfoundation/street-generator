@@ -719,7 +719,7 @@ export class View {
         this.lod.push({ q, n, r: 1.3, near: 13, far: 130, hi: mk('g'), lo: mk('lo') });
         continue;
       }
-      if (/^(win|win2|lintel|hood|escplat|escstair|escladder|balcony|ac)$/.test(k)) {
+      if (/^(win|win2|casement|lintel|hood|escplat|escstair|escladder|balcony|ac)$/.test(k)) {
         const P = this.props[k],
           Q = this.props[k + '_lo'];
         this.lod.push({
@@ -738,7 +738,7 @@ export class View {
         console.warn('no geometry for', k);
         continue;
       }
-      const cells = /^(glass|shop|plaque)$/.test(k);
+      const cells = /^(glass|shop|plaque|leadlight)$/.test(k);
       if (
         isCar(k) ||
         /nikau|bike|rack|bench|bin|wheelie|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(

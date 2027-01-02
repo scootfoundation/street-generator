@@ -9,6 +9,7 @@ import { roadsignMats } from './auckland-signart.js';
 import { drawPaint } from './auckland-marks.js';
 import { nikau } from './auckland-trees.js';
 import { farTrees } from './auckland-far.js';
+import { frontProps, frontMats } from './auckland-front-props.js';
 import { upperProps } from './auckland-upper-props.js';
 import { islandProps } from './auckland-island-props.js';
 const b = () => new Bld(), M4 = () => new T.Matrix4();
@@ -35,7 +36,8 @@ export function aklProps(P) {
   Object.assign(P, aklBuses());
   clutterProps(P);
   const one = (g, m = 'tint') => [{ g, m }], geo = g => b().add(g, '#fff').geo(), arch = (r0, k) => geo(ext(s => { half(s); const h = new T.Path(); half(h, .5 - r0, 1 - k); s.lineTo(-.5, 0); h.closePath(); s.holes.push(h) }));
-  P.plaque = [{ g: P.sign[0].g, m: 'plaque' }, { g: P.sign[1].g, m: 'tint' }]; P.lantern = lantern(); P.norfolk = norfolk(); 
+  frontProps(P);
+  P.lantern = lantern(); P.norfolk = norfolk(); 
   poleProps(P);
   P.nikau = nikau(); P.nikau_lo = nikau(1);
   P.archhead = one(geo(ext(s => half(s)))); P.archped = P.archhead; P.archrim = one(arch(.06, .11)); P.triped = one(geo(ext(s => { s.moveTo(-.5, 0); s.lineTo(.5, 0); s.lineTo(0, 1) })));
@@ -48,8 +50,7 @@ export function aklProps(P) {
 }
 const canvas = (w, h, f, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return wrap(c, srgb) };
 export function aklMats({ M, std, G, wall, cell, t, a }) {
-  const atlas = (l, rows, px) => canvas(2048, rows * 256, c => { c.fillStyle = '#000'; c.fillRect(0, 0, 2048, rows * 256); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; l.forEach((n, i) => { c.save(); c.translate((i % 4) * 512 + 256, (i >> 2) * 256 + 134); c.scale(px[1], 1); c.font = `700 ${px[0]}px Overpass, "Arial Narrow", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`; c.fillText(n, 0, 0, 470 / px[1]); c.restore() }) }, false);
-  const years = ['1908', '1911', '1914', '1922', '1924', '1926', '1910', '1928']; M.plaque = std({ map: atlas([...years, 'BRIDGMAN BUILDING', 'WOROTA BUILDING', 'VICTORY BUILDINGS', 'PENROSE BUILDING', "OWEN'S BUILDINGS", 'AUCKLAND MEAT CO', '1907', '1912'], 4, [170, .5]), roughness: .8 }, cell(4, 1));
+  frontMats(M, std, cell);
   roadsignMats(M, std);
   G('grass', t.paintbase, '#7f9c52', .95);
   const bl = canvas(256, 512, c => { c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [s, y] of [['LANE', 130], ['BUS', 385]]) { c.save(); c.translate(128, y); c.scale(1, 1.9); c.font = '700 100px Overpass, Arial, sans-serif'; c.fillText(s, 0, 0, 240); c.restore() } scuffed(c, 256, 512) }); M.buslane = new T.MeshStandardMaterial({ map: bl, transparent: true, roughness: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
