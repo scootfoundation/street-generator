@@ -34,11 +34,13 @@ export class Sim {
         ['van', 0.94],
         ['truck', 1],
       ],
-      akl = R.where.nzKit;
+      akl = R.where.nzKit,
+      homes = R.area.kind === 'suburb', // people drive there, and few walk
+      quiet = R.area.quiet;
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
-    if (akl && R.geo && carriageway < 6) kinds[0][0] = 'van';
+    if (akl && R.geo && (carriageway < 6 || quiet)) kinds[0][0] = 'van';
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
       for (const q of R.layout(s)) {
@@ -50,7 +52,11 @@ export class Sim {
         const gap = shared
           ? 70 - busy * 40
           : q.t === 'lane'
-            ? 26 - busy * 13
+            ? quiet
+              ? 190
+              : homes
+                ? 48
+                : 26 - busy * 13
             : q.t === 'bus' || q.t === 'track'
               ? 150
               : 17 - busy * 9;
@@ -106,7 +112,7 @@ export class Sim {
             });
           }
     mixed(R, this.veh);
-    const n = Math.round((hi - lo) * (0.2 + busy * 0.62));
+    const n = Math.round((hi - lo) * (quiet ? 0.02 : homes ? 0.05 : 0.2 + busy * 0.62));
     for (let i = 0; i < n; i++)
       this.walk.push({
         side: r() < 0.5 ? -1 : 1,

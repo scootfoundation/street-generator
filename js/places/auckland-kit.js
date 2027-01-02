@@ -161,5 +161,5 @@ export function kit(o, O, U, N, w, d, k = 0, far = 0) {
     }
     o.quad(m, ...Q, n, uv.flat(), c);
   };
-  return { D, F, R, L, B, P, at, quad, inst, box, reveal, slope, mould, rim, gable, uo };
+  return { o, D, F, R, L, B, P, at, quad, inst, box, reveal, slope, mould, rim, gable, uo };
 }

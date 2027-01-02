@@ -13,7 +13,7 @@ function seats(o, R) {
       if (chance(s, side, 311) < 0.25) continue;
       for (const more of [0, 2, -2, 4, -4, 6]) {
         const at = s + more + chance(s, side, 312) * 3;
-        if (R.cross.some(c => Math.abs(at - c.s) < c.hw + 6)) continue;
+        if (R.cross.some(c => Math.abs(at - c.s) < c.hw + 6) || R.area.beside(at, side) === 'suburb') continue;
         const e = kerbAt(R, at, side);
         if (!e || e.w < BACK + KEEP - 0.3) continue;
         const p = R.path.pos(at, e.x + side * BACK);

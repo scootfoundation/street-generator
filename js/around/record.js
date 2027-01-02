@@ -27,7 +27,7 @@ export function fromMap(geo, reg, rnd, drawn = () => false) {
   for (const b of geo.bld) {
     const w = wings(b.p);
     if (!w) continue;
-    bld.push({ ...raise(w, b.lv, b.h, w.area > 420 || !!b.shop || b.lv > 3, L, rnd), near: drawn(b) });
+    bld.push({ ...raise(w, b.lv, b.h, w.area > 420 || !!b.shop || b.lv > 3, L, rnd), known: b.k, near: drawn(b) });
   }
   const rec = {
     reg,

@@ -27,9 +27,9 @@ export function tris(a, max = 14) {
   return { p: P, i: I };
 }
 /** smallest box round a ring: centre, size, angle of its long side from +x */
-export function box(r) {
-  let b = null; for (let i = 0; i < r.length; i++) { const a = r[i], q = r[(i + 1) % r.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < .5) continue; const c = (q[0] - a[0]) / l, s = (q[1] - a[1]) / l; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of r) { const u = p[0] * c + p[1] * s, v = -p[0] * s + p[1] * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v) } const A = (x1 - x0) * (y1 - y0); if (!b || A < b.A - .01) b = { A, c, s, x0, x1, y0, y1 } }
-  if (!b) return null; const u = (b.x0 + b.x1) / 2, v = (b.y0 + b.y1) / 2; return { x: u * b.c - v * b.s, z: u * b.s + v * b.c, w: b.x1 - b.x0, d: b.y1 - b.y0, c: b.c, s: b.s, A: b.A };
+export function box(r, least = .5) { // least: sides shorter than this set no direction, unless the whole outline is made of them, as a round tank can be
+  let b = null; for (let i = 0; i < r.length; i++) { const a = r[i], q = r[(i + 1) % r.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < least) continue; const c = (q[0] - a[0]) / l, s = (q[1] - a[1]) / l; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of r) { const u = p[0] * c + p[1] * s, v = -p[0] * s + p[1] * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v) } const A = (x1 - x0) * (y1 - y0); if (!b || A < b.A - .01) b = { A, c, s, x0, x1, y0, y1 } }
+  if (!b) return least > .01 ? box(r, .01) : null; const u = (b.x0 + b.x1) / 2, v = (b.y0 + b.y1) / 2; return { x: u * b.c - v * b.s, z: u * b.s + v * b.c, w: b.x1 - b.x0, d: b.y1 - b.y0, c: b.c, s: b.s, A: b.A };
 }
 /** drop points that do not change a line by more than e metres */
 export function thin(P, e) { if (P.length < 3) return P.slice(); const a = P[0], b = P.at(-1), l = Math.hypot(b[0] - a[0], b[1] - a[1]); let m = 0, k = 0; for (let i = 1; i < P.length - 1; i++) { const p = P[i], d = l < 1e-6 ? Math.hypot(p[0] - a[0], p[1] - a[1]) : Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / l; if (d > m) { m = d; k = i } } return m > e ? [...thin(P.slice(0, k + 1), e).slice(0, -1), ...thin(P.slice(k), e)] : [a, b] }
