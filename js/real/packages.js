@@ -1,6 +1,8 @@
 // Packages: what to put on a street (trams, buses, bikes, trees, tables), laid out to fit the width it really has.
 // No DOM and no renderer. Widths in metres.
 import { id, resolve } from '../model.js';
+import { isMotorway } from '../places/auckland-motorway-types.js';
+import { motorwayProposal } from './motorway.js';
 export const PACKS = {
   tram: {
     name: 'Light rail street',
@@ -9,13 +11,18 @@ export const PACKS = {
   },
   tramcars: {
     name: 'Light rail with traffic',
-    note: 'Trams in the middle, one traffic lane each way',
+    note: 'Trams in the middle, one traffic lane each way, or two where the road is wide',
     o: { transit: 'tram', cars: 1, bike: 0, green: 1 },
   },
   bus: {
     name: 'Bus corridor',
-    note: 'A bus lane and a traffic lane each way, with boarding islands',
+    note: 'A bus lane and a traffic lane each way, with boarding islands. Wide roads keep two traffic lanes',
     o: { transit: 'bus', cars: 1, bike: 2, green: 1 },
+  },
+  busway: {
+    name: 'Busway',
+    note: 'Two bus tracks in the middle with a station, for wide roads. Traffic and bikes either side',
+    o: { transit: 'busway', cars: 1, bike: 2, green: 1 },
   },
   bike: {
     name: 'Protected bike lanes',
@@ -36,8 +43,9 @@ export const PACKS = {
 const r2 = v => Math.round(v * 100) / 100,
   sum = a => a.reduce((n, q) => n + q.w, 0);
 
-/** One cross section W metres wide. oneway: 0, or 1 / -1 for the direction of travel. Returns { strips, missing: [what did not fit] }. */
-export function fit(W, o, { left, oneway = 0, stop = false }) {
+/** One cross section W metres wide. oneway: 0, or 1 / -1 for the direction of travel. ways: lanes
+ *  each way today, as a wide road keeps two of them where there is room. median: the strip to put between them. Returns { strips, missing: [what did not fit] }. */
+export function fit(W, o, { left, oneway = 0, stop = false, ways = 1, median = 'green' }) {
   const missing = [],
     minF = W < 9 ? 1.5 : W < 13 ? 1.8 : 2.2,
     A = { dl: left ? 1 : -1, dr: left ? -1 : 1 },
@@ -64,6 +72,11 @@ export function fit(W, o, { left, oneway = 0, stop = false }) {
           missing.push('the second bus lane') &&
           missing.splice(missing.indexOf('bus lanes'), 1));
   }
+  const busway = o.transit === 'busway' && !oneway;
+  if (busway) {
+    take('way', 7, 'a busway') && take('kerbs', stop ? 6 : 2, 'a busway');
+    if (stop && !has.kerbs) return null;
+  } else if (o.transit === 'busway') take('bus1', 3.3, 'a bus lane');
   if (o.cars) {
     if (oneway) take('car1', 3, 'a traffic lane');
     else
@@ -73,6 +86,7 @@ export function fit(W, o, { left, oneway = 0, stop = false }) {
   if (stop && o.transit === 'bus' && (has.bus1 || has.bus2)) {
     if (!take('isl', has.bus2 ? 4.8 : 2.4)) return null;
   }
+  if (has.way && has.car2 && ways > 1) take('car4', 6.2); // a busway is for a road that stays a big road
   if (o.bike) {
     const sep = o.bike > 1;
     take('bike', sep && !has.isl ? 4.4 : 3.2, 'bike lanes') ||
@@ -84,6 +98,7 @@ export function fit(W, o, { left, oneway = 0, stop = false }) {
     take('dine2', has.car1 || has.car2 ? 4.4 : 6) ||
       take('dine1', has.car1 || has.car2 ? 2.2 : 3, 'outdoor tables');
   if (o.park) take('park2', 4.2) || take('park1', 2.1, 'parking');
+  if (has.car2 && ways > 1 && !has.car4) take('car4', 6.2);
   // share out what is left: comfortable footways first, then trees, then plaza or more footway
   const give = max => {
     const g = Math.min(free, max);
@@ -96,6 +111,7 @@ export function fit(W, o, { left, oneway = 0, stop = false }) {
     sep = has.bike ? (o.bike > 1 && !has.isl ? 1.2 + (o.green ? give(1.6) : 0) : 0) : 0,
     lane = give(has.car2 ? 0.5 : has.car1 ? 0.2 : 0);
   foot += give(3);
+  const mid2 = has.car4 && !has.tram && !has.way && !has.isl && free > 2 ? give(8) : 0;
   const wide = free > 5 ? give(Math.min(free, 12)) : 0;
   foot += free;
   free = 0;
@@ -124,12 +140,20 @@ export function fit(W, o, { left, oneway = 0, stop = false }) {
     if (has.isl && (has.bus2 || on === kerbside)) s.push({ t: 'stop', w: 2.4, d: 1 });
     if (has.bus2 || (has.bus1 && on === kerbside)) s.push({ t: 'bus', w: 3.3, d });
     if (has.car2) s.push({ t: 'lane', w: 3 + lane / 2, d });
+    if (has.car4) s.push({ t: 'lane', w: 3.1, d });
     return s;
   };
   const L = side(0),
     Rr = side(1).reverse(),
     mid = [];
   if (has.car1) mid.push({ t: 'lane', w: has.car1 + lane, d: oneway || A.dr });
+  if (mid2) mid.push({ t: median, w: mid2, d: 1 });
+  if (has.way) {
+    // people wait on the outside of each bus lane, where the doors are
+    const K = has.kerbs && { t: stop ? 'stop' : 'green', w: has.kerbs / 2, d: 1 },
+      B = d => ({ t: 'bus', w: 3.5, d });
+    mid.push(...(K ? [K] : []), B(A.dl), B(A.dr), ...(K ? [{ ...K }] : []));
+  }
   if (has.tram) {
     const T = d => ({ t: 'track', w: 3.3, d });
     mid.push(T(A.dl), ...(has.plat ? [{ t: 'plat', w: 3, d: 1 }] : []), T(A.dr));
@@ -147,13 +171,23 @@ export function apply(st, geo, o) {
     mall = q => !q.strips.some(t => /lane|bus|track|park/.test(t.t)),
     W = r2(sum(was[0].strips)),
     dirs = new Set(was.flatMap(q => q.strips.filter(q => /lane|bus/.test(q.t)).map(q => q.d))),
-    ctx = { left: st.drive === 'left', oneway: dirs.size === 1 ? [...dirs][0] : 0 },
+    lanes = d => was[0].strips.filter(q => q.t === 'lane' && q.d === d).length,
+    ctx = {
+      left: st.drive === 'left',
+      oneway: dirs.size === 1 ? [...dirs][0] : 0,
+      ways: Math.min(lanes(1), lanes(-1)),
+      ...(was[0].strips.some(q => q.t === 'gmed') && { median: 'gmed' }),
+    },
     main = fit(W, o, ctx),
     sec = (s, strips) => ({ id: id(), u: s / L, strips: strips.map(q => ({ ...q })) });
   let out = [sec(L / 2, main.strips)];
+  if (isMotorway(R)) return motorwayProposal(st, o);
   const notes = main.missing.slice();
   const runs =
-      o.transit && !notes.includes('light rail') && !notes.includes('a bus lane')
+      o.transit &&
+      !notes.includes('light rail') &&
+      !notes.includes('a bus lane') &&
+      !notes.includes('a busway')
         ? [0, ...R.cross.filter(c => c.s > 0 && c.s < L).flatMap(c => [c.s - c.hw, c.s + c.hw]), L]
         : [],
     need = o.transit === 'tram' ? 50 : 40;

@@ -11,6 +11,7 @@ import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
 import { isHome, yardTree } from '../places/homes/plan.js';
+import { flatBlock, flatKind } from '../places/homes/flats.js';
 import { SET_BACK, isLocal, localShops } from '../places/homes/locals.js';
 import { carparkLand, carparks } from '../carpark/places.js';
 import { driveThroughs } from '../retail/fast.js';
@@ -573,6 +574,15 @@ export function city(o, R) {
           c: made.c.map(v => v * 0.7),
         });
       return;
+    }
+    const homely = dist < 260 && flatKind(R, { ...b.src, lv: b.lv }, c, c.A * fill);
+    if (homely) {
+      const mid = f => [f.ox + (f.ux * f.W) / 2, f.oz + (f.uz * f.W) / 2],
+        open = (f, u, n) => !other(f.ox + f.ux * u + f.nx * n, f.oz + f.uz * u + f.nz * n, b),
+        road = f => roadFrom(...mid(f), f);
+      return void stand(() =>
+        flatBlock(o, { b, kind: homely, ring, faces, road, open, roof, near: dist < 120 }),
+      );
     }
     if (reg === 'nz' && shedAt(R, c.x, c.z, b.src)) {
       const near = f => roadFrom(f.ox + (f.ux * f.W) / 2, f.oz + (f.uz * f.W) / 2, f),

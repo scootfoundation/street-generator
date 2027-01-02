@@ -3,6 +3,7 @@ import { generate } from '../js/generate.js';
 import { Sim } from '../js/sim.js';
 import { addPlace } from '../js/real/store.js';
 import { readPlace } from '../js/real/osm.js';
+import { PACKS, apply, fit } from '../js/real/packages.js';
 import { resolve } from '../js/model.js';
 import { overbridges } from '../js/street/overbridges.js';
 import { slips } from '../js/street/slip-lanes.js';
@@ -114,5 +115,21 @@ for (const k of ['precast', 'asphalt'])
     if (lane && Math.abs(q.s - b.s) < 9 && m.p[i + 1] > 0.5) low = Math.min(low, m.p[i + 1]);
   }
 ok(low > 4.3 && low < 9, `something hangs ${low.toFixed(1)} m over the lanes`);
+// proposals: a motorway keeps its lanes and gets no footpaths, and a wide road keeps two lanes each way beside a busway
+for (const k in PACKS) {
+  const t = structuredClone(st);
+  apply(t, geo, PACKS[k].o);
+  const was = st.ver.before[0].strips,
+    now = t.ver.after[0].strips,
+    buses = now.filter(q => q.t === 'bus').length;
+  ok(now.length === was.length && now.every((q, i) => q.t === was[i].t || q.t === 'bus'), `${k} changes a motorway to ${now.map(q => q.t).join(' ')}`);
+  ok(buses === (/^bus/.test(PACKS[k].o.transit) ? 2 : 0), `${k} puts ${buses} bus lanes on a motorway`);
+}
+for (const stop of [false, true]) {
+  const { strips, missing } = fit(36, PACKS.busway.o, { left: true, ways: 2, stop }),
+    t = strips.map(q => q.t).join(' ');
+  ok(strips.filter(q => q.t === 'lane').length === 4 && !missing.length, `a busway on a 36 m road: ${t}, without ${missing}`);
+  ok(t.includes(stop ? 'lane stop bus bus stop lane' : 'lane green bus bus green lane'), `a busway is laid out as ${t}`);
+}
 console.log(bad ? `motorways: ${bad} problems` : 'motorways ok');
 process.exit(bad ? 1 : 0);
