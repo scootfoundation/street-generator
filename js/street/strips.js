@@ -11,7 +11,21 @@ import { chance } from '../strewn.js';
 import { drift } from '../drift.js';
 import { nativeBed, IN_POT } from '../places/auckland-flax.js';
 
+/** is there nothing but houses on this side of the street here? Then nobody puts out tables, pots or boards */
+const homesHere = ({ R, mid, side }) => R.area.beside(mid, side) === 'suburb';
+
 export const STREET_STRIPS = {
+  berm(c) {
+    const { X, loop, rnd, side, tree } = c;
+    loop(
+      15,
+      side > 0 ? 4 : 9,
+      (s, k) => {
+        if (chance(k, side, 61) < 0.5) tree(s, X(s, 0.5), 0.14, 0.62 + rnd() * 0.25);
+      },
+      7,
+    );
+  },
   furn(c) {
     const { X, grid, loop, near, neat, ny, person, placeSide, r, rnd, side, strew, tree } = c;
     loop(
@@ -125,7 +139,7 @@ export const STREET_STRIPS = {
     const B = f => X(s0, side > 0 ? 1 - f : f);
     let s0 = 0;
     const edge = i === 0 || i === T.length - 1;
-    if (edge) {
+    if (edge && !homesHere(c)) {
       loop(
         7.5,
         2.5,
@@ -186,7 +200,7 @@ export const STREET_STRIPS = {
       5.9,
       1,
       (s, k) => {
-        if (rnd() < 0.88)
+        if (rnd() < (c.R.area.kind === 'suburb' ? 0.34 : 0.88))
           place(
             rnd() < 0.42 ? 'hybrid' : rnd() < 0.35 ? 'sedan' : rnd() < 0.75 ? 'suv' : 'van', // restock() decides which it is
             s,

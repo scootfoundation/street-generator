@@ -3,6 +3,7 @@
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
 import { thin, inside, area, box } from './geom.js';
+import { housesAlong, toFence, verge } from './reserve.js';
 
 export const RADIUS = 520; // metres of map read around the pin
 const TAIL = 190; // the scene carries on this far past each end of the editable street
@@ -500,15 +501,18 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       return a.length > gap[k].length * 0.3 ? a[(a.length * 0.22) | 0] : null;
     },
     ped = cars.every(c => c.tags.highway === 'pedestrian');
+  const homes = cc === 'nz' && !ped && housesAlong(walls, lots, inS, 34),
+    small = rank(main.t) < 2;
   const face = [0, 1].map(k => {
     const w = wallAt(k),
       solid = gap[k].filter(v => v < w + 8).length > gap[k].length * 0.5;
+    if (homes) return { e: toFence(w, kerb[k], small) };
     return w === null || w > kerb[k] + (ped || solid ? 21 : 8)
       ? { e: Math.max(2, kerb[k]) + 3.6 }
       : { e: w, real: 1 };
   });
   for (const k of [0, 1])
-    if (!face[k].real && face[1 - k].real)
+    if (!homes && !face[k].real && face[1 - k].real)
       face[k].e = Math.max(face[k].e, Math.min(kerb[k] + 12, kerb[k] + face[1 - k].e - kerb[1 - k]));
   let half = (face[0].e + face[1].e) / 2;
   const shift = (face[1].e - face[0].e) / 2;
@@ -536,7 +540,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     const MINF = Math.min(1.8, W * 0.14),
       room = () => W - sum(s) - 2 * MINF;
     if (cars.some(c => c.st.unsaid) && cars.length === 1 && rank(t) < 6) {
-      for (const k of [0, 1])
+      for (const k of homes && rank(t) < 3 ? [0] : [0, 1]) // a quiet street is 8 m from kerb to kerb
         if (room() > 4.4 - k * 2.2 + 2) {
           const d = left === !k ? 1 : -1,
             x = s.find(q => q.d && /lane/.test(q.t)),
@@ -578,6 +582,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       tree = (f > 3.4 && near > (hi - lo) / 45) || f > 6.5,
       fw = r2(tree ? Math.min(2, f * 0.36) : 0),
       a = r2(f - fw);
+    if (homes) {
+      const l = verge(f).map(q => ({ ...q, w: r2(q.w) })),
+        r = verge(r2(rest - sum(l))).map(q => ({ ...q, w: r2(q.w) }));
+      r.at(-1).w = r2(W - sum(l) - sum(s) - sum(r.slice(0, -1)));
+      return [...l, ...s, ...r.reverse()];
+    }
     return [
       { t: 'foot', w: a, d: 1 },
       ...(tree ? [{ t: 'furn', w: fw, d: 1 }] : []),
@@ -946,7 +956,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     ver: { before: secs, after: secs.map(q => ({ ...q, id: id(), strips: q.strips.map(t => ({ ...t })) })) },
     build: { L: { mix: 'real', min: 2, max: 24 }, R: { mix: 'real', min: 2, max: 24 } },
     sun: 0.3,
-    busy: 0.5,
+    busy: homes ? 0.08 : 0.5,
   };
   const near = geo.bld.filter(b =>
     b.p.some(p => {

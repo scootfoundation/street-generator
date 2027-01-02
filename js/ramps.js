@@ -5,17 +5,19 @@ import { armOf } from './model.js';
 export const DROP = .148, RUN = 1.5, HALF = 1.1, FLARE = .6;
 /** where a grid must have points for the ramp's folds to fall on them: metres from the corner, for a crossing in its usual place */
 export const FOLDS = [0, .25, .5, .75, 1].map(f => 3.5 - HALF - FLARE * (1 - f)).concat([0, .25, .5, .75, 1].map(f => 3.5 + HALF + FLARE * f));
-/** how much of the drop is left at q along and v away from the kerb. Flat planes only (the ramp and a triangle at each side), so a surface cut along the folds follows it exactly */
-const fall = (q, v) => 1 - v / RUN - Math.max(0, q - HALF) / FLARE;
+/** how much of the drop is left at q along and v away from the kerb. Flat planes only (the ramp and a triangle at each side), so a surface cut along the folds follows it exactly. half: of the full part, wider for a driveway */
+const fall = (q, v, half = HALF) => 1 - v / RUN - Math.max(0, q - half) / FLARE;
 /** the folds: each is 0 along one line */
-const LINES = [(q, v) => v - RUN, (q, v) => q - HALF, (q, v) => q + HALF, (q, v) => fall(q, v), (q, v) => fall(-q, v)];
+const LINES = [(q, v) => v - RUN, (q, v, h) => q - h, (q, v, h) => q + h, (q, v, h) => fall(q, v, h), (q, v, h) => fall(-q, v, h)];
+const wide = r => Math.hypot((r.half || HALF) + FLARE, RUN) + .1; // how far a ramp reaches from its middle
 /**
  * Returns dip(x, z, over): metres to go down at a place in the scene. over: also count the strip of road just outside the kerb, for
  * people stepping off it. Each ramp is measured from its own kerb: along (q) and away from the road (v).
  */
 export function dropped(R) {
   const { path, bl, layout } = R, all = [], kerbs = l => { let a = -bl, b = bl, i = 0; while (i < l.length && l[i].h) a = l[i++].x1; i = l.length - 1; while (i >= 0 && l[i].h) b = l[i--].x0; return [a, b] };
-  const add = (s, x, at) => { const p = path.pos(s, x); all.push({ x: p[0], z: p[1], at }) };
+  const add = (s, x, at, half) => { const p = path.pos(s, x); all.push({ x: p[0], z: p[1], at, half }) };
+  for (const { s: m, side, w } of R.drives || []) { const e = kerbs(layout(m))[side < 0 ? 0 : 1]; if (bl - Math.abs(e) > RUN + .1) add(m, e, (s, x) => [s - m, (x - e) * side], w / 2) } // driveways: js/street/driveways.js
   /** where the road ends on one side of a junction: crossings of the side street are set out from it */
   const kerb = (c, side) => { const i = side < 0 ? 0 : 1; return Math[side < 0 ? 'max' : 'min'](kerbs(layout(c.s - c.hw - .05))[i], kerbs(layout(c.s + c.hw + .05))[i]) };
   for (const c of R.cross) {
@@ -29,7 +31,7 @@ export function dropped(R) {
   let ci = NaN, cj, list; // neighbouring places are asked for one after another
   const dip = (x, z, over) => {
     const i = Math.floor(x / cell), j = Math.floor(z / cell); if (i !== ci || j !== cj) { ci = i; cj = j; list = near.get(i + ',' + j) } if (!list) return 0; let most = 0, p;
-    for (const r of list) { if ((r.x - x) ** 2 + (r.z - z) ** 2 > 9) continue; p ||= exact(x, z); const [q, v] = r.at(p.s, p.x); if (v < (over ? -.4 : -.012) || v > RUN) continue; most = Math.max(most, DROP * fall(Math.abs(q), Math.max(0, v))) }
+    for (const r of list) { if ((r.x - x) ** 2 + (r.z - z) ** 2 > (r.half ? wide(r) ** 2 : 9)) continue; p ||= exact(x, z); const [q, v] = r.at(p.s, p.x); if (v < (over ? -.4 : -.012) || v > RUN) continue; most = Math.max(most, DROP * fall(Math.abs(q), Math.max(0, v), r.half)) }
     return most;
   };
   /** where a place is on each ramp: along and away from its kerb */
@@ -45,7 +47,6 @@ function lower(dip, m) {
   const { p, n, uv, c } = m;
   const count = p.length / 3;
   const w = Array.from({ length: count }, (_, i) => +(p[i * 3 + 1] > LOW && p[i * 3 + 1] < HIGH)); // how much of the drop each corner takes: the foot of a kerb stays where it is
-  const reach = Math.hypot(HALF + FLARE, RUN) + .1;
   const made = new Map();
   /** a new corner part of the way from one to another */
   const between = (a, b, t) => {
@@ -61,6 +62,7 @@ function lower(dip, m) {
   let tris = [];
   for (let i = 0; i < m.i.length; i += 3) tris.push(m.i.slice(i, i + 3));
   for (const r of dip.all) {
+    const reach = wide(r);
     const place = new Map(), at = i => place.get(i) || place.set(i, dip.on(r, p[i * 3], p[i * 3 + 2])).get(i);
     const near = t => {
       if (!w[t[0]] && !w[t[1]] && !w[t[2]]) return false;
@@ -76,7 +78,7 @@ function lower(dip, m) {
     for (const line of LINES) {
       const next = [];
       for (const t of mine) {
-        const g = t.map(i => { const e = line(...at(i)); return Math.abs(e) < 2e-3 ? 0 : e });
+        const g = t.map(i => { const e = line(...at(i), r.half || HALF); return Math.abs(e) < 2e-3 ? 0 : e });
         if (Math.min(...g) >= 0 || Math.max(...g) <= 0) { next.push(t); continue }
         const sides = [[], []];
         for (let j = 0; j < 3; j++) {
@@ -103,7 +105,7 @@ export const onRamp = (ground, dip, y) => (dip && y - ground < .0075 ? ground : 
 /** lower what lies on the footpath, after everything is in place and before it is laid over the hills */
 export function dropKerbs(dip, o) {
   if (!dip.all.length) return;
-  for (const k in o.mesh) if (/^(flags|footseal|slab|pavers|plaza|kerb|edge|tactileY?|service|repair|soil|decal|aklpaint)$/.test(k)) lower(dip, o.mesh[k]);
+  for (const k in o.mesh) if (/^(flags|footseal|slab|pavers|plaza|kerb|edge|tactileY?|service|repair|soil|turf|drive|decal|aklpaint)$/.test(k)) lower(dip, o.mesh[k]);
   for (const k in o.inst) { const q = o.inst[k]; for (let i = 0; i < q.cell.length; i++) { const y = q.m[i * 16 + 13]; if (y > .1 && y < .24 && !q.fix?.has(i)) q.m[i * 16 + 13] -= dip(q.m[i * 16 + 12], q.m[i * 16 + 14]) } }
   for (const p of o.people) if (p.y > .1 && p.y < .24) p.y -= dip(p.x, p.z);
 }

@@ -6,6 +6,7 @@ import { aklBuild } from '../places/auckland-buildings.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
+import { isHome, yardTree } from '../places/homes/plan.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
     const n = parseInt(h.slice(1), 16),
@@ -411,6 +412,7 @@ export function city(o, R) {
       });
   const plain = new Set();
   const one = (b, n) => {
+    if (isHome(R, b.src, b.c.x, b.c.z, b.c.A)) return void plain.add(b.src); // places/homes/ draws it
     const br = rng(st.seed * 131 + n * 7 + 1),
       reach = Math.abs(b.q.x) - b.rad < bl + 16 && b.q.s > lo - 30 && b.q.s < hi + 30;
     let ring = b.p;
@@ -642,7 +644,11 @@ export function city(o, R) {
     fromMap(geo, reg, rnd, b => !plain.has(b)),
     (x, z, r) => {
       const q = lat(x, z);
-      return (q.in && Math.abs(q.x) < bl + 0.8 + r * 0.3) || (r === 0 && taken(R.sky, x, z));
+      return (
+        (q.in && Math.abs(q.x) < bl + 0.8 + r * 0.3) ||
+        (r === 0 && taken(R.sky, x, z)) ||
+        (r > 0 && yardTree(R, q, x, z, r))
+      );
     },
   );
 }

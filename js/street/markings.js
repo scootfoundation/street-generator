@@ -54,8 +54,9 @@ export function markings(c) {
       const x = s => e(s)[1],
         k = [q.t, p.t].sort().join(),
         opp = TYPES[q.t].dir && TYPES[p.t].dir && q.d !== p.d;
-      if (k.includes('flush'));
+      if (k.includes('flush') || (k === 'lane,park' && R.area.quiet));
       else if (k === 'lane,peak')
+        // and no bays are marked outside houses
         // the painted median draws its own edges
         kerbLine(line, R, x, sa, sb, q.d);
       else if ((k === 'lane,lane' && !opp) || k === 'bike,bike') {
@@ -64,6 +65,8 @@ export function markings(c) {
             b = Math.min(M1, s + (k === 'bike,bike' ? 1.5 : 3));
           if (b > a) line(k === 'bike,bike' ? 'yellow' : 'white', a, b, x, 0.12);
         }
+      } else if (opp && R.area.quiet && T.filter(l => l.t === 'lane').length < 3) {
+        // nothing is painted down the middle of a back street
       } else if (opp && akl) {
         for (let s = Math.ceil(M0 / 10) * 10; s < M1; s += 10)
           line(AKL.centre, s, Math.min(M1, s + 3), x, 0.12);

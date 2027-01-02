@@ -7,6 +7,7 @@ import { REACH } from './record.js';
 import { close } from './close.js';
 import { grove } from './grove.js';
 import { hills } from './hills.js';
+import { home } from '../places/homes/plan.js';
 
 const CARS = ['#d8d9d8', '#e9e8e4', '#b9bdc0', '#7c8186', '#40464a', '#1c1d20', '#33415c', '#7d1f22', '#5c7d99'].map(lin),
   GLINT = [0.5, 0.52, 0.53];
@@ -47,6 +48,7 @@ export function around(R, rec, G, skip, o) {
       gable = id(3) < L.gable,
       main = b.parts.reduce((m, p) => Math.max(m, Math.min(p[2], p[3])), 1),
       eave = b.eave + 0.1;
+    if (!rec.base && beside(b.x, b.z) && home(o, R, b)) continue;
     if (!rec.base && beside(b.x, b.z)) close(o, rec.reg, b, wall, roof, gable, id);
     else b.parts.forEach(([u, v, w, d], i) => {
       const x = b.x + b.c * u - b.s * v,
