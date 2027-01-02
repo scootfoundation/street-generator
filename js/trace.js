@@ -12,6 +12,7 @@ import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime, forget } from './surfaces.js';
 import { SPECIES } from './trees.js';
+import { regrow } from './around/grove.js';
 import {
   WebGPURenderer,
   WebGPUPathTracer,
@@ -304,6 +305,7 @@ export function traceScene(v, tod = 'day', lite = false) {
     for (const k in v.as.trees)
       if (SPECIES[k] || /^bush/.test(k))
         for (const l of ['hi', 'lo']) for (const [g] of v.as.trees[k][l] || []) own.add(g);
+  const more = {}; // trees of the surroundings that are near enough to need leaves
   const list = [];
   v.world.traverse(m => {
     if (
@@ -362,10 +364,12 @@ export function traceScene(v, tod = 'day', lite = false) {
       );
       continue;
     }
-    const n = m.count;
+    const tree = trees && /^tree_/.test(m.userData.around),
+      left = tree && regrow(m, v, more),
+      n = tree ? left.n : m.count;
     if (!n) continue;
-    const A = m.instanceMatrix.array,
-      C = m.instanceColor?.array,
+    const A = tree ? left.A : m.instanceMatrix.array,
+      C = tree ? left.C : m.instanceColor?.array,
       cell = m.geometry.attributes.aCell;
     for (const [kind, g] of parts(m.geometry, k))
       if (glow(kind, tod).power && !(parked.has(m) && /^(head|tail|cab)$/.test(kind)))
@@ -579,7 +583,7 @@ export function traceScene(v, tod = 'day', lite = false) {
       inst(g, q, a, ix.length, cc);
     }
   }
-  if (trees) plant(v, S, inst, mat);
+  if (trees) plant(v, S, inst, mat, more);
   if (v.lapse) moments(v, S, inst, mat);
   else
     for (const c of v.crowd) {

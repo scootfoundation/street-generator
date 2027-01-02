@@ -46,15 +46,15 @@ const KIND = {
   pohutukawa: {
     seed: 12,
     fork: 1.9,
-    stems: [4, 0.5, 0.8],
-    low: 2.6,
-    at: 4.85,
-    size: [2.9, 2.45],
-    lumps: 0.34,
+    stems: [4, 0.42, 0.72],
+    low: 2.3,
+    at: 4.6,
+    size: [2.9, 2.5],
+    lumps: 0.44,
     trunk: 0.18,
-    points: 1000,
-    card: 0.62,
-    cards: 1600,
+    points: 1250,
+    card: 0.6,
+    cards: 2100,
     sprigs: 3,
     droop: -0.25,
     bark: [1, 1, 1],
@@ -282,7 +282,7 @@ function clump(S, p) {
 }
 
 /** pōhutukawa flower in clumps, a branch here and there ahead of the rest */
-const inBloom = p => Math.hypot(p.x / 2.9, (p.y - 4.3) / 2.5, p.z / 2.9) > 0.7 && Math.sin(p.x * 2.9 + p.y + 1) + Math.sin(p.z * 3.1 - p.y * 1.3) + Math.sin(p.y * 2.1 + p.x * 1.7) > 1.05;
+const inBloom = p => Math.hypot(p.x / 2.9, (p.y - 4.3) / 2.5, p.z / 2.9) > 0.7 && Math.sin(p.x * 2.9 + p.y + 1) + Math.sin(p.z * 3.1 - p.y * 1.3) + Math.sin(p.y * 2.1 + p.x * 1.7) > 1.3;
 
 /** the live view's tree: limbs, and sprays of leaves as flat pictures. 4 corners and 6 indices a spray, which materials.js relies on */
 function liveTree(name) {
@@ -417,8 +417,8 @@ const DRAW = {
   },
   pohutukawa(c, r, bloom) {
     // blunt leathery leaves fanned out round the shoot ends, dark above, some showing pale undersides
-    for (let i = 0; i < 17; i++) {
-      const f = Math.sqrt((i + 0.3) / 17) * (0.8 + r() * 0.3),
+    for (let i = 0; i < 26; i++) {
+      const f = Math.sqrt((i + 0.3) / 26) * (0.8 + r() * 0.3),
         a = i * GOLD + r() * 0.5,
         x = Math.cos(a) * f * 200,
         y = -255 + Math.sin(a) * f * 200;
@@ -430,7 +430,7 @@ const DRAW = {
       c.stroke();
       c.save();
       c.translate(x, y);
-      const n = 11,
+      const n = 13,
         t = Math.atan2(y + 200, x) * 0.5 - Math.PI / 4 + (r() - 0.5);
       for (let j = 0; j < n; j++) {
         // in pairs down the last of the shoot
@@ -438,13 +438,13 @@ const DRAW = {
         c.rotate(t);
         c.translate(-(n - j) * 3.5, 0);
         c.rotate((j % 2 ? 1 : -1) * (0.25 + ((n - j) / n) * 1.25) + (r() - 0.5) * 0.35);
-        blade(c, 52 + r() * 17, 27, shade(r() < 0.1 ? [82, 10, 42] : [92, 18, 20 + r() * 10], r, 4), '#8d9270', 1);
+        blade(c, 38 + r() * 15, 18, shade(r() < 0.1 ? [82, 10, 42] : [88, 14, 20 + r() * 10], r, 4), '#8d9270', 1);
         c.restore();
       }
       for (let j = 0; j < 3; j++) {
         c.save();
         c.rotate(t + (j - 1) * 0.6);
-        blade(c, 26, 13, shade([82, 13, 42], r, 5), '#a9ad90', 1);
+        blade(c, 20, 9, shade([82, 13, 42], r, 5), '#a9ad90', 1);
         c.restore();
       }
       if (bloom && i % 4 !== 1)
@@ -811,7 +811,7 @@ export function nikau(lo) {
   for (let i = 0; i < rings; i++) {
     const h = ((H - y) / (rings - i)) * (i < rings - 1 && !lo ? 0.8 + r() * 0.4 : 1),
       q = y / H,
-      R = 0.1 + 0.03 * (1 - q) ** 3,
+      R = 0.095 + 0.03 * (1 - q) ** 3,
       green = Math.max(0, (q - 0.84) / 0.16) * 0.8,
       base = tint(tint('#665d4e', '#837967', r()), '#66703f', green);
     B.tube([lean(y), y, 0], [lean(y + h), y + h, 0], R, base, lo ? 6 : 8, R);
@@ -819,7 +819,7 @@ export function nikau(lo) {
     y += h;
   }
   // the smooth green bulge, widest low down
-  const bulge = [0.105, 0.15, 0.178, 0.186, 0.178, 0.16, 0.138, 0.118, 0.104],
+  const bulge = [0.105, 0.138, 0.157, 0.162, 0.156, 0.144, 0.128, 0.114, 0.104],
     parts = lo ? 2 : bulge.length - 1;
   for (let i = 0; i < parts; i++) {
     const k = (bulge.length - 1) / parts,

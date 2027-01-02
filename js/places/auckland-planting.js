@@ -16,26 +16,26 @@ export const distant = (size, x, z) => {
   return size + (u < 0.4 ? '_pohutukawa' : u < 0.78 ? '_titoki' : '_planetree');
 };
 
-/** along a street, one kind of tree runs from side street to side street, with nīkau among them */
-const ROW = ['titoki', 'pohutukawa', 'titoki', 'planetree'];
+/** side streets, which were planted long ago */
+const ROW = ['titoki', 'pohutukawa', 'titoki'];
 
 /** a side street has its own kind of tree on each arm */
 export const sideTree = (street, side) => ROW[(street * 2 + (side > 0 ? 3 : 1)) % ROW.length];
 
-/** p: where. big: size against a tree some 20 years old. block: how many side streets come before this one */
-export function aklTree(o, rnd, p, y, big, block) {
+/** new planting is pōhutukawa with nīkau among them, as on Quay Street and Queen Street. p: where. big: size against a tree some 20 years old */
+export function aklTree(o, rnd, p, y, big) {
   const u = rnd(),
     v = Array.from({ length: u > 0.34 ? 6 : 2 }, rnd), // as many draws as before these trees, so the rest of the street stays put
     turn = v[0] * 6.3,
     size = (0.9 + v[1] * 0.22) * big;
-  if (u < 0.2) {
+  if (u < 0.34) {
     o.at('nikau', p[0], y, p[2], Math.sin(turn), Math.cos(turn), size * 1.05, [1, 1, 1]);
     return;
   }
   const w = size * (0.94 + ((v[1] * 7) % 1) * 0.12),
     q = 0.9 + ((v[0] * 7) % 1) * 0.2,
     warm = 0.96 + ((v[1] * 13) % 1) * 0.1;
-  o.at(ROW[block % ROW.length], p[0], y, p[2], Math.sin(turn), Math.cos(turn), [w, size, w], [q * warm, q, q * 0.95]);
+  o.at('pohutukawa', p[0], y, p[2], Math.sin(turn), Math.cos(turn), [w, size, w], [q * warm, q, q * 0.95]);
 }
 
 const TREES = ['titoki', 'pohutukawa', 'planetree', 'nikau'];
@@ -55,16 +55,16 @@ export function lampSpot(o, at, s) {
 }
 
 const POLES = ['lampnz', 'signpost', 'signalnz', 'signalnz0', 'powerpole', 'post'];
-/** beside a tram stop there is no room for planting strips, so planes stand at the kerb: narrow, and clear of verandahs and trams below 4 m. False where a pole is in the way */
+/** beside a tram stop there is no room for planting strips, so nīkau stand at the kerb: the one street tree here that is narrow by nature. False where a pole is in the way */
 export function kerbTree(o, p) {
   for (const k of POLES) {
     const m = o.inst[k]?.m || [];
-    for (let i = 0; i < m.length; i += 16) if (Math.hypot(m[i + 12] - p[0], m[i + 14] - p[2]) < 2.6) return false;
+    for (let i = 0; i < m.length; i += 16) if (Math.hypot(m[i + 12] - p[0], m[i + 14] - p[2]) < 1.6) return false;
   }
   const u = hash(p[0], p[2]),
     turn = u * 6.3,
-    h = 1.02 + ((u * 7) % 1) * 0.12,
-    q = 0.92 + ((u * 13) % 1) * 0.16;
-  o.at('planetree', p[0], p[1], p[2], Math.sin(turn), Math.cos(turn), [0.66, h, 0.66], [q, q, q * 0.95]);
+    size = 1.1 + ((u * 7) % 1) * 0.3,
+    q = 0.95 + ((u * 13) % 1) * 0.1;
+  o.at('nikau', p[0], p[1], p[2], Math.sin(turn), Math.cos(turn), size, [q, q, q]);
   return true;
 }

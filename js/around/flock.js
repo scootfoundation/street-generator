@@ -55,7 +55,7 @@ export class Flock {
         far: SMALL[k] || 1e9,
         im: geo.map((g, i) => {
           const q = v.mkInst(g, v.M.tint, n, null, C);
-          q.userData.around = true;
+          q.userData.around = k;
           q.castShadow = i < 2;
           q.count = 0;
           q.visible = false;

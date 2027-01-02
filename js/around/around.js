@@ -5,17 +5,13 @@ import { look, lin } from './regions.js';
 import { drift } from './plant.js';
 import { REACH } from './record.js';
 import { close } from './close.js';
+import { grove } from './grove.js';
 import { hills } from './hills.js';
 
 const CARS = ['#d8d9d8', '#e9e8e4', '#b9bdc0', '#7c8186', '#40464a', '#1c1d20', '#33415c', '#7d1f22', '#5c7d99'].map(lin),
   GLINT = [0.5, 0.52, 0.53];
 const CLOSE = 130; // metres from the street inside which buildings get boards, iron and window frames
 const GROWN = 70; // and trees are the street's own models, with every leaf
-/** those models: [name, height, radius of the crown], for each kind a region plants */
-const MODEL = {
-  nz: { round: ['titoki', 7.6, 2.8], broad: ['pohutukawa', 7.2, 2.9], airy: ['planetree', 10.2, 3.3] },
-  rest: { round: ['oakA', 10.4, 3.9], broad: ['oakA', 10.4, 3.9], airy: ['locustB', 10.6, 3.6] },
-};
 const hash = (x, z, k = 0) => {
   const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453;
   return v - Math.floor(v);
@@ -104,15 +100,13 @@ export function around(R, rec, G, skip, o) {
       big = t.r * ({ palm: 1, conifer: 0.84 }[kind] || 1.12), // crowns run into each other; a conifer's twigs already reach past its measured edge
       k = t.tone * (0.84 + hash(t.x, t.z, 3) * 0.3),
       w = t.warm;
-    const model = (MODEL[rec.reg] || MODEL.rest)[kind];
-    // stretched much further than this, a leaf would be as big as a plate
-    if (model && o && !rec.base && t.r < model[2] * 2.3 && t.h > 2.6 && beside(t.x, t.z, GROWN)) {
-      const [name, high, wide] = model,
-        side = (t.r * 1.05) / wide;
-      o.at(name, t.x, 0, t.z, Math.sin(a), Math.cos(a), [side, Math.max(t.h / high, side * 0.6), side], [k * w, k, k * (0.5 + 0.5 / w)].map(v => 0.35 + v * 0.65));
+    const col = [k * w, k, k * (0.5 + 0.5 / w)],
+      own = o && beside(t.x, t.z, GROWN) && grove(rec.reg, kind, { ...t, a }, col);
+    if (own) {
+      for (const q of own) if (!skip(q.x, q.z, 1)) o.at(q.name, q.x, 0, q.z, Math.sin(q.a), Math.cos(q.a), q.size, q.col);
       continue;
     }
-    at('tree_' + kind, t.x, level(t.x, t.z) - 0.1, t.z, Math.cos(a), Math.sin(a), big, t.h / 2, big * (0.9 + hash(t.x, t.z, 4) * 0.2), [k * w, k, k * (0.5 + 0.5 / w)]);
+    at('tree_' + kind, t.x, level(t.x, t.z) - 0.1, t.z, Math.cos(a), Math.sin(a), big, t.h / 2, big * (0.9 + hash(t.x, t.z, 4) * 0.2), col);
   }
   // beyond all that, out to where the land meets the sky: whole clumps of trees and roofs, too far off to tell apart
   for (let i = 0; i < 5200; i++) {
