@@ -81,7 +81,7 @@ for (const { p, l } of v.crowd)
   for (const q of l) {
     if (!q.in || !HALF[q.v.k]) continue;
     riding++;
-    const P = p.pt.image.data, n = p.m.v, pose = q.in.sit ? 16 : 14, k = (0.96 + q.r * 0.07) * (q.in.size || 1), c = Math.cos(q.in.face), s = Math.sin(q.in.face);
+    const P = p.pt.image.data, n = p.m.v, pose = q.in.sit === 2 ? 18 : q.in.sit ? 16 : 14, k = (0.96 + q.r * 0.07) * (q.in.size || 1), c = Math.cos(q.in.face), s = Math.sin(q.in.face);
     for (let i = pose * n; i < (pose + 2) * n; i++) poke = Math.max(poke, Math.abs(q.x + ((P[i * 4] * c + P[i * 4 + 2] * s) / 1e4) * k) - HALF[q.v.k]);
   }
 const left = v.dual.filter(([q, g]) => q.geometry !== g).length;

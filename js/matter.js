@@ -12,12 +12,12 @@ export const DIRT = .3;
 /** how worn a surface is: 1 is an ordinary city wall */
 export const AGES = { fresh: .45, worn: 1, old: 1.5 };
 // scan: picture of the surface. size: metres across the picture. gain: brightness that makes the picture average to the building's own colour.
-// vary: how far each brick's own tone is pushed from the average (1 is the scan as it is). joint: 1 keeps pale mortar neutral on a red wall, where the scan alone turns it purple. relief: depth of the joints. rough: 0 mirror, 1 chalk; the joints are rougher than the faces.
+// vary: how far each brick's own tone is pushed from the average (1 is the scan as it is). joint: 1 keeps pale mortar neutral on a red wall, where the scan alone turns it purple. relief: how much of the real depth to show. deep: metres from joint to face in a scan (tools/bake-relief.py prints it). rough: 0 mirror, 1 chalk; the joints are rougher than the faces.
 const KINDS = {
-  brick: { scan: 'brick', vary: 2.1, size: 2.25, gain: 2.75, relief: 1, rough: .92 },      // brown, even, flush joints
-  brick_r: { scan: 'brick_r', vary: 1.9, size: 1.5, gain: 2.75, relief: 1, rough: .92, joint: 1 }, // pressed red face brick, pale joints
-  brick_w: { scan: 'brick_w', vary: 2, size: 2.15, gain: 2.75, relief: 1, rough: .92 },  // thick smeared joints, traces of whitewash
-  brick_painted: { scan: 'brick', size: 2.25, gain: 1, relief: .6, rough: .78, paint: 1 }, // the same wall under paint, chipped where it is worn
+  brick: { scan: 'brick', vary: 2.1, size: 2.25, gain: 2.75, relief: 1, deep: .0088, rough: .92 },      // brown, even, flush joints
+  brick_r: { scan: 'brick_r', vary: 1.9, size: 1.5, gain: 2.75, relief: 1, deep: .01, rough: .92, joint: 1 }, // pressed red face brick, pale joints
+  brick_w: { scan: 'brick_w', vary: 2, size: 2.15, gain: 2.75, relief: 1, deep: .0102, rough: .92 },  // thick smeared joints, traces of whitewash
+  brick_painted: { scan: 'brick_w', size: 2.15, gain: 1, relief: 1.2, deep: .0102, rough: .78, paint: 1 }, // the same wall under paint, chipped where it is worn
   // drawn in skins.js. wear: how strongly weathering shows, as paint is renewed more often than brick
   plaster: { draw: 'plaster', size: 4.8, gain: 1, relief: .8, rough: 1, wear: .8 },
   stone: { draw: 'plaster', size: 3.4, gain: 1, relief: .8, rough: 1, wear: .9 },

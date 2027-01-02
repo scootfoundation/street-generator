@@ -44,6 +44,7 @@ import { askForAll, noSurroundings } from './shaders.js';
 import { clearestSpot } from './first-look.js';
 import { inOtherClothes } from './wardrobe.js';
 import { flowers } from './drift.js';
+import { reliefShading } from './relief.js';
 import { boxful } from './places/auckland-flax.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
@@ -58,6 +59,7 @@ T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragmen
   vec3 c=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),g=pow(c,vec3(1./2.2)); float l=dot(g,vec3(.3,.6,.1)); g=mix(vec3(l),g,.9); g+=vec3(-.012,.001,.009)*(1.-l)*(1.-l)*1.5*smoothstep(0.,.12,l); g*=mix(vec3(1.),vec3(1.015,1.005,.945),l*l); g=mix(g,g*g*(3.-2.*g),.12); ${HOLD} return pow(clamp(g,0.,1.),vec3(2.2)); }`,
 );
 soundPixels(T);
+reliefShading();
 // Street-scale light volumes (gi.js): sky seen from each place, and sunlight bounced off walls and ground.
 T.ShaderChunk.lights_pars_begin =
   `uniform highp sampler3D giSky,giSun;uniform vec3 giO,giN,giOut;uniform float giC,giK;uniform vec3 giS;uniform mat4 giCam;uniform sampler2D giH;uniform vec4 giHr;
@@ -1276,7 +1278,7 @@ export class View {
           y = o.y;
           fx = tx * co + tz * si;
           fz = tz * co - tx * si;
-          f0 = f1 = (o.sit ? 16 : 14) + (a.r > 0.5);
+          f0 = f1 = o.sit === 2 ? POSE.ride[0] : (o.sit ? 16 : 14) + (a.r > 0.5);
         } else if (a.v) {
           const v = a.v;
           if (v.off) continue;

@@ -89,7 +89,8 @@ function finish(m, k, map, tex, dark) {
   });
   if (m.normalMap) {
     q.normalMap = map(m.normalMap);
-    q.normalScale.copy(m.normalScale);
+    q.normalScale.setScalar(m.normalScale.x);
+    q.bumpScale = m.normalScale.y; // how deep it is: see relief.js
   }
   if (m.roughnessMap) q.roughnessMap = half(m.roughnessMap, tex);
   if (m.alphaMap) q.alphaMap = map(m.alphaMap);
@@ -100,7 +101,7 @@ function finish(m, k, map, tex, dark) {
   if (k === 'tramdest' || k === 'tramtime') {
     q.emissive.set(1, 1, 1);
     q.emissiveMap = q.map;
-    q.emissiveIntensity = dark ? 5 : 2;
+    q.emissiveIntensity = dark ? 5 : k === 'tramdest' ? 6 : 2; // the one on the tram is read in full sun
   }
   if (/^(flags|slab|plaza)$/.test(k)) q.map = paved(tex, m.map, k === 'plaza' ? 6 : 4);
   if (k === 'lawn') q.color.set('#67743f'); // in full light the live colour looks like plastic
