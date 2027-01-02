@@ -251,11 +251,24 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
     roofs = [],
     decks = [],
     yards = [], // where cars are sold
+    calm = [], // speed humps and raised tables
     towers = [];
   for (const e of els) {
     const t = e.tags || {};
     if (e.type === 'node') {
       const p = xz(e);
+      if (/^(hump|bump|table|cushion)$/.test(t.traffic_calming || ''))
+        calm.push({
+          at: p,
+          k: t.traffic_calming,
+          ...(t.highway === 'crossing'
+            ? {
+                zebra: /zebra|^marked|uncontrolled/.test([t['crossing:markings'], t.crossing].join(' '))
+                  ? 1
+                  : 0,
+              }
+            : {}),
+        });
       if (t.natural === 'tree') trees.push(p);
       else if (t.highway === 'traffic_signals') signals.push(p);
       else if (t.highway === 'bus_stop') stops.push({ at: p, t });
@@ -931,6 +944,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(fuel.length
         ? { fuel: fuel.map(g => ({ at: rd([g.at])[0], ...(g.p ? { p: rd(thin(g.p, 0.3)) } : {}) })) }
         : {}), // petrol stations
+      ...(calm.length ? { calm: calm.map(q => ({ ...q, at: rd([q.at])[0] })) } : {}),
       ...(yards.length ? { yards: rd(yards) } : {}), // where cars are sold
       ...(stops.length
         ? { stops: stops.map(({ at, t }) => ({ at: rd([at])[0], ...has(t, 'shelter', 'bench', 'bin') })) }
@@ -968,6 +982,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
       ...(/^motorway/.test(h) && (cc === 'nz' || cc === 'au') ? { fast: 1, ...places(w.t.destination) } : {}), // no footpaths beside it
       ...(kiwi && w.t.bridge && w.t.bridge !== 'no' && !ids.has(w.id) ? { bridge: 1 } : {}),
+      ...(oneway(w.t) && k !== 'path' ? { one: oneway(w.t) } : {}), // 1 the way it is drawn, -1 against it
       ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
       ...(/^drive.through$/.test(w.t.service || '') ? { thru: 1 } : {}),
     });
