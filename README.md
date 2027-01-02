@@ -51,6 +51,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
 - `js/signals.js` what the traffic lights show in each phase. Poles carry dark lenses; the lit set follows `phase()` in `sim.js`, so lights, traffic and people agree.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
+- `js/suits.js`, `js/suits/` which city, country or wider area each asset is right for, one line each. Anything new needs a line there or `npm run check` fails. `node tools/suits.mjs wellington` lists what a place has ready, borrows and lacks.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.
 - `js/lapse.js` long exposure of people only, for finished pictures: three looks in `LAPSES` (`light`, `strong`, `soft`). Try one with `&people=soft` on `trace.html`, or on `dev.html` with `&n=`.
