@@ -38,6 +38,22 @@ export function aklTree(o, rnd, p, y, big, block) {
   o.at(ROW[block % ROW.length], p[0], y, p[2], Math.sin(turn), Math.cos(turn), [w, size, w], [q * warm, q, q * 0.95]);
 }
 
+const TREES = ['titoki', 'pohutukawa', 'planetree', 'nikau'];
+/** a street light goes where its pole and its lamp, out over the road, are furthest from the crowns, up to 5 m along from where it would have stood. at: where something stands, by metres along and out */
+export function lampSpot(o, at, s) {
+  const trees = TREES.flatMap(k => {
+    const m = o.inst[k]?.m || [];
+    return Array.from({ length: m.length / 16 }, (_, i) => [m[i * 16 + 12], m[i * 16 + 14]]);
+  });
+  const room = q => Math.min(...[0, 1.8].map(out => {
+      const p = at(q, out);
+      return Math.min(5, ...trees.map(t => Math.hypot(t[0] - p[0], t[1] - p[2])));
+    }));
+  let best = s;
+  for (const d of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) if (room(s + d) > room(best) + 0.3) best = s + d;
+  return best;
+}
+
 const POLES = ['lamp', 'signalnz', 'signalnz0', 'powerpole', 'post'];
 /** beside a tram stop there is no room for planting strips, so planes stand at the kerb: narrow, and clear of verandahs and trams below 4 m. False where a pole is in the way */
 export function kerbTree(o, p) {

@@ -325,6 +325,17 @@ export function materials(view) {
         );
     };
   leaf.key = 'leaf';
+  // Auckland's trees: a spray seen edge-on fades out, which would otherwise show as a streak, and sky keeps showing between the leaves from afar
+  const spray = s => {
+    leaf(s);
+    s.fragmentShader = s.fragmentShader
+      .replace('1.+lod*.42', '1.+lod*.3')
+      .replace(
+        '#include <alphatest_fragment>',
+        'diffuseColor.a*=smoothstep(.08,.34,abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition))));\n#include <alphatest_fragment>',
+      );
+  };
+  spray.key = 'spray';
   const leafy = (map, shaded) =>
     std(
       {
@@ -341,7 +352,7 @@ export function materials(view) {
         blendSrcAlpha: T.OneFactor,
         blendDstAlpha: T.OneFactor,
       },
-      leaf,
+      shaded ? spray : leaf,
     );
   for (const k of ['ash', 'oak', 'aspen']) M['leaf_' + k] = leafy(a['leaf_' + k]);
   M.foliage = std(

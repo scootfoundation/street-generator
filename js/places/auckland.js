@@ -244,7 +244,7 @@ export const AKL_STRIPS = {
     }
   },
 };
-export { aklTree, sideTree, kerbTree } from './auckland-planting.js';
+export { aklTree, sideTree, kerbTree, lampSpot } from './auckland-planting.js';
 
 /* ---- buildings ---- */
 // The shops either side of Valley Road and Walters Road, from building outlines in OpenStreetMap: start and end in metres north (+) or south (-)
