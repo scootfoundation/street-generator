@@ -82,7 +82,7 @@ export function areaOf({ path, L, bl, where }, geo) {
     if (!where.nzKit) return 'centre';
     return path.nearest(x, z).d < bl + 45 ? 'shops' : 'suburb'; // a made-up Auckland street: shops, and houses behind them
   };
-  const beside = (s, side) => at(...path.pos(s, side * (bl + deep)));
+  const beside = (s, side) => (geo ? at(...path.pos(s, side * (bl + deep))) : where.nzKit ? 'shops' : 'centre'); // also past the ends of a made-up street
   return {
     at,
     beside,
