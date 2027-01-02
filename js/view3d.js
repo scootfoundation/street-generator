@@ -1268,7 +1268,7 @@ export class View {
           y = o.y;
           fx = tx * co + tz * si;
           fz = tz * co - tx * si;
-          f0 = f1 = (o.sit ? 16 : 14) + (a.r > 0.5);
+          f0 = f1 = o.sit === 2 ? POSE.ride[0] : (o.sit ? 16 : 14) + (a.r > 0.5);
         } else if (a.v) {
           const v = a.v;
           if (v.off) continue;
