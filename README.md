@@ -31,7 +31,11 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/inuse.js`, `js/wares.js`: signs of use. Goods and chalk boards outside shops, posters and stickers on poles and walls, downpipes, cables and meter boxes.
 - `js/pickup.js`, `js/basket.js`: the back half of the pickup in `js/cars.js`, and hanging flower baskets.
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
+<<<<<<< ours
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
+=======
+- `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
+>>>>>>> theirs
 - `js/doorway.js`: shop doors, and the open signs and hours on their glass.
 - `js/cloth.js`: market tents and umbrellas as sewn cloth.
 - `js/chalk.js`: what is chalked on the boards outside shops, to suit the shop.
