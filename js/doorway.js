@@ -8,8 +8,8 @@ const CARDS = [
   ['open', '#f4efdf', '#24505e'],
   ['open', '#1d201f', '#f2c86a'],
   ['open', '#2f6244', '#f4efdf'],
-  ['hours', '#f7f5ee', '#2a2d30', [['Mon – Fri', '9 – 5.30'], ['Saturday', '9 – 4'], ['Sunday', '10 – 3']]],
-  ['hours', '#1d201f', '#f2eee2', [['Tue – Thu', '11 – 9'], ['Fri – Sat', '11 – 10'], ['Sunday', '11 – 8']]],
+  ['hours', '#f7f5ee', '#2a2d30', [['Mon – Fri', '9 – 5'], ['Saturday', '9 – 4'], ['Sunday', '10 – 3']]],
+  ['hours', '#1d201f', '#f2eee2', [['Tue – Thu', '12 – 9'], ['Fri – Sat', '11 – 10'], ['Sunday', '11 – 8']]],
   ['hours', '#f7f5ee', '#8a2c22', [['Every day', '7 – 7'], ['Holidays', '9 – 4'], ['', 'see you soon']]],
   ['pay', '#f7f5ee', '#2a2d30'],
 ];

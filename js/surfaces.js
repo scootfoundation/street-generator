@@ -5,7 +5,7 @@ import { aklTree } from './places/auckland-trees.js';
 import { MATTER, weather, groundWeather } from './matter.js';
 import { dull, tramBase } from './tram-finish.js';
 const EARTH = /^(flags|slab|plaza|pavers|kerb)$/,
-  ROAD = /^(asphalt|repair|bike|bus|white|yellow|tactile)$/;
+  ROAD = /^(asphalt|footseal|repair|bike|bus|white|yellow|tactile)$/;
 /** paving photograph with its joints and marks drawn in more strongly */
 const paved = (tex, t, n) => {
   if (tex.has(t)) return tex.get(t);
@@ -186,7 +186,7 @@ export const hash = (x, y) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
-const FLOOR = /^(buslane|track|tactile|tactileY)$/,
+const FLOOR = /^(buslane|aklpaint|track|tactile|tactileY)$/,
   LAID = /^(tar|wear|decal|service|groove|rail|edge)$/; // LAID: thin things on the road that keep their own colour
 export function wear(g, k, eye, H) {
   const age = MATTER[k]?.age || 1,
@@ -344,6 +344,8 @@ export function wear(g, k, eye, H) {
 
 /** trees with modelled leaves, in the places the live view has its simpler ones: a few of each kind, turned and tinted differently */
 const grown = new Map();
+/** let the grown trees go: they are the largest shapes in a picture */
+export const forget = () => grown.clear();
 export function plant(v, S, inst, mat) {
   const leaf = new T.MeshPhysicalMaterial({
     vertexColors: true,

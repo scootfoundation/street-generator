@@ -3,6 +3,7 @@
 // CC BY 4.0, LINZ Data Service and Auckland Council. In metres. No renderer in here.
 import { hash } from '../noise.js';
 import { island as kerbed } from './auckland-island.js';
+import { busStops } from './auckland-marks.js';
 
 /** how a right-turn bay is set out, back from its stop line */
 export const BAY = { stop: 6.4, solid: 12, store: 17, taper: 5 };
@@ -73,7 +74,8 @@ export function kerbLane(R, p0, p1, d) {
   if (big(to) && L > 90) green.push(span(s1 - d * (BAY.stop + QUIET.before - 6), s1 - d * (BAY.stop + QUIET.before - 6 + GREEN)));
   for (let u = from ? 4 : 20; u + GREEN < L - end - 20; u += EVERY) if (L > 30) green.push(span(s0 + d * u, s0 + d * (u + GREEN)));
   const no = [[start, s0, s0 + d * Math.min(start, L)], [end, s1, s1 - d * Math.min(end, L)]].filter(q => q[0] && L > 14).map(q => span(q[1], q[2]));
-  return { lead: from && L > 30 ? s0 + d * 4 : null, green, no, ends: big(to) && L > 60 ? [s1 - d * BAY.stop, d] : null, free: s => ![...green, ...no].some(([a, b]) => s > a - 3.2 && s < b + 3.2) };
+  const halts = busStops(R, -d).filter(([a, b]) => b > sa && a < sb), clear = green.filter(([a, b]) => !halts.some(q => b > q[0] && a < q[1]));
+  return { lead: from && L > 30 ? s0 + d * 4 : null, green: clear, no, ends: big(to) && L > 60 ? [s1 - d * BAY.stop, d] : null, free: s => ![...clear, ...no, ...halts].some(([a, b]) => s > a - 3.2 && s < b + 3.2) };
 }
 /** a green block; the one after a junction starts on a slant, so that traffic can cross into it. left: the kerb is at x0 */
 export function greenBlock(K, grid, e, a, b, d, left, sa, sb) {

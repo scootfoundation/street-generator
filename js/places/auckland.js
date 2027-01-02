@@ -4,7 +4,6 @@
 import { lean, LEAN } from '../offtrue.js';
 import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
-import { parked } from '../strewn.js';
 import { kin, SIGHT } from '../shops.js';
 import { paste } from '../inuse.js';
 import { wallName } from '../wallname.js';
@@ -196,8 +195,7 @@ export const AKL_STRIPS = {
         const here = rnd() < 0.72,
           a = rnd() < 0.5 ? 'sedan' : rnd() < 0.85 ? 'suv' : 'van',
           b = rnd();
-        if (here && B.free(s))
-          place(parked(a, s, X(s), true), s, X(s) + (left ? -0.35 : 0.35), 0, q.d, 1, hexCar(b));
+        if (here && B.free(s)) place(a, s, X(s) + (left ? -0.35 : 0.35), 0, q.d, 1, hexCar(b));
       },
       8,
     );
@@ -300,7 +298,7 @@ export const AKL_LOTS = {
       }),
       V(-42.3, -33.4, 2, 'plaster', { c: '#c9d3cb', t: '#f1eee6', ped: 'arch', plq: 6, sig: [1, 12] }),
       V(-33.4, -24, 2, 'brick', { c: '#9c4f3b', ped: 'tri', sig: [15, 9] }),
-      V(-24, -10.1, 1, 'timber', { c: '#dfe5e3', t: '#f4f2ea', vf: '#33475a', sig: [5, 2, 14] }),
+      V(-24, -10.1, 1, 'timber', { c: '#dfe5e3', t: '#f4f2ea', vf: '#33475a', sig: [30, 2, 14] }),
       V(10.3, 34.6, 2, 'plaster', {
         c: '#ead9b4',
         t: '#fbf8f0',

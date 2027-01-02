@@ -1,6 +1,8 @@
 // More shop signs for Auckland, so that the same board is rarely seen twice along a street. Each is written as in js/signs.js:
 // [layout, texts, fonts, colours, years out in the weather 0-1, extras]. The shops are invented.
 // After changing any words, cut the fonts again: tools/sign-fonts.py.
+/** characters drawn in these fonts elsewhere: the chalk boards (js/chalk.js) */
+export const ALSO = { brush: '今日特餐早茶' };
 export const MORE = {
   long: [
     ['halves', ['老地方餃子館', 'OLD PLACE DUMPLINGS', '餃子  ·  鍋貼  ·  涼菜'], ['song', 'caps'], ['#f4efe2', '#8f1712', '#1f4a3a', '#f4efe2'], 0.3],
@@ -21,6 +23,20 @@ export const MORE = {
     ['plain', ['K ROAD GUITARS & KEYS', 'REPAIRS  ·  LESSONS  ·  HIRE'], ['pen', 'caps'], ['#26262a', '#f2c83a', '#f2f0e8'], 0.3, { f: 0.5 }],
     ['over', ['東海超市', 'EAST SEA SUPERMARKET', ''], ['hei', 'soft'], ['#c8201c', '#fff3c4', '#ffffff'], 0.3],
     ['wood', ['fern & flour', 'PASTA  ·  WINE  ·  SMALL PLATES'], ['script2', 'thin'], ['#4a3a2c', '#f2e4c8', '#f2e4c8', '#40322a'], 0.1],
+    ['mark', ['VALLEY ROAD DAIRY', 'ICE CREAM  ·  MILK  ·  BREAD  ·  PAPERS  ·  LOLLIES'], ['soft', 'soft'], ['#f7f3e6', '#c8281e', '#c8281e'], 0.45, { i: 'cone' }],
+    ['halves', ['東北人家', 'NORTHEAST FAMILY KITCHEN', '鍋包肉  ·  餃子  ·  燉菜'], ['song', 'hei'], ['#7a1712', '#ffe2a0', '#f3ead6', '#7a1712'], 0.25],
+    ['brushed', ['西安肉夹馍', 'XIAN STUFFED BUNS  ·  COLD NOODLES'], ['brush', 'caps'], ['#f0e6cf', '#fff6e0', '#2a2724'], 0.15],
+    ['over', ['滬江生煎館', 'SHANGHAI PAN FRIED BUNS', ''], ['song', 'caps'], ['#1d2f4a', '#f4dfae', '#f4dfae'], 0.2],
+    ['mark', ['新鮮豆腐坊', 'FRESH TOFU  ·  SOY MILK  ·  BEAN SPROUTS'], ['hei', 'soft'], ['#f4f6ee', '#2c6a3c', '#2c6a3c'], 0.35, { i: 'leaf' }],
+    ['plain', ['港式燒臘', 'HONG KONG ROAST MEATS  ·  DUCK  ·  PORK'], ['song', 'caps'], ['#d9a520', '#8f1712', '#8f1712'], 0.4, { f: 0.5, edge: 1, sp: 0.2 }],
+    ['busy', ['華豐食品超市', 'ASIAN FOOD MARKET  ·  SAUCES  ·  RICE  ·  DRIED MUSHROOMS  ·  GINSENG', 'FRESH'], ['hei', 'soft'], ['#f6f2e4', '#1c6a3a', '#c8281e', '#fff3c4'], 0.45],
+    ['plain', ['糖水鋪', 'CANTONESE SWEET SOUPS & DESSERTS'], ['song', 'thin'], ['#f3d9d2', '#7a3040', '#7a3040'], 0.05, { f: 0.5, sp: 0.25 }],
+    ['brushed', ['重庆烤鱼', 'CHONGQING GRILLED FISH'], ['brush', 'caps'], ['#1c1a19', '#fff0cc', '#a5241c'], 0.1],
+  ],
+  tall: [
+    ['down', ['羊肉串', 'SKEWERS'], ['hei', 'caps'], ['#1b1a19', '#ffb23a', '#a5241c'], 0.15],
+    ['down', ['砂鍋', 'CLAYPOT'], ['song', 'caps'], ['#efe3c6', '#6a2a1a', '#6a2a1a'], 0.3],
+    ['down', ['豆漿油條', 'BREAKFAST'], ['song', 'caps'], ['#1f5a4a', '#fbeec8', '#d9a520'], 0.25],
   ],
   hang: [
     ['plain', ['珍珠奶茶', 'BUBBLE TEA'], ['hei', 'soft'], ['#f7e3d0', '#8a3f2a', '#8a3f2a'], 0.05, { f: 0.5 }],
@@ -32,6 +48,10 @@ export const MORE = {
     ['glow', ['RAMEN', '深夜食堂'], ['neon', 'hei'], ['#101418', '#ffb04a', '#ff6a5a'], 0.05],
     ['mark', ['GREEN DRAGON', 'FRUIT  ·  VEGE  ·  FLOWERS'], ['caps', 'caps'], ['#eef3e4', '#1f6a34', '#1f6a34'], 0.35, { i: 'leaf' }],
     ['plain', ['Gelato', 'made here'], ['fat', 'script2'], ['#bfe3df', '#c8406a', '#c8406a'], 0.05, { f: 0.56 }],
+    ['mark', ['ICE CREAM', 'SINGLE  ·  DOUBLE  ·  REAL FRUIT'], ['fat', 'soft'], ['#f7d9e0', '#b8285a', '#b8285a'], 0.2, { i: 'cone' }],
+    ['plain', ['煎餅果子', 'SAVOURY CREPES'], ['song', 'caps'], ['#f2c84a', '#4a2414', '#4a2414'], 0.2, { f: 0.5 }],
+    ['brushed', ['牛肉面', 'BEEF NOODLES'], ['brush', 'caps'], ['#f4eede', '#fff6e0', '#a5241c'], 0.2],
+    ['plain', ['燒鴨  叉燒', 'ROAST DUCK  ·  CHAR SIU'], ['song', 'caps'], ['#8f1712', '#ffdf9a', '#ffdf9a'], 0.3, { f: 0.5, edge: 1 }],
     ['stripes', ['CUTS'], ['tight'], ['#f2efe6', '#1f2f4a', '#1f2f4a', '#b3262a'], 0.15],
   ],
 };

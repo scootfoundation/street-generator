@@ -7,6 +7,7 @@ import { panel } from './share.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
 import { fetchSurvey } from './around/survey.js';
 import { fetchHorizon } from './real/horizon.js';
+import { regionAt, noteFor } from './real/regions.js';
 import { placeOf, addPlace, keepPlace, recallPlace, good } from './real/store.js';
 const $ = i => document.getElementById(i),
   KEY =
@@ -509,13 +510,15 @@ function build3d() {
   }
   view.stale = false;
   $('osm').hidden = !app.st.lots && !app.R.geo && app.st.place !== 'auckland';
+  const note = app.R.geo && noteFor(regionAt(app.R.geo.lat, app.R.geo.lon));
   $('osm').textContent =
     'Map data © OpenStreetMap contributors. ' +
     (app.R.geo
       ? 'Heights: Terrain Tiles'
       : app.st.lots
         ? 'Heights © LINZ, CC BY 3.0 NZ. Roofs and trees © LINZ, Auckland Council, CC BY 4.0'
-        : '');
+        : '') +
+    (note ? '. ' + note : '');
   if (view.rendering) return void (view.stale = true);
   view.resize();
   if (!make(app.R)) return;
@@ -690,6 +693,8 @@ async function run(o, both) {
       if (o.traced)
         try {
           r = await view.traced({ ...o, on });
+          if (r.lite)
+            say(`This computer is short of memory, so the render is simpler and ${r.W} pixels wide.`);
           o.exposure = r.exposure; // both pictures of a pair are exposed alike
         } catch (e) {
           console.error(e);

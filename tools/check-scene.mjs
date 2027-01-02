@@ -20,6 +20,7 @@ const PAGE = `<!doctype html><div style="width:320px;height:200px"><canvas id=c>
 <script type="module">
 import { openStreet } from './js/open.js';
 import { traceScene } from './js/trace.js';
+import { SEATS } from './js/tables.js';
 const times = {}, lap = name => { const t = performance.now(); times[name] = Math.round(t - lap.t); lap.t = t }; lap.t = 0;
 const v = await openStreet(c, new URLSearchParams(location.search)); lap('open');
 v.placeMoving(); v.cull(); v.live(); v.draw();
@@ -55,8 +56,17 @@ S.traverse(m => {
     if (q.d > 60) glowing++;
   }
 });
+// how high the seat of a café chair is off the ground: they were once too low for the people on them
+const tops = [];
+const [seatX, seatZ] = SEATS[0];
+for (const part of v.as.cafe) {
+  if (part.k !== 'chair') continue;
+  const p = part.g.attributes.position;
+  for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - seatX, p.getZ(i) - seatZ) < 0.17) tops.push(p.getY(i));
+}
 window.result = {
   glowing,
+  seat: +Math.max(...tops).toFixed(2),
   black,
   sunk,
   times, // ms
@@ -95,6 +105,7 @@ async function check(name, query, skyline) {
     if (got.glowing) faults.push(`${got.glowing} things away from the street give off light in the picture`);
     if (got.sunk) faults.push(`${got.sunk} corners of road surfaces lie too low in the picture, so what is under them shows`);
     if (got.black > 10) faults.push(`${got.black}% of the live view is black: something in it has no direction or an undefined colour (js/sound-pixels.js)`);
+    if (got.seat < .44 || got.seat > .56) faults.push(`the seats of café chairs are ${got.seat} m high, so people float above them or sink in`);
     if (got.left) faults.push(`${got.left} light stand-in shapes are left in the picture`);
   }
   await page.close();

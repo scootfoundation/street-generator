@@ -1,6 +1,7 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { kerbLine, through } from './places/auckland-road.js';
+import { localMarks, patches, raisedTable, sealed, sealFootpaths } from './places/auckland-marks.js';
 import { TYPES, rng, armOf } from './model.js';
 import { builtNew } from './built.js';
 import { roadWear } from './roadwear.js';
@@ -19,7 +20,8 @@ import { stock } from './shops.js';
 import { atTables } from './tables.js';
 import { inUse } from './inuse.js';
 import { company } from './people.js';
-import { chance, gutterLeaves, parked } from './strewn.js';
+import { chance, gutterLeaves } from './strewn.js';
+import { restock } from './fleet.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
 import {
   AKL,
@@ -388,6 +390,8 @@ export function generate(R) {
   allRows.push(S1);
   grid('asphalt', allRows, () => Array.from({ length: 9 }, (_, i) => bl * (i / 4 - 1)), -0.015);
 
+  if (akl) localMarks(o, R, W, line);
+
   /* ---- strips between junctions ---- */
   roadWear(o, {
     s0: S0,
@@ -419,7 +423,7 @@ export function generate(R) {
         q.x1 - x > (A[i + 1]?.h || i === A.length - 1 ? 0 : 0.2)
       );
     };
-    slabs(o, { s0: S0, s1: S1, bl, W, paved });
+    (sealed(R) ? patches : slabs)(o, { s0: S0, s1: S1, bl, W, paved });
     services(o, {
       s0: S0,
       s1: S1,
@@ -427,6 +431,7 @@ export function generate(R) {
       W,
       paved,
       nz: akl,
+      sealed: sealed(R),
       layout,
       bare: (s, x) => {
         const q = layout(s).find(l => x >= l.x0 + 0.12 && x <= l.x1 - 0.12);
@@ -1098,12 +1103,7 @@ export function generate(R) {
           (s, k) => {
             if (rnd() < 0.88)
               place(
-                parked(
-                  rnd() < 0.42 ? 'hybrid' : rnd() < 0.35 ? 'sedan' : rnd() < 0.75 ? 'suv' : 'van',
-                  s,
-                  X(s),
-                  akl,
-                ),
+                rnd() < 0.42 ? 'hybrid' : rnd() < 0.35 ? 'sedan' : rnd() < 0.75 ? 'suv' : 'van', // restock() decides which it is
                 s,
                 X(s) + (rnd() - 0.5) * 0.15,
                 0,
@@ -1576,6 +1576,7 @@ export function generate(R) {
         run(-0.06, 0.06, at, at + side * 12);
         for (let u = 19; u < FAR - 3; u += 10) run(-0.06, 0.06, at + side * u, at + side * (u + 3));
       }
+      if (akl) raisedTable(o, R, c, side, { flat, P, hw: C.hw, bl });
       if (nz) sidePoles(o, P, C, side, bl, FAR, WIRES);
       for (let u = 9; u < FAR; u += 9)
         for (const e of [-1, 1]) {
@@ -1796,7 +1797,9 @@ export function generate(R) {
         }),
     ); // none inside a shop or its base
   leanAll(o);
+  if (sealed(R)) sealFootpaths(o);
   dropKerbs(dip, o);
   if (o.G) liftAll(o.G, o);
+  restock(o, R);
   return o;
 }

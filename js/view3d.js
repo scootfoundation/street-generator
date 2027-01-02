@@ -20,10 +20,11 @@ import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
+import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { carModels, loadCars, otherSide } from './carmodels.js';
-import { parkedCars } from './fleet.js';
+import { isCar, parkedCars } from './fleet.js';
 import { Plates } from './plates.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
@@ -213,6 +214,7 @@ export async function loadAssets(progress) {
       for (const q of cafe) {
         const [g, e] = part(b, o, q);
         o = e;
+        raiseSet(g.attributes.position, g.attributes.normal);
         const lo = g.clone();
         lo.setIndex(cafeLo[out.cafe.length]);
         out.cafe.push({ g, lo, k: /chair/.test(q.m) ? 'chair' : 'table' });
@@ -376,11 +378,12 @@ export class View {
     railProps(this.props);
     aklProps(this.props);
     for (const k in this.props) {
-      const c = /^(taxi|cab|hybrid|sedan|suv|van|pickup|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k)
-        ? 0.15
-        : /^(dog|plant_)/.test(k)
-          ? 0.06
-          : 0;
+      const c =
+        isCar(k) || /^(taxi|cab|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k)
+          ? 0.15
+          : /^(dog|plant_)/.test(k)
+            ? 0.06
+            : 0;
       if (c) for (const p of this.props[k]) p.g.userData.shade = c;
     }
     this.propsR = this.props; // solid things only: poles and frames would vanish
@@ -623,7 +626,7 @@ export class View {
       const m = new T.Mesh(g, this.M[k]);
       m.receiveShadow = true;
       m.castShadow =
-        !/white|yellow|repair|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
+        !/white|yellow|repair|footseal|aklpaint|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
           k,
         );
       this.world.add(m);
@@ -738,7 +741,8 @@ export class View {
       }
       const cells = /^(glass|shop|plaque)$/.test(k);
       if (
-        /nikau|sedan|hybrid|suv|van|pickup|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
+        isCar(k) ||
+        /nikau|bike|rack|bench|bin|planter|shelter|dineshed|stall|canopy|brolly|post|lamp|signal|hydrant|mailbox|kiosk|board|cabinet|pot|dock|goods|basket/.test(
           k,
         )
       )
@@ -749,9 +753,7 @@ export class View {
           r: 4,
           near: this.props[k + '_lo'] ? 75 : 900,
           off: 60,
-          out: /^(sedan|hybrid|suv|van|pickup)/.test(k)
-            ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12)
-            : [],
+          out: isCar(k) ? this.mkFar(this.props[k + '_lo'], n, q.c, 0.12) : [],
           far: /goods|basket|rack|bin|post|bench|hydrant|mailbox|kiosk|board|cabinet|pot|dock/.test(k)
             ? 150
             : 400,
@@ -795,7 +797,7 @@ export class View {
     }
     // moving things
     const V = (this.dyn = {});
-    for (const k of ['taxi', 'cab', 'hybrid', 'sedan', 'suv', 'van', 'pickup', 'truck', 'bus', 'rider']) {
+    for (const k of new Set(this.sim.veh.map(v => v.k).filter(k => k !== 'tram'))) {
       const l = this.sim.veh.filter(v => v.k === k);
       const name = k === 'rider' ? 'bike' : k === 'bus' && S.st.drive === 'left' ? 'busL' : k,
         col = l.map(v =>
@@ -811,7 +813,8 @@ export class View {
           out: this.mkFar(this.props[name + '_lo'] || [], l.length, col.flat(), 0.12),
         };
     }
-    this.parked = parkedCars(o);
+    this.parked = parkedCars(o, S.path);
+    this.sim.veh.forEach((v, i) => (v.plate = i));
     this.plates = new Plates(this, this.sim.veh.length + this.parked.length);
     this.R.toneMappingExposure = 1.4 * (S.st.place === 'auckland' ? AKL.exposure : 1);
     tramBuild(this);
@@ -1134,7 +1137,7 @@ export class View {
     this.plates.begin();
     this.parked.forEach((q, i) => {
       if (Math.hypot(q.m[12] - this.cam.position.x, q.m[14] - this.cam.position.z) < 45 * this.fine)
-        this.plates.add(q.k, q.m, i + 300);
+        this.plates.add(q.k, q.m, i + this.sim.veh.length);
     });
     this.cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(
@@ -1166,7 +1169,7 @@ export class View {
           i = n[v.far]++;
         set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1);
         if (!v.hid && Math.hypot(p[0] - c.x, p[1] - c.z) < 45 * this.fine)
-          this.plates.add(k, m.elements, (v.plate ??= l.indexOf(v) * 7 + k.length));
+          this.plates.add(k, m.elements, v.plate);
         if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3);
       });
       [im, lo, out].forEach((a, i) => {
@@ -1565,16 +1568,17 @@ export class View {
         : S.st.place === 'auckland'
           ? AKL.balcony
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
-      const spot = (n, way, side, step = 0) => ({
-        p: W(n - way * (k.back + step), side * (S.bl - k.out), k.y),
-        t: W(n + way * k.to, -side * k.x, k.ty),
-        cost: (Math.abs(n - s) / S.L) * 0.2 + (way === d ? 0 : 0.03) + Math.abs(step) * 0.003,
+      const spot = (n, way, side, step = 0, up = 0) => ({
+        p: W(n - way * (k.back + step), side * (S.bl - k.out), k.y + up),
+        t: W(n + way * k.to, -side * k.x, k.ty + up), // no steeper from higher up, or the skyline drops out of sight
+        cost: (Math.abs(n - s) / S.L) * 0.2 + (way === d ? 0 : 0.03) + Math.abs(step) * 0.003 + up * 0.006,
       });
       const spots = [];
       for (const at of S.geo && this.out ? [n, ...list.slice(1)] : [])
         for (const way of [d, -d])
           for (const side of [-way, way])
-            for (const step of [0, -4, 4, -8, 8]) spots.push(spot(at, way, side, step));
+            for (const step of [0, -4, 4, -8, 8])
+              for (const up of [0, 5]) spots.push(spot(at, way, side, step, up)); // higher where trees fill the street
       ({ p, t } = spots.length ? clearestSpot(this, spots) : spot(n, d, -d));
     } else if (kind === 'road') {
       const k = AKL.road;
