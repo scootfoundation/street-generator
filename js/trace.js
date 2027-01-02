@@ -8,7 +8,7 @@ import { SPECIES } from './trees.js';
 import { WebGPURenderer, WebGPUPathTracer, loadDenoiser, GenerateMeshBVHWorker } from '../vendor/pathtracer.js';
 
 /** share of the air's own light in something d metres away */
-const airy = d => 1 - Math.exp(-((d * .00012) ** 1.25));
+const airy = d => 1 - Math.exp(-((d * .00008) ** 1.25));
 /** landmarks far off take on the colour of the sky low down in the direction of view; there is no air in the traced scene itself */
 function haze(S, sky, cam) { if (!S.userData.far.length) return; const { data: D, width: w, height: h } = sky.image, d = cam.getWorldDirection(new T.Vector3()), i0 = (Math.atan2(d.z, d.x) + Math.PI) / 2 / Math.PI * w, row = Math.round(h * (.5 + 3 / 180)), c = [0, 0, 0], n = Math.ceil(w / 24); for (let i = -n; i <= n; i++) { const o = (row * w + ((Math.round(i0) + i) % w + w) % w) * 4; for (let k = 0; k < 3; k++) c[k] += D[o + k] / (2 * n + 1) } for (const [q, f] of S.userData.far) { q.emissive.setRGB(...c); q.emissiveIntensity = f } }
 
