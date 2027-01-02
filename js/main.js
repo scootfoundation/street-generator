@@ -549,6 +549,7 @@ async function start3d() {
     const as = await loadAssets(p => {
       $('lb').style.width = p * 92 + '%';
     });
+    performance.mark('street: files here');
     await font;
     if (direct) {
       $('lt').textContent = 'Reading the map for this place';
@@ -557,11 +558,13 @@ async function start3d() {
     $('lt').textContent = 'Building the street';
     await new Promise(r => setTimeout(r, 30));
     view = new View($('gl'), as);
+    performance.mark('street: view made');
     view.onmove = () => plan.draw();
     view.onland = () => build3d();
     app.view = view;
     view.hidden = !visible();
     await build3d();
+    performance.mark('street: ready');
     $('load').hidden = !flow?.waiting;
     window.appReady = app;
     sessionStorage.removeItem('parts-missing');

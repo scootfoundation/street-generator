@@ -9,13 +9,11 @@ import { Camera } from './camera.js';
 import { thin, shadowed, sparser, tris, before, after } from './thin.js';
 import { generate } from './generate.js';
 import { Sim } from './sim.js';
-import { textures, wrap } from './textures.js';
+import { wrap } from './textures.js';
 import { loadSignFonts, sheet } from './signs.js';
-import { makeProps } from './geoms.js';
 import { materials } from './materials.js';
 import { Sky } from './sky.js';
-import { railProps, tramBuild, tramPlace } from './tram.js';
-import { aklProps } from './places/auckland-props.js';
+import { tramBuild, tramPlace } from './tram.js';
 import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { roomFor } from './elbow-room.js';
@@ -34,6 +32,8 @@ import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
 import { clearSpot, GAZE } from './clear-spot.js';
+import { drawnTextures, streetProps, whileWaiting } from './early.js';
+import { askForAll, noSurroundings } from './shaders.js';
 import { clearestSpot } from './first-look.js';
 import { inOtherClothes } from './wardrobe.js';
 
@@ -139,6 +139,10 @@ export async function loadAssets(progress) {
     return [g, o];
   };
   const out = { people: [], trees: {}, cafe: [] };
+  let scansHere,
+    allHere = false;
+  const scans = new Promise(r => (scansHere = r));
+  whileWaiting(out, scans, () => allHere).catch(e => console.error(e));
   await Promise.all([
     loadCars().then(cars => (out.cars = cars)),
     ...people.map(async m => {
@@ -263,9 +267,11 @@ export async function loadAssets(progress) {
       ])
         out[k].repeat.set(1 / m, 1 / m);
       out.plaster_n.repeat.set(0.6, 0.6);
+      scansHere();
       tick();
     })(),
   ]);
+  allHere = true;
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
   out.people.push(
     ...inOtherClothes(out.people, (canvas, like) => {
@@ -369,11 +375,9 @@ export class View {
       giS: this.skyU.sunDir,
       ...lampUniforms(),
     };
-    this.tx = textures();
-    this.props = makeProps();
+    this.tx = drawnTextures();
+    this.props = streetProps();
     Object.assign(this.props, carModels(assets.cars));
-    railProps(this.props);
-    aklProps(this.props);
     for (const k in this.props) {
       const c =
         isCar(k) || /^(taxi|cab|truck|busL?)(_lo)?$|^tram(Cab|Mid)/.test(k)
@@ -908,7 +912,12 @@ export class View {
     this.sunRest();
     this.placeMoving();
     this.cull(true);
+    performance.mark('street: shapes made');
+    if (!this.scene.environment) this.scene.environment = (this.envRT = noSurroundings(this)).texture;
+    askForAll(this);
+    performance.mark('street: programs asked for');
     this.capture();
+    performance.mark('street: surroundings drawn');
     this.moved = true;
   }
   carCol(r) {
