@@ -2,6 +2,14 @@
 // Anything a street needs before it can be looked at belongs here, so that no page forgets a step.
 import * as M from './model.js';
 import { View, loadAssets } from './view3d.js';
+import { addPlace } from './real/store.js';
+
+/** the street a page asks for: a sample by name (st), or a street saved from the app (file), map data and all */
+async function streetFrom(q) {
+  if (!q.get('file')) return M.sample(q.get('st') || '');
+  const { geo, ...st } = await (await fetch(q.get('file'))).json();
+  return geo ? { ...st, real: addPlace('file', geo) } : st;
+}
 
 /** six numbers for a camera: along, across and height in metres, for the eye and then for what it looks at */
 export const shot = text => {
@@ -12,13 +20,13 @@ export const shot = text => {
 
 /**
  * Loads everything, waits for the skyline, builds the street and places the camera. Nothing moves until the page says so.
- * q: the page's address options: st (street), v (before | after), hills, l (named view), s (metres along), p or cam (camera), fov.
+ * q: the page's address options: st (street) or file (the address of a saved street), v (before | after), hills, l (named view), s (metres along), p or cam (camera), fov.
  * sun: time of day, 0 to 1 (0.98 is just before sunset). mix: the name of a cross section to use all along in place of the street's own.
  * unseen: only finished pictures are wanted, so the live view is never drawn and the card never holds it.
  * s and lens are what the page uses when its address gives no s or fov.
  */
 export async function openStreet(canvas, q, { s = 70, lens, unseen = false } = {}) {
-  const view = new View(canvas, await loadAssets(() => {})), st = M.sample(q.get('st') || '');
+  const view = new View(canvas, await loadAssets(() => {})), st = await streetFrom(q);
   st.active = q.get('v') || 'after';
   if (q.get('mix')) st.ver[st.active] = [{ id: 'mix', u: 0.5, strips: M.preset(q.get('mix')) }]; // one cross section all along, by its name
   if (q.get('sun')) st.sun = +q.get('sun');

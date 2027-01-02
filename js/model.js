@@ -6,6 +6,7 @@ import { RAIL_TYPES } from './lightrail.js';
 import { signalsAtStops } from './stop-access.js';
 import { placeOf } from './real/store.js';
 import { whereIs } from './where.js';
+import { ART_TYPES } from './places/auckland-arterial.js';
 import { AKL_TYPES, AKL_PRESETS, AKL_PATTERNS, dominion } from './places/auckland.js';
 
 export const TYPES = {
@@ -23,6 +24,7 @@ export const TYPES = {
   med: { name: 'Concrete median', w: 1.5, min: 0.6, h: 0.15, c: '#a9a8a4' },
   ...RAIL_TYPES,
   ...AKL_TYPES,
+  ...ART_TYPES,
 };
 const S = s =>
   s.split(' ').map(q => {
