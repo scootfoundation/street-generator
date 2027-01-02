@@ -241,7 +241,7 @@ export function city(o, R) {
   sheet(o, 'flags', walks, 0.15);
   if (homes.length) sheet(o, 'turf', berm, 0.15);
   sheet(o, 'pavers', T, 0.03);
-  carparks(o, R, own, wide);
+  carparks(o, R, own, wide, plus(walks, berm, S, T, P));
   if (R.where.nzKit) {
     forecourtsAndRoofs(o, R, own, wide);
     driveThroughs(o, R);

@@ -1,7 +1,8 @@
 // Car parks fit the land they are given: every bay is inside it, clear of buildings, roads and each other, and about as many
 // fit as on real ones. On made-up shapes, with and without lanes that are known.
 import { corners, layOut } from '../js/carpark/plan.js';
-import { inside } from '../js/real/geom.js';
+import { bedsOf } from '../js/carpark/border.js';
+import { inside, poly, rings } from '../js/real/geom.js';
 
 const bad = [];
 const turn = (P, a, x = 0, z = 0) => P.map(([p, q]) => [x + p * Math.cos(a) - q * Math.sin(a), z + p * Math.sin(a) + q * Math.cos(a)]);
@@ -47,5 +48,21 @@ for (const [name, given, few, most] of CASES)
     if (name === 'a large field' && (!q.isles.length || !q.lamps.length || q.trolleys.length < 3 || !q.bays.some(b => b.kind === 'mobility'))) bad.push(`${at}: lacks islands, lights, trolley bays or mobility bays`);
     if (given.plain && (q.isles.length || q.lamps.length)) bad.push(`${at}: trees or lights on a plain one`);
   }
+// the planting along the road leaves the way in, the bays and the footpath alone
+for (const drive of [true, false]) {
+  const ring = rect(70, 40),
+    roads = [{ k: 'car', w: 10, p: [[-60, -9], [130, -9]] }, ...(drive ? [{ k: 'svc', w: 5, p: [[20, -9], [20, 20]] }] : [])],
+    plan = layOut({ ring, roads: roads.slice(1) }),
+    path = poly([[[-60, -4], [130, -4], [130, -1.2], [-60, -1.2]]]),
+    beds = rings(bedsOf(plan, { roads, full: path })),
+    planted = (x, z) => beds.some(r => inside(r, x, z));
+  let long = 0;
+  for (let x = 0.5; x < 70; x++) long += [-1, -0.5, 0, 0.5, 1].some(z => planted(x, z)) ? 1 : 0;
+  if (long < 35 || long > 66) bad.push(`planting along ${long} m of a car park 70 m long beside a road`);
+  if (drive && [17.5, 20, 22.5].some(x => planted(x, -0.6) || planted(x, 0.5))) bad.push('planting stands in the way in');
+  if (beds.some(r => r.some(p => p[1] < -1.25 || p[1] > 41.9))) bad.push('planting stands on the footpath');
+  if (plan.bays.some(q => corners(q, -0.1).some(p => planted(...p)))) bad.push('planting stands in a bay');
+  if (planted(35, 40) || planted(35, 41)) bad.push('planting on the side away from the road');
+}
 console.log(bad.slice(0, 20).join('\n') || `car parks fit ${CASES.length} shapes of land`);
 if (bad.length) process.exit(1);
