@@ -2,7 +2,7 @@
 // Run it after changing anything in tools/models: node tools/pack-models.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { parents, STEP } from '../js/unpack.js';
+import { facing, parents, STEP } from '../js/unpack.js';
 
 const root = new URL('..', import.meta.url),
   read = f => readFileSync(new URL(f, root), 'utf8'),
@@ -54,7 +54,29 @@ function person(b, { i, v, f }) {
       const move = a => S[(fr * v + a) * 3 + q] - S[((fr - 1) * v + a) * 3 + q];
       for (let a = 0; a < v; a++) d.push(move(a) - (a ? move(par[a]) : 0));
     }
-  return [{ i, v, f, size: b.byteLength }, [runs(ix, i, 1), runs(uv, v, 2), runs(S, v, 3), bytes(d)]];
+  // directions the shape cannot give: where sheets lie back to back, and the few that would be out by over 15 degrees
+  const N = new Int8Array(b, o + v * f * 6, v * f * 3),
+    M = facing(ix, S, v, f),
+    at = [],
+    real = [];
+  for (let a = 0; a < v * f; a++) {
+    const p = N.subarray(a * 3, a * 3 + 3),
+      q = M.subarray(a * 3, a * 3 + 3);
+    if ((p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (Math.hypot(...p) * Math.hypot(...q)) > 0.966) continue;
+    at.push(a);
+    real.push(...p);
+  }
+  return [
+    { i, v, f, size: b.byteLength, kept: at.length },
+    [
+      runs(ix, i, 1),
+      runs(uv, v, 2),
+      runs(S, v, 3),
+      bytes(d),
+      runs(Uint16Array.from(at), at.length, 1),
+      runs(Int8Array.from(real), at.length, 3),
+    ],
+  ];
 }
 
 const pad = n => n + ((4 - (n % 4)) % 4);

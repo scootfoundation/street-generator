@@ -27,7 +27,12 @@ export function parents(ix, rest, v) {
   return par;
 }
 
-/** smooth surface directions for every frame, as signed bytes. P: positions, all frames one after another */
+/**
+ * Smooth surface directions for every frame, as signed bytes. P: positions, all frames one after another.
+ * Where two sheets lie back to back, as in hair, their directions cancel out and mean nothing: the pack keeps the real
+ * ones for those (see tools/pack-models.mjs). No corner may ever be left without one. That becomes an undefined colour,
+ * which a real graphics card spreads over the whole picture.
+ */
 export function facing(ix, P, v, f) {
   const seen = new Map(),
     at = new Uint16Array(v); // corners in the same place share one direction, or every seam in the picture would show
@@ -63,8 +68,9 @@ export function facing(ix, P, v, f) {
     }
     for (let a = 0; a < v; a++) {
       const n = at[a] * 3,
-        l = 127 / (Math.hypot(N[n], N[n + 1], N[n + 2]) || 1);
-      for (let q = 0; q < 3; q++) out[o + a * 3 + q] = Math.round(N[n + q] * l);
+        l = Math.hypot(N[n], N[n + 1], N[n + 2]);
+      if (!l) out[o + a * 3 + 1] = 127;
+      else for (let q = 0; q < 3; q++) out[o + a * 3 + q] = Math.round((N[n + q] / l) * 127);
     }
   }
   return out;
@@ -82,7 +88,7 @@ function runs(src, o, count, n, out, at = 0) {
   return o + len * 2;
 }
 
-function person(src, o, { i, v, f, size }) {
+function person(src, o, { i, v, f, size, kept }) {
   const buf = new ArrayBuffer(size),
     ix = new Uint16Array(buf, 0, i);
   let to = i * 2 + (i % 2 ? 2 : 0);
@@ -103,8 +109,15 @@ function person(src, o, { i, v, f, size }) {
         S[(fr * v + a) * 3 + q] = S[((fr - 1) * v + a) * 3 + q] + move[a];
       }
   for (let k = 0; k < S.length; k++) P[k] = S[k] * STEP;
-  new Int8Array(buf, to + v * f * 6, v * f * 3).set(facing(ix, S, v, f));
-  return [buf, o + len * 2];
+  o += len * 2;
+  const N = new Int8Array(buf, to + v * f * 6, v * f * 3),
+    at = new Uint16Array(kept),
+    real = new Int8Array(kept * 3);
+  N.set(facing(ix, S, v, f));
+  o = runs(src, o, kept, 1, at);
+  o = runs(src, o, kept, 3, real);
+  at.forEach((a, k) => N.set(real.subarray(k * 3, k * 3 + 3), a * 3));
+  return [buf, o];
 }
 
 /** parts: [bytes from the start, kind of number, how many groups, numbers in a group] */

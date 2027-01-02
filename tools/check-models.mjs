@@ -12,6 +12,7 @@ const root = new URL('..', import.meta.url),
   ms = performance.now() - t,
   bad = [];
 let off = 0,
+  none = 0,
   n = 0;
 for (const [k, b] of Object.entries(src)) {
   const g = got[k];
@@ -39,14 +40,18 @@ for (const [k, b] of Object.entries(src)) {
       break;
     }
   for (let i = 0; i < c; i += 3) {
-    const d = (N[i] * M[i] + N[i + 1] * M[i + 1] + N[i + 2] * M[i + 2]) / (Math.hypot(N[i], N[i + 1], N[i + 2]) * Math.hypot(M[i], M[i + 1], M[i + 2]) || 1);
+    const A = Math.hypot(N[i], N[i + 1], N[i + 2]),
+      B = Math.hypot(M[i], M[i + 1], M[i + 2]);
+    if (!(B > 100)) none++; // no direction at all becomes an undefined colour, which a real graphics card spreads over the whole picture
+    const d = (N[i] * M[i] + N[i + 1] * M[i + 1] + N[i + 2] * M[i + 2]) / (A * B || 1);
     if (d < 0.94) off++; // about 20 degrees
     n++;
   }
 }
-if (off / n > 0.03) bad.push(`surface directions are off at ${((off / n) * 100).toFixed(1)}% of corners`);
+if (none) bad.push(none + ' corners have no surface direction');
+if (off) bad.push(`surface directions are off at ${off} corners`);
 if (bad.length) {
   console.error(bad.join('\n') + '\nIf tools/models has changed, run: node tools/pack-models.mjs');
   process.exit(1);
 }
-console.log(`${Object.keys(src).length} models unpacked in ${ms.toFixed(0)} ms, ${((off / n) * 100).toFixed(2)}% of directions off by more than 20 degrees`);
+console.log(`${Object.keys(src).length} models unpacked in ${ms.toFixed(0)} ms, every surface direction within 20 degrees`);
