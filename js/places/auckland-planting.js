@@ -38,7 +38,7 @@ export function aklTree(o, rnd, p, y, big, block) {
   o.at(ROW[block % ROW.length], p[0], y, p[2], Math.sin(turn), Math.cos(turn), [w, size, w], [q * warm, q, q * 0.95]);
 }
 
-const POLES = ['lamp', 'signalnz', 'signalnz0', 'powerpole', 'post'];
+const POLES = ['lampnz', 'signpost', 'signalnz', 'signalnz0', 'powerpole', 'post'];
 /** beside a tram stop there is no room for planting strips, so planes stand at the kerb: narrow, and clear of verandahs and trams below 4 m. False where a pole is in the way */
 export function kerbTree(o, p) {
   for (const k of POLES) {

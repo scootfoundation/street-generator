@@ -7,7 +7,7 @@ import { hash } from '../noise.js';
 export const BAY = { stop: 6.4, solid: 12, store: 17, taper: 5 };
 const QUIET = { before: 46, after: 19, minor: 7 }; // no stopping this far before a signalled junction, after one, and either side of a small street
 const GREEN = 12, EVERY = 56, SLANT = 4.5;
-const ISLANDS = [[-198, -160], [-108, -77]]; // low kerbed islands in the median, from the middle of Valley Road
+export const ISLANDS = [[-198, -160], [-108, -77]]; // low kerbed islands in the median, from the middle of Valley Road
 /** the whole run between two junctions that the piece from sa to sb belongs to. The scene is built in pieces, cut wherever the cross section changes */
 function run(R, sa, sb) {
   const c0 = R.cross.filter(c => c.s + c.hw < sa + .1).at(-1), c1 = R.cross.find(c => c.s - c.hw > sb - .1);

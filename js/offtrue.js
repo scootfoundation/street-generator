@@ -10,7 +10,7 @@ export const lean = (x, z, deg = 1) => { const a = hash(Math.round(x * 4) * .37,
 /** lean the placed object whose matrix is the 16 numbers at k. Its foot stays where it is */
 export function tilt(m, k, [lx, lz]) { for (let j = 0; j < 12; j += 4) { const y = m[k + j + 1]; m[k + j] += lx * y; m[k + j + 2] += lz * y } }
 /** things fixed in the ground, and the most each leans, in degrees. Signals stay upright, as their signs are placed separately */
-export const LEAN = { powerpole: 1.5, lamp: .7, post: 1.6, hydrant: 1.5, mailbox: 1, cabinet: .8, kiosk: .4, tallsign: .6 };
+export const LEAN = { powerpole: 1.5, lamp: .7, lampnz: .5, signpost: 1.2, post: 1.6, hydrant: 1.5, mailbox: 1, cabinet: .8, kiosk: .4, tallsign: .6 };
 export function leanAll(o) { for (const k in LEAN) { const q = o.inst[k]; if (q) for (let i = 0; i < q.m.length; i += 16) tilt(q.m, i, lean(q.m[i + 12], q.m[i + 14], LEAN[k])) } }
 
 /**
