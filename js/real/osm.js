@@ -2,6 +2,7 @@
 // plus everything around it (streets, buildings, trees, parks). No DOM, no network, no renderer.
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
+import { median, shutAt, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
 
 export const RADIUS = 520; // metres of map read around the pin
@@ -459,7 +460,8 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   row.forEach((m, i) => {
     if (i) {
       const g = m.off - row[i - 1].off - (m.w + row[i - 1].w) / 2;
-      if (g > 0.5) put([{ t: g > 2.2 ? 'furn' : g > 1.2 ? 'green' : 'med', w: Math.min(g, 14), d: 1 }]);
+      if (g > 0.5 && (cc === 'nz' || cc === 'au')) put([median(g)]);
+      else if (g > 0.5) put([{ t: g > 2.2 ? 'furn' : g > 1.2 ? 'green' : 'med', w: Math.min(g, 14), d: 1 }]);
     }
     put(m.st);
   });
@@ -557,7 +559,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
         w = Math.max(0.6, q.w + room());
       if (w >= q.w) break;
       q.w = w;
-      q.t = w < 1.2 ? 'med' : q.t;
+      q.t = w < 1.2 && !/^[gc]med$/.test(q.t) ? 'med' : q.t;
     }
     while (room() < 0 && s.filter(q => q.t === 'park').length)
       s.splice(
@@ -583,6 +585,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       tree = (f > 3.4 && near > (hi - lo) / 45) || f > 6.5,
       fw = r2(tree ? Math.min(2, f * 0.36) : 0),
       a = r2(f - fw);
+    if (cars.length > 1 && (cc === 'nz' || cc === 'au') && f > 3.4) return verges(s, W);
     return [
       { t: 'foot', w: a, d: 1 },
       ...(tree ? [{ t: 'furn', w: fw, d: 1 }] : []),
@@ -795,6 +798,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   }
   cross.sort((a, b) => a.u - b.u);
   const ends = cross.map(c => [c.c0, c.c1]);
+  if (cars.length > 1 && (cc === 'nz' || cc === 'au'))
+    shutAt(
+      cross,
+      roads.filter(w => !ids.has(w.id)),
+      path,
+    );
   for (const c of cross) {
     delete c.c0;
     delete c.c1;
@@ -940,7 +949,15 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (i) put(edge(r.a - lo0, 1));
       if (i < runs.length - 1) put(edge(r.b - lo0, -1));
     });
-  else secs.push({ id: id(), u: 0.5, strips: plainS(today) });
+  else {
+    const ways = s => (bins.get(Math.round((s + lo0) / 8)) || []).filter(m => m.kind === 'car'),
+      near = ends.map((c, i) => ({ s: (c[0] + c[1]) / 2, hw: (c[1] - c[0]) / 2, minor: cross[i].minor })),
+      turns =
+        (cc === 'nz' || cc === 'au') &&
+        turningSections({ usual: plainS(today), cross: near, L, ways, left, read: { oneway, lanes } });
+    for (const q of turns || [{ s: L / 2, strips: today }])
+      secs.push({ id: id(), u: Math.min(0.999, Math.max(0.001, q.s / L)), strips: plainS(q.strips) });
+  }
   secs.sort((a, b) => a.u - b.u);
   const us = cc === 'us' || cc === 'ca',
     nz = cc === 'nz' || cc === 'au';
