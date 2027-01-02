@@ -1,6 +1,12 @@
 // The only file that goes online: map data, place names and ground heights, from open services that need no key.
-export { mapData } from './mapdata.js';
+import { query } from './osm.js';
 const json = async (u, o = {}, ms = 45000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms), stop = () => c.abort(); o.signal?.addEventListener('abort', stop); try { const r = await fetch(u, { ...o, signal: c.signal }); if (!r.ok) throw Error(r.status); return await r.json() } finally { clearTimeout(t); o.signal?.removeEventListener('abort', stop) } };
+/** ovp.dresel.systems splits the world up; Private.coffee has all of it */
+const part = (lat, lon) => lon > 110 && lat < -8 || lon > 155 && lat < 20 || lon < -140 && lat < 15 ? 'api-oc' : lon > -170 && lon < -30 ? lat > 23 && !(lat < 27 && lon > -80) ? 'api-na' : lat > 7 && !(lat < 12.6 && lon > -77.3) ? 'api-ca' : 'api-sa' : lat < 36 && lon > -26 && lon < 52 && !(lat > 29 && lon > 34) && !(lat > 12.5 && lon > 42) && !(lat > 34.4 && lon > 20) ? 'api-af' : lat > 34 && lon < 45 && !(lat < 42 && lon > 29.5) || lat > 42 && lon < 60 ? 'api' : 'api-as';
+export async function mapData(lat, lon, signal) {
+  const body = 'data=' + encodeURIComponent(query(lat, lon)), o = { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal }; let last;
+  for (const u of [`https://ovp.dresel.systems/${part(lat, lon)}/interpreter`, 'https://overpass.private.coffee/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) { try { const d = await json(u, o); if (d.elements?.some(e => e.tags?.highway) || u.includes('private') && !d.remark) return d.elements || [] } catch (e) { if (signal?.aborted) throw e; last = e } } throw last || Error('no data');
+}
 // Nominatim: at most one request a second, and only when someone asks
 let next = 0; const turn = async () => { const t = Date.now(), w = Math.max(0, next - t); next = Math.max(t, next) + 1100; if (w) await new Promise(r => setTimeout(r, w)) };
 export async function search(q) { await turn(); return json('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=' + encodeURIComponent(q), {}, 12000) }

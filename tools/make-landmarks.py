@@ -180,7 +180,7 @@ FIGURE={'Q9202':('#7fa796',[(0,0,5.4,46.9,58,''),(0,0,4.7,58,69,''),(0,0,3.9,69,
 SQUARE={'Q37200':(230.3,146.6),'Q208358':(215.3,143.5),'Q216865':(53,260,-9,'#d9d6cd')} # plain pyramids: side, height, turned by, colour
 # Auckland's Sky Tower is mapped as a few pale rings, and its dark glass bands are what people know it by: modelled here, on the mapped spot and to its real height. [from, to, radius there, radius at the top, glass?] in metres
 SKY=[(0,168,6.2,5.8),(160,163,7.4,7.4),(168,176,5.8,8.6),(176,181,9,9.6,1),(181,182.5,10.4,11),(182.5,187,11,16.5),(187,191,16.6,17.4,1),(191,192.4,19,19),(192.4,196.5,14.6,14.2,1),(196.5,197.8,15.4,15.4),(197.8,202,12.4,12,1),(202,203.4,13,13),(203.4,214,9.4,7.6),(214,215.6,9.6,9.6),(215.6,224,6.4,5.8,1),(224,226,8.2,8.2),(226,246,4.1,3.6),(246,247.4,5.4,5.4),(247.4,272,2.7,2.4),(272,273,3.6,3.6),(273,300,1.7,1.4),(300,301,2.2,2.2),(301,328,.9,.5)]
-def skytower(x,z,pale='#8f8a88',dark='#0e151b'):
+def skytower(x,z,pale='#aeb5b7',dark='#1c2932'):
     r1=lambda P:[round(v*10) for p in P for v in p]
     o=[[round(a*10),round(b*10),'f',round(t/r*1000),-1,'c',dark if g else pale,'',r1(disc(x,z,r,20)[0]),0] for a,b,r,t,*g in SKY]
     for i in range(8): # the legs: thin fins that slope up to the shaft

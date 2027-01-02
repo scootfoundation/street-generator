@@ -6,7 +6,6 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { runs } from './pack-models.mjs';
 import { CARS, PALETTE } from './cars-list.mjs';
 
 const [, , from, libs = process.cwd()] = process.argv;
@@ -15,6 +14,19 @@ const sharp = need('sharp');
 const T = await import(pathToFileURL(need.resolve('three')).href.replace('three.cjs', 'three.module.js'));
 const { MeshoptSimplifier: S } = await import(pathToFileURL(need.resolve('meshoptimizer')).href).then(async m => (m.MeshoptSimplifier ? m : m.default));
 await S.ready;
+
+/** each number as its difference from the one before it, low bytes then high bytes, which zips far smaller. js/carmodels.js undoes it */
+function runs(a, count, wide) {
+  const out = new Uint8Array(a.length * 2);
+  for (let q = 0, o = 0; q < wide; q++)
+    for (let i = 0; i < count; i++, o++) {
+      const d = ((a[i * wide + q] - (i ? a[(i - 1) * wide + q] : 0)) << 16) >> 16; // the short way round 16 bits
+      const z = (d << 1) ^ (d >> 31);
+      out[o] = z & 255;
+      out[o + a.length] = (z >> 8) & 255;
+    }
+  return out;
+}
 
 const lin = h => new T.Color(h).toArray();
 const WHITE = [1, 1, 1];
@@ -341,7 +353,7 @@ async function car(c) {
   return out;
 }
 
-const index = {}, body = [], info = { colours: [], cars: {} };
+const body = [], info = { colours: [], cars: {} };
 const colour = new Map();
 const near = a => {
   const k = a.map(v => Math.round(v * 400)).join();
@@ -353,27 +365,22 @@ const near = a => {
 };
 const ORDER = ['paint', 'vpane', 'vglass', 'gloss', 'plain'];
 function store(name, groups) {
-  const parts = [], list = [];
-  let size = 0, n = 0;
+  const list = [];
+  let n = 0;
   for (const m of ORDER) {
     const g = groups[m];
     if (!g?.I.length) continue;
     const v = g.P.length / 3;
-    const add = (kind, K, a, count, w) => {
-      size += (4 - (size % 4)) % 4;
-      parts.push([size, kind, count, w]);
-      body.push(runs(K.from(a), count, w));
-      size += count * w * K.BYTES_PER_ELEMENT;
-    };
     if (v > 65535) throw Error(name + ' is too detailed');
-    add('u2', Uint16Array, g.I, g.I.length, 1);
-    add('i2', Int16Array, g.P.map(x => Math.round(x * 4000)), v, 3);
-    add('i1', Int8Array, g.N.map(x => Math.round(x * 127)), v, 3);
-    add('i2', Int16Array, Array.from({ length: v }, (_, i) => near(g.C.slice(i * 3, i * 3 + 3))), v, 1);
+    body.push(
+      runs(g.I, g.I.length, 1),
+      runs(g.P.map(x => Math.round(x * 4000)), v, 3),
+      runs(g.N.map(x => Math.round(x * 127)), v, 3),
+      runs(Array.from({ length: v }, (_, i) => near(g.C.slice(i * 3, i * 3 + 3))), v, 1),
+    );
     list.push({ m, v, i: g.I.length });
     n += g.I.length / 3;
   }
-  index[name] = { parts, size };
   info.cars[name] = { parts: list };
   return n;
 }
@@ -392,9 +399,7 @@ for (const [name, c] of Object.entries(CARS)) {
   const lit = k => ts.filter(t => t.c.every((v, i) => Math.abs(v - lin(PALETTE[k])[i]) < 1e-4)).length;
   console.log(name.padEnd(8), `${a} / ${b} triangles, ${[z.z, z.x, z.y].map(v => v.toFixed(2)).join(' x ')} m, lamps ${lit('head')} ${lit('tail')}`);
 }
-const head = Buffer.from(JSON.stringify(index)), n = Buffer.alloc(4);
-n.writeUInt32LE(head.length);
-const bin = gzipSync(Buffer.concat([n, head, ...body]), { level: 9 });
+const bin = gzipSync(Buffer.concat(body), { level: 9 });
 const root = new URL('..', import.meta.url);
 writeFileSync(new URL('assets/cars.bin', root), bin);
 writeFileSync(new URL('assets/cars.json', root), JSON.stringify(info));
