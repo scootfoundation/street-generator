@@ -195,6 +195,7 @@ export const OBJECTS = {
   planterbox: { far: 400, room: 1.05 },
   hvac: {},
   heatpump: {},
+  glassrail: { far: 400 },
   finial: {},
   archhead: {},
   archped: {},
