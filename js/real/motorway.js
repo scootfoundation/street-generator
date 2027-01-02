@@ -49,3 +49,26 @@ export function motorwayStrips(cars) {
   const x0 = C[0].a - SHOULDER - VERGE;
   return { strips: S, x0, x1: x0 + S.reduce((n, q) => n + q.w, 0) };
 }
+
+/**
+ * Puts a package on a motorway as its proposed version. Nobody walks, rides or sits there, so all it can have is a bus lane each way, in
+ * place of the lane by the shoulder. Returns what did not fit
+ */
+export function motorwayProposal(st, o) {
+  const bus = /^bus/.test(o.transit),
+    after = JSON.parse(JSON.stringify(st.ver.before));
+  for (const q of bus ? after : []) {
+    const lanes = q.strips.filter(v => v.t === 'lane');
+    for (const v of [lanes[0], lanes.at(-1)]) if (lanes.filter(l => l.d === v.d).length > 1) v.t = 'bus';
+  }
+  after.forEach((q, i) => (q.id += 'b' + i));
+  st.ver.after = after;
+  st.active = 'after';
+  return [
+    ...(o.transit === 'tram' ? ['light rail'] : []),
+    ...(o.bike ? ['bike lanes'] : []),
+    ...(o.green ? ['trees'] : []),
+    ...(o.dine ? ['outdoor tables'] : []),
+    ...(o.park ? ['parking'] : []),
+  ];
+}
