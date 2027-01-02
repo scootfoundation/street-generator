@@ -296,8 +296,12 @@ function fit(ring, area, pass, known, open) {
         if (n > best.n) best = { n, rows, lanes: lanes.map(l => reach(ring, B, l).map(u => B.at(u, l))) };
       }
   }
-  // no room for a lane: one row, straight from whatever is beside it
-  if (!best.n && area > 12) best.rows = beside(ring, area, open);
+  // little or no room for a lane: one row, straight from whatever is beside it
+  const [long] = ways(ring, 1).map(way => turned(ring, way));
+  if (!best.n || (long && area / (long.u1 - long.u0) < 9)) {
+    const row = beside(ring, area, open);
+    if (row.reduce((n, r) => n + r.length, 0) > best.n) return { rows: row, lanes: [] };
+  }
   return best;
 }
 /** how far the land runs along a line across it, [from, to] */
