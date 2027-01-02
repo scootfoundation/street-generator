@@ -4,6 +4,8 @@ export default {
   // Below 70 km/h a pole may be any colour the rule permits (NZTA ITS-SPEC-TS-202505, section 5.13), so the colour is each council's own choice.
   signalnz: ['nz', 'signals', 'pole colour is up to each council'],
   signalnz0: ['nz', 'signals', 'the same without an arm'],
+  signalmid: ['nz', 'signals', 'on the median of a divided road'],
+  signalmidside: ['nz', 'signals', 'the same, on a side road'],
   signalpednz: ['nz', 'walk'],
   signal: ['nyc', 'signals', 'guyed arm with yellow heads'],
   signalped: ['us', 'walk', 'hand and walking figure'],

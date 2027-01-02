@@ -272,7 +272,14 @@ function junction(c, L) {
       if (a === null) return null;
       const k = a?.k || 0,
         m = Math.hypot(1, k);
-      return { o: a?.o || 0, k, m, hw: ((a?.cw ?? c.cw) / 2) * m, fw: 4.2 * m };
+      return {
+        o: a?.o || 0,
+        k,
+        m,
+        hw: ((a?.cw ?? c.cw) / 2) * m,
+        fw: 4.2 * m,
+        ...(a?.parts && { parts: a.parts }),
+      };
     }),
     on = arms.filter(Boolean);
   if (!on.length) on.push((arms[0] = { o: 0, k: 0, m: 1, hw: c.cw / 2, fw: 4.2 }));
