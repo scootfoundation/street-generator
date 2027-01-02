@@ -308,7 +308,7 @@ function cladding(o, f, g, S, top, holes, role, lip, near) {
       top,
       [
         { to: S.kind === 'steel' ? 1.8 : 0.5, mat: 'precast', col: S.kind === 'steel' ? [0.62, 0.62, 0.6] : CONCRETE },
-        { mat: S.kind === 'steel' ? 'lining' : 'iron', col: S.wall },
+        { mat: S.kind === 'steel' ? 'lining' : 'iron', col: S.wall, turn: S.kind === 'steel' },
       ],
       holes,
       [],

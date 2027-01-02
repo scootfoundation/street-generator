@@ -83,7 +83,7 @@ export function yards(o, R, { own, keep, lanes, sheds, built, lat, other }) {
   lay(o, 'asphalt', within(open, gap), fall, seal, 4);
   lay(o, 'turf', minus(open, gap, built), fall, [1, 1, 1], 4);
   let back = minus(both(VERGE, DEEP), own, keep, lanes, built, paving);
-  if (zone.length) back = within(back, poly(zone));
+  if (zone.length) back = within(back, plus(poly(zone), both(VERGE, 14))); // what the map calls industrial often stops short of the footpath
   lay(o, 'asphalt', back, SEAL, seal);
 
   /* ---- what is free ---- */
