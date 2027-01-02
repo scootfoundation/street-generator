@@ -3,6 +3,7 @@ import * as T from 'three';
 import { basket } from './basket.js';
 import { Bld } from './geoms.js';
 import { canvas } from './textures.js';
+import { CHALK, drawChalk } from './chalk.js';
 import { BILLS } from './inuse.js';
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, at = (x, y, z, sx = 1, sy = sx, sz = sx) => new T.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z), one = B => [{ g: B.geo(), m: 'plain' }], ball = new T.SphereGeometry(1, 8, 6);
 /** everything stands on y = 0 with its back to the shop (-z) and its front to the street (+z) */
@@ -24,7 +25,7 @@ export function wares() {
 }
 /** posters for invented events, notices, stickers and chalked menus */
 export function billMats({ M }) {
-  const F = 'Overpass, "Helvetica Neue", Arial, sans-serif', c = canvas(BILLS.side, BILLS.side, x => {
+  const F = 'Overpass, "Helvetica Neue", Arial, sans-serif', c = canvas(BILLS.side, BILLS.tall, x => {
     const r = rng(23), of = l => l[r() * l.length | 0], R = (a, y, w, h, k) => { x.fillStyle = k; x.fillRect(a, y, w, h) }, C = (a, y, q, k) => { x.fillStyle = k; x.beginPath(); x.arc(a, y, q, 0, 7); x.fill() }, Tx = (s, a, y, h, k, f = '800', al = 'center', max) => { x.fillStyle = k; x.font = `${f} ${h}px ${F}`; x.textAlign = al; x.fillText(s, a, y, max) }, lines = (a, y, w, n, k, g = 9) => { for (let i = 0; i < n; i++) R(a, y + i * g, w * (.6 + r() * .4), 3, k) };
     const art = [
       (w, h) => { R(0, 0, w, h, '#e4572e'); for (let i = 7; i > 0; i--) C(w / 2, 128, i * 13, i % 2 ? '#f3e3c3' : '#1f2a44'); Tx('NIGHT', w / 2, 38, 36, '#1f2a44', '900'); Tx('MARKET', w / 2, 224, 30, '#f3e3c3', '900') }, (w, h) => { R(0, 0, w, h, '#f2c230'); Tx('LIVE', w / 2, 60, 62, '#111', '900'); Tx('JAZZ', w / 2, 118, 60, '#111', '900'); R(14, 134, w - 28, 5, '#111'); Tx('every thursday', w / 2, 164, 18, '#111', '600'); C(w / 2, 202, 24, '#b72c26') },
@@ -36,6 +37,7 @@ export function billMats({ M }) {
     const cell = (k, i, f) => { const [x0, y0, w, h, , row] = BILLS[k]; x.save(); x.translate(x0 + i % row * w, y0 + (i / row | 0) * h); x.beginPath(); x.rect(1, 1, w - 2, h - 2); x.clip(); f(w, h); x.restore() }, worn = (w, h, a) => { for (let i = 0; i < 5; i++) { const q = r() * w, g = x.createLinearGradient(q, 0, q + 14, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, `rgba(${i % 2 ? '255,255,255' : '40,36,30'},${.1 * a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(q, 0, 14, h) } R(0, 0, w, h, `rgba(205,196,178,${.14 * a})`) };
     art.forEach((f, i) => cell('poster', i, (w, h) => { f(w, h); worn(w, h, .25 + r() * .4); x.globalCompositeOperation = 'destination-out'; for (const [a, y] of [[0, 0], [w, 0], [0, h], [w, h]]) if (r() < .06) { const q = 8 + r() * 10; x.fillStyle = '#000'; x.beginPath(); x.moveTo(a, y); x.lineTo(a + (a ? -q : q), y); x.lineTo(a + (a ? -q : q) * .5, y + (y ? -q : q) * (.4 + r() * .4)); x.lineTo(a, y + (y ? -q : q)); x.fill() } x.globalCompositeOperation = 'source-over' }));
     const st = [['#111', '#f2c230', 'OK'], ['#e4572e', '#fff', 'HI!'], ['#2f5fa8', '#fff', '★'], ['#f4f2ea', '#111', 'NO.7'], ['#7a3b8c', '#f6e9d8', '♥'], ['#1e6f6a', '#f2c230', 'EAT'], ['#f2c230', '#111', '☻'], ['#111', '#e0407a', 'zzz']]; st.forEach(([a, b, s], i) => cell('sticker', i, w => { if (i % 2) { C(64, 64, 60, '#f4f2ea'); C(64, 64, 53, a) } else { R(6, 24, 116, 80, '#f4f2ea'); R(11, 29, 106, 70, a) } Tx(s, 64, 64 + (s.length > 2 ? 15 : 21), s.length > 2 ? 40 : 58, b, '900', 'center', 88) }));
-    const menu = [['Coffee', ['flat white  5', 'long black  4.5', 'chai  6']], ['TODAY', ['soup + bread', 'pie of the day', 'ginger slice']], ['LUNCH', ['any two  15', 'dumplings  12', 'noodles  14']], ['OPEN', ['come on in', 'dogs welcome', '→']]]; menu.forEach(([t, l], i) => cell('chalk', i, (w, h) => { R(0, 0, w, h, '#1d201f'); for (let k = 0; k < 60; k++) { x.fillStyle = `rgba(230,230,220,${r() * .05})`; x.beginPath(); x.ellipse(r() * w, r() * h, 10 + r() * 50, 4 + r() * 14, r() * 3, 0, 7); x.fill() } x.strokeStyle = '#d9d5c6'; x.lineWidth = 3; x.strokeRect(12, 12, w - 24, h - 24); x.save(); x.translate(w / 2, 86); x.rotate(-.05); Tx(t, 0, 0, 58, ['#f4efdf', '#f2c86a', '#f0a78a', '#a9d6c0'][i], 'italic 800', 'center', w - 50); x.restore(); R(50, 104, w - 100, 3, '#d9d5c6'); l.forEach((s, k) => Tx(s, w / 2, 152 + k * 44, 29, '#e9e5d8', 'italic 500', 'center', w - 44)); for (let k = 0; k < 3; k++) C(w / 2 - 30 + k * 30, 300, 9 - k, ['#f2c86a', '#f0a78a', '#a9d6c0'][k]) })) });
+    CHALK.forEach((_, i) => cell('chalk', i, (w, h) => drawChalk(x, i, w, h, r, F)));
+  });
   const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; M.bills = new T.MeshStandardMaterial({ map, roughness: .82, alphaTest: .5, vertexColors: true });
 }
