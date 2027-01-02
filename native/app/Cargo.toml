@@ -1,0 +1,12 @@
+[package]
+name = "street-app"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+street-render = { path = "../tracer" }
+wry = "0.58"
+tao = "0.38"
+serde_json = "1"
+dirs = "6"
+tiny_http = "0.12"

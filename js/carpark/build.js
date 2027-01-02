@@ -26,7 +26,7 @@ export function carpark(o, plan, { nz = true, taken = () => false, mouth = () =>
     id = hash(ring[0][0], ring[0][1]);
   flat(o, 'asphalt', land || poly([ring]), SEAL, [tone, tone, tone]);
   edging(o, ring, mouth, taken);
-  lines(o, bays, taken);
+  lines(o, bays, taken, id > 0.72 && !plan.street);
   for (const q of bays) {
     if (q.kind && !taken(q.x, q.z, 2)) (q.kind === 'mobility' ? wheelchair : family)(o, { ...q, x: q.x - q.c * 0.9, z: q.z - q.s * 0.9 }, PAINT);
   }
@@ -78,8 +78,8 @@ export function flat(o, mat, land, y, col = [1, 1, 1], max = 12) {
   }
 }
 
-/** a line on each side of every bay. Two bays side by side share one */
-function lines(o, bays, taken) {
+/** a line on each side of every bay. Two bays side by side share one. loops: two thin lines joined at the lane, as newer shopping centres have */
+function lines(o, bays, taken, loops) {
   const done = new Set();
   for (const q of bays) {
     if (taken(q.x, q.z, 2)) continue;
@@ -90,7 +90,15 @@ function lines(o, bays, taken) {
         key = [0, 1].map(i => Math.round([x, z][i] * 2));
       if ([-1, 0, 1].some(i => [-1, 0, 1].some(j => done.has(key[0] + i + ',' + (key[1] + j))))) continue;
       done.add(key + '');
-      bar(o, 'white_old', [0, -q.l / 2], [0, q.l / 2], 0.1, { ...q, x, z }, PAINT);
+      const at = { ...q, x, z },
+        l = q.l / 2;
+      if (!loops) {
+        bar(o, 'white_old', [0, -l], [0, l], 0.1, at, PAINT);
+        continue;
+      }
+      const end = [[-0.2, 0.2 - l], [-0.14, 0.06 - l], [0, -l], [0.14, 0.06 - l], [0.2, 0.2 - l]];
+      for (const v of [-0.2, 0.2]) bar(o, 'white_old', [v, 0.2 - l], [v, l], 0.08, at, PAINT);
+      for (let i = 1; i < 5; i++) bar(o, 'white_old', end[i - 1], end[i], 0.08, at, PAINT);
     }
   }
 }

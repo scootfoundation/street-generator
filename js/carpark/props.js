@@ -2,15 +2,16 @@
 import { Bld } from '../geoms.js';
 
 const STEEL = '#a3a9ab',
+  DARK = '#3b4043', // powder coating, on most car park lights in Auckland
   WIRE = '#b4babc';
 
 /** a light on a pole set in a concrete footing, as cars do hit them: one head over each side */
 function light() {
   const B = new Bld();
-  B.tube([0, 0, 0], [0, 0.62, 0], 0.27, '#a5a39c', 12).tube([0, 0.62, 0], [0, 8, 0], 0.075, STEEL, 10, 0.045);
+  B.tube([0, 0, 0], [0, 0.62, 0], 0.27, '#b3a06a', 12).tube([0, 0.62, 0], [0, 8, 0], 0.075, DARK, 10, 0.045);
   B.box(0, 0.635, 0, 0.3, 0.03, 0.3, '#7f8587');
   for (const e of [-1, 1]) {
-    B.tube([0, 7.9, 0], [0, 8, e * 0.55], 0.028, STEEL, 6).box(0, 8.02, e * 0.82, 0.3, 0.07, 0.62, '#5d6467', e * -0.06);
+    B.tube([0, 7.9, 0], [0, 8, e * 0.55], 0.028, DARK, 6).box(0, 8.02, e * 0.82, 0.3, 0.07, 0.62, DARK, e * -0.06);
     B.box(0, 7.978, e * 0.82, 0.22, 0.012, 0.48, '#eef0ec', e * -0.06);
   }
   return [{ g: B.geo(), m: 'plain' }];

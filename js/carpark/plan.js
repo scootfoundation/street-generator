@@ -12,7 +12,7 @@
 //     shop:   true                    trolley bays, as at a supermarket
 //     plain:  true                    no islands, trees or lights, as on a roof or in a yard
 //   })
-// gives { ring, bays, isles, lamps, trolleys, arrows, lanes, door }:
+// gives { ring, street, bays, isles, lamps, trolleys, arrows, lanes, door }:
 //   bays     { x, z, c, s, w, l, kind, d }   middle, which way the bay points (into it from the lane), size, '' | 'mobility' | 'family', metres from the door
 //   isles    { x, z, c, s, w, l, tree }      kerbed and planted, in the place of bays. w across and l along, as for a bay
 //   lamps    { x, z, c, s, y }               y: height of what it stands on
@@ -101,7 +101,7 @@ export function layOut({ ring, lanes = [], roads = [], blocks = [], door, street
     solid = blocks.filter(b => b.length > 2 && meet(bounds(b), box)),
     pass = roads.filter(r => r.p.length > 1 && meet(bounds(r.p, r.w / 2 + 2), box)),
     known = lanes.filter(r => r.p.length > 1 && meet(bounds(r.p), box));
-  const out = { ring, bays: [], isles: [], lamps: [], trolleys: [], arrows: [], lanes: known.map(l => l.p), door };
+  const out = { ring, street: !!street, bays: [], isles: [], lamps: [], trolleys: [], arrows: [], lanes: known.map(l => l.p), door };
   if (area < 12) return out;
   if (!out.door) out.door = doorOf(ring, blocks);
 

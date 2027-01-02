@@ -4,7 +4,7 @@ Draw a street in plan, set cross sections along it in metres, see it in 3D, rend
 
 ## Run
 No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks side by side (`node tools/check.mjs clashes` runs one). `npm run check:scene` opens both sample streets in a browser and fails on errors, a missing skyline or stand-in shapes left in a picture. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
-`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target. `place=lat,lon` opens a real street in New Zealand in place of a sample, and `map=` a saved answer of the map service. `trace.html` path traces the same views. Both open the street through `js/open.js`, so a new step needed before a street can be seen goes there.
+`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target. `trace.html` path traces the same views. Add `place=-36.8758,174.8638` for a real street (`js/real/direct.js`) instead of a sample, with `pack=tram` for a proposal; `map=/.maps/here.json` reads a saved answer from the map service in place of asking again. Both open the street through `js/open.js`, so a new step needed before a street can be seen goes there.
 
 ## Deploy
 Every push to `main` runs the checks and publishes to GitHub Pages at https://scootfoundation.github.io/street-generator/ (`.github/workflows/pages.yml`). Only `index.html`, `CREDITS.txt`, `js/`, `vendor/` and `assets/` are published, so add any new top-level file or folder the app loads to that workflow.
