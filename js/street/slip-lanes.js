@@ -36,6 +36,7 @@ const bounds = P => {
     z = P.map(p => p[1]);
   return [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)];
 };
+const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 function within(R, x, z) {
   const q = R.path.nearest(x, z);
   return Math.abs(q.x) < R.bl && q.s > -R.ext[0] + 5 && q.s < R.L + R.ext[1] - 5;
@@ -91,7 +92,6 @@ export function slipLanes(o, R) {
 /** takes what lies above the road inside lane l out of a mesh */
 function cut(m, l) {
   const { p, i } = m,
-    [x0, z0, x1, z1] = l.box,
     hole = poly(l.cut),
     keep = [];
   const add = (from, w) => {
@@ -122,13 +122,16 @@ function cut(m, l) {
     upright([a, q, d]);
     upright([q, b, d]);
   };
-  for (let k = 0; k < i.length; k += 3) {
+  const all = i.length;
+  let near = 0; // those near the lane are put first, the rest are copied after
+  for (let k = 0; k < all; k += 3) {
+    if (far(p, i, k, l.box)) continue;
+    near++;
     const t = [i[k], i[k + 1], i[k + 2]],
       X = t.map(v => p[v * 3]),
       Y = t.map(v => p[v * 3 + 1]),
       Z = t.map(v => p[v * 3 + 2]);
-    const apart = Math.max(...X) < x0 || Math.min(...X) > x1 || Math.max(...Z) < z0 || Math.min(...Z) > z1;
-    if (apart || Math.max(...Y) < 0.06 || Math.min(...Y) > 0.5) {
+    if (Math.max(...Y) < 0.06 || Math.min(...Y) > 0.5) {
       keep.push(...t);
       continue;
     }
@@ -157,7 +160,21 @@ function cut(m, l) {
       keep.push(ids[a], ...(turn > 0 === D > 0 ? [ids[b], ids[c]] : [ids[c], ids[b]]));
     }
   }
+  if (!near) return;
+  for (let k = 0; k < all; k += 3) if (far(p, i, k, l.box)) keep.push(i[k], i[k + 1], i[k + 2]);
   m.i = keep;
+}
+/** is the triangle at i[k] clear of a box seen from above? Asked of every triangle in the street, so it makes nothing */
+function far(p, i, k, [x0, z0, x1, z1]) {
+  const a = i[k] * 3,
+    b = i[k + 1] * 3,
+    c = i[k + 2] * 3;
+  return (
+    (p[a] < x0 && p[b] < x0 && p[c] < x0) ||
+    (p[a] > x1 && p[b] > x1 && p[c] > x1) ||
+    (p[a + 2] < z0 && p[b + 2] < z0 && p[c + 2] < z0) ||
+    (p[a + 2] > z1 && p[b + 2] > z1 && p[c + 2] > z1)
+  );
 }
 
 /** kerbs along both sides of lane l, wherever there is something raised beside it */
@@ -298,9 +315,10 @@ function way(o, R, S, mid, e) {
       ].map(([u, w]) => g.spot(u, (w * PATH) / 2)),
     );
   const all = poly(cut),
-    up = poly([...lawn.all(), ...paved.all()]),
+    B = bounds(cut.flat()),
+    up = poly([...lawn.all(), ...paved.all()].filter(t => overlap(bounds(t), B))),
     on = minus(all, minus(all, up, poly([cut[0]]))); // no wider than the island
-  return { cut: rings(on), box: bounds(cut.flat()), legs };
+  return { cut: rings(on), box: B, legs };
 }
 const CELL = 2;
 /** what is raised near q: of(mats)(x, z) says how high those surfaces are at a spot, 0 if none of them is there */
@@ -308,16 +326,17 @@ function ground(o, q) {
   return mats => {
     const cells = new Map(),
       F = FAR + 4,
-      cell = v => Math.floor(v / CELL);
+      cell = v => Math.floor(v / CELL),
+      here = [q.x - F, q.z - F, q.x + F, q.z + F];
     for (const k of mats) {
       const m = o.mesh[k];
       for (let n = 0; n < (m?.i.length || 0); n += 3) {
+        if (far(m.p, m.i, n, here)) continue;
         const v = [0, 1, 2].map(j => m.i[n + j] * 3);
         if (v.some(j => m.p[j + 1] < 0.1 || m.p[j + 1] > 0.3)) continue;
         const t = v.map(j => [m.p[j], m.p[j + 2]]),
           y = Math.max(...v.map(j => m.p[j + 1])),
           b = bounds(t);
-        if (b[0] > q.x + F || b[2] < q.x - F || b[1] > q.z + F || b[3] < q.z - F) continue;
         for (let x = cell(Math.max(b[0], q.x - F)); x <= cell(Math.min(b[2], q.x + F)); x++)
           for (let z = cell(Math.max(b[1], q.z - F)); z <= cell(Math.min(b[3], q.z + F)); z++) {
             const key = x + ',' + z;
