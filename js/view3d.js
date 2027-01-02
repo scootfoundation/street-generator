@@ -105,7 +105,7 @@ export class View {
   dress() { const full = this.fine > 1; if (full === this.full) return; this.full = full; for (const [q, g, l] of this.dual) q.geometry = full ? g : l }
   /** the skyline round a street; fetched once for each place, then added to the picture */
   marks() {
-    const S = this.S, at = siteOf(S.st); if (!at) return; if (!known(at)) return void (this.sky3 = fetchLandmarks(at).then(l => { if (this.S !== S || !l.length) return; if (this.rendering) return void this.onland?.(); S.sky = skyline(S); if (S.sky.some(q => q.d < 900)) this.onland?.(); else { this.marks(); this.moved = true } })); // one close by takes the place of a plain building, so the street is built again
+    const S = this.S, at = siteOf(S.st); if (!at) return; if (!known(at)) return void (this.sky3 = fetchLandmarks(at).then(l => { if (this.S !== S || !l.length) return; if (this.rendering) return void (this.built = null, this.onland?.()); S.sky = skyline(S); if (S.sky.some(q => q.d < 900)) (this.built = null, this.onland?.()); else { this.marks(); this.moved = true } })); // one close by takes the place of a plain building, so the street is built again
     this.air.value = .00012 / this.scene.fog.density; for (const g of landmarks(S)) for (const k in g.mesh) { const q = g.mesh[k], b = new T.BufferGeometry(); for (const [n, a, s] of [['position', q.p, 3], ['normal', q.n, 3], ['uv', q.uv, 2], ['color', q.c, 3], ['low', q.f, 1]]) b.setAttribute(n, new T.Float32BufferAttribute(a, s)); b.setIndex(new T.Uint32BufferAttribute(q.i, 1)); const m = new T.Mesh(b, this.M['mark_' + k]); m.castShadow = m.receiveShadow = g.near; m.userData.far = g.near ? 0 : g.d; this.world.add(m) }
   }
   /** wait until the skyline of a street is there. Call before taking a picture, and before build() where there is no live view to add it later */
@@ -116,6 +116,8 @@ export class View {
   mkFar(P, n, col, cell) { return P.map(p => this.mkInst(thin(p.g, cell), this.M[p.m], n, null, col)) }
   /** rebuild everything from a resolved street */
   build(S) {
+    const key = JSON.stringify([{ ...S.st, sun: 0 }, S.L, !!S.geo]); if (this.S && key === this.built && S.st.sun !== this.builtSun) { this.builtSun = S.st.sun; this.S.st = S.st; if (this.sunAt !== S.st.sun) this.setSun(S.st.sun); return } // only the sun moved: the street stands
+    this.built = key; this.builtSun = S.st.sun;
     for (const k in this.M) this.M[k].name_ = k;
     for (const c of [...this.world.children]) { this.world.remove(c); if (c.isInstancedMesh) c.dispose(); else c.geometry?.dispose() } this.S = null; const o = generate(S), sim = new Sim(S); this.out = o; this.sim = sim; this.S = S; this.props = S.st.drive === 'left' ? this.propsL ||= otherSide(this.propsR) : this.propsR; this.lod = []; this.dual = []; this.full = undefined;
     const G = this.G = S.ground, gg = G ? new T.BufferGeometry() : new T.PlaneGeometry(3000, 3000, 40, 40).rotateX(-Math.PI / 2).translate(0, -.08, 0); if (G) { const q = G.sheet(); gg.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); gg.setAttribute('color', new T.Float32BufferAttribute(q.c, 3)); gg.setIndex(q.ix); gg.computeVertexNormals() } else gg.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(gg.attributes.position.count * 3).fill(1), 3));
@@ -153,15 +155,19 @@ export class View {
     let qi = 0; for (const q of all) { const set = q.in || q.v || q.st || q.w?.k ? ad : this.as.people, p = set[(qi++ * .618034 + .13) % 1 * set.length | 0]; // neighbours never share a look
       this.crowd.find(c => c.p === p).l.push(q) }
     for (const c of this.crowd) { const n = c.l.length; if (!n) continue; c.p.g.userData.shade = .055; const mk = g => { const f = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); g = g.clone(); g.setAttribute('aF', f); const im = this.mkInst(g, c.p.mat, n); im.customDepthMaterial = c.p.depth; return [im, f] }; [c.im, c.f] = mk(c.p.g); [c.far, c.ff] = mk(thin(c.p.g, .05)) }
-    this.bounceStart(); this.setSun(S.st.sun); this.placeMoving(); this.cull(true); this.capture(); this.moved = true;
+    this.bounceStart(); this.setSun(S.st.sun); this.sunRest(); this.placeMoving(); this.cull(true); this.capture(); this.moved = true;
   }
   carCol(r) { const C = [[.78, .79, .78], [.012, .013, .016], [.2, .22, .24], [.48, .5, .52], [.035, .055, .12], [.24, .015, .02], [.82, .81, .77], [.05, .06, .065], [.1, .2, .32], [.02, .03, .035]]; return C[r * 9.99 | 0] }
-  setSun(u) { const f = this.S.path.at(this.S.L / 2), az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6, el = .28 + Math.sin(u * Math.PI) * .78, d = this.sunDir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); this.skyU.sunDir.value.copy(d); const w = this.warm = clampI((.62 - el) / .34, 0, 1); this.sun.color.setRGB(1, .9 - w * .16, .74 - w * .3); this.relight(); this.skyDraw(); this.moved = true }
+  setSun(u) { const f = this.S.path.at(this.S.L / 2), az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6, el = .28 + Math.sin(u * Math.PI) * .78, d = this.sunDir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); this.skyU.sunDir.value.copy(d); const w = this.warm = clampI((.62 - el) / .34, 0, 1); this.sun.color.setRGB(1, .9 - w * .16, .74 - w * .3); this.sunAt = u; this.skyWant = performance.now(); this.skyRow = null; this.moved = true }
   /** the sky over this street at a time of day; the same clouds every time, so today and proposed compare fairly */
   skyAt(tod = 'day', o = {}) { this.skyGen ||= new Sky(this.R); const nz = this.S.st.place === 'auckland'; return this.skyGen.set({ sun: this.sunDir.toArray(), tod, cover: nz ? .56 : .5, haze: nz ? .9 : 1.4, seed: 2, ...o }) }
   /** the live sky: a small one at once, then a sharp one in strips over the next frames */
   skyDraw() { const a = this.skyAt(), lo = this.skyLo ||= a.target(1024, 192, T.HalfFloatType); a.draw(lo, 0, 1); this.skyU.map.value = lo.texture; this.skyRow = 0; this.scene.fog.color.setRGB(...a.edge.map(c => c * .44)) }
-  skyStep() { if (this.skyRow == null || this.rendering) return; const a = this.skyGen, hi = this.skyHi ||= a.target(Math.min(globalThis.skyWidth || 4096, this.R.capabilities.maxTextureSize), 768, T.HalfFloatType), n = 64; if (!this.skyRow || a.tod !== 'day') this.skyAt(); a.draw(hi, 0, 2, null, [this.skyRow, this.skyRow + n]); this.skyRow += n; if (this.skyRow >= hi.height) { this.skyRow = null; this.skyU.map.value = hi.texture; this.moved = true } }
+  sunRest() { this.skyWant = 0; this.skyDraw(); this.relight() }
+  skyStep() {
+    const now = performance.now(); if (this.skyWant && !this.rendering) { // the sun is being moved: the small sky follows a few times a second, the rest waits until it stops
+      if (now - this.skyWant > 220) { this.sunRest(); this.capture(); this.moved = true } else if (now - (this.skyLast || 0) > 90) { this.skyDraw(); this.skyRow = null; this.skyLast = now; this.moved = true } return }
+    if (this.skyRow == null || this.rendering) return; const a = this.skyGen, hi = this.skyHi ||= a.target(Math.min(globalThis.skyWidth || 4096, this.R.capabilities.maxTextureSize), 768, T.HalfFloatType), n = 32; this.skyAt(); a.draw(hi, 0, 2, null, [this.skyRow, this.skyRow + n]); this.skyRow += n; if (this.skyRow >= hi.height) { this.skyRow = null; this.skyU.map.value = hi.texture; this.moved = true } }
   /** light volumes: traced once per street, relit whenever the sun moves */
   bounceStart() { const p = this.S.path, L = this.S.L, bl = this.S.bl, P = []; for (let s = -70; s <= L + 70; s += 5) P.push(p.pos(s, 0)); const m = bl + 9, xs = P.map(q => q[0]), zs = P.map(q => q[1]); this.bn = new Bounce(this.out.boxes, (x, z) => P.some(q => Math.hypot(q[0] - x, q[1] - z) < m + 2), [Math.min(...xs) - m, Math.min(...zs) - m, Math.max(...xs) + m, Math.max(...zs) + m]); this.bnT = this.bn.trace(); this.bnL = null }
   relight() { this.bnL = null; this.bnNext = true }
@@ -203,7 +209,7 @@ export class View {
   casts() { const d = this.sunDir; if (!d) return () => true; const [p, R] = this.focus(); return (x, y, z, r) => { x -= p.x; y -= p.y; z -= p.z; const a = x * d.x + y * d.y + z * d.z; return x * x + y * y + z * z - a * a < (R * 1.42 + r * 2) ** 2 } }
   resize() { const c = this.R.domElement, p = c.parentElement, w = p.clientWidth, h = p.clientHeight; if (!w || !h || this.rendering) return; const r = Math.min(devicePixelRatio || 1, [1.75, 1.25, 1][this.q]); if (this.w !== w || this.h !== h || this.pr !== r) { this.w = w; this.h = h; this.pr = r; this.R.setPixelRatio(r); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 60 : 45; this.cam.updateProjectionMatrix(); this.moved = true } }
   frame() {
-    if (!this.S || this.rendering || this.hidden || this.paused) { this.clock.getDelta(); return } this.resize(); if (!this.w) return; this.bounceStep(8); const raw = this.clock.getDelta(), dt = Math.min(.05, raw); this.pace(raw); this.ctl.update(); { const c = this.cam.position, y = this.H(c.x, c.z) + .6; if (c.y < y) c.y = y } if (!this.motion && !this.moved) return;
+    if (!this.S || this.rendering || this.hidden || this.paused) { this.clock.getDelta(); return } this.resize(); if (!this.w) return; this.bounceStep(8); const raw = this.clock.getDelta(), dt = Math.min(.05, raw); this.pace(raw); this.ctl.update(); { const c = this.cam.position, y = this.H(c.x, c.z) + .6; if (c.y < y) c.y = y } if (!this.motion && !this.moved) { if (this.skyWant || this.skyRow != null) this.skyStep(); if (!this.moved) return }
     this.skyStep(); if (this.motion) { this.sim.step(dt); } this.placeMoving(); if (this.moved) { this.cull(); this.onmove?.() } const mv = this.moved; this.moved = false; this.live(); this.R.shadowMap.autoUpdate = !this.q || mv || !(this.fc++ % 3); this.draw();
   }
   /** live picture: drawn in high dynamic range, then contact shade (from depth), glow and the film curve */
@@ -247,7 +253,7 @@ export class View {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-    const halt = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }, [ctr, rad] = this.focus(), t0 = performance.now(), up = new T.Vector3(0, 1, 0), sd = new T.Vector3(), tm = new T.Vector3(), bt = new T.Vector3(); tm.crossVectors(this.sunDir, up).normalize(); bt.crossVectors(tm, this.sunDir); this.sky.visible = true; this.bounceStep(1e9); this.sun.intensity = SUN; this.gi.giK.value = 0; this.hemi.intensity = .05; let last = 0, n = 0;
+    const halt = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }, [ctr, rad] = this.focus(), t0 = performance.now(), up = new T.Vector3(0, 1, 0), sd = new T.Vector3(), tm = new T.Vector3(), bt = new T.Vector3(); tm.crossVectors(this.sunDir, up).normalize(); bt.crossVectors(tm, this.sunDir); this.sky.visible = true; if (this.skyWant) this.sunRest(); this.bounceStep(1e9); this.sun.intensity = SUN; this.gi.giK.value = 0; this.hemi.intensity = .05; let last = 0, n = 0;
     for (let i = 0; i < samples && !this.stop; i++) {
       cam.setViewOffset(W, H, halt(i + 1, 2) - .5, halt(i + 1, 3) - .5, W, H);
       const r = Math.sqrt(halt(i + 1, 5)) * .042, a = halt(i + 1, 7) * 6.2832; sd.copy(this.sunDir).addScaledVector(tm, Math.cos(a) * r).addScaledVector(bt, Math.sin(a) * r).normalize(); this.aimLight(this.sun, sd, ctr, rad);
