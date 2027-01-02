@@ -30,7 +30,7 @@ export function stock(o) {
   const q = o.inst.shop; if (!q) return; const S = (o.boards || []).map(b => ({ ...b, t: tradeOf(b.place, b.kind, b.i) })).filter(b => b.t >= 0), M = q.m;
   for (let i = 0; i < q.cell.length; i++) { const m = i * 16, w = Math.hypot(M[m], M[m + 2]), ux = M[m] / w, uz = M[m + 2] / w, nx = M[m + 8], nz = M[m + 10], x = M[m + 12], z = M[m + 14]; let t, best = 9;
     if (w < 2.2) t = id('lobby'); else {
-      for (const b of S) { const dx = b.x - x, dz = b.z - z; if (Math.abs(dx) + Math.abs(dz) > 14) continue; const a = Math.abs(dx * ux + dz * uz), n = dx * nx + dz * nz; if (n < -.5 || n > 4 || a > 6.5) continue; const s = a + (b.kind === 'long' ? 0 : 2.5); if (s < best) { best = s; t = b.t } }
+      for (const b of S) { const dx = b.x - x, dz = b.z - z; if (Math.abs(dx) + Math.abs(dz) > 14) continue; const a = Math.abs(dx * ux + dz * uz), n = dx * nx + dz * nz; if (n < -.5 || n > 4 || a > 6.5) continue; const s = a + (b.kind === 'long' ? 0 : 2.5) + (n < 2 ? 1.5 : 0); /* the board on the verandah, before one on the wall above for whoever is upstairs */ if (s < best) { best = s; t = b.t } }
       const r = chance(Math.round(x * 2), Math.round(z * 2), 73); if (r < .05) t = id('closed'); t ??= [0, 3, 12, 10, 3, 0, 5, 2][r * 8 | 0] }
     q.cell[i] = t + (chance(Math.round(x), Math.round(z), 72) < .5 ? 16 : 0) + (PAINTED.test(TRADES[t][0]) ? 32 * (chance(Math.round(x * 3), Math.round(z * 3), 74) * 3 | 0) : 0) }
 }

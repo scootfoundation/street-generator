@@ -1,6 +1,8 @@
 // Auckland: older suburban shopping streets (Dominion Road, Mt Eden, Sandringham) and the villas behind them.
 // Patterns only, not surveyed buildings, and no real shop names. The corner at Valley Road lists its buildings in the
 // order, and with the dates and materials, given in published heritage records; colours and details are invented. No renderer in here.
+import { lean, LEAN } from '../offtrue.js';
+import { hash } from '../noise.js';
 import { SETS, addSign, boardColour } from '../signs.js';
 import { parked } from '../strewn.js';
 import { kin } from '../shops.js';
@@ -55,7 +57,7 @@ export const AKL_STRIPS = {
     // power poles and lines along one side
     if (left) return; const K = T.length - 1, pole = s => at(s)[K].x0 + .45, drop = [[-.95, 8.9], [-.35, 8.9], [.35, 8.9], [.95, 8.9], [0, 7.6]], C = [.03, .03, .03];
     const clear = s => { while (c.R.cross.some(q => Math.abs(s - q.s) < q.hw + 6.5)) s += 1; return s };
-    for (let g = Math.ceil((sa - 10) / 38) * 38 + 10 - 38; g < sb; g += 38) { const s = clear(g), n = clear(g + 38); if (s < sa || s >= sb) continue; placeSide('powerpole', s, pole(s), .15, 1); const xn = (x => x ?? pole(s))(c.R.layout(n).at(-1)?.x0 + .45); for (const [dx, y] of drop) { let a = W(s, pole(s) + dx, y); for (let k = 1; k <= 6; k++) { const f = k / 6, b = W(s + (n - s) * f, pole(s) + (xn - pole(s)) * f + dx, y - 4 * .55 * f * (1 - f)); rod(o, a, b, .016, C); a = b } } }
+    for (let g = Math.ceil((sa - 10) / 38) * 38 + 10 - 38; g < sb; g += 38) { const s = clear(g), n = clear(g + 38); if (s < sa || s >= sb) continue; placeSide('powerpole', s, pole(s), .15, 1); const xn = (x => x ?? pole(s))(c.R.layout(n).at(-1)?.x0 + .45); const P0 = W(s, pole(s), 0), P1 = W(n, xn, 0), l0 = lean(P0[0], P0[2], LEAN.powerpole), l1 = lean(P1[0], P1[2], LEAN.powerpole); for (const [dx, y] of drop) { const sag = .55 * (.7 + .75 * hash(s + dx * 3, y)), hang = (f, k) => { const b = W(s + (n - s) * f, pole(s) + (xn - pole(s)) * f + dx, y - 4 * sag * f * (1 - f)); return [b[0] + (l0[0] * (1 - f) + l1[0] * f) * y, b[1], b[2] + (l0[1] * (1 - f) + l1[1] * f) * y] }; let a = hang(0); for (let k = 1; k <= 6; k++) { const b = hang(k / 6); rod(o, a, b, .016, C); a = b } } }
   },
 };
 export const aklTree = (o, rnd, p, y, big) => { if (rnd() > .34) return false; const a = rnd() * 6.3, s = (.85 + rnd() * .3) * big; o.at('nikau', p[0], y, p[2], Math.sin(a), Math.cos(a), s, [1, 1, 1]); return true };

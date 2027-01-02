@@ -17,6 +17,20 @@ export function textures() {
   o.wood = sz(make(N, (x, y, i) => { const b = x >> 6, v = 150 + (H(b, y >> 8, 3) - .5) * 30 + (n64[(y * 8 % N) * N + x] - .5) * 10 + (noiseLine(x, y) - .5) * 24 - ((x & 63) < 2 ? 70 : 0); return [v, v * .76, v * .53] }), 1.2);
   function noiseLine(x, y) { return n256[(y >> 3) % N * N + x] }
   // dark band left by tyres and drips, u across the lane
+  // service covers and sprayed marks for footway.js: 4 across, 2 down. A cover sits in a cut-out filled with newer concrete
+  o.service = wrap(canvas(1024, 512, c => { const cell = (i, f) => { c.save(); c.translate(i % 4 * 256, (i >> 2) * 256); c.beginPath(); c.rect(4, 4, 248, 248); c.clip(); f(); c.restore() };
+    const fill = (k, x, y, w, h) => { c.fillStyle = k; c.fillRect(x, y, w, h) }, disc = (k, r) => { c.fillStyle = k; c.beginPath(); c.arc(128, 128, r, 0, 7); c.fill() };
+    cell(0, () => { fill('#2c2a27', 8, 8, 240, 240); fill('#a9a59b', 12, 12, 232, 232); fill('#24221f', 32, 30, 192, 196); fill('#6f6b64', 37, 35, 182, 186); fill('#24221f', 126, 35, 4, 186); for (let y = 0; y < 15; y++) for (let x = 0; x < 14; x++) fill((x + y) % 2 ? '#5b5751' : '#7d7971', 41 + x * 12.6, 40 + y * 12, 8, 4); for (const x of [58, 196]) for (const y of [56, 200]) { c.fillStyle = '#171614'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill() } });
+    cell(1, () => { fill('#2c2a27', 10, 10, 236, 236); fill('#9d998f', 17, 17, 222, 222); disc('#23211e', 84); disc('#3f5f86', 76); disc('#55728f', 62); fill('#22303f', 84, 118, 88, 18) });
+    c.lineCap = 'round'; c.lineJoin = 'round'; const ink = (k, w = 13) => { c.strokeStyle = c.fillStyle = k; c.lineWidth = w; c.shadowColor = k; c.shadowBlur = 7 }, path = (...P) => { c.beginPath(); P.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.stroke() }, say = (t, y, s = 62) => { c.font = `600 ${s}px Overpass, Arial, sans-serif`; c.textAlign = 'center'; c.lineWidth = 7; c.strokeText(t, 128, y, 200) };
+    cell(2, () => { ink('#2f7fd0'); path([128, 236], [131, 110]); path([92, 148], [131, 104], [166, 152]); say('W', 84) });
+    cell(3, () => { ink('#e9c52e'); path([70, 30], [66, 128], [71, 226]); path([188, 34], [190, 130], [185, 224]); say('G', 152) });
+    cell(4, () => { ink('#e8e6df'); path([48, 60], [206, 52], [212, 204], [44, 210], [48, 60]); path([100, 104], [158, 160]); path([156, 102], [98, 162]) });
+    cell(5, () => { ink('#ef6a2c'); path([128, 22], [124, 92]); path([127, 126], [130, 168]); path([129, 200], [126, 236]); path([86, 128], [170, 124]) });
+    cell(6, () => { ink('#d94a86'); path([60, 196], [194, 62]); path([140, 62], [196, 60], [194, 118]); say('0.6', 226, 50) });
+    cell(7, () => { ink('#4aa564'); path([54, 128], [202, 124]); path([54, 88], [54, 166]); path([202, 86], [202, 164]) });
+    c.shadowBlur = 0; scuffed(c, 1024, 256, .5); { const I = c.getImageData(0, 0, 1024, 512), p = I.data, g = noise(256, 120, 97); for (let y = 0; y < 512; y++) for (let x = 0; x < 1024; x++) { if (y < 256 && x < 512) { const o = (y * 1024 + x) * 4, k = .8 + g[(y & 255) * 256 + (x & 255)] * .35; p[o] *= k; p[o + 1] *= k; p[o + 2] *= k; if (x % 256 > 7 && x % 256 < 249 && y > 7 && y < 249) p[o + 3] = 255; continue } p[(y * 1024 + x) * 4 + 3] *= .35 + .5 * g[(y & 255) * 256 + (x & 255)] } c.putImageData(I, 0, 0) } // spray is thin and lets the ground through
+  }));
   // dirt and damage where surfaces meet: see EDGE in edges.js for the columns. 1024 across, 3 m along
   o.edge = wrap(canvas(1024, 1024, c => { const Z = 1024, D = c.createImageData(Z, Z), p = D.data, a = noise(Z, 5, 91), b = noise(Z, 21, 92), e = noise(Z, 84, 93), f = noise(Z, 340, 94), cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = (l, h, v) => { v = cl((v - l) / (h - l)); return v * v * (3 - 2 * v) };
     for (let y = 0, i = 0; y < Z; y++) for (let x = 0; x < Z; x++, i++) { const k = i * 4, X = x / Z; let r = 40, g = 36, q = 30, A = 0; const n = a[i] * .3 + b[i] * .35 + e[i] * .35, put = (R, G, B, w) => { const t = w + A * (1 - w); if (t > 0) { r = (R * w + r * A * (1 - w)) / t; g = (G * w + g * A * (1 - w)) / t; q = (B * w + q * A * (1 - w)) / t; A = t } };
