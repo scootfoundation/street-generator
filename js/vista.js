@@ -1,6 +1,6 @@
 // Keeps a bus, tram, truck or very close car beside the camera from hiding the street when a picture is rendered. Nothing is added or taken away: the vehicle changes
 // places with its neighbours in the queue, or if it is on its own it waits a little further along its lane. Pure numbers, no renderer.
-const TALL = { bus: [2.55, 3.2], tram: [2.65, 3.4], truck: [2.4, 3.1], van: [2.1, 2.4] }, CAR = [1.85, 1.5], LOW = { car: CAR, taxi: CAR, cab: CAR, hybrid: CAR, sedan: CAR, suv: [1.95, 1.75], pickup: [1.95, 1.8] }, NX = 32, NY = 20;
+const TALL = { bus: [2.55, 3.2], tram: [2.65, 3.4], truck: [2.4, 3.1], van: [2.1, 2.4], workvan: [1.95, 2] }, CAR = [1.85, 1.5], LOW = { car: CAR, taxi: CAR, cab: CAR, hybrid: CAR, sedan: CAR, suv: [1.95, 1.75], pickup: [1.95, 1.8], ute: [1.9, 1.85], compact: CAR, wagon: CAR, mover: [1.9, 1.8] }, NX = 32, NY = 20;
 export const MOST = .1; // share of the picture one tall vehicle may cover
 export const NEAR = .07; // and one car: only a car right beside the camera covers more, and it hides the lanes
 export const EDGE = .02; // and a car within 8 m, which the edge of the picture cuts off

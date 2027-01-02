@@ -2,6 +2,7 @@
 // Each is a short list of parts, { g: shape, m: name of a material in materials.js }, and name_lo is the same car from a distance.
 import * as T from 'three';
 import { place } from './figures.js';
+import { isCar } from './fleet.js';
 
 const FILES = new URL('../assets/', import.meta.url);
 export async function loadCars() {
@@ -59,7 +60,7 @@ export function carModels({ info, bin }) {
 /** the same vehicles with the driver on the other side, for places that drive on the left (the bus has its own version) */
 export const otherSide = P =>
   Object.fromEntries(
-    Object.entries(P).map(([k, l]) => [k, /^(hybrid|sedan|suv|van|pickup|truck)(_lo)?$/.test(k) ? l.map(mirrored) : l]),
+    Object.entries(P).map(([k, l]) => [k, isCar(k) || /^truck/.test(k) ? l.map(mirrored) : l]),
   );
 function mirrored(p) {
   const g = p.g.clone();
