@@ -27,6 +27,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/shopbase.js` how the lower part of an old shop is finished: glazed tiles or paint, and the boards under its verandah. The `tile` and `lining` materials it uses are in `matter.js`, for any building.
 - `js/footway.js` the footpath: uneven and replaced slabs, trenches, service covers, sprayed marks.
 - `js/carmodels.js` cars, taxis, utes, vans and trucks: models by other people, packed into `assets/cars.bin`. `tools/cars-list.mjs` says which model each is and what its parts are made of; after changing it run `tools/make-cars.mjs`. Look at one on its own with `tools/model.html?k=taxi`.
+- `js/trucks.js` large trucks, semi-trailers and shipping containers, modelled here; `js/truck-sizes.js` how big each is, for traffic. Look at one with `tools/model.html?k=trucksemi&d=70&y=1.8`.
+- `js/when-asked.js` shapes that are made when a street first asks for one. Use it for anything most streets don't have.
 - `js/bus.js` the bus: one smooth body with windows, lights, trim and lettering (`js/glyphs.js`) laid on as outlines.
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
@@ -40,6 +42,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
+- `js/carpark/` car parks on any shape of land, for shops, offices, factories and parks alike. `plan.js` lays one out (its first lines say what to give it), `build.js` draws the plan, `marks.js` is the paint and `props.js` the lights, trolley bays, wheel stops and bollards. `places.js` does all of it for the car parks on the map, and keeps the lanes the map knows. Parked cars are put in by `js/around/around.js`. To add one to something of your own: `carpark(o, layOut({ ring, roads, blocks }))`.
 - `js/places/auckland-seats.js`, `auckland-seat-props.js`: seats by the kerb and the mix of planted tubs.
 - `js/places/parapet-backs.js`: the roof side of the walls that stand above an old shop's roof. `tools/check-roof-edges.mjs` fails if any building is hollow there.
 - `js/places/auckland-fronts.js`, `auckland-front-props.js`: above the verandahs, raised names and dates, sunk panels, casement windows with leaded glass.

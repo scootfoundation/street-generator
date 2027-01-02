@@ -106,7 +106,7 @@ export const parkedCars = (o, path) => {
     return Math.hypot(path.pos(q.s, 0)[0] - m[12], path.pos(q.s, 0)[1] - m[14]);
   };
   return Object.keys(o.inst)
-    .filter(k => isCar(k) || /^(truck|taxi|cab)$/.test(k))
+    .filter(k => isCar(k) || /^(truck.*|taxi|cab)$/.test(k))
     .flatMap(k => o.inst[k].cell.map((_, i) => ({ k, m: o.inst[k].m.slice(i * 16, i * 16 + 16) })))
     .map(q => ({ ...q, off: off(q.m) }))
     .sort((a, b) => a.off - b.off);

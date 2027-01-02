@@ -6,6 +6,7 @@ import { aklBuild } from '../places/auckland-buildings.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
+import { carparkLand, carparks } from '../carpark/places.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
     const n = parseInt(h.slice(1), 16),
@@ -206,7 +207,8 @@ export function city(o, R) {
   // a lane that only just shows past the edge of the designed street is paved over, or it reads as a hole in the footpath
   const C = whole(cut(all));
   const wide = plus(C, own);
-  const S = whole(minus(ribbons(svc), own, wide));
+  const K = carparkLand(geo, R);
+  const S = whole(minus(ribbons(svc), own, wide, K));
   const F = minus(grow(all, 2.8), wide, own);
   const P = minus(ribbons(ped), wide, own);
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
@@ -214,6 +216,7 @@ export function city(o, R) {
   sheet(o, 'asphalt', S, 0.01);
   sheet(o, 'flags', minus(F, S), 0.15);
   sheet(o, 'pavers', T, 0.03);
+  carparks(o, R, own, wide);
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : [];
   R.leafy =
     geo.bld.reduce((a, b) => a + (from(...b.p[0]) < 220 ? Math.abs(area(b.p)) : 0), 0) /
@@ -230,9 +233,9 @@ export function city(o, R) {
       a.push(path.pos(s, -e));
       b.push(path.pos(s, e));
     }
-    sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0), 0.145);
+    sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0, K), 0.145);
   } // paving up to buildings that stand back a little
-  if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S), 0.02, { max: 20 });
+  if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S, K), 0.02, { max: 20 });
   if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: 30 });
   const arm = q =>
       R.cross.some(c => {

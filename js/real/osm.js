@@ -254,7 +254,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       (t.amenity === 'parking' || /^(retail|commercial|industrial)$/.test(t.landuse || '')) &&
       !/underground|multi-storey|rooftop/.test(t.parking || '')
     )
-      lots.push({ k: t.amenity ? 'parking' : 'paved', use: t.amenity ? '' : t.landuse, p: p.slice(0, -1) });
+      lots.push({
+        k: t.amenity ? 'parking' : 'paved',
+        use: t.amenity ? '' : t.landuse,
+        side: /^(street_side|lane|(half_)?on_kerb|shoulder)$/.test(t.parking || ''),
+        p: p.slice(0, -1),
+      });
     else if (p.length > 3 && !t.amenity)
       (t.natural === 'water' ? water : green).push({
         p: p.slice(0, -1),
@@ -826,7 +831,12 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       trees: [],
       green: green.map(g => ({ p: rd(thin(g.p, 0.3)), ...(g.wood ? { wood: 1 } : {}) })),
       water: water.map(g => ({ p: rd(thin(g.p, 0.5)) })),
-      lots: lots.map(g => ({ k: g.k, ...(g.use ? { use: g.use } : {}), p: rd(thin(g.p, 0.5)) })),
+      lots: lots.map(g => ({
+        k: g.k,
+        ...(g.use ? { use: g.use } : {}),
+        ...(g.side ? { side: 1 } : {}),
+        p: rd(thin(g.p, 0.5)),
+      })),
       road: rank(main.t) >= 6 || through >= 4 ? 'big' : rank(main.t) >= 3 ? 'through' : 'local', // for js/area.js
       heights: null,
     };
@@ -852,6 +862,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       k,
       ...(f && b && k === 'car' && rank(w.t) > 1 ? { mid: 1 } : {}),
       ...(k === 'car' ? { rank: rank(w.t) } : {}),
+      ...(w.t.service === 'parking_aisle' ? { aisle: 1 } : {}),
     });
   }
   const level = t => {
