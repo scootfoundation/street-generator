@@ -3,8 +3,8 @@
 Draw a street in plan, set cross sections along it in metres, see it in 3D, render a still.
 
 ## Run
-No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
-`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target.
+No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks side by side (`node tools/check.mjs clashes` runs one). `npm run check:scene` opens both sample streets in a browser and fails on errors, a missing skyline or stand-in shapes left in a picture. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
+`dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target. `trace.html` path traces the same views. Both open the street through `js/open.js`, so a new step needed before a street can be seen goes there.
 
 ## Deploy
 Every push to `main` runs the checks and publishes to GitHub Pages at https://scootfoundation.github.io/street-generator/ (`.github/workflows/pages.yml`). Only `index.html`, `CREDITS.txt`, `js/`, `vendor/` and `assets/` are published, so add any new top-level file or folder the app loads to that workflow.
@@ -35,7 +35,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/camera.js` moving the camera by mouse, trackpad, touch and keyboard, and the Controls button that lists how. It works from the point under the pointer, read from the live picture's depth. Code elsewhere may set `view.cam.position` and `view.ctl.target` at any time.
-- `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
+- `js/view3d.js` the live three.js view. `js/still.js` finished pictures, for the Render button and `trace.html` alike; `js/trace.js` the path tracing itself. `js/open.js` opens one street for the test pages. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
 - `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens (see below).
 - `vendor/` three.js r187 (three.module.js, three.core.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.
