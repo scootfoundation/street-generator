@@ -15,6 +15,7 @@ import { clutter } from './places/auckland-clutter.js';
 import { company } from './people.js';
 import { cutAtRails } from './rail-gap.js';
 import { dropKerbs } from './ramps.js';
+import { onDrive } from './street/yard-drives.js';
 import { furnish } from './places/auckland-seats.js';
 import { inUse } from './inuse.js';
 import { join } from './edges.js';
@@ -33,6 +34,7 @@ import { restock } from './fleet.js';
 import { rng } from './model.js';
 import { roadWear } from './roadwear.js';
 import { services, slabs } from './footway.js';
+import { roundabouts } from './street/roundabouts.js';
 import { slipLanes } from './street/slip-lanes.js';
 import { skyline } from './real/landmarks.js';
 import { stock } from './shops.js';
@@ -94,7 +96,7 @@ export function generate(R) {
   });
   {
     const paved = (s, x) => {
-      if (Math.abs(x) > bl - 0.05 || near(s, 2.2)) return false;
+      if (Math.abs(x) > bl - 0.05 || near(s, 2.2) || onDrive(R, s, x)) return false;
       if (near(s, 6.2)) {
         const p = path.pos(s, x);
         if (dip(p[0], p[1])) return false;
@@ -382,6 +384,7 @@ export function generate(R) {
         }),
     ); // none inside a shop or its base
   slipLanes(o, R);
+  roundabouts(o, R);
   leanAll(o);
   if (sealed(R)) sealFootpaths(o);
   if (inStone(R)) layStone(o);

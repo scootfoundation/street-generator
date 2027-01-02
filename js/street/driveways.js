@@ -6,8 +6,9 @@
 // No renderer in here.
 import { homeDrives } from '../places/homes/plan.js';
 import { localDrives } from '../places/homes/locals.js';
+import { yardDrives } from './yard-drives.js';
 
-const PLANNERS = [localDrives, homeDrives];
+const PLANNERS = [localDrives, homeDrives, yardDrives];
 
 /** every driveway along a street, none of them in a junction or on top of another */
 export function planDrives(R) {

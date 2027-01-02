@@ -171,6 +171,9 @@ export function handOver(to, own) {
       });
     },
 
+    /** gives the browser its own methods back, also when the street was given up half way */
+    close: () => undo.splice(0).reverse().forEach(f => f()),
+
     /** before the sky is asked for its light */
     async sky(air, cam, aspect) {
       if (!own) return;
@@ -196,7 +199,7 @@ export function handOver(to, own) {
     },
 
     /** everything the tracer has made ready, sent to the app. moment(k) puts people where they are at each of N */
-    async take(R, P, { air, cam, N, moment }) {
+    async take(R, P, { air, cam, N, moment, tod }) {
       const t0 = performance.now();
       const times = {};
       const lap = name => (times[name] = Math.round(performance.now() - t0));
@@ -285,7 +288,7 @@ export function handOver(to, own) {
         } else Object.assign(it, { kind: 'sampler', d: r.d });
         lap(it.file || `s${binding}`);
       }
-      undo.forEach(f => f());
+      this.close();
       // only what differs from the first moment: which number, and what it is now
       const { array: a } = storage.objects.proxyNode.value;
       const now = new Uint32Array(a.buffer, a.byteOffset, a.length);
@@ -297,7 +300,7 @@ export function handOver(to, own) {
         await send(`moment${k}.bin`, new Uint32Array(moved));
       }
       lap('moments');
-      await send('scene.json', JSON.stringify({ N, info, list, world: cam.matrixWorld.elements, fov: cam.fov, times, bytes: sent.bytes }));
+      await send('scene.json', JSON.stringify({ N, tod, info, list, world: cam.matrixWorld.elements, fov: cam.fov, times, bytes: sent.bytes }));
       lap('all');
       return { native: true, times, bytes: sent.bytes };
     },

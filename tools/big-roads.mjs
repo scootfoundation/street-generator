@@ -2,7 +2,7 @@
 //   node tools/big-roads.mjs fetch te-irirangi -36.9663,174.9012     keeps the map round a pin in .maps (not committed)
 //   node tools/big-roads.mjs read te-irirangi                        prints the cross sections and junctions read from it
 //   node tools/big-roads.mjs look te-irirangi 184,0,5,225,0.3,2.2    draws one view into .maps, about 15 seconds. Cameras as in dev.html
-// look takes more words: v=after, pack=bus (a package from packages.js), n=2 (a finished picture with 2 samples), out=name
+// look takes more words: v=after, pack=bus (a package from packages.js), n=2 (a finished picture with 2 samples), out=name, at=lat,lon (another pin on the same map)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { query, readPlace } from '../js/real/osm.js';
@@ -43,7 +43,7 @@ if (what === 'fetch') {
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
     page.on('pageerror', e => console.log('error:', e.message));
-    const q = new URLSearchParams({ place: at.join(), map: `.maps/${name}.json`, flat: 1, ...(opt.v && { v: opt.v }), ...(opt.pack && { pack: opt.pack }), ...(opt.n && { n: opt.n }) });
+    const q = new URLSearchParams({ place: opt.at || at.join(), map: `.maps/${name}.json`, flat: 1, ...(opt.v && { v: opt.v }), ...(opt.pack && { pack: opt.pack }), ...(opt.n && { n: opt.n }) });
     if (more[0] && !more[0].includes('=')) q.set('p', more[0]);
     await page.goto(`${site.url}/dev.html?${q}`);
     await page.waitForFunction('window.done', null, { timeout: 90000 });

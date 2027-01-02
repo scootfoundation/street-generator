@@ -7,7 +7,7 @@ import { inside, minus, poly, ribbons, rings, tris } from '../real/geom.js';
 import { SLIP as WIDE } from '../real/side-roads.js';
 
 const DARK = [0.3, 0.31, 0.32];
-const RAISED =
+export const RAISED =
   /^(flags|pavers|lawn|conc|plaza|soil|slab|service|repair|footseal|bluestone|granite|tactileY?|edge|kerb|decal|aklpaint)$/;
 const UP = [0, 1, 0];
 const UPRIGHT = 0.25; // upright faces are cut to pieces this long and then kept or dropped whole, where the edge of a lane crosses them
@@ -31,7 +31,7 @@ export function slips(R) {
     );
   return (R.slips = lanes.length ? { lanes, at } : null);
 }
-const bounds = P => {
+export const bounds = P => {
   const x = P.map(p => p[0]),
     z = P.map(p => p[1]);
   return [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)];
@@ -89,8 +89,8 @@ export function slipLanes(o, R) {
   clear(o, S);
 }
 
-/** takes what lies above the road inside lane l out of a mesh */
-function cut(m, l) {
+/** takes what lies higher than low above the road inside l = { cut: polygons, box: bounds(...) } out of a mesh */
+export function cut(m, l, low = 0.06) {
   const { p, i } = m,
     hole = poly(l.cut),
     keep = [];
@@ -131,7 +131,7 @@ function cut(m, l) {
       X = t.map(v => p[v * 3]),
       Y = t.map(v => p[v * 3 + 1]),
       Z = t.map(v => p[v * 3 + 2]);
-    if (Math.max(...Y) < 0.06 || Math.min(...Y) > 0.5) {
+    if (Math.max(...Y) < low || Math.min(...Y) > 0.5) {
       keep.push(...t);
       continue;
     }
@@ -216,7 +216,7 @@ function edges(o, R, l, S, ways) {
     }
 }
 /** a piece of kerb, wound so that it is seen from the side n points to */
-function face(o, v, n, uv) {
+export function face(o, v, n, uv, col = DARK) {
   const e = (p, q) => [0, 1, 2].map(j => q[j] - p[j]),
     A = e(v[0], v[2]),
     B = e(v[1], v[3]);
@@ -228,7 +228,7 @@ function face(o, v, n, uv) {
     v = v.toReversed();
     uv = [3, 2, 1, 0].flatMap(j => [uv[j * 2], uv[j * 2 + 1]]);
   }
-  o.quad('kerb', ...v, n, uv, DARK);
+  o.quad('kerb', ...v, n, uv, col);
 }
 
 /** where lane l is crossed: half way along the part with something raised on both sides, { x, z, t: its direction, end: where to give way } */
@@ -322,7 +322,7 @@ function way(o, R, S, mid, e) {
 }
 const CELL = 2;
 /** what is raised near q: of(mats)(x, z) says how high those surfaces are at a spot, 0 if none of them is there */
-function ground(o, q) {
+export function ground(o, q) {
   return mats => {
     const cells = new Map(),
       F = FAR + 4,
@@ -404,15 +404,30 @@ function pave(o, { cut, legs: [{ spot, a }] }) {
     );
 }
 
-/** nothing stands, and nobody, in a slip lane */
-function clear(o, S) {
+const PLATES = /^(signs_|roadsign|metal|bills)/;
+/** the triangles of a mesh less those of signs over a spot where at(x, z) */
+function hung({ p, i }, at) {
+  const keep = [];
+  for (let k = 0; k < i.length; k += 3) {
+    const t = [i[k] * 3, i[k + 1] * 3, i[k + 2] * 3];
+    if (!t.every(j => p[j + 1] < 4.5 && p[j + 1] > 0.2 && at(p[j], p[j + 2])))
+      keep.push(i[k], i[k + 1], i[k + 2]);
+  }
+  return keep;
+}
+/** nothing stands, and nobody, where S.at(x, z) says so. S.all: nor what lies in the road, such as covers */
+export function clear(o, S) {
   const near = (x, z) => S.at(x, z) || [0.45, -0.45].some(e => S.at(x + e, z) || S.at(x, z + e));
   for (const k in o.inst) {
     const q = o.inst[k],
       n = q.cell.length,
       stay = [];
     for (let i = 0; i < n; i++)
-      if (q.m[i * 16 + 13] < 0.05 || q.m[i * 16 + 13] > 12 || !near(q.m[i * 16 + 12], q.m[i * 16 + 14]))
+      if (
+        (!S.all && q.m[i * 16 + 13] < 0.05) ||
+        q.m[i * 16 + 13] > 12 ||
+        !near(q.m[i * 16 + 12], q.m[i * 16 + 14])
+      )
         stay.push(i);
     if (stay.length === n) continue;
     q.m = stay.flatMap(i => q.m.slice(i * 16, i * 16 + 16));
@@ -421,4 +436,5 @@ function clear(o, S) {
     if (q.fix) q.fix = new Map(stay.flatMap((i, j) => (q.fix.has(i) ? [[j, q.fix.get(i)]] : [])));
   }
   o.people = o.people.filter(p => !near(p.x, p.z));
+  for (const k in o.mesh) if (PLATES.test(k)) o.mesh[k].i = hung(o.mesh[k], S.at); // what hung on a pole goes with it
 }

@@ -6,6 +6,8 @@
 //   inner     which of its edges is nearest the carriageway: 0 or 1
 //   loop(g, from, f, m)   calls f(s, k) every g metres, keeping m metres clear of junctions
 // Light rail has its own in lightrail.js, and Auckland in places/auckland.js.
+import { outside } from '../street-life.js';
+import { onDrive, works } from './yard-drives.js';
 import { CARS, SHED, hex } from './out.js';
 import { chance } from '../strewn.js';
 import { drift } from '../drift.js';
@@ -21,7 +23,8 @@ export const STREET_STRIPS = {
       15,
       side > 0 ? 4 : 9,
       (s, k) => {
-        if (chance(k, side, 61) < 0.5) tree(s, X(s, 0.5), 0.14, 0.62 + rnd() * 0.25);
+        if (chance(k, side, 61) < 0.5 && !onDrive(c.R, s, side, 1.2))
+          tree(s, X(s, 0.5), 0.14, 0.62 + rnd() * 0.25);
       },
       7,
     );
@@ -135,11 +138,11 @@ export const STREET_STRIPS = {
     loop(7.6, 3, s => tree(s, X(s), 0.1, 0.95), 5.5);
   },
   foot(c) {
-    const { T, X, bl, i, loop, nz, person, placeSide, plantAt, r, rnd, side, st } = c;
+    const { R, T, X, bl, i, loop, nz, person, placeSide, plantAt, r, rnd, side, st } = c;
     const B = f => X(s0, side > 0 ? 1 - f : f);
     let s0 = 0;
     const edge = i === 0 || i === T.length - 1;
-    if (edge && !homesHere(c)) {
+    if (edge && outside(R) && !homesHere(c)) {
       loop(
         7.5,
         2.5,
@@ -200,7 +203,10 @@ export const STREET_STRIPS = {
       5.9,
       1,
       (s, k) => {
-        if (rnd() < (c.R.area.kind === 'suburb' ? 0.34 : 0.88))
+        if (
+          rnd() < (works(c.R) ? 0.55 : c.R.area.kind === 'suburb' ? 0.34 : 0.88) &&
+          !onDrive(c.R, s, X(s), 2.7)
+        )
           place(
             rnd() < 0.42 ? 'hybrid' : rnd() < 0.35 ? 'sedan' : rnd() < 0.75 ? 'suv' : 'van', // restock() decides which it is
             s,
