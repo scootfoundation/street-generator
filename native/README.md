@@ -18,6 +18,8 @@ Then, about a minute and a half each at 1500 × 1000:
 - It takes up to 2.5 GB, and 3.3 GB together with the browser beside it. It uses every core: two at once take twice as long each.
 - If it fails, `--say` shows all that it and the page print. What it took to make quick is in `FASTER.md`.
 
+After a change to the renderer or to how a street is handed over: `node tools/check-native.mjs`, two minutes. It makes one small picture here and one with the browser's own tracer, and they have to match. GitHub does this for every pull request.
+
 ## What is where
 - `picture.mjs` the command above. `look.mjs` shows the app's own page, still or moving, as a picture.
 - `page/give.js` builds a street in a browser and hands it over, through `js/native.js`. Used by the app and by `picture.mjs`.

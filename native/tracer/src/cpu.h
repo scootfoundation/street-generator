@@ -258,7 +258,7 @@ struct World {
   uint flat; // the one thing in `top` that is not a thing: all the small shapes that stand still, in one tree
 };
 /// the one this pixel is traced in: the street at one moment or another
-static thread_local __attribute__((tls_model("initial-exec"))) World* world;
+static thread_local World* world;
 static IN uint met(uint inst, uint geom) { return inst == world->flat ? geom : inst; }
 template <class Met, class F> struct Asked { RTCRayQueryContext q; Met* c; F* f; };
 template <class Met, class F> static void ask(const RTCFilterFunctionNArguments* a) {
