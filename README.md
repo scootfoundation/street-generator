@@ -3,7 +3,7 @@
 Draw a street in plan, set cross sections along it in metres, see it in 3D, render a still.
 
 ## Run
-No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks.
+No build step. Serve this folder over HTTP (`npm start`) and open `index.html`. `npm run check` runs the numeric checks. `npm run check:save` presses Render and every Save button in a browser (needs `playwright-core` and Chrome).
 `dev.html` shows only the 3D view: `?v=before|after&l=balcony|eye|bird&s=<metres>&n=<render samples>`, or `p=s,x,y,s,x,y` for eye and target.
 
 ## Deploy
@@ -22,16 +22,19 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/thin.js` lighter shapes for the live view: simpler copies far away and in the shadow pass. Pictures always use the full shapes.
 - `js/grit.js` leaves, tree guards, rubbish bags, hydrant and front steps; `js/strewn.js` decides where leaves and rubbish lie, the same in every version of a street.
 - `js/shops.js`: what is inside each kind of shop, drawn in four layers and chosen from the words on its sign.
+- `js/people.js`: where people stand and why (queues, windows, groups talking), the lines walkers take round furniture, and how they step aside for each other.
+- `js/poses.js`, `js/carried.js`: extra poses bent from the ones each person comes with, and what people carry (bags, phones, cups, helmets, dog leads).
 - `js/figures.js` where drivers and passengers sit and stand in vehicles. They are the same people as on the pavement.
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.
 - `js/furniture.js` bins, market tents, kiosks, planters, umbrellas and mail boxes.
 - `js/signs.js` shop signs: every design, how it is drawn and how a board is mounted. After changing the words, run `tools/sign-fonts.py`.
 - `js/planting.js` grasses, perennials, flowers and shrubs; `js/drift.js` how they are mixed in a bed.
+- `js/signals.js` what the traffic lights show in each phase. Poles carry dark lenses; the lit set follows `phase()` in `sim.js`, so lights, traffic and people agree.
 - `js/sim.js` traffic and people. `js/geoms.js` vehicles and furniture. `js/textures.js` drawn textures.
 - `js/share.js` sharing a finished before and after: one labelled picture, and one HTML file that opens as a slider. Made in the browser, with no upload. Keep the map credit on both.
 - `js/view3d.js` three.js view and the render step. `js/plan.js`, `js/section.js`, `js/main.js` the editor.
-- `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens, on trial at `?new` (see below).
+- `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens (see below).
 - `vendor/` three.js r187 (three.module.js, three.core.js, OrbitControls.js), unmodified.
 - `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.
 - `tools/` the scripts that made the assets. They hold absolute paths from the original machine and expect `npm i three@0.187.0 meshoptimizer`, a clone of microsoft/Microsoft-Rocketbox, and the npm packages `@dgreenheck/ez-tree` and `fitout-assets`. Needed only to rebuild assets.
@@ -42,9 +45,9 @@ Asset origins and licences: `CREDITS.txt`.
 Add a building pattern to `K` and a mix to `MIX` in `buildings.js`, list it in `PATTERNS` in `model.js`, add strip types to `TYPES` and templates to `PRESETS`.
 Each new strip type also needs a surface in `SURF` and any objects in `generate.js`, and a figure in `section.js`.
 
-## Separate screens (`?new`)
-Add `?new` to the address for the version with a Start screen, a Design screen and a full-window Preview. Without it nothing in `screens.js` is loaded and the one-screen app runs as before. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
-- `?new&sample=dominion`, `?new&sample=first` and `?new&place=lat,lon&pack=tram` open in Preview. Add `#design` to open in Design.
+## Screens
+The app runs from Start to Design to a full-window Preview. A street chosen on Start opens in Design. `?old` in the address still runs the earlier one-screen app, which loads nothing from `screens.js`. `index.html` sets `data-flow` from the address, and `main.js` calls `flow` where the two differ.
+- `?sample=dominion`, `?sample=first` and `?place=lat,lon&pack=tram` open in Preview, as they are usually sent to someone to look at. Add `#design` to open in Design.
 - There is one 3D view. Design shows it small and Preview shows it large, so the two never cost twice.
 - The last four streets worked on are listed on Start, in their own storage. The one-screen app's saved street is copied in once and never changed.
 - Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
@@ -64,6 +67,7 @@ Add `?new` to the address for the version with a Start screen, a Design screen a
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).
 - `tools/stops.mjs` checks that everything at a tram stop fits on its platform; the placement and real-place checks both run it.
+- `tools/clashes.mjs` checks that no pole or standing person passes through a building or verandah. `node tools/check-clashes.mjs list` says where. Faults still being fixed are counted in `KNOWN`; lower the number when a fix lands.
 - `js/lightrail.js` track and stop strips, overhead wires, and how trams run and stop. Works in any place. `js/tram.js` holds the vehicle and stop furniture models.
 - A street with `place: 'auckland'` gets the Auckland street details. Open it from File, "Open the Dominion Road sample", or set `data-sample="dominion"` on `<html>` to start with it. In `dev.html`, add `st=dominion`.
 - The Dominion Road sample covers about 430 m either side of Valley Road and Walters Road, looking north. Street lines, angles, side streets, shop frontages and the houses behind come from OpenStreetMap (`js/places/valley-road-map.js`), so the credit shown in the 3D view and on rendered stills must stay. `AKL_LOTS` lists the shops on each side by their distance from the junction; names, dates and materials of the older ones follow published heritage records. Building heights, colours, ornament and shop names are assumed. The 20.1 m width is the one-chain road reserve.
