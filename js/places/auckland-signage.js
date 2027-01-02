@@ -214,6 +214,15 @@ function stopSigns(o, R) {
     }
 }
 
+/** the sign alone, for a stop the map has. way: 1 where its buses go up the street */
+export function stopSign(o, R, s, side, way) {
+  const sign = (p, { T }) => {
+    const n = way > 0 ? minus(T) : T;
+    plate(o, CELLS.busstop, on(p, 2.72, n), right(n), n, 0.3, 0.44);
+  };
+  return post(o, R, s, side, sign, { back: 0.6, tries: [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2], clear: 2 });
+}
+
 /** side streets without signals: a give way sign facing those coming out, and the street's name on the other corner */
 function minorStreets(o, R) {
   for (const c of R.cross) {

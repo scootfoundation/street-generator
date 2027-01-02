@@ -30,6 +30,7 @@ export default {
   busnz: ['auckland', 'buses', "navy with a silver skirt and pillars, dark glass and yellow mirrors, after Auckland Transport's bus services design guide"],
   busnz2: ['auckland', 'buses', 'the double decker'],
   'mark:bus-stop-sign': ['nz', 'stops', 'sign RP-5 on a post, with the times in Auckland navy below'],
+  shelternz: ['nz', 'shelters', 'charcoal steel and glass with a timber seat'],
   shelter: ['anywhere?', 'shelters', 'plain glass and steel'],
   tramCab: ['auckland', 'trams', "after the proposal's own pictures"],
   tramEnd: ['auckland', 'trams', 'the cab at the back, with its red lamps lit'],
