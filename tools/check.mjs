@@ -17,6 +17,7 @@ const ALL = [
   ['traffic'],
   ['kerbs'],
   ['view'],
+  ['room'],
   ['landmarks'],
 ];
 
