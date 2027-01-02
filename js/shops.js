@@ -26,7 +26,7 @@ export const kindOf = c => TRADES[c % 32][5] || TRADES[c % 32][0];
 export const repaint = (v, [r, g, b]) => v === 1 ? [b * .8 + g * .2, r * .45 + g * .4, g * .6 + b * .4] : v === 2 ? [r * .4 + .3, g * .5 + .27, b * .5 + .22] : [r, g, b];
 const id = n => TRADES.findIndex(t => t[0] === n);
 /** the trade a sign belongs to, or -1 if its words do not say */
-export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const s = l[i % l.length][1].join(' '), order = [...(/\bdairy\b/i.test(s) ? ['dairy'] : []), ...EATS.map(t => t[0]), 'books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
+export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const { same } = l[i % l.length][5] || {}; if (same !== undefined) return tradeOf(place, 'long', same); /* the shop's own name, hung */ const s = l[i % l.length][1].join(' '), order = [...(/\bdairy\b/i.test(s) ? ['dairy'] : []), ...EATS.map(t => t[0]), 'books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
 /** how far off two copies of one sign have to be before nobody notices, metres */
 export const SIGHT = 90;
 /** the second sign of a shop: one of the same trade as the board nearest to p, or else someone who might rent upstairs */
@@ -49,11 +49,19 @@ function leastSeen(o, kind, l, i, p) {
   }
   return best;
 }
-/** fit out every shop front in the street to match the nearest sign on it. See roomOf for the number */
+/** the trades of the shops that know their own rooms, by where each room is. A sign hung near a wall can be closer to the shop next door */
+function ownTrades(o) {
+  const at = new Map();
+  for (const q of o.shopNames || []) for (const p of q.rooms || []) at.set(spot(p[0], p[2]), tradeOf('akl', q.kind, q.i));
+  return at;
+}
+const spot = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
+/** fit out every shop front in the street: what it is known to sell, or else what the nearest sign on it says. See roomOf for the number */
 export function stock(o) {
-  const q = o.inst.shop; if (!q) return; const S = (o.boards || []).map(b => ({ ...b, t: tradeOf(b.place, b.kind, b.i) })).filter(b => b.t >= 0), M = q.m;
+  const q = o.inst.shop; if (!q) return; const trades = ownTrades(o), S = (o.boards || []).map(b => ({ ...b, t: tradeOf(b.place, b.kind, b.i) })).filter(b => b.t >= 0), M = q.m;
   for (let i = 0; i < q.cell.length; i++) { const m = i * 16, w = Math.hypot(M[m], M[m + 2]), ux = M[m] / w, uz = M[m + 2] / w, nx = M[m + 8], nz = M[m + 10], x = M[m + 12], z = M[m + 14]; let t, best = 9;
-    if (w < 2.2) t = id('lobby'); else {
+    const own = trades.get(spot(x, z)) ?? -1;
+    if (w < 2.2) t = id('lobby'); else if (own >= 0) t = chance(Math.round(x * 2), Math.round(z * 2), 73) < 0.05 ? id('closed') : own; else {
       for (const b of S) { const dx = b.x - x, dz = b.z - z; if (Math.abs(dx) + Math.abs(dz) > 14) continue; const a = Math.abs(dx * ux + dz * uz), n = dx * nx + dz * nz; if (n < -.5 || n > 4 || a > 6.5) continue; const s = a + (b.kind === 'long' ? 0 : 2.5) + (n < 2 ? 1.5 : 0); /* the board on the verandah, before one on the wall above for whoever is upstairs */ if (s < best) { best = s; t = b.t } }
       const r = chance(Math.round(x * 2), Math.round(z * 2), 73); if (r < .05) t = id('closed'); t ??= [0, 3, 12, 10, id('noodle'), id('bakery'), 5, 2][r * 8 | 0] }
     q.cell[i] = t + (!WORDS.test(TRADES[t][0]) && chance(Math.round(x), Math.round(z), 72) < .5 ? 32 : 0) + (PAINTED.test(TRADES[t][0]) ? 64 * (TRADES[t][0] === 'food' ? (chance(Math.round(x * 3), Math.round(z * 3), 74) < .5 ? 0 : 2) : chance(Math.round(x * 3), Math.round(z * 3), 74) * 3 | 0) : 0) }

@@ -65,6 +65,7 @@ export const AKL_LOTS = {
         rich: 1,
         plq: 13,
         sig: [5, 9, 13, 15],
+        known: { 0: 12, 2: 24 }, // dumplings and noodles by the corner: which front boards its first and third shops have
       }),
       V(35.5, 50.5, 1, 'infill', { c: '#3c4044', t: '#5a5f63', vf: '#e3e1d9', face: 'low', sig: [3, 8, 5] }),
       V(53.6, 66.4, 2, 'plaster', {

@@ -14,7 +14,7 @@ for (const { n, i, v, f, h } of people) {
   for (let a = 0; a < N.length; a += 3) if (Math.hypot(N[a], N[a + 1], N[a + 2]) < 100) none++;
   if (none) console.log(n, none, 'corners face nowhere');
   bad += none;
-  // riders once had one hand hanging below the handlebar
+  // riders once had one hand hanging below the handlebar, and the other beyond its end
   if (/Child/.test(n)) continue;
   const at0 = i * 2 + (i % 2 ? 2 : 0) + v * 4;
   const P = new Int16Array(pack[n + '.bin'], at0, v * f * 3),
@@ -22,7 +22,7 @@ for (const { n, i, v, f, h } of people) {
     n4 = new Float32Array(v * FRAMES * 4);
   for (let a = 0; a < v * f; a++) for (let k = 0; k < 3; k++) p4[a * 4 + k] = P[a * 3 + k] / 10000;
   const [l, r] = addPoses(p4, n4, v, h)[POSE.ride[0]].hand;
-  if (Math.hypot(l[1] - r[1], l[2] - r[2]) > 0.02) {
+  if (Math.hypot(l[1] - r[1], l[2] - r[2]) > 0.02 || l[0] > 0.24 || r[0] < -0.24) {
     short++;
     console.log(n, 'rides with one hand off the handlebar');
   }
