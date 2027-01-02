@@ -1,5 +1,6 @@
 // Traces a very small picture of each sample street with the app's own settings, soft people included, and checks that the
 // street is in it. Memory saved by throwing something away too early once left nothing but sky, and nobody was told.
+// First Avenue is made as the app does it, Dominion Road as trace.html does.
 // `check-trace.mjs first` or `check-trace.mjs dominion` does only that street. It needs about a minute for each.
 import { launch, serve } from './browser.mjs';
 
@@ -9,9 +10,10 @@ const PAGE = `<!doctype html><div style="width:320px;height:180px"><canvas id=c>
 <script type="module">
 import { openStreet } from './js/open.js';
 import { traced } from './js/still.js';
-const v = await openStreet(c, new URLSearchParams(location.search));
+const once = /once=1/.test(location.search); // as trace.html does it, with the street let go along the way
+const v = await openStreet(c, new URLSearchParams(location.search), { unseen: once });
 let street = 0;
-const r = await traced(v, { width: 64, height: 36, samples: 2, people: 'soft', denoise: false, budget: 20000, done: (r) => (street = r.street) });
+const r = await traced(v, { width: 64, height: 36, samples: 2, people: 'soft', denoise: false, budget: 20000, once, done: (r) => (street = r.street) });
 window.result = { street: +street.toFixed(2), lite: r.lite };
 </script>`;
 
@@ -52,7 +54,7 @@ let bad = 0;
 try {
   const streets = [
       ['first', 'v=after', 0.5],
-      ['dominion', 'st=dominion', 0.5],
+      ['dominion', 'st=dominion&once=1', 0.5],
     ],
     only = process.argv[2],
     run = streets.filter((q) => !only || q[0] === only);

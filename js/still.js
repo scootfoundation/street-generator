@@ -55,7 +55,7 @@ export async function traced(view, { width: wide = 2400, height, samples = 128, 
     try {
       r = await trace(view, { ...o, width: W, height: H, lite });
     } catch (e) {
-      if (lite || view.stop) throw e;
+      if (lite || view.stop || rest.once) throw e; // once: there is no street left to try again with
       console.warn('Trying again with less memory:', e);
       lite = true;
       r = await trace(view, { ...o, ...within(W, H, 1600), lite });

@@ -10,6 +10,7 @@ import { stage, watch } from './ledger.js';
 import { whole } from './whole.js';
 import { vivid } from './vivid.js';
 import { glint } from './glint.js';
+import { dropLive, dropPictures } from './last-picture.js';
 import { BY_DAY, shopPane, wavy } from './window-glass.js';
 import { note, steady } from './guides.js';
 import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
@@ -949,6 +950,7 @@ async function draw(
     secs = 1e9,
     denoise = true,
     lite = false,
+    once = false, // nobody needs the street again after this picture, so it can go as soon as it has been read
     stop,
   },
   card,
@@ -987,6 +989,7 @@ async function draw(
   }); // a failed step would otherwise leave a black picture
   park(v);
   const S = traceScene(v, tod, lite);
+  if (once) dropLive(v, S);
   const air = v.skyAt(tod, light);
   S.environment = air.light();
   haze(S, S.environment, v.cam);
@@ -1046,6 +1049,7 @@ async function draw(
   if (!still) keep(P);
   fell(S, P);
   await pictures();
+  if (once) dropPictures(v, S);
   stage('surface pictures on the card');
   const carry = await handOver(R, P);
   stage('shapes on the card, compiling next');
