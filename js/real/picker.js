@@ -37,16 +37,10 @@ export class Picker {
     catch { r.textContent = ''; r.append(el('p', '', 'The search service did not answer. Try again in a moment.')) }
   }
   async pick(lat, lon) {
-    if (this.linked && !this.going) this.linked = null; // someone clicked the map instead
     const job = ++this.job; this.stop?.abort(); this.stop = new AbortController(); this.at = [lat, lon]; this.got = this.els = null; $('rk').hidden = true; this.draw(); if (this.G && this.map) { this.pin ||= new this.G.Marker({ color: '#b02a33' }); this.pin.setLngLat([lon, lat]).addTo(this.map) }
     this.tell('Reading the map around the pin. This usually takes 5 to 15 seconds.', true);
     this.high = heights(lat, lon).catch(() => null); const where = whereIs(lat, lon).catch(() => ({ cc: '', place: '' }));
-    try { const [els, w] = await Promise.all([mapData(lat, lon, this.stop.signal), where]); if (job !== this.job) return; this.els = els; this.where = w; this.read() } catch (e) { if (job !== this.job) return; console.error(e); this.tell('The free map services are not answering just now. Nothing is wrong with your link or your street.');
-      const b = el('button', 'go', 'Try again');
-      b.type = 'button';
-      b.onclick = () => (this.linked ? this.direct(lat, lon, this.linked) : this.pick(lat, lon));
-      $('ri').append(b);
-    }
+    try { const [els, w] = await Promise.all([mapData(lat, lon, this.stop.signal), where]); if (job !== this.job) return; this.els = els; this.where = w; this.read() } catch (e) { if (job !== this.job) return; console.error(e); this.tell('The map data service is busy. Wait a few seconds, then click the street again.') }
   }
   read() {
     let g; try { g = readPlace(this.els, { lat: this.at[0], lon: this.at[1], ...this.where, length: this.len }) } catch (e) { console.error(e); g = { error: 'The map data here could not be turned into a street. Try another street nearby.' } } if (g.error) { this.got = null; $('rk').hidden = true; this.draw(); return void this.tell(g.error) }
@@ -61,12 +55,5 @@ export class Picker {
     } finally { b.disabled = false; b.textContent = 'Generate street' }
   }
   /** open straight into a place: ?place=lat,lon&pack=tram */
-  async direct(lat, lon, pack) {
-    this.linked = pack || this.pack;
-    this.going = true;
-    if (pack === 'today' || PACKS[pack]) { this.pack = pack; if (PACKS[pack]) this.o = { ...DEF, ...PACKS[pack].o }; this.marks() } await this.pick(lat, lon);
-    this.going = false;
-    if (this.got) await this.make();
-    else this.open();
-  }
+  async direct(lat, lon, pack) { if (pack === 'today' || PACKS[pack]) { this.pack = pack; if (PACKS[pack]) this.o = { ...DEF, ...PACKS[pack].o }; this.marks() } await this.pick(lat, lon); if (this.got) await this.make(); else this.open() }
 }

@@ -36,5 +36,5 @@ def part(n, V, N, U, tri, xf=None):
     put(n, bytes(b)); print(n, len(p), len(I) // 3, p.min(0).round(2), p.max(0).round(2), u.min(0).round(2), u.max(0).round(2)); return {'n': n, 'v': len(p), 'i': len(I)}
 V, N, U, P = obj(f'{pr}/hybrid_body.obj'); car = [part('prius_' + k, V, N, U, t) for k, t in P.items()]; V, N, U, P = obj(f'{pr}/wheel.obj'); W = json.loads(sys.argv[6]); car.append(part('prius_wheels', V, N, U, next(iter(P.values())), W))
 a = np.asarray(Image.open(f'{pr}/Hybrid.png').convert('RGBA')).astype(float); Image.fromarray(a[..., :3].astype('u1')).save(f'{A}/prius.jpg', quality=85); w = Image.open(f'{pr}/Wheels3.png').convert('RGB'); w.resize((512, 512)).save(f'{A}/prius_wheel.jpg', quality=82); print(w.size)
-open(f'{A}/../tools/models/models2.txt', 'w').write(base64.b64encode(bytes(blob)).decode()); json.dump(ix, open(f'{A}/../tools/models/models2.json', 'w')); json.dump(car, open(f'{A}/prius.json', 'w'))
+open(f'{A}/models2.txt', 'w').write(base64.b64encode(bytes(blob)).decode()); json.dump(ix, open(f'{A}/models2.json', 'w')); json.dump(car, open(f'{A}/prius.json', 'w'))
 P0 = [m for m in json.load(open(f'{A}/people.json')) if m['n'] not in {x['n'] for x in meta}]; json.dump(P0 + meta, open(f'{A}/people.json', 'w')); print(len(blob), len(P0) + len(meta))

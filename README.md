@@ -48,7 +48,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/sky.js` the clouds and sky. `js/sun.js` where the sun is. `js/glow.js` how bright and what colour each lamp is. `js/gi.js` bounced daylight in the live view.
 - `js/screens.js`, `js/screens.css` the app as separate Start, Place, Design and Preview screens (see below).
 - `vendor/` three.js r187 (three.module.js, three.core.js), unmodified.
-- `assets/` ready to use. `models.bin` holds the people, trees and tables, packed small by `tools/pack-models.mjs` from `tools/models` and opened by `js/unpack.js`. `tools/models` is not published.
+- `assets/` ready to use. `models.txt` is a base64 pack of binary meshes, indexed by `models.json`.
 - `tools/` the scripts that made the assets. They hold absolute paths from the original machine and expect `npm i three@0.187.0 meshoptimizer`, a clone of microsoft/Microsoft-Rocketbox, and the npm packages `@dgreenheck/ez-tree` and `fitout-assets`. Needed only to rebuild assets.
 
 Asset origins and licences: `CREDITS.txt`.
@@ -69,7 +69,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
 - `packages.js` fits a package to the width there is, and reports what had to be left out.
 - `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
-- `fetch.js` and `mapdata.js` the only files that go online. Map data (`mapdata.js`): ovp.dresel.systems, and overpass.private.coffee as soon as that fails or takes over 7 seconds; answers are kept for a week. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
+- `fetch.js` the only file that goes online. Map data: ovp.dresel.systems, then overpass.private.coffee. Search: Nominatim (one request a second, never as you type). Ground heights: Terrain Tiles on AWS. Map: OpenFreeMap. None needs a key. Do not switch to overpass-api.de, which asks public sites not to use it.
 - `landmarks.js` the skyline: some 1,200 well-known tall buildings worldwide in their mapped shapes, at their true position, height and bearing, up to 20 km off. A place draws those that would stand out most from the street; one that is close by replaces the plain building on its spot. Dominion Road gets the Sky Tower and central Auckland this way. The shapes are in `assets/landmarks`, made by `tools/make-landmarks.py`, so nothing is fetched from elsewhere. Bridges are left out, as are landmarks whose shape the map does not hold (the script lists them).
 - `store.js` holds the map data apart from the street (`st.real` is its key), so undo and autosave stay small. Saved street files include it.
 - `st.tails` holds the real street past each end of the part being designed; `R.ext` is how far the scene runs there.
