@@ -507,7 +507,7 @@ function build3d() {
   if (fresh) {
     fresh = false;
     view.look(
-      app.st.place === 'auckland' && !app.R.geo ? 'eye' : 'balcony',
+      app.st.place === 'auckland' && !app.R.geo ? 'road' : 'balcony',
       app.R.geo
         ? (app.R.cross
             .filter(c => !c.minor && c.s > 0 && c.s < app.R.L)
@@ -520,14 +520,12 @@ function build3d() {
 async function start3d() {
   try {
     const { View, loadAssets } = await import('./view3d.js');
-    const font = Promise.race([
-      document.fonts.load('700 40px Overpass').catch(() => {}),
-      new Promise(r => setTimeout(r, 2500)),
-    ]);
+    try {
+      await Promise.race([document.fonts.load('700 40px Overpass'), new Promise(r => setTimeout(r, 2500))]);
+    } catch {}
     const as = await loadAssets(p => {
       $('lb').style.width = p * 92 + '%';
     });
-    await font;
     if (direct) {
       $('lt').textContent = 'Reading the map for this place';
       await direct;

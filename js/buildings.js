@@ -1,5 +1,4 @@
 // New York building patterns. Each is a small set of rules (bay width, floor height, window, base, cornice, extras).
-import { fitRoom } from './rooms.js';
 import { kin } from './shops.js';
 import { addSign, boardColour } from './signs.js';
 import { EXT } from './model.js';
@@ -82,8 +81,6 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
     for (let i = 0; i < n; i++) {
       const a = i * uw, u0 = a + .28, u1 = a + uw - .28, door = rnd() < .5 ? u0 + .7 : u1 - .7, sg = pickOf(rnd, AWN), cell = rnd() * 16 | 0;
       quad('stone', f, a, Y, u0, Y + gh + .05, 0, c); quad('stone', f, u1, Y, a + uw, Y + gh + .05, 0, c); reveal('stone', f, u0, Y, u1, Y + gh + .05, .4, c);
-      const fit = fitRoom(faces, f, u0, u1);
-      if (fit) (o.rooms ||= []).push(fit);
       inst('shop', f, (u0 + u1) / 2, Y + .02, -.38, u1 - u0, gh, 1, [1, 1, 1], rnd() * 4 | 0); box(f, (u0 + u1) / 2, Y, -.36, u1 - u0, .42, .1, DARK); box(f, (u0 + u1) / 2, Y + gh - .5, -.36, u1 - u0, .07, .09, DARK);
       for (let x = u0; x <= u1 + .01; x += (u1 - u0) / Math.max(2, Math.round((u1 - u0) / 1.5))) box(f, x, Y, -.36, .06, gh, .09, DARK);
       inst('door', f, door, Y, -.3, 1, 1, 1, rnd() < .5 ? DARK : sg);

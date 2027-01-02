@@ -1,6 +1,5 @@
 // The 3D view. Live mode is a light real-time picture; render() is a slow, separate step that
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
-import { openPack } from './unpack.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
 import { thin, shadowed, sparser, tris, before, after } from './thin.js';
@@ -25,12 +24,12 @@ import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
 import { sunOver, sunsetOver } from './sun.js';
-import { LAMPS, lampMap, lampUniforms } from './litlive.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Flock } from './around/flock.js';
 import { fetchSurvey } from './around/survey.js';
 import { groundPictures, level, plainLand, spread } from './around/ground-paint.js';
 import { Bounce, skyRadiance } from './gi.js';
+import { inOtherClothes } from './wardrobe.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
 T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars_fragment.replace(
@@ -49,8 +48,8 @@ T.ShaderChunk.opaque_fragment =
 // Street-scale light volumes (gi.js): sky seen from each place, and sunlight bounced off walls and ground.
 T.ShaderChunk.lights_pars_begin =
   `uniform highp sampler3D giSky,giSun;uniform vec3 giO,giN,giOut;uniform float giC,giK;uniform vec3 giS;uniform mat4 giCam;uniform sampler2D giH;uniform vec4 giHr;
-${LAMPS}vec3 giVol(highp sampler3D t,vec3 g,vec3 n){vec3 w=n*n;vec2 c=g.xy/giN.xy;float z=clamp(g.z,.5,giN.z-.5)/giN.z;vec3 s=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);return texture(t,vec3(c,(s.x+z)/6.)).rgb*w.x+texture(t,vec3(c,(s.y+z)/6.)).rgb*w.y+texture(t,vec3(c,(s.z+z)/6.)).rgb*w.z;}
-vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y),b=giTube(p,n);if(e<=0.)return a*giK+a*.3+b;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e)+b;}
+vec3 giVol(highp sampler3D t,vec3 g,vec3 n){vec3 w=n*n;vec2 c=g.xy/giN.xy;float z=clamp(g.z,.5,giN.z-.5)/giN.z;vec3 s=vec3(n.x>0.?0.:1.,n.y>0.?2.:3.,n.z>0.?4.:5.);return texture(t,vec3(c,(s.x+z)/6.)).rgb*w.x+texture(t,vec3(c,(s.y+z)/6.)).rgb*w.y+texture(t,vec3(c,(s.z+z)/6.)).rgb*w.z;}
+vec3 giLight(vec3 vp,vec3 vn){vec3 p=(giCam*vec4(-vp,1.)).xyz;p.y-=texture(giH,(p.xz-giHr.xy)*giHr.zw).r;vec3 n=normalize((giCam*vec4(vn,0.)).xyz),g=(p+n*1.6-giO)/giC+.5;g.y=clamp(g.y,.5,giN.y-.5);vec3 d=min(g,giN-g);float e=smoothstep(.3,3.,min(d.x,d.z));vec3 a=giOut*(.62+.38*n.y);if(e<=0.)return a*giK+a*.3;return mix(a*giK+a*.3,giVol(giSky,g,n)*giK+giVol(giSun,g,n),e);}
 ` + T.ShaderChunk.lights_pars_begin;
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(
   'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',
@@ -84,34 +83,33 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC,fogK);
 }
 const A = 'assets/',
   clampI = (v, a, b) => Math.min(b, Math.max(a, v));
-let pack,
-  onpack = () => {};
-const get = async (f, kind) => {
-  if (!kind) return (await (pack ||= fetch(A + 'models.bin').then(r => openPack(r, s => onpack(s)))))[f];
-  const r = await fetch(A + f);
-  if (!r.ok) throw Error(f + ' ' + r.status);
-  return kind === 'json' ? r.json() : r.text();
-};
+const packs = {},
+  get = async (f, kind) => {
+    if (!kind)
+      for (const p of ['models', 'models2']) {
+        const [ix, b] = await (packs[p] ||= Promise.all([
+          get(p + '.json', 'json'),
+          get(p + '.txt', 'text').then(
+            s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)).buffer,
+          ),
+        ]));
+        if (ix[f]) return b.slice(ix[f][0], ix[f][0] + ix[f][1]);
+      }
+    const r = await fetch(A + f);
+    if (!r.ok) throw Error(f + ' ' + r.status);
+    return kind === 'json' ? r.json() : r.text();
+  };
 
 export async function loadAssets(progress) {
-  const signFonts = loadSignFonts();
-  let share = 0,
-    done = 0;
-  onpack = s => {
-    share = s;
-    tick(0);
-  };
-  const tick = (n = 1) => {
-    done += n;
-    progress(share * 0.7 + (done / total) * 0.3);
-  };
-  let total = 50;
-  get('cafe.bin').catch(() => {}); // start the biggest download first
-  const [people, trees, cafe, cafeLo] = await Promise.all(
-    ['people', 'trees', 'cafe', 'cafe_lo'].map(f => get(f + '.json', 'json')),
-  );
-  total = people.length + trees.length + 3;
-  const TL = new T.TextureLoader();
+  const people = await get('people.json', 'json'),
+    trees = await get('trees.json', 'json'),
+    cafe = await get('cafe.json', 'json'),
+    cafeLo = await get('cafe_lo.json', 'json'),
+    signFonts = loadSignFonts();
+  let done = 0;
+  const total = people.length + trees.length + 3,
+    tick = () => progress(++done / total),
+    TL = new T.TextureLoader();
   const tex = async (f, flip = true, srgb = true) => {
     const t = await TL.loadAsync(A + f);
     t.flipY = flip;
@@ -216,12 +214,12 @@ export async function loadAssets(progress) {
       tick();
     })(),
     (async () => {
-      const leaf = async k => (out['leaf_' + k] = await tex('leaf_' + k + '.webp'));
-      await Promise.all([...['ash', 'oak', 'aspen'].map(leaf), tex('bark.jpg').then(t => (out.bark = t))]);
+      for (const k of ['ash', 'oak', 'aspen']) out['leaf_' + k] = await tex('leaf_' + k + '.webp');
+      out.bark = await tex('bark.jpg');
       tick();
     })(),
     (async () => {
-      const surfaces = [
+      for (const [k, s] of [
         ['brick', 1],
         ['brick_n', 0],
         ['brick_r', 1],
@@ -236,14 +234,11 @@ export async function loadAssets(progress) {
         ['conc', 1],
         ['cafe_chair', 1],
         ['cafe_table', 1],
-      ];
-      await Promise.all(
-        surfaces.map(async ([k, s]) => {
-          const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
-          t.wrapS = t.wrapT = T.RepeatWrapping;
-          t.anisotropy = 8;
-        }),
-      );
+      ]) {
+        const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
+        t.wrapS = t.wrapT = T.RepeatWrapping;
+        t.anisotropy = 8;
+      }
       for (const [k, m] of [
         ['brick', 2.25],
         ['brick_r', 1.5],
@@ -264,6 +259,15 @@ export async function loadAssets(progress) {
     })(),
   ]);
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
+  out.people.push(
+    ...inOtherClothes(out.people, (canvas, like) => {
+      const t = new T.CanvasTexture(canvas);
+      t.flipY = like.flipY;
+      t.colorSpace = like.colorSpace;
+      t.anisotropy = like.anisotropy;
+      return t;
+    }),
+  );
   await signFonts;
   return out;
 }
@@ -355,7 +359,6 @@ export class View {
       giH: { value: null },
       giHr: { value: new T.Vector4(0, 0, 1, 1) },
       giS: this.skyU.sunDir,
-      ...lampUniforms(),
     };
     this.tx = textures();
     this.props = makeProps();
@@ -740,7 +743,6 @@ export class View {
           if (/^far/.test(k)) im.castShadow = false;
         }
     }
-    lampMap(this.gi, o.inst.box, (x, z) => this.H(x, z));
     // the lit lenses of the traffic lights, one set for each phase
     this.lights = [[], [], [], []];
     for (const k in o.inst) {
@@ -836,6 +838,8 @@ export class View {
             const t = set[(at + k) % set.length];
             let d = 60;
             for (const e of near.get(t) || []) d = Math.min(d, Math.hypot(e[0] - p0[0], e[1] - p0[1]));
+            for (const e of near.get(t.twin) || [])
+              d = Math.min(d, 2 * Math.hypot(e[0] - p0[0], e[1] - p0[1])); // the same face in other clothes
             if (d > best) {
               best = d;
               p = t;
@@ -1359,8 +1363,7 @@ export class View {
       this.R.setPixelRatio(r);
       this.R.setSize(w, h, false);
       this.cam.aspect = w / h;
-      this.cam.fov = w < h ? 60 : 45;
-      this.cam.updateProjectionMatrix();
+      this.lens();
       this.moved = true;
     }
   }
@@ -1492,7 +1495,12 @@ export class View {
     this.hemi.intensity = 0.06;
     this.gi.giK.value = 0.85;
   }
-  /** camera positions: 'balcony' | 'eye' | 'bird'; s = metres along the street */
+  /** the lens: wider on a tall screen, and for the view from the road */
+  lens() {
+    this.cam.fov = this.w < this.h ? 60 : this.wide || 45;
+    this.cam.updateProjectionMatrix();
+  }
+  /** camera positions: 'road' | 'balcony' | 'eye' | 'bird'; s = metres along the street */
   look(kind, s) {
     const S = this.S,
       d = s > S.L * 0.62 ? -1 : 1,
@@ -1513,6 +1521,10 @@ export class View {
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       p = W(n - d * k.back, -d * (S.bl - k.out), k.y);
       t = W(n + d * k.to, d * k.x, k.ty);
+    } else if (kind === 'road') {
+      const k = AKL.road;
+      p = W(n - d * k.back, d * k.x, k.y);
+      t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye' && !S.geo && S.st.place === 'auckland' && Math.abs(n - s) < 60) {
       const k = AKL.eye;
       p = W(n - d * k.back, d * k.x, k.y);
@@ -1526,6 +1538,8 @@ export class View {
     }
     this.cam.position.copy(p);
     this.ctl.target.copy(t);
+    this.wide = kind === 'road' ? AKL.road.fov : 0;
+    this.lens();
     if (this.sim) roomFor(this);
     this.ctl.home = () => this.look(kind, s);
     this.ctl.update();
