@@ -33,14 +33,15 @@ function freshest(o, kind, n, i, p, only = () => true) {
   return best;
 }
 
-/** names the shop whose front is about p: { kind, i, x, z }, the sign design it is known by. i: where to start looking */
-export function nameShop(o, p, i) {
+/** names the shop whose front is about p: { kind, i, x, z }, the sign design it is known by. i: where to start looking.
+    must: the front board it has to have */
+export function nameShop(o, p, i, must) {
   const r = hash(p[0] * 1.3 + 5, p[2] * 1.7);
-  const kind = r < 0.8 ? 'long' : 'hang';
-  // Dominion Road is known for its Chinese food: wherever one stands there is some within a door or two
-  const beside = (o.shopNames ||= []).some(q => chinese(q.kind, q.i) && Math.hypot(q.x - p[0], q.z - p[2]) < 8);
+  const kind = must !== undefined || r < 0.8 ? 'long' : 'hang';
+  // Dominion Road is known for its Chinese food: wherever one stands there is some within three doors or so
+  const beside = (o.shopNames ||= []).some(q => chinese(q.kind, q.i) && Math.hypot(q.x - p[0], q.z - p[2]) < 16);
   const only = beside ? undefined : j => chinese(kind, j);
-  const shop = { kind, i: freshest(o, kind, kind === 'long' ? SETS.akl.long.length : OWN, i, p, only), x: p[0], z: p[2] };
+  const shop = { kind, i: must ?? freshest(o, kind, kind === 'long' ? SETS.akl.long.length : OWN, i, p, only), x: p[0], z: p[2] };
   o.shopNames.push(shop);
   return shop;
 }

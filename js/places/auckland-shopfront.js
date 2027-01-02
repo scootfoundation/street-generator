@@ -108,7 +108,7 @@ export function ground(c_, f, W, k, cut) {
     const wide = joined && across;
     const front = P(f, wide ? (both * uw) / 2 : mid, 0, dep);
     const again = wide && i > 0;
-    const shop = again ? shopAt(o, front, cell) : nameShop(o, front, cell);
+    const shop = again ? shopAt(o, front, cell) : nameShop(o, front, cell, q.known?.[c_.sgn - 1]);
     if (wide) shop.wide = true;
     if (!again)
       edgeBoard(o, shop, {
