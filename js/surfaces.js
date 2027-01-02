@@ -3,6 +3,7 @@ import * as T from 'three';
 import { tree, bush, SPECIES } from './trees.js';
 import { aklTree } from './places/auckland-trees.js';
 import { MATTER, weather, groundWeather } from './matter.js';
+import { dull, tramBase } from './tram-finish.js';
 const EARTH = /^(flags|slab|plaza|pavers|kerb)$/,
   ROAD = /^(asphalt|repair|bike|bus|white|yellow|tactile)$/;
 /** paving photograph with its joints and marks drawn in more strongly */
@@ -58,7 +59,8 @@ export const grime = k =>
       }
     : null;
 /** path-tracer version of live material m, called k; map() copies a texture, dark = lights are on */
-export function surface(m, k, map, tex, dark) {
+export const surface = (m, k, map, tex, dark) => dull(finish(m, tramBase(k), map, tex, dark), k);
+function finish(m, k, map, tex, dark) {
   k = k.replace(/_(old|fresh)$/, '');
   const q = new T.MeshPhysicalMaterial({
     color: m.color,
