@@ -101,7 +101,7 @@ export function around(R, rec, G, skip, o) {
     if (t.h > 9 && slim > (t.h > 16 ? 1.3 : 1.75)) kind = 'conifer';
     else if ((kind === 'conifer' || kind === 'palm') && slim < 0.9) kind = 'round';
     const a = hash(t.x, t.z, 2) * 6.283,
-      big = t.r * (kind === 'palm' ? 1 : 1.12), // crowns run into each other
+      big = t.r * ({ palm: 1, conifer: 0.84 }[kind] || 1.12), // crowns run into each other; a conifer's twigs already reach past its measured edge
       k = t.tone * (0.84 + hash(t.x, t.z, 3) * 0.3),
       w = t.warm;
     const model = (MODEL[rec.reg] || MODEL.rest)[kind];

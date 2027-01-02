@@ -29,7 +29,8 @@ const KIND = {
   },
 };
 
-export function crown({ parts, flat, leaf, bloom }, clumps, size, near) {
+/** calm: 0 to 1, how far clumps next to each other keep to one colour. Large ones need it, or each is seen as a flat leaf */
+export function crown({ parts, flat, leaf, bloom }, clumps, size, near, calm = 0) {
   const r = rand(clumps),
     pos = [], nor = [], col = [],
     c = new T.Color(),
@@ -40,6 +41,7 @@ export function crown({ parts, flat, leaf, bloom }, clumps, size, near) {
     },
     light = y => 0.42 + 0.66 * Math.min(1, Math.max(0, (y - 0.55) / 1.25)),
     out = (p, v) => new T.Vector3(p.x * 0.5, (p.y - 0.9) * 0.5 + 0.2, p.z * 0.5).addScaledVector(v, 0.7).normalize();
+  const even = leaf.reduce((a, h) => a.add(new T.Color(h)), new T.Color(0, 0, 0)).multiplyScalar(1 / leaf.length);
   const all = parts.reduce((a, p) => a + p[3] ** 2, 0);
   parts.forEach(([x, y, z, R], q) => {
     const mid = new T.Vector3(x, y, z),
@@ -66,7 +68,8 @@ export function crown({ parts, flat, leaf, bloom }, clumps, size, near) {
         turn = r() * 6.283,
         N = out(p, v);
       c.set(red && h > 0.1 && r() < 0.16 ? bloom : leaf[(r() * 4) | 0]);
-      const k = light(p.y) * (0.78 + r() * 0.44);
+      if (calm) c.lerp(even, calm);
+      const k = light(p.y) * (1 - 0.22 * (1 - calm) + r() * 0.44 * (1 - calm));
       for (let j = 0; j < 3; j++) {
         const t = turn + j * 2.094;
         put(p.clone().addScaledVector(u, Math.cos(t) * s).addScaledVector(w, Math.sin(t) * s), N, k);

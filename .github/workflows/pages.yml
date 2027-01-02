@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [check-save.mjs, check-scene.mjs first, check-scene.mjs dominion]
+        part: [check-save.mjs, check-scene.mjs first, check-scene.mjs dominion, check-trace.mjs first, check-trace.mjs dominion]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

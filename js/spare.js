@@ -49,11 +49,11 @@ export function fell(S, P) {
   });
 }
 
-/** once the card has drawn with them it has its own copy of the packed shapes, and of where things are if nothing will move */
-export function handOver(P, still) {
+/** once the card has drawn with them it has its own copy of the packed shapes and of where things are. Only for a picture in which nothing moves */
+export function handOver(P) {
   const { geometry, nodes } = P._bvhData.storage;
   empty(geometry.proxyNode.value);
-  if (still) empty(nodes.proxyNode.value);
+  empty(nodes.proxyNode.value);
 }
 
 /** pictures at half their size, a quarter of the memory, for computers that are short of it */
