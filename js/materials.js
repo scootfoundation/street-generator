@@ -1,4 +1,5 @@
 // Every material in the live view, by name. surfaces.js says how the path tracer changes them.
+import { waves } from './waves.js';
 import { INSIDE, MIRROR } from './window-glass.js';
 import { glows } from './litlive.js';
 import * as T from 'three';
@@ -76,6 +77,14 @@ export function materials(view) {
   G('wood', t.wood);
   G('lawn', t.paintbase, '#72834b', 0.95);
   M.water = std({ vertexColors: true, color: '#3d5a66', roughness: 0.08, metalness: 0.1 }); // parks and water round a real place
+  M.sea = std({
+    vertexColors: true,
+    color: '#2f4f57',
+    roughness: 0.24,
+    normalMap: waves(),
+    normalScale: new T.Vector2(0.42, 0),
+    envMapIntensity: 0.7,
+  }); // the harbour
   M.decal = new T.MeshStandardMaterial({
     map: t.decal,
     transparent: true,

@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Bld } from '../geoms.js';
 import { wrap, scuffed } from '../textures.js';
 import { poleProps } from './auckland-poles.js';
+import { shelterProps } from './auckland-shelter.js';
 import { cityProps } from './auckland-city-props.js';
 import { clutterProps } from './auckland-clutter-props.js';
 import { roadsignMats } from './auckland-signart.js';
@@ -50,6 +51,7 @@ export function aklProps(P) {
   P.lantern = lantern(); P.norfolk = norfolk(); 
   poleProps(P);
   cityProps(P);
+  shelterProps(P);
   P.nikau = nikau(); P.nikau_lo = nikau(1);
   P.archhead = one(geo(ext(s => half(s)))); P.archped = P.archhead; P.archrim = one(arch(.06, .11)); P.triped = one(geo(ext(s => { s.moveTo(-.5, 0); s.lineTo(.5, 0); s.lineTo(0, 1) })));
   { const B = b(), a = Math.atan2(1, .5), l = Math.hypot(.5, 1); for (const s of [-1, 1]) B.box(s * .25, .5, .5, l, .07, 1, '#fff', 0, 0, -s * a); P.tririm = one(geo(ext(s => { s.moveTo(-.54, 0); s.lineTo(-.44, 0); s.lineTo(0, .88); s.lineTo(.44, 0); s.lineTo(.54, 0); s.lineTo(0, 1.09) }))) }

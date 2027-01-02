@@ -10,6 +10,7 @@ import { yards } from '../places/auckland-yards.js';
 import { inCentre } from '../places/auckland-city.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
+import { harbour } from '../around/harbour.js';
 import { neighbourhood } from '../around/around.js';
 import { isHome, yardTree } from '../places/homes/plan.js';
 import { flatBlock, flatKind } from '../places/homes/flats.js';
@@ -277,6 +278,7 @@ export function city(o, R) {
     sheet(o, 'lawn', minus(plus(G0, minus(near, minus(near, shut))), hard), 0.02, { max: 20 });
   }
   if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: 30 });
+  harbour(o, R, { sheet, poly, paved: R.area.kind === 'centre' });
   const arm = q =>
       R.cross.some(c => {
         const a = armOf(c, q.x < 0 ? -1 : 1);

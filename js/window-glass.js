@@ -4,10 +4,11 @@
 import * as T from 'three';
 
 /**
- * lamps: the ceiling lights of a shop by day, on the scale where a sunlit white wall is about 1.5: about 1300 lux on the floor, a bright shop.
+ * lamps: the ceiling lights of a shop by day, on the scale where a sunlit white wall is about 1.5: about 2500 lux on the
+ *   floor. That is a well-lit window display rather than a whole shop, as darker ones showed nothing from above or across the road.
  * room: how much light the picture of a room upstairs sends back by day, as little daylight reaches the back of one.
  */
-export const BY_DAY = { lamps: 1.3, room: 0.45 };
+export const BY_DAY = { lamps: 2.5, room: 0.45 };
 
 /** shop glass is laminated or double: it mirrors about 15% head on, as two panes do, and half of what one sees when looked along. */
 const PANES = 2.25; // index of refraction that gives that in a single sheet
