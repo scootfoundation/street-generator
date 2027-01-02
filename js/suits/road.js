@@ -19,6 +19,12 @@ export default {
   'surface:tactileY': ['auckland nz?', 'tactile', 'yellow; the national guide was not open to check'],
   'surface:kerb': ['anywhere', 'kerbs'],
 
+  'mark:bus-stop': 'nz',
+  'mark:yellow-box': 'nz',
+  'mark:raised-table': ['auckland nz?', null, 'red with the speed limit, as in Valley Road'],
+  'surface:aklpaint': ['nz', 'hydrantmarks', 'bus stop words, speed limits, hydrant lids and the triangles that point to them'],
+  'surface:footseal': ['nz', null, 'asphalt footpaths'],
+
   'surface:asphalt': 'anywhere',
   'surface:repair': 'anywhere',
   'surface:tar': 'anywhere',

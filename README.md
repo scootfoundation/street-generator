@@ -34,6 +34,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/clear-spot.js`: where the camera stands on a footpath, clear of market tents, umbrellas and boards.
 - `js/leaf.js`, `js/coat.js`: the shape of a fallen leaf, and the markings of a dog.
 - `js/patrons.js`: the people painted inside the shops, at tables and behind counters.
+- `js/dairy.js`: the corner dairy, its crowded window. `js/big-cone.js`: the big plastic ice cream outside it.
 - `js/stall.js`: a market stall's table, with its crates of fruit and vegetables.
 - `js/wallname.js`: old names painted on the plain walls above verandahs.
 - `js/doorway.js`: shop doors, and the open signs and hours on their glass.
@@ -80,6 +81,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 
 ## Real places (`js/real/`)
 "Real place" in the header opens a globe. Drop a pin on a street (or search), choose a package, and the street and its surroundings are laid out from OpenStreetMap. `?place=-41.2945,174.7748&pack=tram` goes straight there (`today`, `tram`, `tramcars`, `bus`, `bike`, `leafy`, `people`).
+- `regions.js` where a pin may be dropped: New York City and Auckland, and the rest of New Zealand with a note about what is borrowed. To open a new place, add its name and outline there, and some of its streets to `tools/check-regions.mjs`. Anywhere else is greyed out and a pin or link there says it is not ready. Add `&anywhere` to the address to try out a place before opening it. `open-places.js` draws the list on the globe.
 - `osm.js` map data to a street: follows the street under the pin, measures building line to building line, reads lanes, parking, bike lanes and trams, and finds the side streets. What the map leaves out is estimated, and the picker says so.
 - `packages.js` fits a package to the width there is, and reports what had to be left out.
 - `city.js` everything around the street: street grid, buildings on their outlines, trees, parks. `geom.js` polygon helpers.
@@ -94,6 +96,7 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 ## Places and light rail
 - `js/places/auckland.js` Auckland: shop and villa patterns, the peak bus lane strip, street details (signals, kerbs, markings), backdrop, and the Dominion Road sample. `js/places/auckland-props.js` holds its models and materials. `js/places/auckland-road.js` is the paint on the road: the painted median, right-turn bays, where bus lanes stop and start, no-stopping lines, and the cars waiting to turn.
 - `js/places/auckland-poles.js` New Zealand's street poles: yellow signal poles, mast arms, 10 m lighting columns, sign posts and the power poles in side streets. `js/places/auckland-signage.js` says which signs go where (street names, bus lane hours, parking, give way, banners) and `js/places/auckland-signart.js` draws them. Every street in New Zealand uses them; street names come from the street itself. Trams mean no mast arms, as they would foul the wires.
+- `js/places/auckland-marks.js` What is on the ground of Dominion Road today besides its lanes: asphalt footpaths and their patches, bus stop boxes, the yellow box at Bellwood Avenue, the red raised table in Valley Road and fire hydrants. Positions are measured from the middle of Valley Road.
 - `js/places/auckland-trees.js` Auckland's street trees: tītoki, pōhutukawa, London plane and nīkau, grown in code for the live view and, leaf by leaf, for path-traced pictures. Their proportions, leaves and bark were checked against street trees on Google Street View: tītoki on Wallace Street, pōhutukawa on Gwilliam Place, Quay Street and Halsey Street, planes on Franklin Road and nīkau on Queen Street. `js/places/auckland-planting.js` decides which one stands where: one kind between side streets, with nīkau among them. Real streets in New Zealand use them too. `js/places/auckland-far.js` has the same species for the distance, a few hundred triangles each.
 - `js/ground.js` hills. Streets are generated flat, then everything is lifted onto a height surface: paving, tracks and vehicles follow the slope, and each building keeps a level floor on a base. Any street can have a climb and a crest or dip (`hills` in a street file, controls under Scene); the Dominion Road sample adds surveyed heights (`js/places/valley-road-ground.js`).
 - `tools/stops.mjs` checks that everything at a tram stop fits on its platform; the placement and real-place checks both run it.

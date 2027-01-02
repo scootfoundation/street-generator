@@ -2,7 +2,7 @@
 
 const WHITE = '#f4efdf', GOLD = '#f2c86a', CORAL = '#f0a78a', MINT = '#a9d6c0', SKY = '#a8c8e0';
 
-/** [kinds of shop it suits, heading, its colour, lines, a small drawing under them] */
+/** [kinds of shop it suits, heading, its colour, lines, a small drawing under them, the font of the heading if it is not English] */
 export const CHALK = [
   [/cafe/, 'Coffee', WHITE, ['flat white  5', 'long black  4.5', 'chai  6'], 'cup'],
   [/cafe|food/, 'TODAY', GOLD, ['soup + bread', 'pie of the day', 'ginger slice'], 'dots'],
@@ -15,6 +15,10 @@ export const CHALK = [
   [/barber/, 'Walk-ins', WHITE, ['cut  35', 'beard  20', 'kids  25'], 'scissors'],
   [/market/, 'In season', MINT, ['avocados 3 for 5', 'plums', 'sweetcorn'], 'leaf'],
   [/books/, 'Read more', SKY, ['buy two', 'get one free', 'poetry inside'], 'book'],
+  [/dairy/, 'Ice cream', CORAL, ['single  3', 'double  5', 'real fruit  6'], 'cone'],
+  [/dairy/, 'Hot today', GOLD, ['mince + cheese pie', 'sausage roll', 'coffee  4'], 'sun'],
+  [/food/, '今日特餐', GOLD, ['beef noodles  16', 'wontons  12', 'tofu + rice  14'], 'bowl', 'brush'],
+  [/food/, '早茶', CORAL, ['yum cha', '10 till 2.30', 'every day'], 'dots', 'brush'],
   [/cafe|market/, 'Fresh', CORAL, ['baked at 6 am', 'sourdough', 'cheese scones'], 'loaf'],
 ];
 
@@ -27,6 +31,10 @@ export function chalkFor(kind, n) {
 /** small drawings, about 80 wide round 0,0 */
 const DRAW = {
   dots: x => [GOLD, CORAL, MINT].forEach((c, k) => ring(x, k * 30 - 30, 0, 8 - k, c, true)),
+  cone: x => {
+    line(x, [[-16, -2], [0, 32], [16, -2], [-16, -2]], GOLD);
+    for (const [a, b, c] of [[-9, -10, CORAL], [9, -10, WHITE], [0, -24, MINT]]) ring(x, a, b, 9, c);
+  },
   cup: x => {
     line(x, [[-22, -12], [-16, 18], [16, 18], [22, -12], [-22, -12]], WHITE);
     ring(x, 26, 0, 8, WHITE);
@@ -94,7 +102,7 @@ function ring(x, a, b, r, colour, full) {
 
 /** draw design i, w by h. r: random numbers; font: the family */
 export function drawChalk(x, i, w, h, r, font) {
-  const [, heading, colour, lines, what] = CHALK[i];
+  const [, heading, colour, lines, what, hand] = CHALK[i];
   x.fillStyle = '#1d201f';
   x.fillRect(0, 0, w, h);
   for (let k = 0; k < 60; k++) {
@@ -112,7 +120,7 @@ export function drawChalk(x, i, w, h, r, font) {
   x.translate(w / 2, 86);
   x.rotate(-0.05);
   x.fillStyle = colour;
-  x.font = `italic 800 56px ${font}`;
+  x.font = hand ? `64px sg-${hand}, ${font}` : `italic 800 56px ${font}`;
   x.fillText(heading, 0, 0, w - 50);
   x.restore();
   line(x, [[50, 105], [w - 50, 105 - r() * 4]], '#d9d5c6');

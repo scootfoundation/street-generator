@@ -68,6 +68,16 @@ const DRAW = {
   },
   /** worn asphalt: the scan, with the stones in it showing as light and dark grit */
   asphalt(size, q, a) { const N = 1536, A = tarmac(a, N); return drawn(N, size, (u, v, i) => [(RGB[0] = A[i * 4], RGB[1] = A[i * 4 + 1], RGB[2] = A[i * 4 + 2], RGB), 0, .86 - A[i * 4 + 3] * .12, A[i * 4 + 1] * .03 + A[i * 4 + 3] * 1.6]) },
+  /** an asphalt footpath: fine stones rolled flat and bleached by the sun, with broad faint unevenness and a few hair cracks. No wheel marks, so not the road's scan */
+  seal(size) {
+    const N = 1024, a = noise(N, 3, 121), b = noise(N, 22, 122), c = noise(N, 130, 123), d = noise(N, 420, 124), k = cracks(N, 5, 26, 127, .3);
+    return drawn(N, size, (u, v, i) => {
+      const stone = ss(.66, .86, d[i]), pit = ss(.34, .16, d[i]);
+      const t = 80 * (1 + (a[i] - .5) * .14 + (b[i] - .5) * .1 + (c[i] - .5) * .16) * (1 + stone * .26 - pit * .24) * (1 - k[i] * .35);
+      RGB[0] = t; RGB[1] = t * 1.003; RGB[2] = t * 1.01;
+      return [RGB, 0, .92 - stone * .1, c[i] * .5 + stone * .9 - pit * .7 - k[i] * 1.5];
+    });
+  },
   /** paint or a coloured surface over that same asphalt. Lines are cut through where they have worn away, so whatever they cross shows, be it asphalt, a patch or paving: first lost off the tops of the stones, then in flakes drawn out along the line of travel. Lines also craze */
   coated(size, { coat, gone, line, age }, a) {
     const N = 1024, A = tarmac(a, N), { w, b, c, d } = worn(N, line), t = .66 - gone * age * .5;

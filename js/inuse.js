@@ -8,8 +8,9 @@ import { lean, LEAN } from './offtrue.js';
 import { kindOf } from './shops.js';
 import { rod } from './lightrail.js';
 
+const CARDS_AT = 608 + 352 * Math.ceil(CHALK.length / 4); // below the chalk boards, four to a row
 /** the poster sheet: a square of SIDE pixels. [first x, first y, width, height, how many, how many in a row] */
-export const BILLS = { side: 1024, tall: 608 + 352 * 3 + 128 + 128 * NAME_COUNT, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, CHALK.length, 4], card: cardsAt(608 + 352 * 3), name: namesAt(608 + 352 * 3 + 128) };
+export const BILLS = { side: 1024, tall: CARDS_AT + 128 + 128 * NAME_COUNT, poster: [0, 0, 170, 240, 12, 6], sticker: [0, 480, 128, 128, 8, 8], chalk: [0, 608, 256, 352, CHALK.length, 4], card: cardsAt(CARDS_AT), name: namesAt(CARDS_AT + 128) };
 /** paste a bill: at = its middle, r = to the reader's right, n = out of the wall, w and h in metres, turn = how crooked, round = radius of the pole it is wrapped on */
 export function paste(o, kind, i, at, r, n, w, h, { turn = 0, round = 0, up = [0, 1, 0], tone = 1 } = {}) {
   const [x0, y0, cw, ch, count, row] = BILLS[kind], S = BILLS.side, H = BILLS.tall; i = (i % count + count) % count; const u0 = (x0 + i % row * cw + 2) / S, v1 = 1 - (y0 + (i / row | 0) * ch + 2) / H, du = (cw - 4) / S, dv = (ch - 4) / H, c = Math.cos(turn), s = Math.sin(turn), k = round ? 5 : 1, m = o.m('bills'), q = m.p.length / 3;
@@ -18,7 +19,7 @@ export function paste(o, kind, i, at, r, n, w, h, { turn = 0, round = 0, up = [0
 }
 /** turn a placed thing round on the spot, as people leave it */
 const twist = (m, i, a) => { const c = Math.cos(a), s = Math.sin(a); for (let j = 0; j < 12; j += 4) { const x = m[i + j], z = m[i + j + 2]; m[i + j] = x * c + z * s; m[i + j + 2] = z * c - x * s } };
-const GOODS = { market: ['goods_fruit', 'goods_flowers'], dairy: ['goods_flowers', 'goods_crates'], books: ['goods_books'], records: ['goods_books'], clothes: ['goods_rail'], hardware: ['goods_tools'], food: ['goods_crates'], bar: ['goods_crates'] }, BOARD = /^(cafe|food|bar|barber|books|market)$/, GREY = [.3, .31, .31], DARK = [.02, .02, .022];
+const GOODS = { market: ['goods_fruit', 'goods_flowers'], dairy: ['goods_flowers', 'goods_crates'], books: ['goods_books'], records: ['goods_books'], clothes: ['goods_rail'], hardware: ['goods_tools'], food: ['goods_crates'], bar: ['goods_crates'] }, BOARD = /^(cafe|food|dairy|bar|barber|books|market)$/, GREY = [.3, .31, .31], DARK = [.02, .02, .022];
 
 export function inUse(o, R) {
   const { path, layout, cross, bl } = R, akl = R.st.place === 'auckland', neat = R.ver === 'after', near = (k, x, z, r) => { const M = o.inst[k]?.m || []; for (let i = 0; i < M.length; i += 16) if (Math.hypot(M[i + 12] - x, M[i + 14] - z) < r) return true; return false }, FULL = Object.keys(o.inst).filter(k => /^(cafe|pot|board|bench|stoop|bin|planter|kiosk|treeguard|goods|hydrant|cabinet|mailbox)/.test(k));
@@ -30,10 +31,10 @@ export function inUse(o, R) {
     if (Math.abs(Math.abs(q.x) - bl) > 1.5 || q.s < -20 || q.s > R.L + 20 || cross.some(k => Math.abs(q.s - k.s) < k.hw + .5)) continue;
     if (trade === 'closed') { const n = 2 + c(1) * 4 | 0, k = c(2) * 12 | 0, a0 = (c(3) - .5) * (w - n * .46); for (let j = 0; j < n; j++) { const p = at(a0 + (j - (n - 1) / 2) * .44, .02 - back); paste(o, 'poster', c(4) < .6 ? k : k + j, [p[0], 1.42 + (chance(j, X, 82) - .5) * .05, p[1]], [ux, 0, uz], [nx, 0, nz], .42, .6, { turn: (chance(j, Z, 83) - .5) * .05 }) } continue }
     const door = doors.map(p => (p[0] - X) * ux + (p[1] - Z) * uz).filter(a => Math.abs(a) < w / 2 + .3)[0] ?? 0, side = door > 0 ? -1 : 1, free = (p, r) => !FULL.some(k => near(k, ...p, r)) && !(o.room || []).some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < r + .55), put = (k, a, d, turn, h = 1) => { const p = at(a, d), co = Math.cos(turn), si = Math.sin(turn); o.at(k, p[0], .15, p[1], nx * co + ux * si, nz * co + uz * si, h); if (!FULL.includes(k)) FULL.push(k); return p };
-    const G = GOODS[trade]; if (G && wide > 2.9 && c(5) < (trade === 'market' ? .95 : trade === 'food' || trade === 'bar' ? .25 : .6)) { const room = w / 2 - .55, k = G[c(6) * G.length | 0], spot = [side * room * .75, side * room, side * room * .4, 0, -side * room * .9],
-        many = trade === 'market' || trade === 'books' ? 2 : 1;
+    const G = akl && trade === 'dairy' ? ['goods_cone', 'goods_flowers'] : GOODS[trade]; const each = trade === 'market' || G?.[0] === 'goods_cone'; if (G && wide > 2.9 && c(5) < (each ? .95 : trade === 'food' || trade === 'bar' ? .25 : .6)) { const room = w / 2 - .55, k = G[c(6) * G.length | 0], spot = [side * room * .75, side * room, side * room * .4, 0, -side * room * .9],
+        many = each || trade === 'books' ? 2 : 1;
       let j = 0;
-      for (const a of spot) if (j < many && Math.abs(a - door) > 1.3 && free(at(a, .36), 1)) put(trade === 'market' ? G[j] : k, a, .36, (c(7 + j++) - .5) * .07);
+      for (const a of spot) if (j < many && Math.abs(a - door) > 1.3 && free(at(a, .36), 1)) put(each ? G[j] : k, a, .36, (c(7 + j++) - .5) * .07);
     }
     if (BOARD.test(trade) && wide > 2.7 && c(9) < .55) { const a = door + side * (.9 + c(10) * .5), d = .75 + c(11) * .35; if (free(at(a, d), .75) && !near('board', ...at(a, d), 3.5)) put('board', a, d, Math.PI / 2 + (c(12) - .5) * .7, .92) }
   }

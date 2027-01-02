@@ -20,6 +20,7 @@ import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
+import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
 import { carModels, loadCars, otherSide } from './carmodels.js';
@@ -210,6 +211,7 @@ export async function loadAssets(progress) {
       for (const q of cafe) {
         const [g, e] = part(b, o, q);
         o = e;
+        raiseSet(g.attributes.position, g.attributes.normal);
         const lo = g.clone();
         lo.setIndex(cafeLo[out.cafe.length]);
         out.cafe.push({ g, lo, k: /chair/.test(q.m) ? 'chair' : 'table' });
@@ -619,7 +621,7 @@ export class View {
       const m = new T.Mesh(g, this.M[k]);
       m.receiveShadow = true;
       m.castShadow =
-        !/white|yellow|repair|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
+        !/white|yellow|repair|footseal|aklpaint|tar$|edge|slab|service|decal|tactile|bills|asphalt|bike|bus|wear|track|rail|groove|grass|lawn|water/.test(
           k,
         );
       this.world.add(m);
@@ -1560,16 +1562,17 @@ export class View {
         : S.st.place === 'auckland'
           ? AKL.balcony
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
-      const spot = (n, way, side, step = 0) => ({
-        p: W(n - way * (k.back + step), side * (S.bl - k.out), k.y),
-        t: W(n + way * k.to, -side * k.x, k.ty),
-        cost: (Math.abs(n - s) / S.L) * 0.2 + (way === d ? 0 : 0.03) + Math.abs(step) * 0.003,
+      const spot = (n, way, side, step = 0, up = 0) => ({
+        p: W(n - way * (k.back + step), side * (S.bl - k.out), k.y + up),
+        t: W(n + way * k.to, -side * k.x, k.ty + up), // no steeper from higher up, or the skyline drops out of sight
+        cost: (Math.abs(n - s) / S.L) * 0.2 + (way === d ? 0 : 0.03) + Math.abs(step) * 0.003 + up * 0.006,
       });
       const spots = [];
       for (const at of S.geo && this.out ? [n, ...list.slice(1)] : [])
         for (const way of [d, -d])
           for (const side of [-way, way])
-            for (const step of [0, -4, 4, -8, 8]) spots.push(spot(at, way, side, step));
+            for (const step of [0, -4, 4, -8, 8])
+              for (const up of [0, 5]) spots.push(spot(at, way, side, step, up)); // higher where trees fill the street
       ({ p, t } = spots.length ? clearestSpot(this, spots) : spot(n, d, -d));
     } else if (kind === 'road') {
       const k = AKL.road;

@@ -36,6 +36,12 @@ for (const kind of ['long', 'hang'])
   SETS.akl[kind].forEach((s, i) => {
     if (tradeOf('akl', kind, i) < 0) fail(`no kind of shop in js/shops.js knows the sign "${s[1].join(' ')}"`);
   });
+// a dairy that sells hot pies once had a bakery's window
+SETS.akl.long.forEach((s, i) => {
+  const words = s[1].join(' ');
+  const trade = TRADES[tradeOf('akl', 'long', i)]?.[0];
+  if (/\bdairy\b/i.test(words) && trade !== 'dairy') fail(`"${words}" has the inside of a ${trade}`);
+});
 // the font files hold only the letters that shop signs use
 for (const font of ['slab', 'tight']) {
   const missing = [...nameLetters(font)].filter(c => !lettersOf(font).includes(c));
