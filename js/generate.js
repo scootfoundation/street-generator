@@ -5,6 +5,7 @@ import { roadWear } from './roadwear.js';
 import { aged, leanAll } from './offtrue.js';
 import { slabs, services } from './footway.js';
 import { gutter, seam, join, drains } from './edges.js';
+import { dropped, dropKerbs, FOLDS, RUN } from './ramps.js';
 import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
 import { liftAll, makeGround } from './ground.js';
@@ -50,6 +51,7 @@ export function generate(R) {
   const o = new Out(); o.G = R.ground ??= makeGround(R); const { path, L, cross, bl, layout, breaks, st } = R, rnd = rng(st.seed * 31 + 5), W = (s, x, y) => { const p = path.pos(s, x); return [p[0], y, p[1]] };
   const corner = (c, sd, e) => { if (!sd) return true; const a = armOf(c, sd); return !!a && Math.abs(a.o + e * a.hw - e * c.hw) < .05 }; // does this side's street start at this end of the junction?
   const near = (s, m) => cross.some(c => Math.abs(s - c.s) < c.hw + m), UP = [0, 1, 0], RAD = 1.8, ISL = 6.6, akl = st.place === 'auckland', kcol = akl ? AKL.kerb : undefined;
+  const dip = R.dip = dropped(R), folds = (a, b, k, e) => FOLDS.map(f => k + e * f).filter(v => v > Math.min(a, b) + .02 && v < Math.max(a, b) - .02); // dropped kerbs, and where surfaces need points to follow them
   const dir = (s, d = 1) => { const f = path.at(s); return [f.tx * d, f.tz * d] };
   const place = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell) };
   const ny = !akl && !R.geo, strew = (k, s, x, road, len, h = 1, y = .004, col = [1, 1, 1]) => { const p = W(s, x, y), f = dir(s, -road); o.at(k, p[0], p[1], p[2], f[0], f[1], [1, h, len], col) }; // local +x points to the road
@@ -77,7 +79,7 @@ export function generate(R) {
       o.quad(mat, [a[0], y0, a[1]], A, B, [b[0], y0, b[1]], [-n[0], 0, -n[1]], [0, u, .17, u, .17, u + l, 0, u + l], mat === 'kerb' ? kcol : undefined); u += l;
     }
   }
-  const shifts = (a, b) => R.zones.some(z => z.m - z.h < b - .01 && z.m + z.h > a + .01) ? 1 : 0, line = (mat, s0, s1, x, w, y = .006, col) => { const n = Math.max(1, Math.ceil((s1 - s0) / (shifts(s0, s1) ? .8 : 4))), rows = []; for (let i = 0; i <= n; i++) rows.push(s0 + (s1 - s0) * i / n); const fx = typeof x === 'function' ? x : () => x; grid(mat, rows, s => [fx(s) - w / 2, fx(s) + w / 2], y, col) };
+  const shifts = (a, b) => R.zones.some(z => z.m - z.h < b - .01 && z.m + z.h > a + .01) ? 1 : 0, line = (mat, s0, s1, x, w, y = .006, col, turn) => { const n = Math.max(1, Math.ceil((s1 - s0) / (shifts(s0, s1) ? .8 : 4))), rows = []; for (let i = 0; i <= n; i++) rows.push(s0 + (s1 - s0) * i / n); const fx = typeof x === 'function' ? x : () => x; const uv = o.m(mat).uv, n0 = uv.length; grid(mat, rows, s => [fx(s) - w / 2, fx(s) + w / 2], y, col); if (turn) for (let i = n0; i < uv.length; i += 2) { uv[i] = uv[i + 1]; uv[i + 1] = i % 4 ? w : 0 } };
   const decal = (cell, s, x, w, l, d) => { const p = path.pos(s, x), [fx, fz] = dir(s, d), rx = -fz, rz = fx, c = (a, b) => [p[0] + rx * a * w / 2 + fx * b * l / 2, .012, p[1] + rz * a * w / 2 + fz * b * l / 2], u = (cell % 4) / 4, v = 1 - (cell >> 2) / 2; o.quad('decal', c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), UP, [u, v - .5, u + .25, v - .5, u + .25, v, u, v]) };
 
   /* ---- base ground ---- */
@@ -88,7 +90,7 @@ export function generate(R) {
   /* ---- strips between junctions ---- */
   const SURF = { foot: 'flags', furn: 'pavers', plaza: 'plaza', green: 'soil', stop: 'flags', dine: 'wood', med: 'conc', bike: 'bike', bus: 'bus', lane: 'asphalt', park: 'asphalt', buf: 'asphalt', ...RAIL_SURF, ...AKL_SURF };
   roadWear(o, { s0: S0, s1: S1, bl, W, decal, open(s, x) { if (Math.abs(x) > bl - .3) return false; const q = layout(s).find(l => x >= l.x0 + .12 && x <= l.x1 - .12); return !!q && !q.h && (SURF[q.t] === 'asphalt' || near(s, 0) && !/bike|bus|track|plat/.test(q.t)) } });
-  { const paved = (s, x) => { if (Math.abs(x) > bl - .05 || near(s, 2.2)) return false; const A = layout(s), i = A.findIndex(l => x >= l.x0 && x < l.x1), q = A[i]; return !!q && SURF[q.t] === 'flags' && q.t === 'foot' && x - q.x0 > (A[i - 1]?.h || !i ? 0 : .2) && q.x1 - x > (A[i + 1]?.h || i === A.length - 1 ? 0 : .2) };
+  { const paved = (s, x) => { if (Math.abs(x) > bl - .05 || near(s, 2.2)) return false; if (near(s, 6.2)) { const p = path.pos(s, x); if (dip(p[0], p[1])) return false } const A = layout(s), i = A.findIndex(l => x >= l.x0 && x < l.x1), q = A[i]; return !!q && SURF[q.t] === 'flags' && q.t === 'foot' && x - q.x0 > (A[i - 1]?.h || !i ? 0 : .2) && q.x1 - x > (A[i + 1]?.h || i === A.length - 1 ? 0 : .2) };
     slabs(o, { s0: S0, s1: S1, bl, W, paved }); services(o, { s0: S0, s1: S1, bl, W, paved, nz: akl, layout, bare: (s, x) => { const q = layout(s).find(l => x >= l.x0 + .12 && x <= l.x1 - .12); return !!q && !q.h && !near(s, 7) && SURF[q.t] === 'asphalt' } }) }
   for (let bi = 0; bi < breaks.length - 1; bi++) {
     const sa = breaks[bi], sb = breaks[bi + 1], mid = (sa + sb) / 2, cr = cross.find(c => Math.abs(mid - c.s) < c.hw), T = layout(mid), eps = 1e-3;
@@ -96,13 +98,19 @@ export function generate(R) {
     const rows = []; { const n = Math.max(1, Math.ceil((sb - sa) / (shifts(sa, sb) ? 1 : 3))); for (let i = 0; i <= n; i++) rows.push(sa + (sb - sa) * i / n) }
     const wear = (q0, q1, i, at) => { const n = Math.max(1, Math.ceil((q1 - q0) / 4)), m = o.m('wear'), b = m.p.length / 3; for (let k = 0; k <= n; k++) { const s = q0 + (q1 - q0) * k / n, r = at(s)[i]; for (const u of [0, 1]) { const p = path.pos(s, u ? r.x1 : r.x0); m.p.push(p[0], .003, p[1]); m.n.push(0, 1, 0); m.uv.push(u, s + i * 5); m.c.push(1, 1, 1) } } for (let k = 0; k < n; k++) { const a = b + k * 2; m.i.push(a, a + 1, a + 3, a, a + 3, a + 2) } };
     T.forEach((q, i) => { if (/lane|bus/.test(q.t) && q.w > 2) { wear(sa, sb, i, at) } });
+    const lay = (q, n) => join(o, q.map(([s, x]) => { const p = path.pos(s, x); return [p[0], p[1]] }), q.map(([s, x]) => { const [a, b] = n(s), p = path.pos(s, x), e = path.pos(s + a, x + b), l = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; return [(e[0] - p[0]) / l, (e[1] - p[1]) / l] }));
     { // where setts at road level meet asphalt: along both sides, and across an end
-      const set = q => !!q && (q.t === 'track' || q.level || !!cr && q.t === 'plat'), road = q => !!q && !set(q) && (cr ? !/bike/.test(q.t) || !q.h : !q.h && /asphalt|bus|bike/.test(SURF[q.t])) /* islands stop at a junction, where the road takes over */, lay = (q, n) => join(o, q.map(([s, x]) => { const p = path.pos(s, x); return [p[0], p[1]] }), q.map(([s, x]) => { const [a, b] = n(s), p = path.pos(s, x), e = path.pos(s + a, x + b), l = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; return [(e[0] - p[0]) / l, (e[1] - p[1]) / l] }));
+      const set = q => !!q && (q.t === 'track' || q.level || !!cr && q.t === 'plat'), road = q => !!q && !set(q) && (cr ? !/bike/.test(q.t) || !q.h : !q.h && /asphalt|bus|bike/.test(SURF[q.t])) /* islands stop at a junction, where the road takes over */;
       T.forEach((q, i) => { if (set(q)) for (const d of [-1, 1]) if (road(T[i + d]) && q.w > .3 && T[i + d].w > .3) lay(rows.map(s => [s, d < 0 ? at(s)[i].x0 : at(s)[i].x1]), () => [0, -d]) });
       for (const [s, d] of [[sa, 1], [sb, -1]]) { const out = s - d * .05; if (out < S0 || out > S1) continue; const near_ = layout(out); T.forEach((q, i) => { const r = at(s)[i]; if (!set(q) || r.x1 - r.x0 < .3) return; const m = (r.x0 + r.x1) / 2, n = near_.find(l => m >= l.x0 && m < l.x1), x = cross.find(c => Math.abs(out - c.s) < c.hw); if (road(n) || n?.h && x && n.t !== 'plat') lay([[s, r.x0], [s, r.x1]], () => [d, 0]) }) }
     }
     if (cr) { T.forEach((q, i) => { if (q.t === 'plat') grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.t === 'track') { grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const c = { at, i, line, sa, sb, T, W, o, near: () => true }; STRIPS.trackbed(c); STRIPS.track(c) } if (q.t === 'bike') { grid('bike', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
     const c0 = cross.find(c => Math.abs(sa - c.s - c.hw) < .05), c1 = cross.find(c => Math.abs(sb - c.s + c.hw) < .05);
+    { // an island is set back from a junction, and the road runs round its end
+      const lone = i => { let a = i, b = i; while (a > 0 && T[a - 1].h) a--; while (b < T.length - 1 && T[b + 1].h) b++; return T[i]?.h && T[i].t !== 'plat' && a > 0 && b < T.length - 1 };
+      T.forEach((q, i) => { if (q.t === 'track') for (const d of [-1, 1]) if (lone(i + d)) { const x = s => d < 0 ? at(s)[i].x0 : at(s)[i].x1, all = sb - sa < (c0 && c1 ? 2 * ISL + 6 : c0 || c1 ? ISL + 2 : 0); for (const [on, a, b] of all ? [[1, sa, sb]] : [[c0, sa, sa + ISL], [c1, sb - ISL, sb]]) if (on) lay([a, ...rows.filter(s => s > a + .01 && s < b - .01), b].map(s => [s, x(s)]), () => [0, -d]) } });
+    }
+    { const more = [...(c0 ? folds(sa, sb, sa, 1) : []), ...(c1 ? folds(sa, sb, sb, -1) : [])].filter(v => !rows.some(r => Math.abs(r - v) < .01)); if (more.length) { rows.push(...more); rows.sort((a, b) => a - b) } }
     // raised blocks
     const bare = new Set(), blocks = []; T.forEach((q, i) => { if (!q.h) return; const l = blocks.at(-1); l && l.b === i - 1 ? l.b = i : blocks.push({ a: i, b: i }) });
     for (const B of blocks) {
@@ -111,15 +119,15 @@ export function generate(R) {
       const e0 = j0 ? x => sa + isl + drop(x, sa + isl) : null, e1 = j1 ? x => sb - isl - drop(x, sb - isl) : null;
       B.s0 = j0 ? sa + isl : sa; B.s1 = j1 ? sb - isl : sb; if (B.s1 - B.s0 < (j0 && j1 && isl ? 6 : j0 || j1 ? 2 : .05)) { for (let i = B.a; i <= B.b; i++) bare.add(i); (R.bare ||= []).push({ sa, sb, a: B.a, b: B.b }); continue } // too short to build: road surface, so nothing may stand here
       // lateral sample positions (as offsets from the kerbs, dense on the corner radius)
-      const arcs = []; for (let k = 0; k <= 7; k++) arcs.push(RAD * (1 - Math.cos(k / 7 * Math.PI / 2)));
+      const arcs = []; for (let k = 0; k <= 7; k++) arcs.push(RAD * (1 - Math.cos(k / 7 * Math.PI / 2))); const cuts = [...arcs]; for (const [c, s] of [[j0 && sd && c0, sa], [j1 && sd && c1, sb]]) if (c) { const off = sd * (dip.kerb(c, sd) - ends(s)[sd < 0 ? 1 : 0]); cuts.push(...FOLDS.map(f => Math.max(0, f + off))) }
       for (let i = B.a; i <= B.b; i++) {
         const q = T[i]; if (q.w < .03 && at(sa)[i].w < .03 && at(sb)[i].w < .03) continue;
-        const xs = s => { const A = at(s), r = A[i], [a, b] = ends(s), k = [r.x0, r.x1]; if (j0 || j1) for (const d of arcs) { if (lk) k.push(Math.min(r.x1, Math.max(r.x0, a + d))); else k.push(r.x0); if (rk) k.push(Math.min(r.x1, Math.max(r.x0, b - d))); else k.push(r.x1) } return k.sort((a, b) => a - b) };
+        const xs = s => { const A = at(s), r = A[i], [a, b] = ends(s), k = [r.x0, r.x1]; if (j0 || j1) for (const d of cuts) { if (lk) k.push(Math.min(r.x1, Math.max(r.x0, a + d))); else k.push(r.x0); if (rk) k.push(Math.min(r.x1, Math.max(r.x0, b - d))); else k.push(r.x1) } return k.sort((a, b) => a - b) };
         const rr = new Set(rows); if (j0) for (const d of arcs) rr.add(B.s0 + d); if (j1) for (const d of arcs) rr.add(B.s1 - d);
         grid(SURF[q.t], [...rr].sort((a, b) => a - b), xs, q.t === 'green' ? .13 : .15, null, e0, e1);
       }
       const round = s => { const [a, b] = ends(s); return Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)) }, g0 = B.s0 + (e0 ? round(B.s0) : 0), g1 = B.s1 - (e1 ? round(B.s1) : 0), edge = (k, r) => [...new Set([...rows, g0, g1])].filter(s => s >= g0 - 1e-6 && s <= g1 + 1e-6) /* straight kerb starts where the rounded end stops, however narrow the strip */.sort((a, b) => a - b).map(s => [s, ends(s)[k]]);
-      const cap = (sE, e) => { const [a, b] = ends(sE), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), x = []; if (lk) for (let k = 0; k <= 8; k++) x.push(a + r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(a); if (rk) for (let k = 8; k >= 0; k--) x.push(b - r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(b); return x.map(v => [e(v), v]) };
+      const cap = (sE, e) => { const [a, b] = ends(sE), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), x = []; if (lk) for (let k = 0; k <= 8; k++) x.push(a + r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(a); const c = sE === B.s0 ? c0 : c1; if (sd) x.push(...(sd > 0 ? folds(a + r, b, dip.kerb(c, 1), 1) : folds(a, b - r, dip.kerb(c, -1), -1).reverse())); if (rk) for (let k = 8; k >= 0; k--) x.push(b - r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(b); return x.map(v => [e(v), v]) };
       for (const [k, road, t] of [[0, -1, lk && T[B.a - 1]], [1, 1, rk && T[B.b + 1]]]) if (t && /lane|park|bus|bike|buf/.test(t.t)) gutterLeaves(strew, g0, g1, s => ends(s)[k], road, akl ? .5 : .85, akl ? .3 : 0);
       chan = B.a === 0 || B.b === T.length - 1; if (lk) kerb(edge(0), .15); if (rk) kerb(edge(1).reverse(), .15);
       if (e1) kerb(cap(B.s1, e1), .15); else { const [a, b] = ends(B.s1); kerb([[B.s1, a], [B.s1, b]], .15, -.02, 0) }
@@ -200,9 +208,9 @@ export function generate(R) {
     const before = layout(c.s - c.hw - .05), after = layout(c.s + c.hw + .05), kl = l => { let a = -bl, b = bl, i = 0; while (i < l.length && l[i].h) a = l[i++].x1; i = l.length - 1; while (i >= 0 && l[i].h) b = l[i--].x0; return [a, b] };
     if (!c.minor) for (const [l, d] of [[before, -1], [after, 1]]) {
       const [a, b] = kl(l), s0 = c.s + d * (c.hw + 1.9), s1 = s0 + d * 3.2;
-      if (akl) for (const e of [s0, s1]) across([e - .1, e + .1], a + .2, b - .2, l); else for (let x = a + .5; x < b - .3; x += 1.05) { const s = [Math.min(s0, s1), Math.max(s0, s1)]; grid(wheels(l, x + .24) ? 'white_old' : 'white', s, () => [x, x + .48], .007) }
+      if (akl) for (const e of [s0, s1]) across([e - .1, e + .1], a + .36, b - .36, l) /* stops at the gutter */; else for (let x = a + .5; x < b - .3; x += 1.05) { const s = [Math.min(s0, s1), Math.max(s0, s1)]; grid(wheels(l, x + .24) ? 'white_old' : 'white', s, () => [x, x + .48], .007) }
       for (const q of l) if (/lane|bus/.test(q.t) && q.d === -d) across([Math.min(s1 + d * 1.1, s1 + d * 1.5), Math.max(s1 + d * 1.1, s1 + d * 1.5)], q.x0 + .1, q.x1 - .1, l);
-      for (const [x0, x1] of [[a - .85, a - .2], [b + .2, b + .85]]) grid(akl ? AKL.tactile : 'tactile', [Math.min(s0, s1) + .1, Math.max(s0, s1) - .1], () => [x0, x1], .158);
+      for (const [x0, x1] of [[a - .85, a - .2], [b + .2, b + .85]]) grid(akl ? AKL.tactile : 'tactile', [Math.min(s0, s1) + .5, Math.max(s0, s1) - .5], () => [x0, x1], .158);
     }
     const P = (s, x, y) => W(c.s + s, x, y), f = path.at(c.s);
     if (!c.ghost) for (const sd of [-1, 1]) for (const e of [-1, 1]) { // life on the corners
@@ -216,22 +224,22 @@ export function generate(R) {
       const A = armOf(c, side), q0 = Math.abs(kl(before)[side < 0 ? 0 : 1]), q1 = Math.abs(kl(after)[side < 0 ? 0 : 1]), a = c.s - c.hw, b = c.s + c.hw, K = s => q0 + (q1 - q0) * Math.min(1, Math.max(0, (s - a) / (b - a)));
       for (const [s0, s1, hi, lo] of A ? [[a, c.s + A.o - A.hw, 1, 0], [c.s + A.o + A.hw, b, 0, 1]] : [[a, b, 0, 0]]) { if (s1 - s0 < .05) continue;
         const R0 = Math.min(RAD, s1 - s0), drop = (x, s) => { const u = Math.abs(x) - K(s); return u >= R0 ? 0 : R0 - Math.sqrt(Math.max(0, R0 * R0 - (R0 - Math.max(0, u)) ** 2)) }, us = [...Array(9).keys()].map(i => R0 * (1 - Math.cos(i / 8 * Math.PI / 2)));
-        const rows = []; for (let i = 0; i <= 12; i++) rows.push(s0 + (s1 - s0) * i / 12); grid('flags', rows, s => { const v = [...us.map(u => K(s) + u), bl]; return side < 0 ? v.map(x => -x).reverse() : v }, .15, null, lo ? x => s0 + drop(x, s0) : null, hi ? x => s1 - drop(x, s1) : null);
-        const e0 = s0 + (lo ? R0 : 0), e1 = s1 - (hi ? R0 : 0), mid = []; for (let i = 0; i <= 6; i++) { const s = e0 + (e1 - e0) * i / 6; mid.push([s, side * K(s)]) } const arc = (s, d) => [...us.map(u => [s + d * (R0 - Math.sqrt(Math.max(0, R0 * R0 - (R0 - u) ** 2))), side * (K(s) + u)]), [s, side * bl]];
+        const rows = []; for (let i = 0; i <= 12; i++) rows.push(s0 + (s1 - s0) * i / 12); for (const v of [lo && s0 + RUN, hi && s1 - RUN]) if (v && v > s0 && v < s1) rows.push(v); rows.sort((p, q) => p - q); grid('flags', rows, s => { const v = [...us.map(u => K(s) + u), ...FOLDS.map(f => Math.max(K(s), Math.min(bl, Math.abs(dip.kerb(c, side)) + f))), bl].sort((p, q) => p - q); return side < 0 ? v.map(x => -x).reverse() : v }, .15, null, lo ? x => s0 + drop(x, s0) : null, hi ? x => s1 - drop(x, s1) : null);
+        const e0 = s0 + (lo ? R0 : 0), e1 = s1 - (hi ? R0 : 0), mid = []; for (let i = 0; i <= 6; i++) { const s = e0 + (e1 - e0) * i / 6; mid.push([s, side * K(s)]) } const arc = (s, d) => [...us.map(u => [s + d * (R0 - Math.sqrt(Math.max(0, R0 * R0 - (R0 - u) ** 2))), side * (K(s) + u)]), ...folds(K(s) + R0, bl, Math.abs(dip.kerb(c, side)), 1).map(x => [s, side * x]), [s, side * bl]];
         const line = [...(lo ? arc(s0, 1).reverse() : []), ...mid, ...(hi ? arc(s1, -1) : [])]; kerb(side < 0 ? line.reverse() : line, .15) }
     }
     for (const side of [-1, 1]) {
       const A = armOf(c, side); if (!A) continue; const hw = c.hw, P = (s, x, y) => W(c.s + A.o + s * A.m + A.k * Math.max(0, Math.abs(x) - bl), x, y), C = { hw: A.hw / A.m, fw: 4.2 }, sk = Math.atan(A.k) * side;
       const k = Math[side < 0 ? 'max' : 'min'](kl(before)[side < 0 ? 0 : 1], kl(after)[side < 0 ? 0 : 1]), x0 = side * (bl - .5), x1 = side * (bl + FAR), lo = Math.min(x0, x1), hi = Math.max(x0, x1);
-      const lat = []; for (let i = 0; i <= 12; i++) lat.push(lo + (hi - lo) * i / 12);
+      const lat = []; for (let i = 0; i <= 12; i++) lat.push(lo + (hi - lo) * i / 12); lat.push(side * bl /* a skewed street bends here */, ...folds(lo, hi, k, side)); lat.sort((p, q) => p - q);
       const flat = (mat, s0, s1, xs, y, col) => { for (let i = 0; i < xs.length - 1; i++) o.quad(mat, P(s0, xs[i], y), P(s0, xs[i + 1], y), P(s1, xs[i + 1], y), P(s1, xs[i], y), UP, [xs[i], s0, xs[i + 1], s0, xs[i + 1], s1, xs[i], s1], col) };
       const soft = !akl && [before, after].some(A => A.some(q => q.t === 'plaza' && (q.x0 > 0) === (side > 0))); flat(soft ? 'plaza' : 'asphalt', -C.hw - .3, C.hw + .3, lat, -.012, soft ? GREY : undefined);
       if (soft) { const a = Math.min(k, side * bl), z = Math.max(k, side * bl), xs = []; for (let i = 0; i <= 4; i++) xs.push(a + (z - a) * i / 4); flat('plaza', -C.hw, C.hw, xs, -.004, GREY) }
       if (soft) for (let u = 7; u < FAR - 4; u += 6.5) { const e = (u / 6.5 | 0) % 2 ? 1 : -1, q = P(e * (C.hw - 1.3), side * (bl + u), 0), t = P(-e * (C.hw - 1.6), side * (bl + u), 0); for (const d of [-.9, .9]) { const z = P(e * (C.hw - 1.3), side * (bl + u + d), 0); o.at('planter', z[0], 0, z[2], f.tx, f.tz) } o.at('cafe', t[0], 0, t[2], f.tx, f.tz); if (rnd() < .5) o.at('brolly', t[0], 0, t[2], f.tx, f.tz, 1, hex(SHED[rnd() * 5 | 0])) }
-      for (const e of [-1, 1]) { const a = e * C.hw, b = e * (C.hw + C.fw); flat('flags', Math.min(a, b), Math.max(a, b), lat, .15); const ln = e > 0 ? lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]).reverse() : lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]); kerb(ln, .15) }
+      for (const e of [-1, 1]) { const a = e * C.hw, b = e * (C.hw + C.fw); { const m = e * (C.hw + RUN / A.m); flat('flags', Math.min(a, m), Math.max(a, m), lat, .15); flat('flags', Math.min(m, b), Math.max(m, b), lat, .15) } const ln = e > 0 ? lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]).reverse() : lat.map(x => [c.s + A.o + a * A.m + A.k * Math.max(0, Math.abs(x) - bl), x]); kerb(ln, .15) }
       // crossing over the side street, in line with the footway
-      const cx = k + side * 1.9; if (c.minor) { for (let s = -C.hw + .3; s < -.3; s += .9) flat('white', side < 0 ? s : -s - .5, side < 0 ? s + .5 : -s, [k + side * .5 - .15, k + side * .5 + .15], .007) } else if (akl) for (const e of [cx, cx + side * 3.2]) flat('white', -C.hw + .2, C.hw - .2, [e - .1, e + .1], .007); else for (let s = -C.hw + .45; s < C.hw - .4; s += 1.05) flat(Math.abs(Math.abs(Math.abs(s + .24) - C.hw / 2) - .8) < .36 ? 'white_old' : 'white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
-      for (const e of [-1, 1]) flat(akl ? AKL.tactile : 'tactile', e > 0 ? C.hw + .2 : -C.hw - .85, e > 0 ? C.hw + .85 : -C.hw - .2, [Math.min(cx, cx + side * 3.2) + .1, Math.max(cx, cx + side * 3.2) - .1], .158);
+      const cx = k + side * 1.9; if (c.minor) { for (let s = -C.hw + .3; s < -.3; s += .9) flat('white', side < 0 ? s : -s - .5, side < 0 ? s + .5 : -s, [k + side * .5 - .15, k + side * .5 + .15], .007) } else if (akl) for (const e of [cx, cx + side * 3.2]) flat('white', -C.hw + .36, C.hw - .36, [e - .1, e + .1], .007); else for (let s = -C.hw + .45; s < C.hw - .4; s += 1.05) flat(Math.abs(Math.abs(Math.abs(s + .24) - C.hw / 2) - .8) < .36 ? 'white_old' : 'white', s, s + .48, [Math.min(cx, cx + side * 3.2), Math.max(cx, cx + side * 3.2)], .007);
+      for (const e of [-1, 1]) flat(akl ? AKL.tactile : 'tactile', e > 0 ? C.hw + .2 : -C.hw - .85, e > 0 ? C.hw + .85 : -C.hw - .2, [Math.min(cx, cx + side * 3.2) + .5, side * bl, Math.max(cx, cx + side * 3.2) - .5].filter((x, i, A) => i !== 1 || x > A[0] && x < A[2]), .158);
       const sx = side * bl + side * 3; for (let u = 6; u < FAR - 6; u += 6) for (const e of [-1, 1]) if (rnd() < .8 && !soft) { const p = P(e * (C.hw - 1.15), side * (bl + u), 0); o.at(rnd() < .5 ? 'hybrid' : rnd() < .4 ? 'sedan' : 'suv', p[0], 0, p[2], -f.tz + f.tx * A.k * side, f.tx + f.tz * A.k * side, 1, hex(CARS[rnd() * 10 | 0])) }
       for (let u = 9; u < FAR; u += 9) for (const e of [-1, 1]) { const p = P(e * (C.hw + .9), side * (bl + u), .15), a = rnd() * 6; o.at(rnd() < .5 ? 'locustA' : 'oakA', p[0], .15, p[2], Math.sin(a), Math.cos(a), .5 + rnd() * .2, [.9, 1, .9]) }
     }
@@ -260,6 +268,6 @@ export function generate(R) {
   }
   if (R.geo) for (const k of ['lantern', 'tallsign']) delete o.inst[k]; // these belong to Dominion Road
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
-  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); stock(o); company(o, R); leanAll(o); if (o.G) liftAll(o.G, o);
+  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); stock(o); company(o, R); leanAll(o); dropKerbs(dip, o); if (o.G) liftAll(o.G, o);
   return o;
 }

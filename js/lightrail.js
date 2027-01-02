@@ -30,7 +30,7 @@ const STEEL = [.2, .22, .23];
 
 export const RAIL_STRIPS = {
   /** rails, in each piece of street between two breaks, including across junctions */
-  trackbed(c) { const { at, i, line, sa, sb } = c, X = s => { const r = at(s)[i]; return (r.x0 + r.x1) / 2 }; for (const e of [-1, 1]) { const x = s => X(s) + e * GAUGE / 2; line('groove', sa, sb, x, .15, .004); line('rail', sa, sb, x, .065, .008) } },
+  trackbed(c) { const { at, i, line, sa, sb } = c, X = s => { const r = at(s)[i]; return (r.x0 + r.x1) / 2 }; for (const e of [-1, 1]) { const x = s => X(s) + e * GAUGE / 2; for (const d of [-1, 1]) line('track', sa, sb, s => x(s) + d * .13125, .1125, .004, [.94, .94, .93], 1); /* a course laid along the rail, which the others are cut to meet */ line('groove', sa, sb, x, .15, .004); line('rail', sa, sb, x, .065, .008) } },
   track(c) {
     const { o, at, i, T, sa, sb, W, near } = c, first = T.findIndex(q => q.t === 'track'), last = T.length - 1 - [...T].reverse().findIndex(q => q.t === 'track');
     const X = (s, k = i) => { const r = at(s)[k]; return (r.x0 + r.x1) / 2 }, n = Math.max(1, Math.ceil((sb - sa) / 8));
