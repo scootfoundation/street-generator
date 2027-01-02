@@ -3,7 +3,9 @@
 const TALL = { bus: [2.55, 3.2], tram: [2.65, 3.4], truck: [2.4, 3.1], van: [2.1, 2.4] }, CAR = [1.85, 1.5], LOW = { car: CAR, taxi: CAR, cab: CAR, hybrid: CAR, sedan: CAR, suv: [1.95, 1.75], pickup: [1.95, 1.8] }, NX = 32, NY = 20;
 export const MOST = .1; // share of the picture one tall vehicle may cover
 export const NEAR = .07; // and one car: only a car right beside the camera covers more, and it hides the lanes
-export const limit = q => TALL[q.k] ? MOST : NEAR;
+export const EDGE = .02; // and a car within 8 m, which the edge of the picture cuts off
+/** the share a vehicle may cover. R and cam: say where it stands, for the stricter limit on cars right beside the camera */
+export const limit = (q, R, cam) => { if (TALL[q.k]) return MOST; if (!cam) return NEAR; const c = R.path.pos(q.s, q.x); return Math.hypot(c[0] - cam.p[0], c[1] - cam.p[2]) < 8 ? EDGE : NEAR };
 
 /** share of the picture a vehicle covers. cam: { p: position, m: rotation as three column vectors right, up, back, tx, ty: half the width and height one metre ahead } */
 export function covers(R, q, cam, H = () => 0) {
@@ -19,10 +21,10 @@ const clear = (sim, q) => sim.R.cross.every(c => c.minor || Math.abs(q.s - c.s) 
 
 /** move vehicles that cover too much of the picture. Returns how many were moved */
 export function clearView(sim, cam, H) {
-  const { R } = sim, memo = new Map(), seen = q => { const k = q.k + q.len + '|' + q.s + '|' + q.x; if (!memo.has(k)) memo.set(k, covers(R, q, cam, H)); return memo.get(k) }, over = () => sim.veh.reduce((n, q) => n + Math.max(0, seen(q) - limit(q)), 0); let moved = 0;
-  for (const q of sim.veh.filter(q => seen(q) > limit(q) && !q.still).sort((a, b) => seen(b) - seen(a))) {
-    if (q.k === 'tram' && q.dwell !== undefined || seen(q) <= limit(q)) continue; // a tram at its stop stays there
-    const all = sim.veh, keep = all.map(o => [o.s, o.x, o.px, o.tx, o.v]), back = k => all.forEach((o, i) => { [o.s, o.x, o.px, o.tx, o.v] = k[i]; o.far = undefined }), snap = () => all.map(o => [o.s, o.x, o.px, o.tx, o.v]); let best = null; const was = over(), offer = cost => { const left = over(), sc = left * 1000 + cost; if (left < was - .02 && (!best || sc < best.sc)) best = { sc, at: snap() } };
+  const { R } = sim, memo = new Map(), seen = q => { const k = q.k + q.len + '|' + q.s + '|' + q.x; if (!memo.has(k)) memo.set(k, covers(R, q, cam, H)); return memo.get(k) }, over = () => sim.veh.reduce((n, q) => n + Math.max(0, seen(q) - limit(q, R, cam)) * (TALL[q.k] ? 4 : 1), 0); let moved = 0;
+  for (const q of sim.veh.filter(q => seen(q) > limit(q, R, cam) && !q.still).sort((a, b) => seen(b) - seen(a))) {
+    if (q.k === 'tram' && q.dwell !== undefined || seen(q) <= limit(q, R, cam)) continue; // a tram at its stop stays there
+    const all = sim.veh, keep = all.map(o => [o.s, o.x, o.px, o.tx, o.v]), back = k => all.forEach((o, i) => { [o.s, o.x, o.px, o.tx, o.v] = k[i]; o.far = undefined }), snap = () => all.map(o => [o.s, o.x, o.px, o.tx, o.v]); let best = null; const was = over(), offer = cost => { const left = over(), sc = left * 1000 + cost; if (left < was - .01 && (!best || sc < best.sc)) best = { sc, at: snap() } };
     for (const way of [-1, 1]) { back(keep); // -1: let the one behind go ahead
       for (let n = 1; n <= 6; n++) { const next = all.filter(o => o !== q && o.t === q.t && o.d === q.d && !o.hid && Math.abs(o.x - q.x) < 1.6 && (o.s - q.s) * q.d * way > 0).sort((a, b) => Math.abs(a.s - q.s) - Math.abs(b.s - q.s))[0]; if (!next || next.k === 'tram') break;
         const e = q.d * way, near = q.s - e * q.len / 2, far = next.s + e * next.len / 2, v = q.v; if (!place(sim, q, far - e * q.len / 2) || !place(sim, next, near + e * next.len / 2)) break; q.v = next.v; next.v = v; if (clear(sim, q) && clear(sim, next)) offer(n) } } // the two together take up the same length of road as before

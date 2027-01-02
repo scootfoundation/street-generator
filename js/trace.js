@@ -181,13 +181,13 @@ export function traceScene(v, tod = 'day') {
     };
   const rooms = [],
     unit = k => new T.MeshPhysicalMaterial(k),
-    repainted = (t, hue) => {
-      // the back wall of a shop in its other colours, as the live view works them out in its shader
+    repainted = (t, hue, layer) => {
+      // the back or side walls of a shop in its other colours, as the live view works them out in its shader
       if (!hue) return M.get('shopwall');
-      const id = 'shopwall' + t + '|' + hue;
+      const id = 'shopwall' + t + '|' + hue + '|' + layer;
       if (!M.has(id)) {
         const n = SHOP.CELL,
-          [x, y] = shopCell(t, 0),
+          [x, y] = shopCell(t, layer),
           e = document.createElement('canvas');
         e.width = e.height = n;
         const q = e.getContext('2d', { willReadFrequently: true });
@@ -205,7 +205,7 @@ export function traceScene(v, tod = 'day') {
         const p = new T.CanvasTexture(e);
         p.colorSpace = T.SRGBColorSpace;
         p.wrapS = p.wrapT = T.RepeatWrapping;
-        p.repeat.set(SHOP.N, SHOP.N);
+        p.repeat.set(SHOP.COLS, SHOP.ROWS);
         M.set(id, unit({ map: p, roughness: 0.8 }));
       }
       return M.get(id);
@@ -443,7 +443,7 @@ export function traceScene(v, tod = 'day') {
               },
               'layer' + turned,
             ),
-            l ? M.get('shopcut') : repainted(t, hue),
+            l % 4 ? M.get('shopcut') : repainted(t, hue, l),
           ),
         );
         continue;
