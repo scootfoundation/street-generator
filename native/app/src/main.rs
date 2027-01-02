@@ -226,6 +226,12 @@ fn page<'a>(app: &App, kept: &'a mut WebContext) -> WebViewBuilder<'a> {
 
 fn main() {
     speak();
+    // whatever goes wrong, on any thread, is in last-run.txt too: there may be no one to read what is printed
+    let usual = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |why| {
+        say!("STOPPED {why}");
+        usual(why);
+    }));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let after = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
     let street = after("--street");
