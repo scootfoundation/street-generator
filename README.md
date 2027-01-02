@@ -81,7 +81,10 @@ The app runs from Start to Design to a full-window Preview. A street chosen on S
 - Card pictures are in `assets/start`. The map credit is printed on the card, as it is cropped from the picture.
 
 ## The first visit
-Files take longest, so `early.js` makes drawn textures, materials and street furniture while they arrive. `shaders.js` asks the graphics card for all its programs at once, and only for the set the street is drawn with. To see where the time goes, open the published page and run `performance.getEntriesByType('mark')` in the console: each stage leaves a mark that starts with "street:".
+- The start screen comes first. `tools/preload.mjs` lists its files at the top of the published page, and keeps the street's files for `fetchStreet()`, which `main.js` calls once that screen is showing. An address with `?sample` or `?place` asks for everything at once.
+- `skinahead.js` has the usual materials made by workers (`skinworker.js`) while files download. `skinwork.js` holds the drawing itself and needs no 3D library. `skins.js` picks up the results and makes anything else when a street asks.
+- `early.js` makes drawn textures and street furniture on the page while files arrive. `shaders.js` asks the graphics card for all its programs at once, and only for the set the street is drawn with.
+- To see where the time goes, open the published page and run `performance.getEntriesByType('mark')` in the console: each stage leaves a mark that starts with "street:".
 
 ## Files that do not arrive
 `js/keep-trying.js` asks for a file five times, over about 15 seconds, before giving up. Use its `getFile` for anything the app loads. If part of the app itself is missing, `index.html` loads the page again, twice at most, and then shows a button.
