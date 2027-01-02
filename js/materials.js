@@ -1,6 +1,7 @@
 // Every material in the live view, by name. surfaces.js says how the path tracer changes them.
 import * as T from 'three';
 import { railMats } from './tram.js';
+import { gritMats } from './grit.js';
 import { MATTER, weatherGLSL } from './matter.js';
 import { skin } from './skins.js';
 import { aklMats } from './places/auckland-props.js';
@@ -33,7 +34,7 @@ export function materials(view) {
         else{float sh=step(.2,fract(h.y/.45));float r=fract(sin(dot(floor(vec2(h.z/.16,h.y/.45)),vec2(12.9,78.2)))*43758.5);c=mix(wall*.35,mix(wall,vec3(r,fract(r*7.3),fract(r*3.1)),.35)*.8,sh*step(h.y,2.1));if(h.y>2.1)c=wall;}
         float island=0.;{float tt=(-1.5)*i.z;vec3 p=rP+d*tt;if(tt<k&&p.y<.95&&abs(p.x)<b.x*.62){float r=fract(sin(dot(floor(vec2(p.x/.2,rC)),vec2(12.9,78.2)))*43758.5);c=p.y<.72-.1*r?vec3(.22,.16,.11):mix(vec3(.5,.42,.3),vec3(r,fract(r*5.1),fract(r*9.7)),.45)*.7;island=1.;}}
         if(k!=ty)c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.5)*vec3(.72,.62,.5);c=clamp(c,0.,2.);float dp=exp(max(h.z,-9.)*.16);diffuseColor.rgb=c*.25;totalEmissiveRadiance+=c*(.16+.34*dp);}`).replace('#include <emissivemap_fragment>', '') .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);') }; f.key = 'shoproom'; return f })()); for (const k of ['akl', 'ny']) M['signs_' + k] = std({ vertexColors: true, roughness: .42 });
-  for (const f of [railMats, aklMats]) f({ M, std, G, wall, cell, t, a });
+  for (const f of [railMats, aklMats, gritMats]) f({ M, std, G, wall, cell, t, a });
   const thin = T.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dn = dot( geometryNormal, directLight.direction ), dotNL = saturate( dn ) * .8 + saturate( - dn ) * .42 + .06;').replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += saturate( dn ) * directLight.color *'), leaf = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', thin).replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', '#include <map_fragment>\n{vec2 q=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));diffuseColor.a*=1.+lod*.42;}diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86)*vec3(.86,.92,.6);') }; leaf.key = 'leaf';
   for (const k of ['ash', 'oak', 'aspen']) M['leaf_' + k] = std({ map: a['leaf_' + k], alphaTest: .42, side: T.DoubleSide, roughness: 1, envMapIntensity: .15, alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor }, leaf); M.foliage = std({ vertexColors: true, side: T.DoubleSide, roughness: .9, envMapIntensity: .2 }, Object.assign(s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', thin).replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')) }, { key: 'foliage' })); M.bark = std({ map: a.bark, color: '#b9b2a8' });
   M.cafechair = std({ map: a.cafe_chair, roughness: .6, color: '#cfe6ea' }); M.cafetable = std({ map: a.cafe_table, roughness: .6 });

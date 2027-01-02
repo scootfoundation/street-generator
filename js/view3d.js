@@ -13,6 +13,7 @@ import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
 import { riders } from './figures.js';
+import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { CREDIT } from './places/valley-road-map.js';
 import { Bounce, skyRadiance } from './gi.js';
@@ -71,6 +72,8 @@ export async function loadAssets(progress) {
 /** light strengths: direct sun, and brightness of the sky dome */
 const SUN = 4.5, SKY = 1.3;
 
+/** send the graphics card only the first n entries of a list: the rest is not drawn */
+const send = (a, n) => { a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true } };
 export class View {
   constructor(canvas, assets) {
     this.as = assets; const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }); R.toneMapping = T.CustomToneMapping; R.toneMappingExposure = 1.4; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
@@ -115,10 +118,12 @@ export class View {
     const I = o.inst, add = (k, m, c) => { const q = I[k] ||= { m: [], c: [], cell: [] }; q.m.push(...m); q.c.push(...c); q.cell.push(0) };
     if (I.canopy) { I.canopy.cell.forEach((c, i) => add('canopy' + c, I.canopy.m.slice(i * 16, i * 16 + 16), [1, 1, 1])); delete I.canopy }
     if (I.planter) for (let i = 0; i < I.planter.cell.length; i++) for (const [e, d] of [-.5, -.27, 0, .26, .5].entries()) { const m = I.planter.m.slice(i * 16, i * 16 + 16), t = .6 + ((i * 7 + e * 3) % 5) * .06; m[12] += m[0] * d; m[14] += m[2] * d; m[13] += .46; for (const j of [0, 2, 8, 10]) m[j] *= t; m[5] = t * 1.05; add('plant_' + [['shrub', 'daisy', 'shrub', 'mound', 'shrub'], ['sedge', 'spike', 'grass', 'spike', 'mound'], ['mound', 'daisy', 'mound', 'daisy', 'sedge']][i % 3][e], m, [1, 1, 1]) }
+    settle(I, this.props, add);
     for (const k in I) {
       const q = I[k], n = q.cell.length, tr = this.as.trees[k];
       if (tr) { const r = /bush/.test(k) ? 1.4 : 7; this.lod.push({ q, n, r, near: /bush/.test(k) ? 32 : 62, off: /bush/.test(k) ? 1e9 : 120, out: /bush/.test(k) ? [] : tr.lo.map(([g, m]) => this.mkInst(/^leaf/.test(m) ? sparser(g, .5, 1.42) : g, this.M[m], n, null, q.c)), far: /bush/.test(k) ? 170 : 900, hi: tr.hi.map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)), lo: tr.lo.slice(/bush/.test(k) ? 1 : 0).map(([g, m]) => this.mkInst(g, this.M[m], n, null, q.c)) }); continue }
       if (/^plant_/.test(k)) { const P = this.props[k][0], Q = this.props[k + '_lo'][0]; this.lod.push({ q, n, r: .7, near: 20, far: 260, hi: [this.mkInst(P.g, this.M[P.m], n, null, q.c)], lo: [this.mkInst(Q.g, this.M[Q.m], n, null, q.c)] }); continue }
+      if (/^(grime|weed)$/.test(k)) { const im = this.mkInst(this.props[k][0].g, this.M[this.props[k][0].m], n, null, q.c); im.castShadow = false; this.lod.push({ q, n, r: 1, near: 900, far: k === 'weed' ? 45 : 90, hi: [im], lo: [] }); continue }
       if (/^(leaf(line|spot)|treeguard|rubbish2?|hydrant|stoop)$/.test(k)) { const mk = P => P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), [r, near, far] = /^leaf/.test(k) ? [1.6, 22, 110] : k === 'stoop' ? [3, 45, 400] : [1, 26, 150]; this.lod.push({ q, n, r, near, far, hi: mk(this.props[k]), lo: mk(this.props[k + '_lo']) }); continue }
       if (k === 'cafe') { const mk = l => this.as.cafe.map(c => this.mkInst(c[l], this.M['cafe' + c.k], n)); this.lod.push({ q, n, r: 1.3, near: 13, far: 130, hi: mk('g'), lo: mk('lo') }); continue }
       if (/^(win|win2|lintel|hood|escplat|escstair|escladder|balcony|ac)$/.test(k)) { const P = this.props[k], Q = this.props[k + '_lo']; this.lod.push({ q, n, r: 2.5, near: 48, far: k === 'ac' ? 140 : 460, hi: P.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)), lo: Q ? Q.map(p => this.mkInst(p.g, this.M[p.m], n, null, q.c)) : [] }); continue }
@@ -154,10 +159,10 @@ export class View {
   placeMoving() {
     const m = this.dummy, S = this.S, path = S.path, G = this.G, set = (im, i, x, y, z, fx, fz, s = 1, up) => { m.set(fz * s, 0, fx * s, x, 0, s, 0, y, -fx * s, 0, fz * s, z, 0, 0, 0, 1); if (G && !up) drape(G, m.elements, 0); for (const q of im) q.setMatrixAt(i, m) };
     const fr = this.fr ||= new T.Frustum(), sp = this.sp ||= new T.Sphere(), m3 = this.m3 ||= new T.Vector3(); this.dress(); this.cam.updateMatrixWorld(); fr.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
-    for (const k in this.dyn) { const { l, im, lo, out, col } = this.dyn[k], c = this.cam.position, live = this.fine <= 1 && lo.length, n = [0, 0, 0]; l.forEach(v => { const f = path.at(v.s), p = path.pos(v.s, v.x); v.at = [p[0], p[1], f.tx * v.d, f.tz * v.d]; if (!this.rendering || v.far === undefined) v.far = lo.length && Math.hypot(p[0] - c.x, c.y, p[1] - c.z) > (live ? 60 : 75) * this.fine ? live ? 2 : 1 : 0; // no swapping part-way through a picture
+    for (const k in this.dyn) { const { l, im, lo, out, col } = this.dyn[k], c = this.cam.position, live = this.fine <= 1 && lo.length, n = [0, 0, 0]; l.forEach((v, j) => { const f = path.at(v.s), p = path.pos(v.s, v.x); v.at = [p[0], p[1], f.tx * v.d, f.tz * v.d]; if (!this.rendering || v.far === undefined) v.far = lo.length && Math.hypot(p[0] - c.x, c.y, p[1] - c.z) > (live ? 60 : 75) * this.fine ? live ? 2 : 1 : 0; // no swapping part-way through a picture
         if (live && Math.hypot(p[0] - c.x, p[1] - c.z) > 30 && !fr.intersectsSphere(sp.set(m3.set(p[0], 1.5, p[1]), 8))) return;
-        const to = [im, lo, out][v.far], i = n[v.far]++; set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1); if (lo.length) for (const q of to) if (q.instanceColor) { q.instanceColor.array.set(col[l.indexOf(v)], i * 3); q.instanceColor.needsUpdate = true } });
-      [im, lo, out].forEach((a, i) => { for (const q of a) { q.count = n[i]; q.visible = n[i] > 0; q.instanceMatrix.needsUpdate = true } }) }
+        const to = [im, lo, out][v.far], i = n[v.far]++; set(to, i, p[0], 0, p[1], f.tx * v.d, f.tz * v.d, v.hid ? 0 : 1); if (lo.length) for (const q of to) if (q.instanceColor) q.instanceColor.array.set(col[j], i * 3) });
+      [im, lo, out].forEach((a, i) => { for (const q of a) { q.count = n[i]; q.visible = n[i] > 0; send(q.instanceMatrix, n[i]); if (q.instanceColor) send(q.instanceColor, n[i]) } }) }
     tramPlace(this, set);
     for (const k in this.ext) { const { l, im } = this.ext[k], [a, b] = { chair: [0, 0], pram: [.72, 0], dog: [.35, .5] }[k]; l.forEach((w, i) => { const s = w.s + w.d * a, [X, Y] = this.sim.foot({ ...w, s }), p = path.pos(s, X + b * w.d), f = path.at(w.s); set(im, i, p[0], Y, p[1], f.tx * w.d, f.tz * w.d) }); for (const q of im) q.instanceMatrix.needsUpdate = true }
     const c = this.cam.position, casts = this.casts(); sp.radius = 2.5;
@@ -169,12 +174,12 @@ export class View {
       else { let ph, mv; if (a.w) { const w = a.w, [X, Y] = this.sim.foot(w), p = path.pos(w.s, X), f = path.at(w.s); x = p[0]; z = p[1]; y = Y; fx = f.tx * w.d; fz = f.tz * w.d; ph = w.ph; mv = w.go; if (w.k === 'chair') mv = 2 } else { const c = this.sim.crosser(a.c), p = path.pos(c.s, c.x), f = path.at(c.s); x = p[0]; z = p[1]; y = c.y; const th = (1 - c.turn) * Math.PI, ca = Math.cos(th) * c.D, sa = Math.sin(th) * c.D; fx = -f.tz * ca + f.tx * sa; fz = f.tx * ca + f.tz * sa; ph = c.ph; mv = c.mv } if (mv === 2) f0 = f1 = 16; else if (mv) { const u = (ph * 1.45 / q.p.m.step % 1 + 1) % 1 * 12; f0 = u | 0; f1 = (f0 + 1) % 12; mx = u % 1 } else f0 = f1 = 14 + (a.r > .5) }
       if (G && !a.st) y += G.H(x, z); const d = Math.hypot(x - c.x, z - c.z); if (d > 170) continue; sp.center.set(x, y + .9, z); if (d > 25 && !fr.intersectsSphere(sp)) continue; if (q.p.m.child && f0 > 17) continue;
       const far = this.fine <= 1 && Math.hypot(d, y - c.y) > (a.in ? 12 : 38) * this.fine, go = () => { const i = far ? nf++ : n++; set([far ? q.far : q.im], i, x, y, z, fx, fz, (.96 + a.r * .07) * (a.in?.size || 1), 1); (far ? q.ff : q.f).setXYZ(i, f0, f1, mx) }; far && (a.in || !casts(x, y, z, 1)) ? late.push(go) : go()
-    } const cast = nf; for (const g of late) g(); q.far.casting = cast; for (const [im, f, k] of [[q.im, q.f, n], [q.far, q.ff, nf]]) { im.count = k; im.visible = k > 0; im.instanceMatrix.needsUpdate = true; f.needsUpdate = true } }
+    } const cast = nf; for (const g of late) g(); q.far.casting = cast; for (const [im, f, k] of [[q.im, q.f, n], [q.far, q.ff, nf]]) { im.count = k; im.visible = k > 0; send(im.instanceMatrix, k); send(f, k) } }
   }
   cull(force) { const c = this.cam.position; this.cam.updateMatrixWorld(); const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)), sp = new T.Sphere(); this.dress(); const live = this.fine <= 1; const casts = this.casts(); for (const L of this.lod) { const src = L.q.m, col = L.q.c, sets = [[[], []], [[], []], [[], []]]; // [casting a shadow, not casting] for near, distant and far copies
     for (let j = 0; j < L.n; j++) { const x = src[j * 16 + 12], y = src[j * 16 + 13], z = src[j * 16 + 14], d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d > L.far) continue; sp.center.set(x, y + L.r * .6, z); sp.radius = L.r * 1.3; if (d > L.r * 2 + 22 && !fr.intersectsSphere(sp)) continue;
       sets[live && L.out?.length && d > L.off * this.fine ? 2 : d < L.near * (this.fine || 1) || !L.lo.length ? 0 : 1][d < L.r * 70 && casts(x, y, z, L.r) || !live ? 0 : 1].push(j) }
-    sets.forEach(([a, b], t) => { const js = a.concat(b); for (const q of [L.hi, L.lo, L.out || []][t]) { js.forEach((j, i) => { for (let k = 0; k < 16; k++) q.instanceMatrix.array[i * 16 + k] = src[j * 16 + k]; if (q.instanceColor) for (let k = 0; k < 3; k++) q.instanceColor.array[i * 3 + k] = col[j * 3 + k] }); q.count = js.length; q.casting = a.length; q.visible = js.length > 0; q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true } }) } }
+    sets.forEach(([a, b], t) => { const js = a.concat(b); for (const q of [L.hi, L.lo, L.out || []][t]) { js.forEach((j, i) => { for (let k = 0; k < 16; k++) q.instanceMatrix.array[i * 16 + k] = src[j * 16 + k]; if (q.instanceColor) for (let k = 0; k < 3; k++) q.instanceColor.array[i * 3 + k] = col[j * 3 + k] }); q.count = js.length; q.casting = a.length; q.visible = js.length > 0; send(q.instanceMatrix, js.length); if (q.instanceColor) send(q.instanceColor, js.length) } }) } }
   /** can a thing here throw a shadow into the part of the street the sun's shadow map covers? */
   casts() { const d = this.sunDir; if (!d) return () => true; const [p, R] = this.focus(); return (x, y, z, r) => { x -= p.x; y -= p.y; z -= p.z; const a = x * d.x + y * d.y + z * d.z; return x * x + y * y + z * z - a * a < (R * 1.42 + r * 2) ** 2 } }
   resize() { const c = this.R.domElement, p = c.parentElement, w = p.clientWidth, h = p.clientHeight; if (!w || !h || this.rendering) return; const r = Math.min(devicePixelRatio || 1, [1.75, 1.25, 1][this.q]); if (this.w !== w || this.h !== h || this.pr !== r) { this.w = w; this.h = h; this.pr = r; this.R.setPixelRatio(r); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 60 : 45; this.cam.updateProjectionMatrix(); this.moved = true } }

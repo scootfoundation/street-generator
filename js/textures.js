@@ -6,7 +6,7 @@ export function noise(N, per, seed) { const o = new Float32Array(N * N), g = new
 export function scuffed(c, w, h, k = 1) { const N = 256, a = noise(N, 12, 81), b = noise(N, 60, 82), d = noise(N, 150, 83), I = c.getImageData(0, 0, w, h), p = I.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (!p[o + 3]) continue; const i = (y % N) * N + x % N, q = a[i] * .3 + b[i] * .4 + d[i] * .3, t = .72 - .06 * k; p[o + 3] *= (1 - Math.min(1, Math.max(0, (q - t) / .05))) * (.78 + .2 * d[i]) } c.putImageData(I, 0, 0) }
 function make(N, f, srgb = true) { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), d = g.createImageData(N, N), p = d.data; for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k += 4) { const v = f(x, y, y * N + x); p[k] = v[0]; p[k + 1] = v[1]; p[k + 2] = v[2]; p[k + 3] = 255 } g.putImageData(d, 0, 0); return wrap(c, srgb) }
 export function wrap(c, srgb = true, size) { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; if (size) t.repeat.set(1 / size, 1 / size); return t }
-const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return c };
+export const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return c };
 export function textures() {
   const o = {}, N = 512, n4 = noise(N, 4, 1), n16 = noise(N, 16, 2), n64 = noise(N, 64, 3), n256 = noise(N, 256, 4), g = v => [v, v, v];
   const sz = (t, s) => { t.repeat.set(1 / s, 1 / s); return t };
