@@ -12,6 +12,7 @@ import { city } from './real/city.js';
 import { skyline } from './real/landmarks.js';
 import { drift } from './drift.js';
 import { stock } from './shops.js';
+import { inUse } from './inuse.js';
 import { company } from './people.js';
 import { chance, gutterLeaves, parked } from './strewn.js';
 import { RAIL_SURF, RAIL_STRIPS } from './lightrail.js';
@@ -52,7 +53,7 @@ export function generate(R) {
   const near = (s, m) => cross.some(c => Math.abs(s - c.s) < c.hw + m), UP = [0, 1, 0], RAD = 1.8, ISL = 6.6, akl = st.place === 'auckland', kcol = akl ? AKL.kerb : undefined;
   const dir = (s, d = 1) => { const f = path.at(s); return [f.tx * d, f.tz * d] };
   const place = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], f[0], f[1], sc, col, cell) };
-  const ny = !akl && !R.geo, strew = (k, s, x, road, len, h = 1, y = .004, col = [1, 1, 1]) => { const p = W(s, x, y), f = dir(s, -road); o.at(k, p[0], p[1], p[2], f[0], f[1], [1, h, len], col) }; // local +x points to the road
+  const neat = R.ver === 'after', ny = !akl && !R.geo, strew = (k, s, x, road, len, h = 1, y = .004, col = [1, 1, 1]) => { const p = W(s, x, y), f = dir(s, -road); o.at(k, p[0], p[1], p[2], f[0], f[1], [1, h, len], col) }; // local +x points to the road
   const placeSide = (k, s, x, y, d, sc, col, cell) => { const p = W(s, x, y), f = dir(s, d); o.at(k, p[0], p[1], p[2], -f[1], f[0], sc, col, cell) }; // +z faces right when d=1
   const person = (s, x, y, a, pose, seat = 0, loose) => { const p = W(s, x, y), q = path.nearest(p[0], p[2]); if (near(q.s, .15)) return; if (R.geo && Math.abs(q.x) < bl + .3) { const A = layout(q.s), i = A.findIndex(l => q.x >= l.x0 && q.x < l.x1), l = A[i]; if (!l?.h || !A[i - 1]?.h && q.x < l.x0 + .12 || !A[i + 1]?.h && q.x > l.x1 - .12) return } const f = dir(s), h = Math.atan2(f[0], f[1]) + a; o.people.push({ x: p[0], y: p[1], z: p[2], a: h, pose, seat, loose, r: rnd() }) };
 
@@ -120,7 +121,7 @@ export function generate(R) {
       }
       const round = s => { const [a, b] = ends(s); return Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)) }, g0 = B.s0 + (e0 ? round(B.s0) : 0), g1 = B.s1 - (e1 ? round(B.s1) : 0), edge = (k, r) => [...new Set([...rows, g0, g1])].filter(s => s >= g0 - 1e-6 && s <= g1 + 1e-6) /* straight kerb starts where the rounded end stops, however narrow the strip */.sort((a, b) => a - b).map(s => [s, ends(s)[k]]);
       const cap = (sE, e) => { const [a, b] = ends(sE), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), x = []; if (lk) for (let k = 0; k <= 8; k++) x.push(a + r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(a); if (rk) for (let k = 8; k >= 0; k--) x.push(b - r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(b); return x.map(v => [e(v), v]) };
-      for (const [k, road, t] of [[0, -1, lk && T[B.a - 1]], [1, 1, rk && T[B.b + 1]]]) if (t && /lane|park|bus|bike|buf/.test(t.t)) gutterLeaves(strew, g0, g1, s => ends(s)[k], road, akl ? .5 : .85, akl ? .3 : 0);
+      for (const [k, road, t] of [[0, -1, lk && T[B.a - 1]], [1, 1, rk && T[B.b + 1]]]) if (t && /lane|park|bus|bike|buf/.test(t.t)) gutterLeaves(strew, g0, g1, s => ends(s)[k], road, (akl ? .3 : .45) * (neat ? .6 : 1), akl ? .3 : 0);
       chan = B.a === 0 || B.b === T.length - 1; if (lk) kerb(edge(0), .15); if (rk) kerb(edge(1).reverse(), .15);
       if (e1) kerb(cap(B.s1, e1), .15); else { const [a, b] = ends(B.s1); kerb([[B.s1, a], [B.s1, b]], .15, -.02, 0) }
       if (e0) kerb(cap(B.s0, e0).reverse(), .15); else { const [a, b] = ends(B.s0); kerb([[B.s0, b], [B.s0, a]], .15, -.02, 0) }
@@ -157,8 +158,8 @@ export function generate(R) {
       isle = blocks.some(B => i >= B.a && i <= B.b && B.a > 0 && B.b < T.length - 1);
       const inner = side > 0 ? 0 : 1; // the edge nearest the carriageway
       if (q.t === 'furn') {
-        loop(8, 2, (s, k) => { const x = X(s), h = Math.min(.75, r(s).w / 2 - .25); if (h < .3) return; grid('soil', [s - .75, s + .75], () => [x - h, x + h], .158); tree(s, x, .14); if (ny && chance(k, side, 21) < .7) strew('treeguard', s, x, -side, 1, 1, .155); if (chance(k, side, 22) < .6) strew('leafspot', s + .3, x, -side, .8, 1, .16) }, 7);
-        loop(8, 6, (s, k) => { const x = X(s), m = ((k % 4) + 4) % 4; if (rnd() < .3 && !near(s + 2, 6.8)) placeSide(['hydrant', 'mailbox', 'cabinet'][rnd() * 3 | 0], s + 2, x, .15, side); if (m === 0) { placeSide('bench', s, x, .15, side); if (rnd() < .6) person(s + .4, x, .15, side > 0 ? Math.PI / 2 * -1 : Math.PI / 2, 'sit', 1) } else if (m === 1) { for (let j = 0; j < 3; j++) { placeSide('rack', s - 1 + j, x, .15, 1); if (rnd() < .75) placeSide('bike', s - .85 + j, x, .15, rnd() < .5 ? 1 : -1, 1, hex(CARS[rnd() * 10 | 0])) } } else if (m === 2) placeSide('planter', s, x, .15, side); else if (rnd() < .5) placeSide('bin', s, x, .15, side); else if (ny) strew(chance(k, side, 23) < .5 ? 'rubbish' : 'rubbish2', s, x, -side, 1, 1, .15) }, 6.8);
+        loop(8, 2, (s, k) => { const x = X(s), h = Math.min(.75, r(s).w / 2 - .25); if (h < .3) return; grid('soil', [s - .75, s + .75], () => [x - h, x + h], .158); tree(s, x, .14); if (ny && chance(k, side, 21) < .7) strew('treeguard', s, x, -side, 1, 1, .155); if (chance(k, side, 22) < (neat ? .15 : .3)) strew('leafspot', s + .3, x, -side, .8, 1, .16) }, 7);
+        loop(8, 6, (s, k) => { const x = X(s), m = ((k % 4) + 4) % 4; if (rnd() < .3 && !near(s + 2, 6.8)) placeSide(['hydrant', 'mailbox', 'cabinet'][rnd() * 3 | 0], s + 2, x, .15, side); if (m === 0) { placeSide('bench', s, x, .15, side); if (rnd() < .6) person(s + .4, x, .15, side > 0 ? Math.PI / 2 * -1 : Math.PI / 2, 'sit', 1) } else if (m === 1) { for (let j = 0; j < 3; j++) { placeSide('rack', s - 1 + j, x, .15, 1); if (rnd() < .75) placeSide('bike', s - .85 + j, x, .15, rnd() < .5 ? 1 : -1, 1, hex(CARS[rnd() * 10 | 0])) } } else if (m === 2) placeSide('planter', s, x, .15, side); else if (rnd() < .5) placeSide('bin', s, x, .15, side); else if (ny && !neat && chance(k, side, 27) < .3) strew(chance(k, side, 23) < .5 ? 'rubbish' : 'rubbish2', s, x, -side, 1, 1, .15) }, 6.8);
       }
       if (q.t === 'plaza') {
         loop(13.5, 4, (s, k) => tree(s, X(s, inner ? .2 : .8), .15, .9), 9);
@@ -188,7 +189,7 @@ export function generate(R) {
       loop(34, side < 0 ? akl ? 31 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
       if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c && !c.minor) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); place(akl ? 'signalpednz' : 'signalped', s, x, .15, -d); // faces the people crossing the side street
         if (akl) aklNames(o, R, s, x, side); else if (!R.geo) { const e = dir(s, side < 0 ? 1 : -1); namePlates(o, W(s, x, .15), e, [-e[1], e[0]], R.cross.indexOf(c)) } const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
-      if (!R.geo && !T.some(q => q.t === 'peak' || q.t === 'plat' || q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) { if (ny) { grid('soil', [s - .7, s + .7], () => [x - .5, x + .5], .158); if (chance(s, side, 24) < .6) strew('treeguard', s, x, -side, .93, 1, .155); if (chance(s, side, 25) < .45) strew(chance(s, side, 26) < .5 ? 'rubbish' : 'rubbish2', s + 3.4, x, -side, 1, 1, .15) } tree(s, x, .14, .8) } }, 8);
+      if (!R.geo && !T.some(q => q.t === 'peak' || q.t === 'plat' || q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) { if (ny) { grid('soil', [s - .7, s + .7], () => [x - .5, x + .5], .158); if (chance(s, side, 24) < .6) strew('treeguard', s, x, -side, .93, 1, .155); if (chance(s, side, 25) < (neat ? 0 : .12)) strew(chance(s, side, 26) < .5 ? 'rubbish' : 'rubbish2', s + 3.4, x, -side, 1, 1, .15) } tree(s, x, .14, .8) } }, 8);
     }
   }
 
@@ -260,6 +261,6 @@ export function generate(R) {
   }
   if (R.geo) for (const k of ['lantern', 'tallsign']) delete o.inst[k]; // these belong to Dominion Road
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
-  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); stock(o); company(o, R); leanAll(o); if (o.G) liftAll(o.G, o);
+  if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3)); stock(o); inUse(o, R); company(o, R); leanAll(o); if (o.G) liftAll(o.G, o);
   return o;
 }

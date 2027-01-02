@@ -3,6 +3,7 @@ import * as T from 'three';
 import { railMats } from './tram.js';
 import { TRADES, DEPTH, SHOP } from './shops.js';
 import { gritMats } from './grit.js';
+import { billMats } from './wares.js';
 import { MATTER, weatherGLSL } from './matter.js';
 import { skin } from './skins.js';
 import { aklMats } from './places/auckland-props.js';
@@ -39,13 +40,13 @@ export function materials(view) {
         #define LOD(Q) clamp(log2(max(px*(1.-(Q)*i.b),.001))-.3,0.,5.)
         if(k==tz)c=lay(t,0.,fl,h,LOD(b.z)).rgb;
         else if(k==ty){if(d.y>0.){vec2 g=abs(fract(vec2(h.x/1.5,h.z/1.4))-.5);c=vec3(.45)+vec3(1.9,1.7,1.35)*step(g.x,.3)*step(g.y,.07);}else{vec2 g=fract(h.xz/.6);c=rF[ti]*(.85+.15*step(.03,min(g.x,g.y)));}}
-        else{c=rW[ti].rgb;if(rW[ti].w>.5&&h.y<2.1&&h.z<-.7){float r=fract(sin(dot(floor(vec2(h.z/.16,h.y/.42)),vec2(12.9,78.2)))*43758.5),y=fract(h.y/.42);c=y<.08?c*.5:y<.55+.3*r?mix(c,vec3(r,fract(r*7.3),fract(r*3.1)),.6)*.7:c*.22;}}
+        else{c=rW[ti].rgb;if(rW[ti].w>.5&&h.y<2.1&&h.z<-.7){float r=fract(sin(dot(floor(vec2(h.z/.16,h.y/.42)),vec2(12.9,78.2)))*43758.5),y=fract(h.y/.42);c=y<.08?c*.5:y<.55+.3*r?mix(c,vec3(.12+.45*r,.1+.26*fract(r*7.3),.08+.24*fract(r*3.1)),.7)*.8:c*.22;}}
         if(k!=ty){if(pv>1.5)c=c*vec3(.4,.5,.5)+vec3(.3,.27,.22);else if(pv>.5)c=vec3(c.b*.8+c.g*.2,c.r*.45+c.g*.4,c.g*.6+c.b*.4);}
         float e1=${D[1]},k1=-e1*i.z,e2=${D[2]},k2=-e2*i.z,dp=exp(max(h.z,-9.)*.13);
         if(k1<k){vec4 q=lay(t,1.,fl,rP+d*k1,LOD(e1));c=q.rgb+c*(1.-q.a);dp=mix(dp,.8,q.a);}
         if(k2<k){vec4 q=lay(t,2.,fl,rP+d*k2,LOD(e2));c=q.rgb+c*(1.-q.a);dp=mix(dp,.9,q.a);}
         vec4 q=lay(t,3.,0.,rP,LOD(0.));stuck=q.a;c=clamp(c,0.,2.);diffuseColor.rgb=c*.22*(1.-q.a)+q.rgb*.9;totalEmissiveRadiance+=c*(1.-q.a)*(.12+.36*dp);}`).replace('#include <emissivemap_fragment>', '').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.6,stuck);') }; f.key = 'shoproom'; return f })()); for (const k of ['akl', 'ny']) M['signs_' + k] = std({ vertexColors: true, roughness: .42 });
-  for (const f of [railMats, aklMats, gritMats]) f({ M, std, G, wall, cell, t, a });
+  for (const f of [railMats, aklMats, gritMats, billMats]) f({ M, std, G, wall, cell, t, a });
   const thin = T.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dn = dot( geometryNormal, directLight.direction ), dotNL = saturate( dn ) * .8 + saturate( - dn ) * .42 + .06;').replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += saturate( dn ) * directLight.color *'), leaf = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', thin).replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', '#include <map_fragment>\n{vec2 q=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));diffuseColor.a*=1.+lod*.42;}diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.86)*vec3(.86,.92,.6);') }; leaf.key = 'leaf';
   for (const k of ['ash', 'oak', 'aspen']) M['leaf_' + k] = std({ map: a['leaf_' + k], alphaTest: .42, side: T.DoubleSide, roughness: 1, envMapIntensity: .15, alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor }, leaf); M.foliage = std({ vertexColors: true, side: T.DoubleSide, roughness: .9, envMapIntensity: .2 }, Object.assign(s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', thin).replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')) }, { key: 'foliage' })); M.bark = std({ map: a.bark, color: '#b9b2a8' });
   M.cafechair = std({ map: a.cafe_chair, roughness: .6, color: '#cfe6ea' }); M.cafetable = std({ map: a.cafe_table, roughness: .6 });

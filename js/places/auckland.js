@@ -124,7 +124,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far }) {
   const r = seeded(...O), lay = c => bricks({ r, tone: c, scan: q.scan || (q.c || r() < .6 ? 'brick_r' : 'brick'), age: 'old' }), mat = brick ? lay(BRICK[0]).m : timber ? 'weather' : 'plaster', whole = rnd() < .45, base = (c => brick ? lay(c).c : paint(c))(q.c ? hex(q.c) : q.cols ? hex(q.cols[0]) : brick ? pick(rnd, BRICK) : pick(rnd, PLASTER)), trim = paint(q.t ? hex(q.t) : brick ? pick(rnd, CREAM) : rnd() < .6 ? pick(rnd, CREAM) : base.map(v => Math.min(.9, v * .55 + .02))), cols = [...Array(Math.max(n, 6))].map((_, i) => q.cols ? paint(hex(q.cols[i % q.cols.length])) : q.c || whole || brick || flat ? base : paint(pick(rnd, PLASTER)));
   const H0 = Y + G, top = H0 + (q.fl - 1) * fh, par = top + (flat ? .7 : st === 'deco' ? 1.25 : 1.35), frame = q.fr || rnd() < .7 ? WHITE : DARK, vf = q.vf ? hex(q.vf) : pick(rnd, VFAS), winK = rnd() < .5 ? 2 : 3, ped = q.ped ? q.ped === 'arch' ? .2 : .8 : mission ? .2 : rnd(), dep = 2.7, VY = 3.1, iron = pick(rnd, IRON);
 
-  o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, d: Math.min(d, 14), h: par, c: base.map(v => v * .72 + .03) }); // for the bounced light
+  o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, k: lean, d: Math.min(d, 14), h: par, c: base.map(v => v * .72 + .03) }); // for the bounced light
 
   const F0 = F; let sgn = 0; const board = rnd() < .62, longC = pick(rnd, H(['#f4f2ec', '#f4f2ec', '#f4f2ec', '#17181a', '#a31f1a', '#f0e3b4'])); function ground(f, W, k, cut) {
     const uw = W / k, gh = 2.72; let flatTo = -9; for (let i = 0; i < k; i++) {
