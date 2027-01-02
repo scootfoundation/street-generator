@@ -306,7 +306,14 @@ export function traceScene(v, tod = 'day', lite = false) {
         for (const l of ['hi', 'lo']) for (const [g] of v.as.trees[k][l] || []) own.add(g);
   const list = [];
   v.world.traverse(m => {
-    if (m.isMesh && !own.has(m.geometry) && m.visible && !v.crowd.some(c => c.im === m)) list.push(m);
+    if (
+      m.isMesh &&
+      !m.userData.liveOnly &&
+      !own.has(m.geometry) &&
+      m.visible &&
+      !v.crowd.some(c => c.im === m)
+    )
+      list.push(m);
   });
   v.signT ||= {};
   const far = (S.userData.far = []);
