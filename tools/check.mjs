@@ -14,6 +14,7 @@ const ALL = [
   ['clashes'],
   ['generate'],
   ['traffic'],
+  ['kerbs'],
   ['view'],
   ['landmarks'],
 ];
