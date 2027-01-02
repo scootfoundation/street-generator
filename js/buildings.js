@@ -29,6 +29,7 @@ const MIX = {
   euro: [['euro', 1]], terrace: [['terrace', .85], ['loft', .15]], asia: [['asia', .9], ['modern', .1]],
   loft: [['loft', .85], ['tenement', .15]], apart: [['apart', .75], ['post', .25]], tower: [['modern', .6], ['post', .25], ['apart', .15]],
 };
+building.kinds = Object.keys(K); // each has a label in js/suits/buildings.js
 building.pick = (cfg, r, corner) => {
   const m = MIX[cfg.mix] || MIX.avenue; let x = r(), k = m.at(-1)[0]; for (const [n, p] of m) { if ((x -= p) < 0) { k = n; break } } if (corner && k === 'tenement') k = 'corner';
   const q = K[k], f = q.fl[0] + Math.round(r() * (q.fl[1] - q.fl[0])); return { k, w: q.w[0] + r() * (q.w[1] - q.w[0]), fl: Math.max(cfg.min, Math.min(cfg.max, f)), shop: r() < q.shop };
