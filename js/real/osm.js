@@ -3,7 +3,7 @@
 // Map data (c) OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 import { makePath, id, width } from '../model.js';
 import { SLIP, isSlip, joinArms } from './side-roads.js';
-import { median, shutAt, turningSections, verges } from './turning.js';
+import { median, shutAt, throughRuns, turningSections, verges } from './turning.js';
 import { thin, inside, area, box } from './geom.js';
 
 export const RADIUS = 520; // metres of map read around the pin
@@ -597,7 +597,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
   };
   const today = fit(mid, cars, ped, main.t);
   // a street can change along its length: two-way, then one-way, then a mall. Each stretch long enough to matter (24 m of mall, 40 m otherwise) keeps its own cross section
-  const runs = [];
+  let runs = [];
   if (cars.length === 1 && !trams.length && row.length === 1) {
     for (const k of [...bins.keys()].sort((a, b) => a - b)) {
       const m = bins.get(k).find(m => m.kind === 'car');
@@ -945,6 +945,16 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
 
   const plainS = l => l.map(q => ({ t: q.t, w: q.w, d: q.d })),
     secs = []; // one cross section, or one at each end of every stretch, just clear of the junction where it changes
+  const meets = ends.map((c, i) => ({ s: (c[0] + c[1]) / 2, hw: (c[1] - c[0]) / 2, minor: cross[i].minor })),
+    kiwi = cc === 'nz' || cc === 'au';
+  if (kiwi)
+    runs = throughRuns(
+      runs,
+      meets.filter(c => !c.minor).map(c => ({ s: c.s + lo0, hw: c.hw })),
+    );
+  const usual = s => plainS((runs.find(r => s + lo0 < r.b) || runs.at(-1) || { strips: today }).strips),
+    along = s => (bins.get(Math.round((s + lo0) / 8)) || []).filter(m => m.kind === 'car'),
+    turns = kiwi && turningSections({ usual, cross: meets, L, ways: along, left, read: { oneway, lanes } });
   if (runs.length > 1)
     runs.forEach((r, i) => {
       const edge = (v, e) => {
@@ -956,14 +966,10 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       if (i) put(edge(r.a - lo0, 1));
       if (i < runs.length - 1) put(edge(r.b - lo0, -1));
     });
-  else {
-    const ways = s => (bins.get(Math.round((s + lo0) / 8)) || []).filter(m => m.kind === 'car'),
-      near = ends.map((c, i) => ({ s: (c[0] + c[1]) / 2, hw: (c[1] - c[0]) / 2, minor: cross[i].minor })),
-      turns =
-        (cc === 'nz' || cc === 'au') &&
-        turningSections({ usual: plainS(today), cross: near, L, ways, left, read: { oneway, lanes } });
-    for (const q of turns || [{ s: L / 2, strips: today }])
-      secs.push({ id: id(), u: Math.min(0.999, Math.max(0.001, q.s / L)), strips: plainS(q.strips) });
+  else if (!turns) secs.push({ id: id(), u: 0.5, strips: plainS(usual(0)) });
+  for (const q of turns || []) {
+    const u = Math.min(0.999, Math.max(0.001, q.s / L));
+    secs.push({ id: id(), u, strips: plainS(q.strips) });
   }
   secs.sort((a, b) => a.u - b.u);
   const us = cc === 'us' || cc === 'ca',

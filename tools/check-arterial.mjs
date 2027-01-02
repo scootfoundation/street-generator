@@ -102,5 +102,23 @@ for (const k in o.inst)
 ok(!o.people.some(p => slip.at(p.x, p.z)), 'somebody stands in the slip lane');
 const sim = new Sim(R, 0), waiting = sim.veh.filter(q => q.t === 'turn');
 for (const q of waiting) ok(R.layout(q.s).some(l => l.t === 'turn' && q.x > l.x0 && q.x < l.x1), 'a car waiting to turn is outside its lane');
+// an undivided main road: its right-turn lane comes and goes at the lights, and is no stretch of its own
+els.length = 0;
+const main = { highway: 'primary', name: 'Main Road' };
+way({ ...main, lanes: '4' }, [0, 430], [0, 70]);
+way({ ...main, lanes: '5', 'lanes:forward': '3', 'lanes:backward': '2', 'turn:lanes:forward': 'through|through|right' }, [0, 70], [0, 0]);
+way({ ...main, lanes: '4' }, [0, 0], [0, -430]);
+way({ highway: 'secondary', name: 'Cross Road', lanes: '2' }, [-200, 0], [0, 0], [200, 0]);
+way({ building: 'yes' }, ...Array.from({ length: 29 }, (_, i) => [60 + 1.5 * Math.cos((i % 28) * Math.PI / 14), 60 + 1.5 * Math.sin((i % 28) * Math.PI / 14)])); // a round tank: no side as long as half a metre
+els.push({ type: 'node', id: n++, ...g([0, 0]), tags: { highway: 'traffic_signals' } });
+const flat = readPlace(els, { lat: lat - 60 / 110540, lon, cc: 'nz' });
+ok(!flat.error, flat.error);
+const secs = flat.st.ver.before.map(q => q.strips);
+ok(secs.some(q => q.filter(l => l.t === 'turn').length === 1), 'no right-turn lane on an undivided road');
+ok(say(secs[0]) === say(secs.at(-1)) && secs[0].filter(l => l.t === 'lane').length === 4, `away from the lights it is ${say(secs[0])}`);
+const F = width(secs[0]);
+for (const q of secs) ok(Math.abs(width(q) - F) < 0.03, `the undivided road is ${width(q)} m wide, and ${F} elsewhere`);
+const all = widened(S(wide), { n: 3, left: 0, right: 0, on: 1 }, 1, true);
+ok(say(all) === 'foot lane lane lane gmed lane< lane< foot', `a third lane straight on gives ${say(all)}`);
 console.log(bad ? `big roads: ${bad} problems` : 'big roads ok');
 process.exit(bad ? 1 : 0);
