@@ -144,6 +144,7 @@ export function eats(k) {
     T(s, W / 2, y, h, c, '800', 'center');
   };
 
+  eats.tools = { diner, kitchen, photos, DISH };
   return {
     // any other restaurant, in one of three colours
     food: [

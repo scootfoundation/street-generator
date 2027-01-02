@@ -18,7 +18,7 @@ function frameTo(view, shape, fov) {
   const c = view.cam, was = [c.aspect, c.fov];
   if (shape) {
     c.aspect = shape;
-    if (fov || shape > 1) c.fov = fov || 45;
+    if (fov || shape > 1) c.fov = fov || view.wide || 45;
     c.updateProjectionMatrix();
   }
   return () => {

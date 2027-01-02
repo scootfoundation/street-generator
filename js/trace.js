@@ -4,6 +4,7 @@ import { SHOP, TRADES, shopCell, roomOf, repaint } from './shops.js';
 import { AWAY } from './lapse.js';
 import { onRamp } from './ramps.js';
 import * as T from 'three';
+import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
 import { surface, wear, plant, step, grime } from './surfaces.js';
 import { SPECIES } from './trees.js';
@@ -241,13 +242,13 @@ export function traceScene(v, tod = 'day') {
     };
   const rooms = [],
     unit = k => new T.MeshPhysicalMaterial(k),
-    repainted = (t, hue) => {
-      // the back wall of a shop in its other colours, as the live view works them out in its shader
+    repainted = (t, hue, layer) => {
+      // the back or side walls of a shop in its other colours, as the live view works them out in its shader
       if (!hue) return M.get('shopwall');
-      const id = 'shopwall' + t + '|' + hue;
+      const id = 'shopwall' + t + '|' + hue + '|' + layer;
       if (!M.has(id)) {
         const n = SHOP.CELL,
-          [x, y] = shopCell(t, 0),
+          [x, y] = shopCell(t, layer),
           e = document.createElement('canvas');
         e.width = e.height = n;
         const q = e.getContext('2d', { willReadFrequently: true });
@@ -265,7 +266,7 @@ export function traceScene(v, tod = 'day') {
         const p = new T.CanvasTexture(e);
         p.colorSpace = T.SRGBColorSpace;
         p.wrapS = p.wrapT = T.RepeatWrapping;
-        p.repeat.set(SHOP.N, SHOP.N);
+        p.repeat.set(SHOP.COLS, SHOP.ROWS);
         M.set(id, unit({ map: p, roughness: 0.8 }));
       }
       return M.get(id);
@@ -275,7 +276,7 @@ export function traceScene(v, tod = 'day') {
     rl = unit({
       color: 0,
       emissive: new T.Color(1, 0.82, 0.6),
-      emissiveIntensity: dark ? LIT.shop : 5,
+      emissiveIntensity: dark ? LIT.shop : 11,
       side: T.FrontSide,
     }),
     pane = unit({
@@ -366,7 +367,7 @@ export function traceScene(v, tod = 'day') {
             unit({
               color: '#eee',
               emissive: new T.Color(1, 0.9, 0.72),
-              emissiveIntensity: dark ? LIT.tube : 2,
+              emissiveIntensity: dark ? LIT.tube * 0.5 : 24,
             }),
           );
         inst(geo(m.geometry), M.get('tube'), a, on.length);
@@ -468,8 +469,20 @@ export function traceScene(v, tod = 'day') {
       } else if (k === 'shopglass') {
         const { t, turned, hue } = roomOf(c),
           { box, lamps, layers } = (rooms[t + 32 * hue] ||= shopRoom(t, hue));
-        inst(geo(box, null, 'room'), rw, a, ix.length);
-        inst(geo(lamps, null, 'room'), TRADES[t][0] === 'closed' ? rw : rl, a, ix.length);
+        // most rooms are square and share one shape; the rest are drawn in to fit their building
+        const fit = j =>
+            v.out.rooms?.find(r => Math.hypot(r.x - a[j * 16 + 12], r.z - a[j * 16 + 14]) < 0.02),
+          fits = ix.map((_, j) => fit(j)),
+          square = ix.map((_, j) => j).filter(j => !fits[j]),
+          one = j => a.subarray(j * 16, j * 16 + 16),
+          all = new Float32Array(square.length * 16);
+        square.forEach((j, i) => all.set(one(j), i * 16));
+        const furnish = (g, m) => {
+          if (square.length) inst(g, m, all, square.length);
+          fits.forEach((f, j) => f && inst(squeeze(g, f), m, one(j), 1));
+        };
+        furnish(geo(box, null, 'room'), rw);
+        furnish(geo(lamps, null, 'room'), TRADES[t][0] === 'closed' ? rw : rl);
         inst(geo(m.geometry), pane, a, ix.length);
         if (!M.has('shopwall')) {
           const p = map(m.material.map);
@@ -478,7 +491,7 @@ export function traceScene(v, tod = 'day') {
           M.set('shopcut', unit({ map: p, roughness: 0.75, alphaTest: 0.5, side: T.DoubleSide }));
         }
         layers.forEach((g, l) =>
-          inst(
+          furnish(
             geo(
               g,
               r => {
@@ -491,9 +504,7 @@ export function traceScene(v, tod = 'day') {
               },
               'layer' + turned,
             ),
-            l ? M.get('shopcut') : repainted(t, hue),
-            a,
-            ix.length,
+            l % 4 ? M.get('shopcut') : repainted(t, hue, l),
           ),
         );
         continue;
@@ -1015,11 +1026,12 @@ export async function trace(
       im = data => ({ data, width: W, height: H });
     px = (await d.denoise({ color: im(sum[0]), albedo: im(sum[1]), normal: im(sum[2]) })).output.data;
     d.dispose();
-    // the denoiser shifts the colour of very bright lamps, which are never grainy: take those as traced
+    // the denoiser shifts the colour of very bright lamps, which are never grainy: take those as traced, but not stray bright specks, which it has removed
     if (tod !== 'day')
       for (let i = 0; i < F; i += 4) {
         const a = sum[0];
-        if (Math.min(a[i], a[i + 1], a[i + 2]) > 60) for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
+        if (Math.min(a[i], a[i + 1], a[i + 2]) > 60 && Math.max(px[i], px[i + 1], px[i + 2]) > 30)
+          for (let c = 0; c < 3; c++) px[i + c] = a[i + c];
       }
   }
   if (lost) throw Error('graphics card stopped: ' + lost);

@@ -69,9 +69,10 @@ export function tramFree(q, free, R, dt) {
   for (const p of platforms(R)) { const d = (p.s - q.s) * q.d; if (q.done === p || d < -1 || d > free) continue; if (d < .25) { q.v = 0; q.dwell = (q.dwell ?? 14) - dt; if (q.dwell < 0) { q.done = p; q.dwell = undefined } return 0 } free = d + .02 }
   const p = q.done; if (p && (q.s - p.s) * q.d < -5) q.done = null; return free;
 }
-/** opening position: one tram at the stop facing the viewer, the other running away along the street */
+/** opening position: one tram at the stop, and one that has just left it towards the viewer and is clear of the junction before the stop */
 export function seedTrams(sim) {
   const t = sim.veh.filter(q => q.k === 'tram'), P = platforms(sim.R)[0]; if (!P) return; sim.veh = sim.veh.filter(q => q.k !== 'tram');
   const X = q => { const l = sim.lane(q, q.s); if (l) q.x = q.tx = (l.x0 + l.x1) / 2; return q }, by = d => t.filter(q => q.d === d).sort((a, b) => a.s - b.s);
-  for (const [d, s] of [[-1, P.s], [1, P.s + 52]]) { const a = by(d); if (a.length) sim.veh.push(X(Object.assign(a[0], { s, v: d < 0 ? 0 : 8, dwell: d < 0 ? 9 : undefined, done: d < 0 ? null : P, gone: 0, hid: 0, wait: 0 }))); if (a[1]) { const e = s + 190; if (e < sim.hi) sim.veh.push(X(Object.assign(a[1], { s: e, v: 8, done: null, gone: 0, hid: 0, wait: 0 }))) } }
+  const c = sim.R.cross.filter(c => !c.minor && c.s < P.s).sort((a, b) => b.s - a.s)[0], near = c && P.s - c.s < 50 && c.s - c.hw - 7 - TRAM.len / 2; // 7 m: the crossing, and a little more
+  for (const [d, s] of near ? [[-1, near], [1, P.s]] : [[-1, P.s], [1, P.s + 52]]) { const a = by(d); if (a.length) sim.veh.push(X(Object.assign(a[0], { s, v: s === P.s ? 0 : 8, dwell: s === P.s ? 9 : undefined, done: s === P.s ? null : P, gone: 0, hid: 0, wait: 0 }))); if (a[1]) { const e = s + 190; if (e < sim.hi) sim.veh.push(X(Object.assign(a[1], { s: e, v: 8, done: null, gone: 0, hid: 0, wait: 0 }))) } }
 }

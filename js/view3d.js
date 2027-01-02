@@ -1,5 +1,6 @@
 // The 3D view. Live mode is a light real-time picture; render() is a slow, separate step that
 // averages hundreds of lighting samples (sun disc + sky from all directions) for a finished still.
+import { openPack } from './unpack.js';
 import * as T from 'three';
 import { Camera } from './camera.js';
 import { thin, shadowed, sparser, tris, before, after } from './thin.js';
@@ -23,8 +24,10 @@ import { Plates } from './plates.js';
 import { settle } from './grit.js';
 import { drape } from './ground.js';
 import { traced, averaged, SUN, SKY } from './still.js';
+import { sunOver, sunsetOver } from './sun.js';
 import { siteOf, known, fetchLandmarks, skyline, landmarks } from './real/landmarks.js';
 import { Bounce, skyRadiance } from './gi.js';
+import { inOtherClothes } from './wardrobe.js';
 
 // Diffuse sky light comes from the hemisphere light (live) or sampled sky (render), so reflections only here.
 T.ShaderChunk.envmap_physical_pars_fragment = T.ShaderChunk.envmap_physical_pars_fragment.replace(
@@ -78,33 +81,34 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC,fogK);
 }
 const A = 'assets/',
   clampI = (v, a, b) => Math.min(b, Math.max(a, v));
-const packs = {},
-  get = async (f, kind) => {
-    if (!kind)
-      for (const p of ['models', 'models2']) {
-        const [ix, b] = await (packs[p] ||= Promise.all([
-          get(p + '.json', 'json'),
-          get(p + '.txt', 'text').then(
-            s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)).buffer,
-          ),
-        ]));
-        if (ix[f]) return b.slice(ix[f][0], ix[f][0] + ix[f][1]);
-      }
-    const r = await fetch(A + f);
-    if (!r.ok) throw Error(f + ' ' + r.status);
-    return kind === 'json' ? r.json() : r.text();
-  };
+let pack,
+  onpack = () => {};
+const get = async (f, kind) => {
+  if (!kind) return (await (pack ||= fetch(A + 'models.bin').then(r => openPack(r, s => onpack(s)))))[f];
+  const r = await fetch(A + f);
+  if (!r.ok) throw Error(f + ' ' + r.status);
+  return kind === 'json' ? r.json() : r.text();
+};
 
 export async function loadAssets(progress) {
-  const people = await get('people.json', 'json'),
-    trees = await get('trees.json', 'json'),
-    cafe = await get('cafe.json', 'json'),
-    cafeLo = await get('cafe_lo.json', 'json'),
-    signFonts = loadSignFonts();
-  let done = 0;
-  const total = people.length + trees.length + 3,
-    tick = () => progress(++done / total),
-    TL = new T.TextureLoader();
+  const signFonts = loadSignFonts();
+  let share = 0,
+    done = 0;
+  onpack = s => {
+    share = s;
+    tick(0);
+  };
+  const tick = (n = 1) => {
+    done += n;
+    progress(share * 0.7 + (done / total) * 0.3);
+  };
+  let total = 50;
+  get('cafe.bin').catch(() => {}); // start the biggest download first
+  const [people, trees, cafe, cafeLo] = await Promise.all(
+    ['people', 'trees', 'cafe', 'cafe_lo'].map(f => get(f + '.json', 'json')),
+  );
+  total = people.length + trees.length + 3;
+  const TL = new T.TextureLoader();
   const tex = async (f, flip = true, srgb = true) => {
     const t = await TL.loadAsync(A + f);
     t.flipY = flip;
@@ -209,12 +213,12 @@ export async function loadAssets(progress) {
       tick();
     })(),
     (async () => {
-      for (const k of ['ash', 'oak', 'aspen']) out['leaf_' + k] = await tex('leaf_' + k + '.webp');
-      out.bark = await tex('bark.jpg');
+      const leaf = async k => (out['leaf_' + k] = await tex('leaf_' + k + '.webp'));
+      await Promise.all([...['ash', 'oak', 'aspen'].map(leaf), tex('bark.jpg').then(t => (out.bark = t))]);
       tick();
     })(),
     (async () => {
-      for (const [k, s] of [
+      const surfaces = [
         ['brick', 1],
         ['brick_n', 0],
         ['brick_r', 1],
@@ -229,11 +233,14 @@ export async function loadAssets(progress) {
         ['conc', 1],
         ['cafe_chair', 1],
         ['cafe_table', 1],
-      ]) {
-        const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
-        t.wrapS = t.wrapT = T.RepeatWrapping;
-        t.anisotropy = 8;
-      }
+      ];
+      await Promise.all(
+        surfaces.map(async ([k, s]) => {
+          const t = (out[k] = await tex(k + '.jpg', !/cafe/.test(k), !!s));
+          t.wrapS = t.wrapT = T.RepeatWrapping;
+          t.anisotropy = 8;
+        }),
+      );
       for (const [k, m] of [
         ['brick', 2.25],
         ['brick_r', 1.5],
@@ -254,6 +261,15 @@ export async function loadAssets(progress) {
     })(),
   ]);
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
+  out.people.push(
+    ...inOtherClothes(out.people, (canvas, like) => {
+      const t = new T.CanvasTexture(canvas);
+      t.flipY = like.flipY;
+      t.colorSpace = like.colorSpace;
+      t.anisotropy = like.anisotropy;
+      return t;
+    }),
+  );
   await signFonts;
   return out;
 }
@@ -824,6 +840,8 @@ export class View {
             const t = set[(at + k) % set.length];
             let d = 60;
             for (const e of near.get(t) || []) d = Math.min(d, Math.hypot(e[0] - p0[0], e[1] - p0[1]));
+            for (const e of near.get(t.twin) || [])
+              d = Math.min(d, 2 * Math.hypot(e[0] - p0[0], e[1] - p0[1])); // the same face in other clothes
             if (d > best) {
               best = d;
               p = t;
@@ -876,14 +894,8 @@ export class View {
     return C[(r * 9.99) | 0];
   }
   setSun(u) {
-    const f = this.S.path.at(this.S.L / 2),
-      az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6,
-      el = 0.28 + Math.sin(u * Math.PI) * 0.78,
-      d = (this.sunDir = new T.Vector3(
-        Math.sin(az) * Math.cos(el),
-        Math.sin(el),
-        Math.cos(az) * Math.cos(el),
-      ));
+    const d = (this.sunDir = new T.Vector3(...sunOver(this.S, u)));
+    const el = Math.asin(d.y);
     this.skyU.sunDir.value.copy(d);
     const w = (this.warm = clampI((0.62 - el) / 0.34, 0, 1));
     this.sun.color.setRGB(1, 0.9 - w * 0.16, 0.74 - w * 0.3);
@@ -897,7 +909,7 @@ export class View {
     this.skyGen ||= new Sky(this.R);
     const nz = this.S.st.place === 'auckland';
     return this.skyGen.set({
-      sun: this.sunDir.toArray(),
+      sun: tod === 'dusk' ? sunsetOver(this.S, this.sunDir.toArray()) : this.sunDir.toArray(),
       tod,
       cover: nz ? 0.56 : 0.5,
       haze: nz ? 0.9 : 1.4,
@@ -1357,8 +1369,7 @@ export class View {
       this.R.setPixelRatio(r);
       this.R.setSize(w, h, false);
       this.cam.aspect = w / h;
-      this.cam.fov = w < h ? 60 : 45;
-      this.cam.updateProjectionMatrix();
+      this.lens();
       this.moved = true;
     }
   }
@@ -1490,7 +1501,12 @@ export class View {
     this.hemi.intensity = 0.06;
     this.gi.giK.value = 0.85;
   }
-  /** camera positions: 'balcony' | 'eye' | 'bird'; s = metres along the street */
+  /** the lens: wider on a tall screen, and for the view from the road */
+  lens() {
+    this.cam.fov = this.w < this.h ? 60 : this.wide || 45;
+    this.cam.updateProjectionMatrix();
+  }
+  /** camera positions: 'road' | 'balcony' | 'eye' | 'bird'; s = metres along the street */
   look(kind, s) {
     const S = this.S,
       d = s > S.L * 0.62 ? -1 : 1,
@@ -1511,6 +1527,10 @@ export class View {
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       p = W(n - d * k.back, -d * (S.bl - k.out), k.y);
       t = W(n + d * k.to, d * k.x, k.ty);
+    } else if (kind === 'road') {
+      const k = AKL.road;
+      p = W(n - d * k.back, d * k.x, k.y);
+      t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye' && !S.geo && S.st.place === 'auckland' && Math.abs(n - s) < 60) {
       const k = AKL.eye;
       p = W(n - d * k.back, d * k.x, k.y);
@@ -1524,6 +1544,8 @@ export class View {
     }
     this.cam.position.copy(p);
     this.ctl.target.copy(t);
+    this.wide = kind === 'road' ? AKL.road.fov : 0;
+    this.lens();
     if (this.sim) roomFor(this);
     this.ctl.home = () => this.look(kind, s);
     this.ctl.update();
