@@ -26,7 +26,7 @@ export const kindOf = c => TRADES[c % 32][5] || TRADES[c % 32][0];
 export const repaint = (v, [r, g, b]) => v === 1 ? [b * .8 + g * .2, r * .45 + g * .4, g * .6 + b * .4] : v === 2 ? [r * .4 + .3, g * .5 + .27, b * .5 + .22] : [r, g, b];
 const id = n => TRADES.findIndex(t => t[0] === n);
 /** the trade a sign belongs to, or -1 if its words do not say */
-export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const s = l[i % l.length][1].join(' '), order = [...(/\bdairy\b/i.test(s) ? ['dairy'] : []), ...EATS.map(t => t[0]), 'books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
+export const tradeOf = (place, kind, i) => { const l = SETS[place]?.[kind]; if (!l) return -1; const { same } = l[i % l.length][5] || {}; if (same !== undefined) return tradeOf(place, 'long', same); /* the shop's own name, hung */ const s = l[i % l.length][1].join(' '), order = [...(/\bdairy\b/i.test(s) ? ['dairy'] : []), ...EATS.map(t => t[0]), 'books', 'records', 'pharmacy', 'hardware', 'barber', 'dairy', 'laundry', 'bikes', 'office', 'food', 'market', 'cafe', 'bar', 'clothes']; const n = order.find(k => TRADES[id(k)][1].test(s)); return n ? id(n) : -1 };
 /** how far off two copies of one sign have to be before nobody notices, metres */
 export const SIGHT = 90;
 /** the second sign of a shop: one of the same trade as the board nearest to p, or else someone who might rent upstairs */

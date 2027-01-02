@@ -5,6 +5,7 @@ import { SETS, lettersOf } from '../js/signs.js';
 import { nameLetters } from '../js/wallname.js';
 import { TRADES, tradeOf } from '../js/shops.js';
 import { hasLanterns } from '../js/places/auckland-lanterns.js';
+import { nameOn } from '../js/places/auckland-shopnames.js';
 import { signLight } from '../js/signlight.js';
 import { CHALK, chalkFor } from '../js/chalk.js';
 
@@ -26,7 +27,7 @@ for (const version of ['before', 'after']) {
     count[a.kind]++;
     for (const b of o.boards.slice(0, n)) {
       const d = Math.hypot(a.x - b.x, a.z - b.z);
-      if (a.kind === b.kind && a.i === b.i && d < APART[a.kind]) close[a.kind]++;
+      if (a.kind === b.kind && a.i === b.i && a.shop !== b.shop && d < APART[a.kind]) close[a.kind]++;
       if (a.hung && b.hung && d < 2.5) hidden++;
     }
   }
@@ -36,6 +37,19 @@ for (const version of ['before', 'after']) {
   if (!under.length || under.some(b => !signLight(b))) fail(`${version}: a sign under a verandah is dark at night`);
   const glow = edge.filter(signLight).length / edge.length;
   if (glow < 0.04 || glow > 0.3) fail(`${version}: ${Math.round(glow * 100)}% of the boards along the verandahs glow at night`);
+  // every sign on a shop once had a business name of its own, 572 of them on 275 fronts
+  const names = new Map();
+  for (const b of o.boards) {
+    const name = nameOn(b.kind, b.i);
+    if (b.shop === undefined) fail(`${version}: a ${b.kind} sign belongs to no shop`);
+    else if (name && (names.get(b.shop) ?? name) !== name) fail(`${version}: a shop with two names, ${name} and ${names.get(b.shop)}`);
+    else if (name) names.set(b.shop, name);
+  }
+  const each = o.boards.length / o.shopNames.length;
+  const wide = new Set(o.boards.filter(b => b.kind === 'long').map(b => b.shop)).size / o.shopNames.length;
+  if (each < 1 || each > 1.7) fail(`${version}: ${each.toFixed(2)} signs to a shop`);
+  if (wide < 0.5 || wide > 0.85) fail(`${version}: ${Math.round(wide * 100)}% of shops have a long board`);
+  console.log(version, 'shops', o.shopNames.length, 'signs to a shop', each.toFixed(2));
   // lanterns once hung in front of a bicycle shop, across its sign
   const L = o.inst.lantern.m;
   let wrong = 0;

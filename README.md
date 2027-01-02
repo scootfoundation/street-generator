@@ -50,6 +50,7 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/tables.js`, `js/crossing.js`, `js/backpack.js`: where the seats are at a café table and keeping tables clear of other things, who walks where at the lights, and the backpack.
 - `js/figures.js` where drivers and passengers sit and stand in vehicles. They are the same people as on the pavement.
 - `js/ironwork.js` fire escapes, balconies, lamp posts and signals.
+- `js/places/auckland-shopnames.js` the name each Auckland shop trades under, and which signs carry it; `auckland-hung.js` sets a front board's name on a hanging sign.
 - `js/signlight.js` which shop signs glow after dark, and how strongly.
 - `js/relief.js` bumps that shade themselves: the relief pictures hold height as well as direction, so joints and laps fall into shadow under a low sun, in the live view and in path-traced pictures. `tools/bake-relief.py` works out the relief of the scanned bricks.
 - `js/facade.js` windows, lintels, cornice brackets, air conditioners and awnings.

@@ -3,8 +3,17 @@
 // order, and with the dates and materials, given in published heritage records; colours and details are invented. No renderer in here.
 import { lean, LEAN } from '../offtrue.js';
 import { hash } from '../noise.js';
-import { SETS, addSign, boardColour } from '../signs.js';
-import { kin, SIGHT } from '../shops.js';
+import { addSign } from '../signs.js';
+import {
+  asHung,
+  edgeBoard,
+  nameShop,
+  owns,
+  shopAt,
+  signsFor,
+  tradeSign,
+  wallBoard,
+} from './auckland-shopnames.js';
 import { paste } from '../inuse.js';
 import { wallName } from '../wallname.js';
 import { shopBase } from '../shopbase.js';
@@ -455,18 +464,6 @@ const RUST = [0.2, 0.088, 0.038],
       (hash2(i, j + 1) * (1 - u) + hash2(i + 1, j + 1) * u) * w
     );
   };
-/** the design to use for a sign at p: the one asked for if no copy of it is in sight, or else the next such, or else the one whose nearest copy is furthest off */
-function unlike(o, kind, i, p) {
-  const l = SETS.akl[kind].length,
-    S = (o.signed ||= []),
-    d = Array(l).fill(SIGHT);
-  for (const q of S) if (q.kind === kind) d[q.i] = Math.min(d[q.i], Math.hypot(q.x - p[0], q.z - p[2]));
-  i = ((i % l) + l) % l;
-  let b = i;
-  for (let k = 1; k < l; k++) if (d[(i + k) % l] > d[b]) b = (i + k) % l;
-  S.push({ kind, i: b, x: p[0], z: p[2] });
-  return b;
-}
 function kit(o, O, U, N, w, d, k = 0, far = 0) {
   // k = how far the side walls lean along the street per metre of depth, where a side street is not square
   const D = [-N[0] + U[0] * k, -N[1] + U[1] * k],
@@ -737,6 +734,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     const uw = W / k,
       gh = 2.72;
     let flatTo = -9;
+    let across = false;
     for (let i = 0; i < k; i++) {
       const u = i * uw,
         u0 = u + 0.22,
@@ -781,148 +779,100 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         N3 = [f.nx, 0, f.nz],
         sign = (kind, n, at, r, nn, W, H, d, both) => addSign(o, 'akl', kind, n, at, r, nn, W, H, d, both),
         mid = (u0 + u1) / 2;
-      if (!far && k > 1 && board && (i < 2 || k === 3)) {
-        if (!i) {
-          const c = k > 3 ? 2 : k,
-            Wd = c * uw - 0.12,
-            H = 0.74 + rnd() * 0.1,
-            one = Wd < H * 11,
-            ctr = (c * uw) / 2;
-          if (one) {
-            const n = unlike(o, 'long', cell, P(f, ctr, 0, dep));
-            box(f, ctr, Y + VY - 0.12, dep, Wd, H + 0.06, 0.05, boardColour('akl', 'long', n));
-            sign(
-              'long',
-              n,
-              P(f, ctr, Y + VY - 0.09 + H / 2, dep + 0.09),
-              R3,
-              N3,
-              Math.min(Wd, H * 7.3),
-              H,
-              0.03,
-            );
-          } else
-            for (let e = 0; e < c; e++) {
-              const n = unlike(o, 'long', cell + e * 5, P(f, (e + 0.5) * uw, 0, dep));
-              box(
-                f,
-                (e + 0.5) * uw,
-                Y + VY - 0.12,
-                dep,
-                uw - 0.1,
-                H + 0.06,
-                0.05,
-                boardColour('akl', 'long', n),
-              );
-              sign(
-                'long',
-                n,
-                P(f, (e + 0.5) * uw, Y + VY - 0.09 + H / 2, dep + 0.09),
-                R3,
-                N3,
-                Math.min(uw - 0.1, H * 7.3),
-                H,
-                0.03,
-              );
-            }
-        }
-      } else {
-        const z = rnd(),
-          H = 0.5 + rnd() * 0.34,
-          W1 = Math.min(uw * 0.97, H * (6.6 + rnd() * 0.8));
-        if (z < 0.78)
-          sign(
-            'long',
-            unlike(o, 'long', cell, P(f, mid, 0, dep)),
-            P(
-              f,
-              mid + (rnd() - 0.5) * Math.max(0, uw - W1) * 0.8,
-              Y + VY + 0.02 + H / 2 - rnd() * 0.1,
-              dep + 0.07,
-            ),
-            R3,
-            N3,
-            W1,
-            H,
-            0.06,
-          );
-        else if (z < 0.92) {
-          const w = Math.min(uw * 0.5, 2.1);
-          sign(
-            'hang',
-            kin(o, 'akl', 'hang', cell * 3 + 1, P(f, mid, 0, dep)),
-            P(f, mid + (rnd() - 0.5) * uw * 0.4, Y + VY + 0.3, dep + 0.07),
-            R3,
-            N3,
-            w,
-            w / 2.78,
-            0.06,
-          );
-        }
+      // the numbers drawn here are as many as when every sign chose a name of its own, so the rest of the street stays put
+      const joined = !far && k > 1 && board && (i < 2 || k === 3);
+      const both = k > 3 ? 2 : k; // how many fronts one long board runs across
+      if (joined && !i) across = both * uw - 0.12 < (0.74 + rnd() * 0.1) * 11;
+      if (!joined) {
+        const z = rnd();
+        rnd();
+        rnd();
+        if (z < 0.92) rnd();
+        if (z < 0.78) rnd();
       }
+      const wide = joined && across;
+      const front = P(f, wide ? (both * uw) / 2 : mid, 0, dep);
+      const again = wide && i > 0;
+      const shop = again ? shopAt(o, front, cell) : nameShop(o, front, cell);
+      if (wide) shop.wide = true;
+      if (!again)
+        edgeBoard(o, shop, {
+          at: (a, b) => P(f, (wide ? (both * uw) / 2 : mid) + a, Y + VY + b, dep + 0.09),
+          box: (W, H, c) => box(f, wide ? (both * uw) / 2 : mid, Y + VY - 0.09, dep, W, H, 0.05, c),
+          r: R3,
+          n: N3,
+          w: wide ? both * uw : uw,
+        });
       {
-        const side = door < mid ? u1 - 0.7 : u0 + 0.7,
-          n = rnd() < 0.5 ? cell : (rnd() * 20) | 0,
-          two = rnd() < 0;
-        for (let e = 0; e < (two ? 2 : 1); e++) {
-          const disc = rnd() < 0.2,
-            W1 = disc ? 0.58 + rnd() * 0.16 : Math.min(dep - 0.35, 1.25 + rnd() * 0.75),
-            H = disc ? W1 : W1 / 2.78,
-            out = Math.min(dep - 0.08 - W1 / 2, two ? 0.9 + e * 1.15 : 1 + rnd() * 0.55),
-            drop = 0.1 + rnd() * 0.16,
-            uu = side + e * (door < mid ? -1.3 : 1.3),
-            top = Y + VY - drop,
-            c = P(f, uu, top - H / 2, out),
-            w = two && !disc ? Math.min(W1, 1.4) : W1,
-            h = disc ? w : w / 2.78;
-          c[1] = top - h / 2;
-          // two shops that both hang one at the wall between them: the second would hide the first
-          if ((o.boards || []).some(b => b.hung && Math.hypot(b.x - c[0], b.z - c[2]) < 2.6)) continue;
+        const side = door < mid ? u1 - 0.7 : u0 + 0.7;
+        if (rnd() >= 0.5) rnd();
+        rnd();
+        const ball = rnd() < 0.2 ? tradeSign(shop, 'round', hash(front[0], front[2])) : undefined,
+          disc = ball !== undefined,
+          W1 = disc ? 0.58 + rnd() * 0.16 : Math.min(dep - 0.35, 1.25 + rnd() * 0.75),
+          H = disc ? W1 : W1 / 2.78,
+          out = Math.min(dep - 0.08 - W1 / 2, 1 + rnd() * 0.55),
+          top = Y + VY - 0.1 - rnd() * 0.16,
+          c = P(f, side, top - H / 2, out);
+        // two shops that both hang one at the wall between them: the second would hide the first
+        if (
+          !again &&
+          signsFor(shop).hung &&
+          !(o.boards || []).some(b => b.hung && Math.hypot(b.x - c[0], b.z - c[2]) < 2.6)
+        ) {
           sign(
             disc ? 'round' : 'hang',
-            kin(o, 'akl', disc ? 'round' : 'hang', n + e * 7, P(f, mid, 0, dep)),
+            disc ? ball : asHung(shop),
             [c[0] + f.ux * 0.03, c[1], c[2] + f.uz * 0.03],
             [-f.nx, 0, -f.nz],
             R3,
-            w,
-            h,
+            W1,
+            H,
             0.06,
             true,
           );
           o.boards.at(-1).hung = 1;
+          owns(o, shop);
           for (const g of disc ? [0] : [-0.38, 0.38])
-            box(f, uu, top - 0.02, out + g * w - 0.01, 0.018, drop + 0.02, 0.018, [0.06, 0.06, 0.06]);
+            box(
+              f,
+              side,
+              top - 0.02,
+              out + g * W1 - 0.01,
+              0.018,
+              Y + VY - top + 0.02,
+              0.018,
+              [0.06, 0.06, 0.06],
+            );
         }
       }
+      // a shop with a bare verandah may have its board on the wall above
       if (st !== 'infill' && q.fl > 1 && !far && !q.rich && rnd() < 0.3) {
         const H = 0.44 + rnd() * 0.2;
+        rnd();
         flatTo = i;
         taken.push(P(f, mid, 0));
-        sign(
-          'long',
-          unlike(o, 'long', (rnd() * 12) | 0, P(f, mid, 0)),
-          P(f, mid, H0 + 0.1 + H / 2, 0.1),
-          R3,
-          N3,
-          Math.min(uw * 0.9, H * 7),
-          H,
-          0.07,
-        );
+        if (signsFor(shop).edge !== 'wide')
+          wallBoard(o, shop, P(f, mid, H0 + 0.1 + H / 2, 0.1), R3, N3, Math.min(uw * 0.9, H * 7), H, 0.07);
       }
       if (st !== 'infill' && q.fl > 1 && !far && !q.rich && rnd() < 0.12) {
         const c = P(f, u0 + 0.05, H0 + 0.75, 0.5);
-        sign(
-          'round',
-          (rnd() * 10) | 0,
-          [c[0] + f.ux * 0.04, c[1], c[2] + f.uz * 0.04],
-          [-f.nx, 0, -f.nz],
-          R3,
-          0.74,
-          0.74,
-          0.08,
-          true,
-        );
-        box(f, u0 + 0.05, H0 + 1.13, 0, 0.03, 0.03, 0.55, DARK);
+        const ball = tradeSign(shop, 'round', rnd());
+        if (ball !== undefined) {
+          sign(
+            'round',
+            ball,
+            [c[0] + f.ux * 0.04, c[1], c[2] + f.uz * 0.04],
+            [-f.nx, 0, -f.nz],
+            R3,
+            0.74,
+            0.74,
+            0.08,
+            true,
+          );
+          owns(o, shop);
+          box(f, u0 + 0.05, H0 + 1.13, 0, 0.03, 0.03, 0.55, DARK);
+        }
       }
       // red lanterns under the edge of the verandah
       if (!far && rnd() < 0.7) lanterns(o, P(f, mid, 0, dep), u => P(f, mid + u, Y + VY - 0.16, dep - 0.4));
@@ -932,10 +882,11 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
           ww = hh * 0.37,
           c = P(f, u + 0.02, H0 + 0.45 + hh / 2, 0.1 + ww / 2);
         taken.push(P(f, u + (flatTo < i - 1 ? 0 : 99), 0));
-        if (flatTo < i - 1)
+        const tall = flatTo < i - 1 ? tradeSign(shop, 'tall', rnd()) : undefined;
+        if (tall !== undefined)
           sign(
             'tall',
-            unlike(o, 'tall', (rnd() * 16) | 0, c),
+            tall,
             [c[0] + f.ux * 0.06, c[1], c[2] + f.uz * 0.06],
             [-f.nx, 0, -f.nz],
             R3,
@@ -944,7 +895,8 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
             0.12,
             true,
           );
-        if (flatTo < i - 1)
+        if (tall !== undefined) owns(o, shop);
+        if (tall !== undefined)
           for (const e of [0.2, 0.8]) box(f, u + 0.02, H0 + 0.45 + hh * e, 0, 0.04, 0.04, 0.12, DARK);
       }
       if (!far && rnd() < 0.36) {
@@ -1018,16 +970,20 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       vf.map(v => v * 0.8 + 0.03),
     );
     if (far || W < 1.2) return;
-    const H = 0.56,
-      Wd = Math.min(W - 0.12, H * 2.78),
-      c = P(f, u, Y + VY + 0.245, dep + 0.05),
-      used = (o.edges ||= []).filter(q => Math.hypot(q[1] - c[0], q[2] - c[2]) < 20).map(q => q[0]),
-      n = [0, 1, 2, 3, 4, 5, 6, 7]
-        .map(t => kin(o, 'akl', 'hang', ((hash2(uo, u + W) * 40) | 0) + t, c))
-        .find(n => !used.includes(n));
-    if (n == null) return;
-    o.edges.push([n, c[0], c[2]]);
+    // the shop on the corner has its one name on every side it shows
+    const c = P(f, u, Y + VY + 0.245, dep + 0.05);
+    const shop =
+      (o.corners ||= []).find(q => Math.hypot(q.x - c[0], q.z - c[2]) < 9) ||
+      nameShop(o, c, (hash2(uo, u + W) * 40) | 0);
+    if (!o.corners.includes(shop)) o.corners.push(shop);
+    // once on each side: the piece over the cut corner and the one beside it lie in one line
+    const shown = (shop.faces ||= []);
+    if (shown.some(n => n[0] * f.nx + n[1] * f.nz > 0.9)) return;
+    shown.push([f.nx, f.nz]);
+    const Wd = Math.min(W - 0.12, 0.56 * 2.78);
+    const n = asHung(shop);
     addSign(o, 'akl', 'hang', n, c, [f.ux, 0, f.uz], [f.nx, 0, f.nz], Wd, Wd / 2.78, 0.05);
+    owns(o, shop);
   };
   function verandah(f, W, k) {
     // suspended over the footpath, hung from rods
@@ -1356,18 +1312,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
     brick: c => bricks({ r, tone: c, scan: 'brick_r', age: 'old' }),
     sign: (f, u, v, n, W, H) => {
       const c = P(f, u, v, n);
-      addSign(
-        o,
-        'akl',
-        'long',
-        unlike(o, 'long', (hash2(uo, u) * 16) | 0, c),
-        c,
-        [f.ux, 0, f.uz],
-        [f.nx, 0, f.nz],
-        W,
-        H,
-        0.06,
-      );
+      wallBoard(o, shopAt(o, c, (hash2(uo, u) * 16) | 0), c, [f.ux, 0, f.uz], [f.nx, 0, f.nz], W, H, 0.06);
     },
     frame: face.dark ? DARK : face.dark === 0 || q.fr ? WHITE : frame,
     accent: q.accent && paint(hex(q.accent)),
@@ -1546,11 +1491,9 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         if (z(8) < 0.5 && q.fl > 1) {
           const W = Math.min(dr * 0.55, 6.5),
             c = P(f, X(dr * 0.34), pv - 0.95, 0.02);
-          addSign(
+          wallBoard(
             o,
-            'akl',
-            'long',
-            unlike(o, 'long', (uo * 13) | 0, c),
+            shopAt(o, c, (uo * 13) | 0, 12),
             c,
             [f.ux, 0, f.uz],
             [f.nx, 0, f.nz],

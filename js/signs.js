@@ -4,6 +4,7 @@
 import { painted } from './sign-paint.js';
 import { plateLetters } from './places/auckland-fronts.js';
 import { ALSO, MORE } from './places/auckland-signs.js';
+import { asHanging } from './places/auckland-hung.js';
 export const SHEET = 2048;
 export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8] }; // cell width, height, how many in a row
 const laid = {};
@@ -173,6 +174,7 @@ const NY = {
   street: ['1 AV', 'E 6 ST', 'E 7 ST', 'E 9 ST', 'E 10 ST', 'E 12 ST', 'E 13 ST', 'E 4 ST'].map(n => ['street', [n], ['caps'], ['#14603c', '#f1f4f0'], .12])
 };
 for (const kind in MORE) AKL[kind].push(...MORE[kind]);
+AKL.hang.push(...AKL.long.map(asHanging));
 export const SETS = { akl: AKL, ny: NY };
 /** every character drawn with font k, for cutting the fonts down */
 export const lettersOf = k => [...new Set([...(ALSO[k] || ''), ...plateLetters(k), ...Object.values(SETS).flatMap(s => Object.values(s).flat()).flatMap(([l, t, f]) => f.includes(k) ? [...t.join('')] : [])])].sort().join('');
