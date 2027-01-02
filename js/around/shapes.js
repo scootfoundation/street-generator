@@ -175,6 +175,10 @@ export function shapes() {
     wall2: [walls(2, 3, 2, [0.3, 0.78], 0.62), walls(2, 3, 2, [0.3, 0.78], 0.62, true)],
     wall3: [walls(3, 5, 3, [0.3, 0.8], 0.55), walls(3, 5, 3, [0.3, 0.8], 0.55, true)],
     wall6: [walls(6, 6, 4, [0.3, 0.8], 0.6), walls(6, 6, 4, [0.3, 0.8], 0.6, true)],
+    // tall ones, for a street imagined at a higher density
+    tall7: [walls(7, 6, 4, [0.24, 0.8], 0.62), walls(7, 6, 4, [0.24, 0.8], 0.62, true)],
+    tall12: [walls(12, 7, 5, [0.24, 0.8], 0.66), walls(12, 7, 5, [0.24, 0.8], 0.66, true)],
+    tall20: [walls(20, 7, 6, [0.16, 0.86], 0.78), walls(20, 7, 6, [0.16, 0.86], 0.78, true)],
     bigwall: [walls(1, 5, 3, [0.5, 0.76], 0.45), walls(1, 5, 3, [0.5, 0.76], 0.45, true)],
     hip1: [hip(0.42)],
     hip2: [hip(0.335)],

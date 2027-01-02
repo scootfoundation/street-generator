@@ -10,6 +10,7 @@ import { PLASTER, kit, pick } from './auckland-kit.js';
 import { AKL_LOTS } from './auckland-lots.js';
 import { house, shed } from './auckland-villas.js';
 import { BUILDINGS, ROADS } from './valley-road-map.js';
+import { denseAround } from './auckland-dense.js';
 
 /** the real houses, larger buildings and streets close behind the shops. Returns where the buildings it drew stand */
 function aklMap(o, R, r, rec) {
@@ -58,6 +59,7 @@ function aklMap(o, R, r, rec) {
       }
     }
   }
+  if (R.st.dense) return drawn;
   const near = (x, z) => {
     let m = 1e9,
       q;
@@ -213,6 +215,11 @@ function aklMap(o, R, r, rec) {
 
 /** everything beyond the shops: the surveyed neighbourhood on Dominion Road, one laid out to suit anywhere else */
 export function aklBackdrop(o, R, r) {
+  if (R.st.dense) {
+    const rec = surveyed(siteOf(R.st)) || invent(R, 'nz', r);
+    aklMap(o, R, r, rec); // the streets alone
+    return denseAround(o, R, r, rec);
+  }
   const { path, L, bl } = R,
     map = R.st.lots === 'valley' && R.cross.some(c => c.name === 'Valley Road'), // laid out from that junction, which people can take away
     rec = (map && surveyed(siteOf(R.st))) || invent(R, 'nz', r),

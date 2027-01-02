@@ -37,12 +37,13 @@ building.pick = (cfg, r, corner) => {
   const q = K[k], f = q.fl[0] + Math.round(r() * (q.fl[1] - q.fl[0])); return { k, w: q.w[0] + r() * (q.w[1] - q.w[0]), fl: Math.max(cfg.min, Math.min(cfg.max, f)), shop: r() < q.shop };
 };
 
-export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, roof: lid }) {
-  const k = K[q.k], Y = .15, face = (ox, oz, ux, uz, nx, nz) => ({ ox, oz, ux, uz, nx, nz });
+export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, roof: lid, on }) {
+  // on: the height it starts at, for storeys added above shops that are drawn elsewhere
+  const k = q.set ? { ...K[q.k], ...q.set } : K[q.k], Y = .15, face = (ox, oz, ux, uz, nx, nz) => ({ ox, oz, ux, uz, nx, nz });
   const at = (a, b) => [O[0] + U[0] * a - N[0] * b, O[1] + U[1] * a - N[1] * b];
   const F = face(O[0], O[1], U[0], U[1], N[0], N[1]), pr = at(w, 0), R = face(pr[0], pr[1], -N[0], -N[1], U[0], U[1]), pl = at(0, d), Lf = face(pl[0], pl[1], N[0], N[1], -U[0], -U[1]), pb = at(w, d), Bk = face(pb[0], pb[1], -U[0], -U[1], -N[0], -N[1]);
   const P = (f, u, v, n = 0) => [f.ox + f.ux * u + f.nx * n, v, f.oz + f.uz * u + f.nz * n];
-  const coat = k.mat === 'brick' && rnd() < (q.k === 'corner' ? .6 : .36), scan = !coat && k.mat === 'brick' && pickOf(rnd, ['brick', 'brick_r', 'brick_w']); // some brick is painted
+  const coat = k.mat === 'brick' && !q.set && rnd() < (q.k === 'corner' ? .6 : .36), scan = !coat && k.mat === 'brick' && pickOf(rnd, ['brick', 'brick_r', 'brick_w']); // some brick is painted
   const sh = (.86 + rnd() * .24) * 1, c0 = coat ? COAT[q.k === 'corner' ? [0, 3, 1, 4][rnd() * 4 | 0] : rnd() * 8 | 0] : pickOf(rnd, k.cols), B = brick({ tone: c0, scan: scan || 'brick', paint: coat && c0, light: sh }), km = coat || scan ? B.m : k.mat, col = B.c, trim = coat || !/^(brick|metal)$/.test(k.mat) ? col.map(v => v < .2 ? v * .8 : Math.min(1, v * 1.08 + .02)) : pickOf(rnd, rnd() < .6 ? STONE : TRIM), frame = rnd() < (coat ? .97 : .7) ? WHITE : rnd() < .6 ? DARK : pickOf(rnd, TRIM), uo = rnd() * 20;
   const quad = (m, f, u0, v0, u1, v1, n = 0, c = col) => { if (u1 - u0 > .005 && v1 - v0 > .005) o.quad(m, P(f, u0, v0, n), P(f, u1, v0, n), P(f, u1, v1, n), P(f, u0, v1, n), [f.nx, 0, f.nz], [u0 + uo, v0, u1 + uo, v0, u1 + uo, v1, u0 + uo, v1], c) };
   const inst = (k, f, u, v, n, su = 1, sv = 1, sn = 1, c, cell) => { const p = P(f, u, v, n); o.put(k, [f.ux * su, 0, f.uz * su, 0, 0, sv, 0, 0, f.nx * sn, 0, f.nz * sn, 0, p[0], p[1], p[2], 1], c, cell) };
@@ -52,8 +53,8 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
     o.quad(m, a(u0, v0, 0), a(u1, v0, 0), a(u1, v0, -dp), a(u0, v0, -dp), [0, 1, 0], [0, 0, u1 - u0, 0, u1 - u0, dp, 0, dp], cc); o.quad(m, a(u0, v1, -dp), a(u1, v1, -dp), a(u1, v1, 0), a(u0, v1, 0), [0, -1, 0], [0, 0, u1 - u0, 0, u1 - u0, dp, 0, dp], cc);
     o.quad(m, a(u0, v0, 0), a(u0, v0, -dp), a(u0, v1, -dp), a(u0, v1, 0), [f.ux, 0, f.uz], [0, v0, dp, v0, dp, v1, 0, v1], cc); o.quad(m, a(u1, v0, -dp), a(u1, v0, 0), a(u1, v1, 0), a(u1, v1, -dp), [-f.ux, 0, -f.uz], [0, v0, dp, v0, dp, v1, 0, v1], cc);
   };
-  o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, d, h: Y + k.g + (q.fl - 1) * k.fh + .9, c: k.glass ? [.16, .18, .2] : col.map(v => v * .72 + .03) });
-  const H0 = Y + k.g, top = H0 + q.fl * k.fh - k.fh, roof = top + .0, par = roof + (k.glass ? 1.1 : .95);
+  o.boxes.push({ x: O[0], z: O[1], ux: U[0], uz: U[1], w, d, h: (on ?? Y + k.g) + (q.fl - 1) * k.fh + .9, c: k.glass ? [.16, .18, .2] : col.map(v => v * .72 + .03) });
+  const H0 = on ?? Y + k.g, top = H0 + q.fl * k.fh - k.fh, roof = top + .0, par = roof + (k.glass ? 1.1 : .95);
 
   function windows(f, W, v0, fl, opt = {}) { // a wall with a regular grid of recessed windows
     const n = Math.max(1, Math.round((W - .5) / k.bay)), bw = W / n, [ww, wh] = k.win, sill = Math.max(.35, (k.fh - wh) * .52), dp = .2;
@@ -73,6 +74,9 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
     const c = col.map((v, i) => v * .9 + .02); quad(km, f, 0, v0, W, v1, 0, c); if (far || W < 8) return;
     for (let i = 3; i < q.fl - 1; i++) for (const u of [.2, .42, .7, .86]) if (H1(i, u * 50) > .55) { const v = H0 + i * k.fh + .9; inst('win', f, W * u, v, .02, .85, 1.35, 1, frame); inst('glass', f, W * u, v, .03, .78, 1.28, 1, [1, 1, 1], rnd() * 16 | 0); box(f, W * u, v - .1, 0, 1.05, .1, .09, trim) }
   }, hs = rnd() * 99, H1 = (a, b) => { const x = Math.sin(a * 12.9 + b * 7.23 + hs) * 4375.5; return x - Math.floor(x) };
+  function lotLine(f) { // the odd window in a wall that stands clear above its neighbour
+    for (let i = 2; i < q.fl - 1; i++) for (const e of [.16, .38, .62, .84]) if (e > .3 && e < .7 || H1(3, e * 50) > .5) { const u = f.W * e, v = H0 + i * k.fh + .9; inst('win', f, u, v, .02, 1, 1.45, 1, frame); inst('glass', f, u, v, .03, .92, 1.38, 1, [1, 1, 1], rnd() * 16 | 0); box(f, u, v - .1, 0, 1.2, .1, .09, trim) }
+  }
   function curtain(f, W, v0, fl) { // glazed wall
     const n = Math.max(2, Math.round(W / 1.5)), bw = W / n; for (let i = 0; i < fl; i++) { const v = v0 + i * k.fh; quad('metal', f, 0, v, W, v + .62, 0, col); for (let j = 0; j < n; j++) inst('glass', f, (j + .5) * bw, v + .62, -.06, bw, k.fh - .62, 1, [.75, .88, .95], rnd() < .75 ? 1 + (rnd() * 3 | 0) : rnd() * 16 | 0); box(f, W / 2, v + .56, 0, W, .08, .1, col) }
     for (let j = 0; j <= n; j++) box(f, Math.min(W - .04, Math.max(.04, j * bw)), v0, -.05, .07, fl * k.fh, j % 3 ? .11 : .2, col);
@@ -101,22 +105,22 @@ export function building(o, { O, U, N, w, d, q, rnd, openL, openR, far, faces, r
   }
   function cornice(f, W, s, c = trim) { const v = roof; box(f, W / 2, v - .5 * s, 0, W, .16, .12, c); box(f, W / 2, v + .1, 0, W + .1, .55 * s, .18 * s, c); box(f, W / 2, v + .1 + .55 * s, 0, W + .5 * s, .16, .62 * s, c); box(f, W / 2, v + .26 + .55 * s, 0, W + .6 * s, .12, .74 * s, c); if (!far || W < 12) for (let u = .35; u < W - .1; u += .62) inst('corbel', f, u, v + .12, .12 * s, 1, .55 * s, .46 * s, c) }
   function escape(f, W, n) { // fire escape across two bays
-    const bw = W / n, j = Math.max(0, Math.floor((n - 2) / 2)), uc = (j + 1) * bw, pw = Math.min(W - .6, bw + k.win[0] + 1.5); for (let i = 0; i < q.fl - 1; i++) { const v = H0 + i * k.fh + .28; inst('escplat', f, uc, v, .02, pw / 3.4, 1, 1, BLACK); if (rnd() < .22) for (const e of [-.34, -.16]) { const p = P(f, uc + e * pw, v + .3, .84), z = .8 + rnd() * .3; inst('planterbox', f, uc + e * pw, v + .05, .84, 1, 1, 1, [1, 1, 1]); o.at(e < -.2 ? 'plant_trail' : 'plant_fern', p[0], p[1], p[2], f.nx, f.nz, [z, z * 1.1, z], [1, 1, 1]) } if (i < q.fl - 2) inst('escstair', f, uc, v, .5, (i % 2 ? -1 : 1) * pw / 3.4, k.fh / 3, 1, BLACK); else inst('escladder', f, uc + pw * .36, v, .12, 1, (roof - v + 1.3) / 4, 1, BLACK) } inst('escladder', f, uc - pw * .3, Y + 2.4, .75, 1, (k.g - 2.1) / 4, 1, BLACK);
+    const bw = W / n, j = Math.max(0, Math.floor((n - 2) / 2)), uc = (j + 1) * bw, pw = Math.min(W - .6, bw + k.win[0] + 1.5); for (let i = 0; i < q.fl - 1; i++) { const v = H0 + i * k.fh + .28; inst('escplat', f, uc, v, .02, pw / 3.4, 1, 1, BLACK); if (rnd() < .22) for (const e of [-.34, -.16]) { const p = P(f, uc + e * pw, v + .3, .84), z = .8 + rnd() * .3; inst('planterbox', f, uc + e * pw, v + .05, .84, 1, 1, 1, [1, 1, 1]); o.at(e < -.2 ? 'plant_trail' : 'plant_fern', p[0], p[1], p[2], f.nx, f.nz, [z, z * 1.1, z], [1, 1, 1]) } if (i < q.fl - 2) inst('escstair', f, uc, v, .5, (i % 2 ? -1 : 1) * pw / 3.4, k.fh / 3, 1, BLACK); else inst('escladder', f, uc + pw * .36, v, .12, 1, (roof - v + 1.3) / 4, 1, BLACK) } inst('escladder', f, uc - pw * .3, on != null ? on + .1 : Y + 2.4, .75, 1, on != null ? .6 : (k.g - 2.1) / 4, 1, BLACK);
   }
   const fl = q.fl - 1, base = k.base ? Math.min(k.base, fl) : 0, opt = { base, sc: trim };
   const street = faces ? faces.filter(f => f.street && f.W > 3.2).map(f => [f, f.W, f.main]) : [[F, w, 1]]; if (openR) street.push([R, d, 0]); if (openL) street.push([Lf, d, 0]);
   for (const [f, W, main] of street) {
-    if (k.glass) { shop(f, W); curtain(f, W, H0, fl) } else {
-      if (q.shop) shop(f, W); else if (q.k === 'brown') { const sv = k.g; windows(f, W, Y + .0, 1, { ...opt, ac: 0 }); quad(km, f, 0, Y + k.fh, W, H0, 0, col) } else lobby(f, W);
+    if (k.glass) { if (on == null) shop(f, W); curtain(f, W, H0, fl) } else {
+      if (on != null); else if (q.shop) shop(f, W); else if (q.k === 'brown') { const sv = k.g; windows(f, W, Y + .0, 1, { ...opt, ac: 0 }); quad(km, f, 0, Y + k.fh, W, H0, 0, col) } else lobby(f, W);
       const n = windows(f, W, H0, fl, opt); if (k.cor) cornice(f, W, k.cor); else box(f, W / 2, par - .08, -.3, W, .12, .36, trim);
       box(f, W / 2, H0 - .12, 0, W, .22, .16, trim); if (base) box(f, W / 2, H0 + base * k.fh - .1, 0, W, .24, .2, trim); if (k.base && fl > 7) box(f, W / 2, H0 + (fl - 2) * k.fh - .1, 0, W, .2, .14, trim);
-      if (k.pil) for (let i = 0; i <= n; i++) box(f, Math.min(W - .17, Math.max(.17, i * W / n)), Y, 0, .3, roof - Y, .14, trim);
+      if (k.pil) for (let i = 0; i <= n; i++) box(f, Math.min(W - .17, Math.max(.17, i * W / n)), on ?? Y, 0, .3, roof - (on ?? Y), .14, trim);
       if (k.esc && fl > 1 && rnd() < k.esc) escape(f, W, n); if (k.balc && rnd() < k.balc) for (let i = 1; i < fl; i++) for (const u of [W * .25, W * .75]) inst('balcony', f, u, H0 + i * k.fh + .02, 0, 1, 1, 1, col);
       if (q.k === 'brown' && main) inst('stoop', f, W * .72, Y, 0, 1, 1, 1, col.map(v => v * 1.05));
     }
     if (!k.cor) quad(k.glass ? 'metal' : km, f, 0, roof, W, par, 0, col); else quad(km, f, 0, roof, W, par, -.01, col);
   }
-  if (faces) { for (const f of faces) if (!(f.street && f.W > 3.2)) { if (f.party || f.W < (k.win?.[0] || 1.5) + .7 || k.glass && f.W < 3) quad(k.glass ? 'metal' : km, f, 0, 0, f.W, par, 0, f.party ? col.map(v => v * .9 + .02) : col); else { quad(k.glass ? 'metal' : km, f, 0, 0, f.W, H0, 0, col); k.glass ? curtain(f, f.W, H0, fl) : windows(f, f.W, H0, fl, { plain: 1 }); quad(k.glass ? 'metal' : km, f, 0, roof, f.W, par, 0, col) } } lid(roof, 'roof', pickOf(rnd, [TAR, TAR, [.62, .62, .6]])); for (const f of faces) { const a = (u, v) => P(f, u, v, -.28), cc = col.map(v => v * .8); if (f.W > .6) { o.quad(km, a(f.W, roof), a(0, roof), a(0, par), a(f.W, par), [-f.nx, 0, -f.nz], [0, 0, f.W, 0, f.W, .9, 0, .9], cc); box(f, f.W / 2, par - .02, -.3, f.W, .07, .34, trim) } } return }
+  if (faces) { for (const f of faces) if (!(f.street && f.W > 3.2)) { if (f.party || f.W < (k.win?.[0] || 1.5) + .7 || k.glass && f.W < 3) quad(k.glass ? 'metal' : km, f, 0, 0, f.W, par, 0, f.party ? col.map(v => v * .9 + .02) : col), q.set && f.party && f.W > 8 && lotLine(f); else { quad(k.glass ? 'metal' : km, f, 0, 0, f.W, H0, 0, col); k.glass ? curtain(f, f.W, H0, fl) : windows(f, f.W, H0, fl, { plain: 1 }); quad(k.glass ? 'metal' : km, f, 0, roof, f.W, par, 0, col) } } lid(roof, 'roof', pickOf(rnd, [TAR, TAR, [.62, .62, .6]])); for (const f of faces) { const a = (u, v) => P(f, u, v, -.28), cc = col.map(v => v * .8); if (f.W > .6) { o.quad(km, a(f.W, roof), a(0, roof), a(0, par), a(f.W, par), [-f.nx, 0, -f.nz], [0, 0, f.W, 0, f.W, .9, 0, .9], cc); box(f, f.W / 2, par - .02, -.3, f.W, .07, .34, trim) } } return }
   if (!openR) blank(R, d, 0, par); if (!openL) blank(Lf, d, 0, par);
   if (far) blank(Bk, w, 0, par); else { quad(km === 'metal' ? 'metal' : km, Bk, 0, 0, w, H0, 0, col); k.glass ? curtain(Bk, w, H0, fl) : windows(Bk, w, H0, fl, { plain: 1, ac: .1 }); quad(km, Bk, 0, roof, w, par, 0, col) }
   // roof

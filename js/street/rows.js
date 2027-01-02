@@ -3,6 +3,7 @@ import { AKL_LOTS } from '../places/auckland-lots.js';
 import { aklBuild, aklPick } from '../places/auckland-buildings.js';
 import { armOf, resolve, rng } from '../model.js';
 import { building } from '../buildings.js';
+import { denseRow } from '../places/auckland-dense.js';
 import { siteOf } from '../real/landmarks.js';
 import { standing } from '../same.js';
 import { surveyed } from '../around/survey.js';
@@ -61,7 +62,7 @@ export function buildingRows(tools) {
         tail = [];
       // a known stretch: its own buildings where they stand, open ground between them, and the usual mix beyond
       const J = akl && AKL_LOTS[st.lots] && cross.find(c => !c.ghost && !c.minor),
-        mapped = J && surveyed(siteOf(st));
+        mapped = J && !st.dense && surveyed(siteOf(st));
       if (J) {
         const all = AKL_LOTS[st.lots][side < 0 ? 'L' : 'R'],
           o0 = J.s + J.arms[1].o,
@@ -112,6 +113,16 @@ export function buildingRows(tools) {
         s += w;
       }
       lots.push(...tail);
+      if (st.dense)
+        denseRow(o, {
+          R,
+          lots,
+          side,
+          skew,
+          mid: J ? J.s : L / 2,
+          rnd: rng(st.seed * 53 + e * 7 + (side > 0 ? 3 : 0)),
+          ends: [ca, cb],
+        });
       lots.forEach((q, i) => {
         const left = side < 0,
           sO = left ? q.s : q.e,

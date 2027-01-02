@@ -45,6 +45,7 @@ export const PATTERNS = {
 if (globalThis.document && /[?&]sample=dominion\b/.test(location.search)) document.documentElement.dataset.sample = 'dominion';
 export function sample(name = globalThis.document?.documentElement?.dataset.sample) {
   if (name === 'dominion') return dominion(preset, id);
+  if (name === 'dominion-dense') return { ...dominion(preset, id), dense: 1, active: 'after', busy: 0.85 }; // a what-if: see js/places/auckland-dense.js
   const sec = (u, n) => ({ id: id(), u, strips: preset(n) });
   return {
     v: 1, name: 'First Avenue', drive: 'right', seed: 7,

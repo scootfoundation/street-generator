@@ -47,7 +47,7 @@ export function around(R, rec, G, skip, o) {
       gable = id(3) < L.gable,
       main = b.parts.reduce((m, p) => Math.max(m, Math.min(p[2], p[3])), 1),
       eave = b.eave + 0.1;
-    if (!rec.base && beside(b.x, b.z)) close(o, rec.reg, b, wall, roof, gable, id);
+    if (!rec.base && !b.tall && beside(b.x, b.z)) close(o, rec.reg, b, wall, roof, gable, id);
     else b.parts.forEach(([u, v, w, d], i) => {
       const x = b.x + b.c * u - b.s * v,
         z = b.z + b.s * u + b.c * v,
@@ -55,7 +55,7 @@ export function around(R, rec, G, skip, o) {
         [c, s, W, D] = turn ? [-b.s, b.c, d, w] : [b.c, b.s, w, d],
         drop = i * 0.03,
         h = eave - drop;
-      at(b.big ? (eave > 15 ? 'wall6' : eave > 8 ? 'wall3' : 'bigwall') : eave > 8 ? 'wall3' : eave > 4.7 ? 'wall2' : 'wall', x, y, z, c, s, W, h, D, wall);
+      at(b.tall || (b.big ? (eave > 15 ? 'wall6' : eave > 8 ? 'wall3' : 'bigwall') : eave > 8 ? 'wall3' : eave > 4.7 ? 'wall2' : 'wall'), x, y, z, c, s, W, h, D, b.wall || wall);
       if (b.rise < 0.35) {
         at('flat', x, y + h - 0.02, z, c, s, W + 0.1, 1, D + 0.1, roof);
         return;
