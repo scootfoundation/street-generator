@@ -1,7 +1,7 @@
 // Draws the picture shared by New Zealand road signs (auckland-signage.js says where each sits in it). The street names are those of the
 // street being shown, so it is drawn again when they change. The banners are our own designs.
 import { wrap } from '../textures.js';
-import { SHEET, NAMES, CELLS } from './auckland-signage.js';
+import { SHEET, NAMES, CELLS, GUIDE } from './auckland-signage.js';
 
 const FONT = 'Overpass, "Highway Gothic", "Arial Narrow", Arial, sans-serif';
 const BLUE = '#1f5fb0';
@@ -45,6 +45,33 @@ function name(c, s, w, h) {
     c.lineTo(x - d * 14, h - 24);
     c.stroke();
   }
+}
+
+/** a motorway direction sign: white on green, the places one under the other, and an arrow on the left or in front of them */
+function guide(c, { to, arrow }, w, h) {
+  const GREEN = '#0b6b3f';
+  round(c, 0, 0, w, h, 0, GREEN);
+  c.strokeStyle = '#f2f5f2';
+  c.lineWidth = 6;
+  c.beginPath();
+  c.roundRect(8, 8, w - 16, h - 16, 16);
+  c.stroke();
+  const n = to.length,
+    size = n > 1 ? 62 : 78,
+    step = size * 1.2;
+  to.forEach((s, i) => text(c, s, 120 + (w - 145) / 2, h / 2 + size * 0.36 + (i - (n - 1) / 2) * step, size, w - 150, '#f2f5f2', 600));
+  c.save();
+  c.translate(66, h / 2);
+  c.rotate(arrow === 'left' ? -Math.PI / 4 : 0);
+  c.lineWidth = 15;
+  c.beginPath();
+  c.moveTo(0, 56);
+  c.lineTo(0, -48);
+  c.moveTo(-32, -14);
+  c.lineTo(0, -50);
+  c.lineTo(32, -14);
+  c.stroke();
+  c.restore();
 }
 
 /** white with a red edge, as signs that give an order are */
@@ -246,7 +273,13 @@ export function drawRoadsigns(M, names = []) {
     f(c, w, h);
     c.restore();
   };
+  names.forEach((s, i) => {
+    if (!s.startsWith('guide:')) return;
+    const at = [(i % GUIDE.row) * GUIDE.w, Math.floor(i / GUIDE.row) * GUIDE.h, GUIDE.w, GUIDE.h];
+    into(at, (c, w, h) => guide(c, JSON.parse(s.slice(6)), w, h));
+  });
   names.forEach((s, i) =>
+    s.startsWith('guide:') ||
     into([(i % NAMES.row) * NAMES.w, Math.floor(i / NAMES.row) * NAMES.h, NAMES.w, NAMES.h], (c, w, h) => name(c, s, w, h)),
   );
   for (const k in CELLS) into(CELLS[k], DRAW[k]);

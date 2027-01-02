@@ -258,7 +258,7 @@ struct World {
   uint flat; // the one thing in `top` that is not a thing: all the small shapes that stand still, in one tree
 };
 /// the one this pixel is traced in: the street at one moment or another
-static thread_local __attribute__((tls_model("initial-exec"))) World* world;
+static thread_local World* world;
 static IN uint met(uint inst, uint geom) { return inst == world->flat ? geom : inst; }
 template <class Met, class F> struct Asked { RTCRayQueryContext q; Met* c; F* f; };
 template <class Met, class F> static void ask(const RTCFilterFunctionNArguments* a) {
@@ -280,12 +280,13 @@ template <class Met, class F> IN void walk(Met& c, F f) {
   q.c = &c;
   q.f = &f;
   const metal::float3 way = c.way;
-  // not the very surface it starts from, which rounding puts a hair above or below
+  // not the very surface it starts from, which rounding puts a hair above or below. What a ray carries on to after it went
+  // through something may be less than a millimetre on: dirt lies that close to the footpath
   const metal::float3 far = metal::abs(metal::float3(c.at));
-  const float near = 1e-4f + 2e-6f * metal::max(far.x, metal::max(far.y, far.z));
+  const float near = (c.flags & 2 ? .1f : 1.f) * (1e-4f + 2e-6f * metal::max(far.x, metal::max(far.y, far.z)));
   RTCRay ray = {c.at.x, c.at.y, c.at.z, near, way.x, way.y, way.z, 0.f, c.most, ~0u, 0, 0};
   c.hit = 0;
-  if (c.flags) {
+  if (c.flags & 1) {
     RTCOccludedArguments a;
     rtcInitOccludedArguments(&a);
     a.context = &q.q;

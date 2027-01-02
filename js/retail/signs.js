@@ -6,7 +6,7 @@
 const WHITE = '#eeece5';
 const INK = '#25292c';
 
-/** [name, line under it, font, board, lettering, second colour, what it sells (a trade in js/shops.js), which kind of shop: big | food | small] */
+/** [name, line under it, font, board, lettering, second colour, what it sells (a trade in js/shops.js), which kind of shop: big | food | small, or a suburb's own: dairy | local] */
 const NAMES = [
   ['GARDEN & LARDER', 'SUPERMARKET', 'tight', '#2f5a41', '#f0eee4', '#d8c98a', 'market', 'food'],
   ['GOOD HARVEST', 'FOOD MARKET', 'caps', WHITE, '#3a5f3c', '#3a5f3c', 'market', 'food'],
@@ -34,6 +34,14 @@ const NAMES = [
   ['CHIP SHOP', 'FISH & CHIPS', 'fat', WHITE, '#2c5878', '#2c5878', 'food', 'small'],
   ['NOODLE ROOM', '', 'caps', '#7a332b', '#f0e6cf', '#f0e6cf', 'noodle', 'small'],
   ['TOY CHEST', 'GAMES & GIFTS', 'soft', WHITE, '#7a5a24', '#7a5a24', 'books', 'small'],
+  ['HILLTOP SUPERETTE', 'DAIRY', 'soft', WHITE, '#31506e', '#7a332b', 'dairy', 'dairy'],
+  ['STAR DAIRY', 'MILK & BREAD', 'soft', '#2c4a5e', '#f0eee6', '#d8c98a', 'dairy', 'dairy'],
+  ['FOOD BASKET', 'SUPERETTE', 'caps', WHITE, '#3a5f3c', '#3a5f3c', 'dairy', 'dairy'],
+  ['GOLDEN FRY', 'TAKEAWAYS', 'soft', '#e5d9c0', '#7a332b', '#7a332b', 'food', 'local'],
+  ['HOT BREAD SHOP', 'PIES & CAKES', 'soft', WHITE, '#57331f', '#57331f', 'bakery', 'local'],
+  ['THE BLOCK BUTCHERY', 'MEAT & SEAFOOD', 'tight', '#7a332b', '#f1ece0', '#f1ece0', 'market', 'local'],
+  ['HAIR BY DESIGN', '', 'thin', '#3a3e42', '#efece3', '#efece3', 'barber', 'local'],
+  ['FRESH & LOCAL', 'FRUIT & VEGE', 'soft', '#2f5a41', '#f0eee4', '#d8c98a', 'market', 'local'],
 ];
 /** the names of whole centres, for the entrances of malls and the tall signs at the road */
 const CENTRES = [

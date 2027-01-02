@@ -13,10 +13,12 @@ Then, about a minute and a half each at 1500 × 1000:
 
 - The options are those of `dev.html` (`st`, `v`, `cam` or `p`, `fov`, `l`, `s`, `sun`, `hills`), with `people=soft` for people blurred as they walk, and `tod=dusk` or `night`.
 - It uses your own `js/` as it is, so change a model and run it again: nothing to build.
-- `--n 8` is half a minute quicker, and a little softer in mirrored glass. The usual 16 is close to 160 samples spread evenly. `--w 3000` for a larger one.
+- `--n 8` is half a minute quicker, and a little softer in mirrored glass. The usual 16 is close to 160 samples spread evenly. `--w 3000` for a larger one, as quick: it has 4 samples a pixel, and the sky is drawn once for each and not 4 times.
 - `--keep <folder>` writes the street down. Give that folder in place of the options and only the tracing is done again.
 - It takes up to 2.5 GB, and 3.3 GB together with the browser beside it. It uses every core: two at once take twice as long each.
 - If it fails, `--say` shows all that it and the page print. What it took to make quick is in `FASTER.md`.
+
+After a change to the renderer or to how a street is handed over: `node tools/check-native.mjs`, two minutes. It makes one small picture here and one with the browser's own tracer, and they have to match. GitHub does this for every pull request.
 
 ## What is where
 - `picture.mjs` the command above. `look.mjs` shows the app's own page, still or moving, as a picture.

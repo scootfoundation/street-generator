@@ -6,7 +6,10 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
-const PASSES: i32 = 4;
+/// how often each dot of the sky is drawn, a little aside each time: as many dots in all whatever the size
+fn passes(w: usize, h: usize) -> i32 {
+    (6_000_000.0 / (w * h) as f32).round().clamp(1.0, 4.0) as i32
+}
 
 const HEAD: &str = r#"#include "cpu.h"
 using namespace metal;
@@ -31,7 +34,7 @@ static IN float4 texture(const Flat& C, vec2 p) {
   const int x0 = a < 0 ? C.w - 1 : int(a), x1 = (x0 + 1) % C.w, y0 = b < 0 ? 0 : int(b), y1 = y0 + 1 < C.h ? y0 + 1 : y0;
   return mix(mix(C.at[y0 * C.w + x0], C.at[y0 * C.w + x1], x - a), mix(C.at[y1 * C.w + x0], C.at[y1 * C.w + x1], x - a), y - b);
 }
-#define OWN static thread_local __attribute__((tls_model("initial-exec")))
+#define OWN static thread_local
 OWN Volume N_g, N_b;
 OWN Flat C;
 "#;
@@ -194,7 +197,7 @@ impl Sky {
                     while !stop.load(Ordering::Relaxed) {
                         let Some((y, r)) = next.lock().unwrap().next() else { break };
                         // Safety: as in rows()
-                        unsafe { row(&told, r.as_mut_ptr(), w as i32, h as i32, (h - 1 - y) as i32, 0, w as i32, PASSES) };
+                        unsafe { row(&told, r.as_mut_ptr(), w as i32, h as i32, (h - 1 - y) as i32, 0, w as i32, passes(w, h)) };
                     }
                 });
             }
@@ -210,7 +213,7 @@ impl Sky {
             let (first, last) = ((0..w).find(wanted), (0..w).rfind(wanted));
             if let (Some(a), Some(b)) = (first, last) {
                 // Safety: as in rows()
-                unsafe { row(&told, r.as_mut_ptr(), w as i32, h as i32, (h - 1 - y) as i32, a as i32, b as i32 + 1, PASSES) };
+                unsafe { row(&told, r.as_mut_ptr(), w as i32, h as i32, (h - 1 - y) as i32, a as i32, b as i32 + 1, passes(w, h)) };
             }
             r.iter_mut().filter(|v| v.is_nan()).for_each(|v| *v = 0.0);
         });

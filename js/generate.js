@@ -1,6 +1,9 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { AKL, AKL_STRIPS, aklBed } from './places/auckland.js';
+import { gantries } from './places/auckland-gantry.js';
+import { MWAY_STRIPS } from './places/auckland-motorway.js';
+import { isMotorway } from './places/auckland-motorway-types.js';
 import { ART_STRIPS, carryOver } from './places/auckland-arterial.js';
 import { aklBackdrop } from './places/auckland-around.js';
 import { CARS, Out, hex } from './street/out.js';
@@ -24,6 +27,7 @@ import { cityStreet } from './places/auckland-city-street.js';
 import { junctions } from './street/junctions.js';
 import { shareStreet } from './street/shared.js';
 import { layDrives } from './street/driveways.js';
+import { layForecourts } from './places/homes/locals.js';
 import { layYards } from './places/homes/yard.js';
 import { kerbside } from './street/kerbside.js';
 import { leanAll } from './offtrue.js';
@@ -35,6 +39,7 @@ import { restock } from './fleet.js';
 import { rng } from './model.js';
 import { roadWear } from './roadwear.js';
 import { services, slabs } from './footway.js';
+import { drawOverbridges } from './street/overbridges.js';
 import { roundabouts } from './street/roundabouts.js';
 import { slipLanes } from './street/slip-lanes.js';
 import { skyline } from './real/landmarks.js';
@@ -43,7 +48,7 @@ import { streetSigns } from './places/auckland-signage.js';
 import { through } from './places/auckland-road.js';
 
 // what stands on each type of strip. A new type's function goes in the file it belongs to
-const STRIPS = { ...STREET_STRIPS, ...RAIL_STRIPS, ...AKL_STRIPS, ...ART_STRIPS };
+const STRIPS = { ...STREET_STRIPS, ...RAIL_STRIPS, ...AKL_STRIPS, ...ART_STRIPS, ...MWAY_STRIPS };
 
 export function generate(R) {
   const o = new Out();
@@ -359,6 +364,7 @@ export function generate(R) {
   shareStreet(tools);
   layDrives(tools);
   layYards(o, R);
+  layForecourts(o, R);
   R.sky = skyline(R);
   if (R.geo) city(o, R);
   else buildingRows({ ...tools, S0, S1 });
@@ -366,9 +372,10 @@ export function generate(R) {
   if (akl) for (const k of AKL.absent) delete o.inst[k]; // American street furniture
   if (!R.geo) (akl ? aklBackdrop : backdrop)(o, R, rng(st.seed * 17 + 3));
   stock(o);
-  if (nz) streetSigns(o, R);
-  if (nz) clutter(o, R);
-  if (nz) furnish(o, R);
+  const walked = nz && !isMotorway(R); // nobody walks or shops beside a motorway
+  if (walked) streetSigns(o, R);
+  if (walked) clutter(o, R);
+  if (walked) furnish(o, R);
   inUse(o, R);
   atTables(o);
   company(o, R);
@@ -384,6 +391,7 @@ export function generate(R) {
           return a > -0.2 && a < w + 0.2 && b > -0.2 && b < d;
         }),
     ); // none inside a shop or its base
+  if (nz && isMotorway(R)) gantries(o, R);
   slipLanes(o, R);
   roundabouts(o, R);
   leanAll(o);
@@ -393,6 +401,7 @@ export function generate(R) {
     cityStreet(o, R);
   }
   dropKerbs(dip, o);
+  drawOverbridges(o, R);
   if (o.G) liftAll(o.G, o);
   restock(o, R);
   cutAtRails(o);

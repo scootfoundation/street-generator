@@ -2,9 +2,10 @@
 // window on the lane, and along the lane its arrows, menu and height bar. No renderer in here.
 import { arrow } from '../carpark/marks.js';
 import { box } from '../real/geom.js';
+import { TRADES } from '../shops.js';
 import { boardColour } from '../signs.js';
 import { hex } from '../street/out.js';
-import { bar, level, sheet, sign, solid } from './pieces.js';
+import { P, bar, level, sheet, sign, solid } from './pieces.js';
 import { FAST, LONG, PYLON } from './signs.js';
 import { pylon } from './fuel.js';
 import { roadside } from './sites.js';
@@ -31,14 +32,32 @@ export function tower(s, faces, main, brand) {
     level(s, 'trim', f, 0, f.W, 0, 0.05, s.h - 0.42, METAL, true);
   }
 }
-/** the window where the food is handed out, in a wall that looks onto the lane */
+/** the wall the food is handed out of: the one nearest to the drive-through lane, and not the glazed front if that can be helped */
+export function serving(faces, geo) {
+  const lanes = geo.roads.filter(r => r.thru);
+  let best,
+    least = Infinity;
+  for (const f of faces) {
+    if (f.W < 3.2) continue;
+    const [x, , z] = P(f, f.W * 0.6, 0, 1.5),
+      d = Math.min(20, ...lanes.map(r => away(r.p, x, z))) + (f.front ? 6 : 0) + (f.sees === 'wall' ? 20 : 0) - Math.min(f.W, 12) * 0.1;
+    if (d < least) ((least = d), (best = f));
+  }
+  return best;
+}
+/** the window itself, with its frame, a shelf and a small roof to keep the rain off */
 export function hatch(s, f, c) {
-  const u = f.W * 0.6;
-  solid(s, f, u, 0, 0, 2.6, 3.1, 0.35, c, 'tiltslab');
-  sheet(s, 'trim', f, u - 0.7, 1.05, u + 0.7, 2.25, 0.36, hex('#1f2628'));
-  bar(s, f, u, 1, 0.36, 1.6, 0.06, 0.14, METAL);
-  bar(s, f, u, 1.05, 0.36, 0.05, 1.2, 0.04, METAL);
-  solid(s, f, u, 2.5, 0.35, 2.8, 0.14, 0.9, METAL);
+  const u = f.W * 0.6,
+    w = Math.min(2.6, f.W - 0.4),
+    o = s.o,
+    t = TRADES.findIndex(q => q[0] === 'food');
+  solid(s, f, u, 0, 0, w, 3.1, 0.35, c, 'tiltslab');
+  const p = P(f, u, 1.05, 0.37);
+  o.put('shop', [f.ux * 1.5, 0, f.uz * 1.5, 0, 0, 1.25, 0, 0, f.nx, 0, f.nz, 0, ...p, 1], [1, 1, 1], 1);
+  if (t >= 0) (o.shopTrades ||= []).push([p[0], p[2], t]);
+  for (const e of [-0.75, 0, 0.75]) bar(s, f, u + e, 1.05, 0.38, 0.06, 1.25, 0.08, METAL);
+  for (const y of [1, 2.27]) bar(s, f, u, y, 0.38, 1.6, 0.06, y > 1 ? 0.08 : 0.3, METAL);
+  solid(s, f, u, 2.5, 0.35, w + 0.2, 0.14, 0.9, METAL);
 }
 
 /** what stands along the drive-through lanes on the map, and the tall sign of each place to eat */
@@ -89,11 +108,15 @@ export function driveThroughs(o, R) {
     if (p) pylon(o, p, PYLON.fast + i, { w: 1.7, foot: 2.6, side: hex(FAST[i][2]) });
   }
 }
-const near = (ring, x, z, r) =>
-  ring.some((a, i) => {
-    const b = ring[(i + 1) % ring.length],
-      dx = b[0] - a[0],
-      dz = b[1] - a[1],
-      k = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-    return Math.hypot(a[0] + dx * k - x, a[1] + dz * k - z) < r;
-  });
+/** metres from x, z to a line of points */
+const away = (line, x, z) =>
+  Math.min(
+    ...line.slice(1).map((b, i) => {
+      const a = line[i],
+        dx = b[0] - a[0],
+        dz = b[1] - a[1],
+        k = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(a[0] + dx * k - x, a[1] + dz * k - z);
+    }),
+  );
+const near = (ring, x, z, r) => away([...ring, ring[0]], x, z) < r;
