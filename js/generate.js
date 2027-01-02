@@ -21,6 +21,7 @@ import { join } from './edges.js';
 import { inStone, layStone } from './places/auckland-city-paving.js';
 import { junctions } from './street/junctions.js';
 import { layDrives } from './street/driveways.js';
+import { layForecourts } from './places/homes/locals.js';
 import { layYards } from './places/homes/yard.js';
 import { kerbside } from './street/kerbside.js';
 import { leanAll } from './offtrue.js';
@@ -354,6 +355,7 @@ export function generate(R) {
   junctions({ ...tools, S0, S1 });
   layDrives(tools);
   layYards(o, R);
+  layForecourts(o, R);
   R.sky = skyline(R);
   if (R.geo) city(o, R);
   else buildingRows({ ...tools, S0, S1 });

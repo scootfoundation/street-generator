@@ -5,8 +5,9 @@
 //   m         what it is laid in: 'drive' (concrete, if left out) or 'asphalt'
 // No renderer in here.
 import { homeDrives } from '../places/homes/plan.js';
+import { localDrives } from '../places/homes/locals.js';
 
-const PLANNERS = [homeDrives];
+const PLANNERS = [localDrives, homeDrives];
 
 /** every driveway along a street, none of them in a junction or on top of another */
 export function planDrives(R) {

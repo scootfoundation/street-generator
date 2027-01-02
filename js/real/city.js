@@ -9,6 +9,7 @@ import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
 import { isHome, yardTree } from '../places/homes/plan.js';
+import { SET_BACK, isLocal, localShops } from '../places/homes/locals.js';
 import { carparkLand, carparks } from '../carpark/places.js';
 import { store, storeKind } from '../retail/store.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
@@ -48,6 +49,7 @@ export const region = cc =>
           ? 'asia'
           : 'eu';
 const UP = [0, 1, 0];
+const BERM = 2.6; // metres of grass beside a street of houses that is not the one being designed
 /** leaves out pieces too small to be a piece of road */
 const whole = a => {
   const size = rings(a).map(area);
@@ -213,12 +215,17 @@ export function city(o, R) {
   const wide = plus(C, own);
   const K = carparkLand(geo, R);
   const S = whole(minus(ribbons(svc), own, wide, K));
-  const F = minus(grow(all, 2.8), wide, own);
+  const homes = car.filter(r => R.where.nz && r.rank < 4 && R.area.at(...r.p[r.p.length >> 1]) === 'suburb'), // these have grass by the kerb
+    rest = ribbons(car.filter(r => !homes.includes(r))),
+    lanes = grow(grow(ribbons(homes), 4), -4),
+    berm = minus(grow(lanes, BERM), grow(rest, 2.8), wide, own, S, K);
+  const F = minus(plus(grow(homes.length ? rest : all, 2.8), grow(lanes, BERM + 1.5)), wide, own, berm);
   const P = minus(ribbons(ped), wide, own);
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
   sheet(o, 'asphalt', C, -0.012);
   sheet(o, 'asphalt', S, 0.01);
   sheet(o, 'flags', minus(F, S), 0.15);
+  if (homes.length) sheet(o, 'turf', berm, 0.15);
   sheet(o, 'pavers', T, 0.03);
   carparks(o, R, own, wide);
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : [];
@@ -227,7 +234,7 @@ export function city(o, R) {
       (Math.PI * 220 * 220) <
     0.24;
   sheet(o, 'pavers', P, R.leafy ? 0.04 : 0.148); // pedestrian streets are level with the footways they meet
-  if (!R.leafy) {
+  if (!R.leafy && R.area.kind !== 'suburb') {
     const n = Math.ceil((hi - lo) / 3),
       a = [],
       b = [],
@@ -435,7 +442,8 @@ export function city(o, R) {
   const one = (b, n) => {
     if (isHome(R, b.src, b.c.x, b.c.z, b.c.A)) return void plain.add(b.src); // places/homes/ draws it
     const br = rng(st.seed * 131 + n * 7 + 1),
-      reach = Math.abs(b.q.x) - b.rad < bl + 16 && b.q.s > lo - 30 && b.q.s < hi + 30;
+      local = isLocal(R, b.src, b.c.A),
+      reach = Math.abs(b.q.x) - b.rad < bl + (local ? SET_BACK + 3 : 16) && b.q.s > lo - 30 && b.q.s < hi + 30;
     let ring = b.p;
     if (reach) {
       const cutd = rings(minus(poly([b.p]), own))
@@ -474,7 +482,7 @@ export function city(o, R) {
           q = lat(x, z),
           t = path.at(q.s),
           e = -Math.sign(q.x) * (-t.tz * f.nx + t.tx * f.nz);
-        if (q.in && Math.abs(q.x) < bl + 13 && e > 0.6) {
+        if (q.in && Math.abs(q.x) < bl + (local ? SET_BACK : 13) && e > 0.6) {
           f.main = f.street = 1;
           f.q = q;
           if (!front || f.W > front.W) front = f;
@@ -578,6 +586,11 @@ export function city(o, R) {
         a = { O, U, N, w: front.W, d: Math.max(6, deep), q, rnd: br, far: false };
       // Auckland and Australian shops: a box with a verandah over the footpath, where the outline is close to one
       const boxy = fill > 0.8 && front.W > 3.4 && front.W < 42 && deep > 7 && Math.abs(front.q.x) < bl + 2.5;
+      if (local && mix === 'real' && front.W < 70) {
+        const { d, fl: high } = localShops(o, a, b.k);
+        if (d < deep - 3) rear({ ...b, lv: high }, faces, ring, O, N, U, br);
+        return;
+      }
       if (central && mix === 'real') {
         let drawn;
         stand(() => (drawn = inCentre(o, R, b, { ...a, faces, roof }, boxy, front.q)));

@@ -20,7 +20,7 @@ function know(R, w) {
   const { geo, path, bl, L, ext } = R,
     kx = 111320 * Math.cos((geo.lat * Math.PI) / 180),
     wide = Math.min(...w.parts.map(p => Math.min(p[2], p[3]))),
-    slim = w.area > HUT && w.area < 95 && (!w.known || w.lv > 1) && wide < (w.known ? 7.5 : 6.3) && w.parts.length < 3,
+    slim = w.area > (w.known ? HUT : 62) && w.area < 95 && (!w.known || w.lv > 1) && wide < (w.known ? 7.5 : 6.3) && w.parts.length < 3,
     q = choose(w, STYLES[styleAt(geo.lat - w.z / 110540, geo.lon + w.x / kx, w.x, w.z, { area: w.area, slim, lv: w.lv })]),
     n = path.nearest(w.x, w.z);
   let best = n.s > -ext[0] && n.s < L + ext[1] ? { d: n.d, p: path.pos(n.s, 0) } : { d: 1e9 };
@@ -156,8 +156,11 @@ function drive({ path, bl }, lot, { garages }, mine) {
   }
 }
 
+/** what a section's driveway is laid in */
+export const paved = l => (hash(l.b.x, l.b.z, 3) < 0.12 ? 'asphalt' : 'drive');
+
 /** driveways for js/street/driveways.js */
-export const homeDrives = R => planHomes(R).lots.flatMap(l => l.drives.map(d => ({ s: d.s, side: l.side, w: d.w, m: hash(l.b.x, l.b.z, 3) < 0.12 ? 'asphalt' : 'drive' })));
+export const homeDrives = R => planHomes(R).lots.flatMap(l => l.drives.map(d => ({ s: d.s, side: l.side, w: d.w, m: paved(l) })));
 
 /** is a tree the surroundings would plant here in the way of a driveway, or hiding the front of a house? q: the spot along the street */
 export function yardTree(R, q, x, z, r) {
