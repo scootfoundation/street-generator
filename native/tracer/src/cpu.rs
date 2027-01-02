@@ -70,7 +70,7 @@ pub fn words(s: &str) -> String {
 
 /// the program as C++: naga writes it in Apple's dialect, and cpu.h says what the words of that dialect mean here
 pub fn program(wgsl: &str) -> String {
-    let source = shader::with_notes(&shader::with_distance(&shader::with_walks(&shader::with_thrift(wgsl))));
+    let source = shader::with_notes(&shader::with_distance(&shader::with_walks(&shader::with_mirrors(&shader::with_thrift(wgsl)))));
     let m = naga::front::wgsl::parse_str(&source).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let info = valid::Validator::new(valid::ValidationFlags::all(), valid::Capabilities::all()).validate(&m).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
     let options = msl::Options { lang_version: (2, 4), fake_missing_bindings: true, zero_initialize_workgroup_memory: false, force_loop_bounding: false, ..Default::default() };

@@ -128,6 +128,44 @@ if ( sobol1( 51 ) >= chance ) {{ return vec3f( 0.0 ); }}
     put(s, "fn getLightContribution(", "fn faintest() -> f32 { return 1e-9; }\nfn getLightContribution(")
 }
 
+/** Clear glass mirrors a few hundredths of the light, and by itself the program follows the mirrored way just as seldom: with 8 samples
+ * often never, though what it shows is mostly bright sky. Here it goes that way MIRROR times as readily, and what it finds counts for
+ * that much less. The same on average, and glass clears with half the samples */
+pub fn with_mirrors(s: &str) -> String {
+    const MIRROR: &str = "3.0";
+    const SMOOTH: &str = "0.2"; // rougher than this, a surface gets its light from rays sent to the lights
+    let end = |s: String, name: &str, last: &str, more: String| {
+        let at = s.find(&format!("fn {name}(")).unwrap_or_else(|| panic!("no {name} in the program"));
+        let at = at + s[at..].find(last).unwrap_or_else(|| panic!("{name} does not end in `{last}`"));
+        format!("{}{more}\n{}", &s[..at], &s[at..])
+    };
+    // both are asked when a way is chosen and when it is weighed up, so the two agree
+    let s = end(
+        s.to_string(),
+        "getLobeWeights",
+        "return weights;",
+        format!(
+            "if ( surf.metalness < 0.5 ) {{
+weights.clearcoat *= select( 1.0, {MIRROR}, surf.clearcoatRoughness < {SMOOTH} );
+weights.specular *= select( 1.0, {MIRROR}, surf.roughness < {SMOOTH} );
+let all = weights.clearcoat + weights.specular + weights.transmission + weights.diffuse;
+if ( all > 0.0 ) {{ weights.clearcoat /= all; weights.specular /= all; weights.transmission /= all; weights.diffuse /= all; }}
+}}"
+        ),
+    );
+    end(
+        s,
+        "transmissionFresnel",
+        "return result;",
+        format!(
+            "if ( surf.roughness < {SMOOTH} ) {{
+let more = result.reflectProbability * {MIRROR};
+result.reflectProbability = more / ( more + 1.0 - result.reflectProbability );
+}}"
+        ),
+    )
+}
+
 /** which places for buffers and pictures the program really uses */
 pub fn used(wgsl: &str) -> Vec<u32> {
     (0..64)
