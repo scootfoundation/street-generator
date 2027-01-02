@@ -52,7 +52,8 @@ export class Sim {
       akl = R.where.nzKit,
       homes = R.area.kind === 'suburb', // people drive there, and few walk
       quiet = R.area.quiet,
-      fast = isMotorway(R);
+      fast = isMotorway(R),
+      busway = A.some((q, i) => q.t === 'bus' && (fast || A[i + 1]?.t === 'bus')); // buses keep to their own lanes
     if (akl) kinds.splice(0, 2, ['bus', 0.13]);
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
@@ -87,7 +88,7 @@ export class Sim {
           p += gap * (q.t === 'bike' ? 0.25 + r() * r() * 2.4 : 0.55 + r() * 0.9) + (q.t === 'bus' ? 15 : 3)
         ) {
           const z = r();
-          const K = mix.find(a => z < a[1] && !(shared && a[0] === 'bus'))[0];
+          const K = mix.find(a => z < a[1] && !((shared || busway) && a[0] === 'bus'))[0];
           this.veh.push({
             k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K,
             t: q.t,

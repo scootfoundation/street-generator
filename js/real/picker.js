@@ -7,7 +7,7 @@ import { regionAt, noteFor } from './regions.js';
 import { showRegions, placeButtons } from './open-places.js';
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
 const DEF = { transit: '', cars: 1, bike: 0, green: 1, dine: 0, park: 0 };
-const TWEAKS = [['transit', 'Public transport', [['', 'None'], ['bus', 'Bus lanes'], ['tram', 'Light rail']]], ['cars', 'General traffic', [[1, 'One lane each way'], [0, 'None']]], ['bike', 'Bikes', [[0, 'No lanes'], [1, 'Lanes'], [2, 'Protected lanes']]], ['green', 'Trees and planting', [[0, 'None'], [1, 'Trees'], [2, 'Trees and beds']]], ['dine', 'Outdoor tables', [[0, 'No'], [1, 'Yes']]], ['park', 'Parking', [[0, 'No'], [1, 'Yes']]]];
+const TWEAKS = [['transit', 'Public transport', [['', 'None'], ['bus', 'Bus lanes'], ['busway', 'Busway'], ['tram', 'Light rail']]], ['cars', 'General traffic', [[1, 'One lane each way'], [0, 'None']]], ['bike', 'Bikes', [[0, 'No lanes'], [1, 'Lanes'], [2, 'Protected lanes']]], ['green', 'Trees and planting', [[0, 'None'], [1, 'Trees'], [2, 'Trees and beds']]], ['dine', 'Outdoor tables', [[0, 'No'], [1, 'Yes']]], ['park', 'Parking', [[0, 'No'], [1, 'Yes']]]];
 
 export class Picker {
   /** done(street) is called with the new street once it is ready */

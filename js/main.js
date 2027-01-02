@@ -1015,7 +1015,11 @@ async function realPlace(at, pack) {
     plan.fit();
     tab(document.body.dataset.tab);
     if (!$('set').hidden) scene();
-    if (miss.length) say(`This street is too narrow for everything. Left out: ${miss.join(', ')}.`, 9000);
+    const motorway = st.ver.before.some(q => q.strips.some(t => t.t === 'shoul')),
+      why = motorway
+        ? 'This is a motorway, which only has room for bus lanes.'
+        : 'This street is too narrow for everything.';
+    if (miss.length) say(`${why} Left out: ${miss.join(', ')}.`, 9000);
   });
   if (at) {
     say('Reading the map for this place.', 20000);
