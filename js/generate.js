@@ -1,6 +1,6 @@
 // Turns a resolved street into a renderer-neutral scene: merged surface meshes by material,
 // plus lists of placed objects (instances) by name. No renderer in here.
-import { TYPES, rng, armOf } from './model.js';
+import { TYPES, rng, armOf, resolve } from './model.js';
 import { roadWear } from './roadwear.js';
 import { aged, leanAll } from './offtrue.js';
 import { slabs, services } from './footway.js';
@@ -66,12 +66,17 @@ export function generate(R) {
     rows.forEach(r => { const X = xs(r); for (let j = 0; j < n; j++) { let s = r; if (sEnd0) s = Math.max(s, sEnd0(X[j])); if (sEnd1) s = Math.min(s, sEnd1(X[j])); const x = xs(s)[j], p = path.pos(s, x); m.p.push(p[0], y, p[1]); m.n.push(0, 1, 0); m.uv.push(x, s); m.c.push(...(col || [1, 1, 1])) } });
     for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = b + i * n + j; m.i.push(a, a + 1, a + n + 1, a, a + n + 1, a + n) }
   }
+  const SURF = { foot: 'flags', furn: 'pavers', plaza: 'plaza', green: 'soil', stop: 'flags', dine: 'wood', med: 'conc', bike: 'bike', bus: 'bus', lane: 'asphalt', park: 'asphalt', buf: 'asphalt', ...RAIL_SURF, ...AKL_SURF };
+  // what a proposal builds is a few years old and looked after; what it leaves alone is worn just as it is today
+  const today = R.ver !== 'before' && st.ver.before ? resolve(st, 'before') : null, same = (a, b) => a.t === b.t || !!a.h === !!b.h && SURF[a.t] === SURF[b.t];
+  const built = (s, x, q) => { if (!today) return false; const l = today.layout(s).find(l => x >= l.x0 && x < l.x1); return !l || !same(l, q) }, newKerb = ([s, x]) => { if (!today) return false; const A = today.layout(s); for (let i = 1; i < A.length; i++) if (!A[i].h !== !A[i - 1].h && Math.abs(A[i].x0 - x) < .15) return false; return true };
+  const surf = (q, s) => SURF[q.t] + (/^(bike|bus)$/.test(SURF[q.t]) && built(s, (q.x0 + q.x1) / 2, q) ? '_fresh' : '');
   let chan = true; // separators between lanes have no channel, footways do
   // kerb: stone top plus vertical face along a polyline of [s,x]; the raised side is on the right
   function kerb(pts, y1, y0 = -.02, wd = .17, mat = 'kerb') {
     const P = pts.map(q => path.pos(q[0], q[1])), N = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] });
     if (wd && y0 < 0 && mat === 'kerb') { // a street kerb, not the edging of a bed
-      gutter(o, P, N, y1, { channel: akl && chan, narrow: !chan });
+      gutter(o, P, N, y1, { channel: akl && chan, narrow: !chan, built: newKerb(pts[pts.length >> 1]) });
       for (const { s, side } of drains(Math.min(...pts.map(q => q[0])) + 1, Math.max(...pts.map(q => q[0])) - 1)) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((a[0] - s) * (b[0] - s) > 0 || Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 4) continue; const x = a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]), r = b[0] > a[0] ? 1 : -1; /* footway on the outer side */ if (x * side > 0 && (x > 0) === (r > 0)) decal(6, s, x - side * .19, .36, .62, 1); break }
     }
     let u = 0; for (let i = 0; i < P.length - 1; i++) {
@@ -90,7 +95,6 @@ export function generate(R) {
   grid('asphalt', allRows, () => Array.from({ length: 9 }, (_, i) => bl * (i / 4 - 1)), -.015);
 
   /* ---- strips between junctions ---- */
-  const SURF = { foot: 'flags', furn: 'pavers', plaza: 'plaza', green: 'soil', stop: 'flags', dine: 'wood', med: 'conc', bike: 'bike', bus: 'bus', lane: 'asphalt', park: 'asphalt', buf: 'asphalt', ...RAIL_SURF, ...AKL_SURF };
   roadWear(o, { s0: S0, s1: S1, bl, W, decal, open(s, x) { if (Math.abs(x) > bl - .3) return false; const q = layout(s).find(l => x >= l.x0 + .12 && x <= l.x1 - .12); return !!q && !q.h && (SURF[q.t] === 'asphalt' || near(s, 0) && !/bike|bus|track|plat/.test(q.t)) } });
   { const paved = (s, x) => { if (Math.abs(x) > bl - .05 || near(s, 2.2)) return false; if (near(s, 6.2)) { const p = path.pos(s, x); if (dip(p[0], p[1])) return false } const A = layout(s), i = A.findIndex(l => x >= l.x0 && x < l.x1), q = A[i]; return !!q && SURF[q.t] === 'flags' && q.t === 'foot' && x - q.x0 > (A[i - 1]?.h || !i ? 0 : .2) && q.x1 - x > (A[i + 1]?.h || i === A.length - 1 ? 0 : .2) };
     slabs(o, { s0: S0, s1: S1, bl, W, paved }); services(o, { s0: S0, s1: S1, bl, W, paved, nz: akl, layout, bare: (s, x) => { const q = layout(s).find(l => x >= l.x0 + .12 && x <= l.x1 - .12); return !!q && !q.h && !near(s, 7) && SURF[q.t] === 'asphalt' } }) }
@@ -106,7 +110,7 @@ export function generate(R) {
       T.forEach((q, i) => { if (set(q)) for (const d of [-1, 1]) if (road(T[i + d]) && q.w > .3 && T[i + d].w > .3) lay(rows.map(s => [s, d < 0 ? at(s)[i].x0 : at(s)[i].x1]), () => [0, -d]) });
       for (const [s, d] of [[sa, 1], [sb, -1]]) { const out = s - d * .05; if (out < S0 || out > S1) continue; const near_ = layout(out); T.forEach((q, i) => { const r = at(s)[i]; if (!set(q) || r.x1 - r.x0 < .3) return; const m = (r.x0 + r.x1) / 2, n = near_.find(l => m >= l.x0 && m < l.x1), x = cross.find(c => Math.abs(out - c.s) < c.hw); if (road(n) || n?.h && x && n.t !== 'plat') lay([[s, r.x0], [s, r.x1]], () => [d, 0]) }) }
     }
-    if (cr) { T.forEach((q, i) => { if (q.t === 'plat') grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.t === 'track') { grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const c = { at, i, line, sa, sb, T, W, o, near: () => true }; STRIPS.trackbed(c); STRIPS.track(c) } if (q.t === 'bike') { grid('bike', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
+    if (cr) { T.forEach((q, i) => { if (q.t === 'plat') grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.t === 'track') { grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const c = { at, i, line, sa, sb, T, W, o, near: () => true }; STRIPS.trackbed(c); STRIPS.track(c) } if (q.t === 'bike') { grid(surf(q, mid), rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
     const c0 = cross.find(c => Math.abs(sa - c.s - c.hw) < .05), c1 = cross.find(c => Math.abs(sb - c.s + c.hw) < .05);
     { // an island is set back from a junction, and the road runs round its end
       const lone = i => { let a = i, b = i; while (a > 0 && T[a - 1].h) a--; while (b < T.length - 1 && T[b + 1].h) b++; return T[i]?.h && T[i].t !== 'plat' && a > 0 && b < T.length - 1 };
@@ -141,7 +145,7 @@ export function generate(R) {
     // flush strips and lane markings
     T.forEach((q, i) => {
       if (q.level) return grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.h) return; const e = s => { const r = at(s)[i]; return [r.x0, r.x1] };
-      if (q.t === 'bike' || q.t === 'bus' || q.t === 'track') grid(SURF[q.t], rows, e, 0); if (q.t === 'track') { STRIPS.trackbed({ at, i, line, sa, sb }); return }
+      if (q.t === 'bike' || q.t === 'bus' || q.t === 'track') grid(surf(q, mid), rows, e, 0); if (q.t === 'track') { STRIPS.trackbed({ at, i, line, sa, sb }); return }
       const M0 = c0 ? sa + 6.2 : sa, M1 = c1 ? sb - 6.2 : sb, p = T[i + 1];
       if (q.t === 'buf') { const n = Math.floor((M1 - M0) / 1.6); for (let k = 0; k < n; k++) { const s = M0 + .5 + k * 1.6, [a, b] = e(s), A = W(s, a + .1, .006), D = W(s + .22, a + .1, .006), dx = Math.min(1, b - a); o.quad('white', A, W(s + dx, b - .1, .006), W(s + dx + .22, b - .1, .006), D, UP, [0, 0, 1, 0, 1, 1, 0, 1]) } }
       if (p && !p.h && p.t !== 'track' && q.w > .3 && p.w > .3) {
