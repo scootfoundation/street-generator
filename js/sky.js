@@ -22,7 +22,7 @@ export function clear(d, s, haze, o) {
     overhead, with a narrow warm band where the sun went. Night: about 0.15 lux from the glow of the city, a hundredth of the lamplight. */
 function dim(d, s, dusk, o) {
   const y = Math.max(0, d[1]), c = (d[0] * s[0] + d[2] * s[2]) / (Math.hypot(d[0], d[2]) * Math.hypot(s[0], s[2]) || 1);
-  if (dusk) { const e = Math.exp(-y * 2.6), g = Math.exp(-y / .13) * (.12 + .88 * ((1 + c) / 2) ** 2), m = Math.exp(-y / .3) * ((1 + c) / 2) ** 2, b = Math.exp(-(((y - .14) / .12) ** 2)) * ((1 - c) / 2) ** 2; for (let k = 0; k < 3; k++) o[k] = [.034, .07, .175][k] * (1 - e) + [.055, .085, .165][k] * e + [.85, .29, .055][k] * g + [.25, .095, .055][k] * m + [.07, .03, .03][k] * b }
+  if (dusk) { const e = Math.exp(-y * 2.6), g = Math.exp(-y / .085) * (.12 + .88 * ((1 + c) / 2) ** 2), m = Math.exp(-y / .15) * ((1 + c) / 2) ** 2, b = Math.exp(-(((y - .1) / .07) ** 2)) * ((1 - c) / 2) ** 2; for (let k = 0; k < 3; k++) o[k] = [.034, .07, .175][k] * (1 - e) + [.055, .085, .165][k] * e + [.85, .29, .055][k] * g + [.2, .085, .05][k] * m + [.07, .03, .03][k] * b }
   else { const e = Math.exp(-y * 5.5); for (let k = 0; k < 3; k++) o[k] = [.0009, .0013, .0027][k] * (1 - e) + [.021, .0155, .0115][k] * e } }
 
 const VS = 'out vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -33,7 +33,7 @@ float perlin(vec3 x,int n){x*=float(n);ivec3 i=ivec3(floor(x));vec3 f=fract(x),w
  return mix(mix(mix(v[0],v[1],w.x),mix(v[2],v[3],w.x),w.y),mix(mix(v[4],v[5],w.x),mix(v[6],v[7],w.x),w.y),w.z);}
 void main(){vec3 p=vec3(u,z);float a=0.,k=.5;int n=4;for(int i=0;i<4;i++){a+=perlin(p,n)*k;k*=.5;n*=2;}a=clamp(a*1.1+.5,0.,1.);
  float w=worley(p,4)*.625+worley(p,8)*.25+worley(p,16)*.125,d=worley(p,6)*.6+worley(p,12)*.27+worley(p,24)*.13;o=vec4(clamp((a-(1.-w)*.55)/(1.-(1.-w)*.55),0.,1.),d,a,1.);}`;
-const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 o;uniform sampler3D N;uniform sampler2D C;uniform vec3 S,sunE,ambT,ambB,cx,cy,cz;uniform float cover,seed,under;uniform vec2 jit;uniform int mode;
+const SKY = `precision highp float;precision highp sampler3D;in vec2 u;out vec4 o;uniform sampler3D N;uniform sampler2D C;uniform vec3 S,sunE,ambT,ambB,cx,cy,cz;uniform float cover,seed,under,amb0;uniform vec2 jit;uniform int mode;
 const float B=1.05,H=3.3,R=6360.;
 vec3 air(vec3 d){return texture(C,vec2(atan(d.z,d.x)/6.2831853+.5,.5/48.+sqrt(max(d.y,0.))*47./48.)).rgb;}
 float remap(float x,float a,float b){return clamp((x-a)/(b-a),0.,1.);}
@@ -50,7 +50,7 @@ vec3 sky(vec3 d,float dither){vec3 bg=air(d);float mu=max(d.y,.0);float c=dot(d,
  int in_=0;for(int i=0;i<300;i++){if(t>t1||T<.01)break;ds=(.045+t*.018)*(in_>0?.16:1.);vec3 p=d*t;float y=p.y+dot(p.xz,p.xz)/(2.*R),h=(y-B)/(H-B);p.y=y;float k=den(p,h,in_>0);if(k>0.){if(in_==0){t-=ds*.9;in_=9;continue;}in_=9;}else in_=max(in_-1,0);
   if(k>0.){float x=k*45.,ta=0.,s=.045;vec3 q=p;for(int j=0;j<5;j++){q+=S*s;float hh=(q.y-B)/(H-B);if(hh>1.)break;ta+=den(q,hh,true)*45.*s;s*=1.9;}
    float v=0.,a=1.,bb=1.,g=.72;for(int j=0;j<4;j++){v+=a*exp(-ta*bb)*mix(hg(c,g),hg(c,-.2*g),.35);a*=.5;bb*=.34;g*=.55;}
-   vec3 l=sunE*v*2.1*(1.-.55*exp(-k*9.))+mix(ambB*.8,ambT*.85,smoothstep(-.05,.8,h))*(.3+.75*min(1.,h*2.2));float e=exp(-x*ds);L+=T*(1.-e)*l;far+=t*T*(1.-e);fw+=T*(1.-e);T*=e;}
+   vec3 l=sunE*v*2.1*(1.-.55*exp(-k*9.))+mix(ambB*.8,ambT*.85,smoothstep(-.05,.8,h))*mix(amb0,1.05,min(1.,h*2.2));float e=exp(-x*ds);L+=T*(1.-e)*l;far+=t*T*(1.-e);fw+=T*(1.-e);T*=e;}
   t+=ds;}
  if(fw<=.002)return bg;vec3 cl=L/fw;cl=mix(bg,cl,exp(-far/fw/50.));return mix(bg,cl,(1.-T)*smoothstep(.012,.05,d.y));}
 void main(){vec2 v=u+jit;vec3 d;if(mode==0){float a=(v.x-.5)*6.2831853,y=clamp(v.y,0.,1.);y*=y;d=vec3(cos(a)*sqrt(1.-y*y),y,sin(a)*sqrt(1.-y*y));}
@@ -63,7 +63,7 @@ export class Sky {
     this.R = R; this.q = new T.Mesh(new T.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.q); this.cam = new T.Camera();
     const n = 96, rt = new T.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }), t = this.N = rt.texture; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; this.noise = rt;
     const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { z: { value: 0 } }, vertexShader: VS, fragmentShader: NOISE }); this.keep(() => { for (let i = 0; i < n; i++) { m.uniforms.z.value = (i + .5) / n; this.pass(m, rt, i) } }); m.dispose();
-    const v3 = () => ({ value: new T.Vector3() }); this.u = { N: { value: t }, C: { value: null }, S: v3(), sunE: v3(), ambT: v3(), ambB: v3(), cx: v3(), cy: v3(), cz: v3(), cover: { value: .5 }, seed: { value: 1 }, under: { value: .65 }, jit: { value: new T.Vector2() }, mode: { value: 0 } };
+    const v3 = () => ({ value: new T.Vector3() }); this.u = { N: { value: t }, C: { value: null }, S: v3(), sunE: v3(), ambT: v3(), ambB: v3(), cx: v3(), cy: v3(), cz: v3(), cover: { value: .5 }, seed: { value: 1 }, under: { value: .65 }, amb0: { value: .3 }, jit: { value: new T.Vector2() }, mode: { value: 0 } };
     this.m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: this.u, vertexShader: VS, fragmentShader: SKY });
     this.float = R.extensions.has('EXT_color_buffer_float') ? T.FloatType : T.HalfFloatType;
   }
@@ -78,7 +78,7 @@ export class Sky {
     const sunT = this.sunT = pass(depth(1500, Math.max(.01, s.y)), haze), set = (q, f) => q.value.set(f(0), f(1), f(2)); this.sun = s; this.tod = tod; this.haze = haze; this.strength = strength;
     if (day) { set(u.sunE, k => E * strength * sunT[k]); set(u.ambT, k => zen[k] * 1.1 + .25 * E * strength * sunT[k] * .2); set(u.ambB, k => (zen[k] * .5 + E * strength * sunT[k] * Math.max(.1, s.y) * .16 / Math.PI) * .9); u.S.value.copy(s) }
     else { const k = tod === 'dusk'; u.S.value.set(s.x, 0, s.z).normalize().setY(k ? .05 : .3).normalize(); set(u.sunE, i => k ? [.95, .31, .13][i] : 0); set(u.ambT, i => zen[i] * (k ? .95 : 1.1)); set(u.ambB, i => k ? zen[i] * .55 + [.012, .008, .006][i] : [.024, .0178, .0132][i]) }
-    u.cover.value = cover; u.seed.value = seed; u.under.value = day ? .65 : .85; return this;
+    u.cover.value = cover; u.seed.value = seed; u.under.value = day ? .65 : .85; u.amb0.value = day ? .52 : .3; return this;
   }
   draw(rt, mode, n, cam, rows) { // n passes, each a fraction of a pixel apart; rows = only this band
     const u = this.u; u.mode.value = mode; if (cam) { const t = Math.tan(cam.fov * Math.PI / 360), [x, y, z] = [0, 1, 2].map(i => new T.Vector3().setFromMatrixColumn(cam.matrixWorld, i)); u.cx.value.copy(x).multiplyScalar(t * cam.aspect); u.cy.value.copy(y).multiplyScalar(t); u.cz.value.copy(z).negate() }
