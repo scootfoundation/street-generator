@@ -1,4 +1,5 @@
 // Finds every asset the app has, by the names js/suits.js uses. Models are really built, so a new one is found without being listed.
+import { CITY } from '../js/places/auckland-city.js';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
@@ -16,8 +17,8 @@ export async function assets() {
   const add = (names, from, kind = '') => {
     for (const n of names) if (!found.has(kind + n)) found.set(kind + n, from);
   };
-  const [{ makeProps }, { aklProps }, { railProps }, { MATTER }, { SETS }, M, { building }, { AKL_PATTERNS }, { generate }] = await Promise.all(
-    ['geoms.js', 'places/auckland-props.js', 'tram.js', 'matter.js', 'signs.js', 'model.js', 'buildings.js', 'places/auckland.js', 'generate.js'].map(load),
+  const [{ makeProps }, { aklProps }, { railProps }, { MATTER }, { SETS }, M, { building }, { AKL_PATTERNS }, { generate }, { truckProps }] = await Promise.all(
+    ['geoms.js', 'places/auckland-props.js', 'tram.js', 'matter.js', 'signs.js', 'model.js', 'buildings.js', 'places/auckland.js', 'generate.js', 'trucks.js'].map(load),
   );
   const props = makeProps();
   add(Object.keys(props), 'js/geoms.js');
@@ -25,6 +26,8 @@ export async function assets() {
   add(Object.keys(props), 'js/tram.js');
   aklProps(props);
   add(Object.keys(props), 'js/places/auckland-props.js');
+  truckProps(props);
+  add(Object.getOwnPropertyNames(props), 'js/trucks.js'); // those made when asked are not among the keys
   add(Object.keys(JSON.parse(text('assets/cars.json')).cars), 'assets/cars.json');
   add(Object.keys(JSON.parse(text('assets/buses.json')).cars), 'assets/buses.json');
   add(JSON.parse(text('assets/trees.json')).map(t => t.n), 'assets/trees.json');
@@ -33,6 +36,7 @@ export async function assets() {
   add([...text('js/plates.js').matchAll(/plates_(\w+)/g)].map(m => m[1]), 'js/plates.js', 'plates:');
   add(Object.keys(M.TYPES), 'TYPES in js/model.js', 'strip:');
   add(building.kinds, 'K in js/buildings.js', 'building:');
+  add(Object.keys(CITY).map(k => 'akl' + k), 'CITY in js/places/auckland-city.js', 'building:');
   add(Object.keys(AKL_PATTERNS), 'AKL_PATTERNS in js/places/auckland.js', 'building:');
   for (const k in SETS) add(Object.keys(SETS[k]).map(kind => `${k}.${kind}`), 'SETS in js/signs.js', 'signs:');
   // and whatever else the two sample streets put down

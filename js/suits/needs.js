@@ -28,6 +28,7 @@ export const NEEDS = {
   shelters: ['bus shelters', 'anywhere'],
   trams: ['light rail vehicles and stops', 'anywhere'],
   cars: ['cars, utes and vans', 'anywhere'],
+  freight: ['large trucks and trailers', 'anywhere', 'us'],
   plates: ['number plates', 'anywhere'],
   taxis: ['taxis', 'nyc'],
 
@@ -42,6 +43,7 @@ export const NEEDS = {
   guards: ['tree guards', 'nyc'],
   bags: ['rubbish bags at the kerb', 'nyc'],
 
+  lots: ['car parks with their lights and trolley bays', 'anywhere'],
   shops: ['older shop buildings', 'anywhere'],
   signs: ['shop signs', 'anywhere'],
   houses: ['houses', 'anywhere'],

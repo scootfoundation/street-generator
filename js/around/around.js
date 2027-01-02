@@ -7,6 +7,7 @@ import { REACH } from './record.js';
 import { close } from './close.js';
 import { grove } from './grove.js';
 import { hills } from './hills.js';
+import { busy } from '../carpark/plan.js';
 
 const CARS = ['#d8d9d8', '#e9e8e4', '#b9bdc0', '#7c8186', '#40464a', '#1c1d20', '#33415c', '#7d1f22', '#5c7d99'].map(lin),
   GLINT = [0.5, 0.52, 0.53];
@@ -161,8 +162,11 @@ function parkCars(rec, at, level, skip, beside, o) {
         }
     }
   }
-  for (const l of rec.land) if (l.k === 'parking') for (const q of bays(l.p)) if (hash(q.x, q.z, 4) < 0.6) car(q.x, q.z, q.c, q.s);
+  for (const l of rec.land) if (l.k === 'parking') for (const q of spaces(l)) if (hash(q.x, q.z, 4) < (l.plan ? busy(q) : 0.6)) l.plan && hash(q.x, q.z, 8) < 0.2 ? car(q.x, q.z, -q.c, -q.s) : car(q.x, q.z, q.c, q.s);
 }
+
+/** the spaces of a car park: as it was laid out (js/carpark), or plain rows where nobody did */
+export const spaces = l => l.plan?.bays || bays(l.p);
 
 const made = new WeakMap();
 /** the parking spaces of a car park: rows along its long side. The ground picture paints the same ones */

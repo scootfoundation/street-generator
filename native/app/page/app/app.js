@@ -276,7 +276,7 @@ $('go').onclick = renderView; // in place of the browser app's own render box
 
 function progress() {
   if (!ui.traced) return tod === 'day' ? '' : 'The quick view is always in daylight';
-  if (told.wrong?.id === now.want && now.want) return 'This street could not be traced, so this is the quick view';
+  if (told.wrong?.id === now.want && now.want) return 'Quick view: this street could not be traced. It needs a graphics card with ray tracing';
   if (!traced.covers) return view.S ? `Quick view while the street is traced, ${Math.round((performance.now() - now.since) / 1000)} s` : '';
   return traced.still ? (traced.samples >= 160 ? 'Finished' : `Sharpening, ${traced.samples} of 160`) : '';
 }

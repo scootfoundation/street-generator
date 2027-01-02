@@ -55,6 +55,10 @@ function urn() {
 
 export function frontProps(P) {
   const flat = () => new T.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  P.glassrail = [
+    { g: new T.PlaneGeometry(1, 0.9).translate(0, 0.48, 0), m: 'clear' },
+    { g: new Bld().box(0, 1, 0, 1, 0.05, 0.05, '#fff').geo(), m: 'tint' },
+  ];
   P.casement = [{ g: frame(), m: 'tint' }];
   P.casement_lo = [{ g: frame(true), m: 'tint' }];
   P.leadlight = [{ g: flat(), m: 'leadlight' }];

@@ -1,5 +1,6 @@
 // What stands along the kerb whatever strips a street has: lights, traffic signals, and trees where nothing else is planted.
 import { AKL, kerbTree, lampSpot } from '../places/auckland.js';
+import { medianSignals } from '../places/auckland-arterial.js';
 import { chance } from '../strewn.js';
 import { namePlates } from '../signs.js';
 import { poleColour, signalSigns } from '../places/auckland-signage.js';
@@ -30,6 +31,7 @@ export function kerbside(c) {
     strew,
     tree,
   } = c;
+  if (akl) medianSignals(c, 'signalnz0', s => poleColour(...W(s, 0, 0).filter((_, i) => i !== 1), nz));
   for (const side of [-1, 1]) {
     // street lights, always present
     const E = s => {

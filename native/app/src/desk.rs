@@ -140,7 +140,11 @@ impl Desk {
         }
         match job {
             Some(j) if j.picture => self.make.send((j, parts)).unwrap(),
-            j => self.live.open(j.map_or(0, |j| j.id), parts), // a page that builds its own street has no job
+            j => {
+                let id = j.map_or(0, |j| j.id); // a page that builds its own street has no job
+                let desk = self.clone();
+                self.live.open(id, parts, move || desk.change(|s| s.wrong = Some((id, "The graphics card could not take this street.".into()))));
+            }
         }
         true
     }

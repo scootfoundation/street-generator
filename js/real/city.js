@@ -3,9 +3,11 @@
 import { rng, armOf } from '../model.js';
 import { building } from '../buildings.js';
 import { aklBuild } from '../places/auckland-buildings.js';
+import { inCentre } from '../places/auckland-city.js';
 import { taken } from './landmarks.js';
 import { fromMap } from '../around/record.js';
 import { neighbourhood } from '../around/around.js';
+import { carparkLand, carparks } from '../carpark/places.js';
 import { ribbons, minus, plus, poly, grow, rings, tris, inside, box, area } from './geom.js';
 const hex = h => {
     const n = parseInt(h.slice(1), 16),
@@ -206,7 +208,8 @@ export function city(o, R) {
   // a lane that only just shows past the edge of the designed street is paved over, or it reads as a hole in the footpath
   const C = whole(cut(all));
   const wide = plus(C, own);
-  const S = whole(minus(ribbons(svc), own, wide));
+  const K = carparkLand(geo, R);
+  const S = whole(minus(ribbons(svc), own, wide, K));
   const F = minus(grow(all, 2.8), wide, own);
   const P = minus(ribbons(ped), wide, own);
   const T = minus(ribbons(geo.roads.filter(r => r.k === 'path')), wide, own, F, P);
@@ -214,6 +217,7 @@ export function city(o, R) {
   sheet(o, 'asphalt', S, 0.01);
   sheet(o, 'flags', minus(F, S), 0.15);
   sheet(o, 'pavers', T, 0.03);
+  carparks(o, R, own, wide);
   const G0 = geo.green.length ? poly(geo.green.map(g => g.p)) : [];
   R.leafy =
     geo.bld.reduce((a, b) => a + (from(...b.p[0]) < 220 ? Math.abs(area(b.p)) : 0), 0) /
@@ -230,9 +234,9 @@ export function city(o, R) {
       a.push(path.pos(s, -e));
       b.push(path.pos(s, e));
     }
-    sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0), 0.145);
+    sheet(o, 'flags', minus(poly([[...a, ...b.reverse()]]), own, wide, F, S, P, T, G0, K), 0.145);
   } // paving up to buildings that stand back a little
-  if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S), 0.02, { max: 20 });
+  if (geo.green.length) sheet(o, 'lawn', minus(G0, wide, own, F, P, T, S, K), 0.02, { max: 20 });
   if (geo.water.length) sheet(o, 'water', poly(geo.water.map(g => g.p)), 0.03, { max: 30 });
   const arm = q =>
       R.cross.some(c => {
@@ -410,6 +414,7 @@ export function city(o, R) {
         return Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z) < q.w / 2 + 2;
       });
   const plain = new Set();
+  if (R.area.kind === 'centre') o.anyShops = true; // not only the ones Dominion Road is known for
   const one = (b, n) => {
     const br = rng(st.seed * 131 + n * 7 + 1),
       reach = Math.abs(b.q.x) - b.rad < bl + 16 && b.q.s > lo - 30 && b.q.s < hi + 30;
@@ -495,6 +500,7 @@ export function city(o, R) {
         ) / c.A;
     if (front && front.q.s > -115 && front.q.s < L + 115 && front.W > 2.6) {
       // on the street: full detail
+      const central = reg === 'nz' && R.area.at(c.x, c.z) === 'centre';
       for (const f of faces) {
         const m = [0.25, 0.5, 0.75].map(k => [
             f.ox + f.ux * f.W * k + f.nx * 0.9,
@@ -503,7 +509,12 @@ export function city(o, R) {
           nb = m.map(p => other(...p, b));
         if (!f.street) {
           f.party = nb.filter(Boolean).length > 1;
-          if (!f.party && onRoad(f.ox + (f.ux * f.W) / 2 + f.nx * 4, f.oz + (f.uz * f.W) / 2 + f.nz * 4))
+          if (
+            !f.party &&
+            (central ? [4, 7.5] : [4]).some(r =>
+              onRoad(f.ox + (f.ux * f.W) / 2 + f.nx * r, f.oz + (f.uz * f.W) / 2 + f.nz * r),
+            )
+          )
             f.street = 1;
         }
       }
@@ -516,15 +527,13 @@ export function city(o, R) {
         deep = Math.max(...ring.map(p => -((p[0] - O[0]) * N[0] + (p[1] - O[1]) * N[1]))),
         a = { O, U, N, w: front.W, d: Math.max(6, deep), q, rnd: br, far: false };
       // Auckland and Australian shops: a box with a verandah over the footpath, where the outline is close to one
-      if (
-        p.akl &&
-        fill > 0.8 &&
-        front.W > 3.4 &&
-        front.W < 42 &&
-        deep > 7 &&
-        !b.home &&
-        Math.abs(front.q.x) < bl + 2.5
-      ) {
+      const boxy = fill > 0.8 && front.W > 3.4 && front.W < 42 && deep > 7 && Math.abs(front.q.x) < bl + 2.5;
+      if (central && mix === 'real') {
+        let drawn;
+        stand(() => (drawn = inCentre(o, R, b, { ...a, faces, roof }, boxy, front.q)));
+        if (drawn) return;
+      }
+      if (p.akl && boxy && !b.home) {
         const nU = Math.max(1, Math.round(front.W / 5.2)),
           side = e => faces.some(f => f.street && f !== front && (f.nx * U[0] + f.nz * U[1]) * e > 0.8);
         q.n = nU;

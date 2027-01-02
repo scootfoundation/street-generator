@@ -42,8 +42,9 @@ impl Live {
         r
     }
 
-    /// puts a street on the card, beside the one on show, and then shows it instead. id: the page's number for it
-    pub fn open(&self, id: u32, parts: Parts) {
+    /// puts a street on the card, beside the one on show, and then shows it instead. id: the page's number for it.
+    /// failed: called if the card cannot take it, or there is none
+    pub fn open(&self, id: u32, parts: Parts, failed: impl FnOnce() + Send + 'static) {
         let nth = self.change(|s| {
             s.asked += 1;
             s.opening = true;
@@ -51,14 +52,19 @@ impl Live {
         });
         let live = self.clone();
         std::thread::spawn(move || {
-            let e = Engine::open(parts, false, 640, 400);
+            // the renderer stops where it is when something is missing: that must not take the app with it
+            let e = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Engine::open(parts, false, 640, 400)));
+            let bad = e.is_err();
             live.change(|s| {
                 // a later one may have been quicker
                 if s.asked == nth {
-                    s.ready = Some((id, e));
+                    s.ready = e.ok().map(|e| (id, e));
                     s.opening = false;
                 }
             });
+            if bad {
+                failed();
+            }
         });
     }
 

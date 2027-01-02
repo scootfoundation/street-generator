@@ -1,0 +1,77 @@
+// Big divided roads: turning lanes read from the map open up without changing how wide the road is, and nothing grows in the way of them.
+import { generate } from '../js/generate.js';
+import { Sim } from '../js/sim.js';
+import { addPlace } from '../js/real/store.js';
+import { readPlace } from '../js/real/osm.js';
+import { widened } from '../js/real/turning.js';
+import { resolve, width } from '../js/model.js';
+
+let bad = 0;
+const ok = (v, m) => {
+  if (!v) {
+    bad++;
+    console.log('FAIL', m);
+  }
+};
+const S = text =>
+  text.split(' ').map(q => {
+    const [, t, w, d] = q.match(/^([a-z]+)([\d.]+)([<>]?)$/);
+    return { t, w: +w, d: d === '<' ? -1 : 1 };
+  });
+const say = s => s && s.map(q => q.t + (q.d < 0 ? '<' : '')).join(' ');
+
+// usual cross section, lanes at the lights, direction, and what should come of it
+const wide = 'foot3 lane3.1 lane3.1 gmed8 lane3.1< lane3.1< foot3';
+for (const [usual, a, d, want] of [
+  [wide, { n: 2, left: 0, right: 0 }, 1, null],
+  [wide, { n: 3, left: 0, right: 1 }, 1, 'foot lane lane turn gmed lane< lane< foot'],
+  [wide, { n: 4, left: 0, right: 2 }, -1, 'foot lane lane gmed turn< turn< lane< lane< foot'],
+  [wide, { n: 3, left: 0, right: 0 }, 1, 'foot lane lane turn gmed lane< lane< foot'],
+  [wide, { n: 2, left: 0, right: 1 }, 1, 'foot lane turn gmed lane< lane< foot'],
+  ['foot6 lane3.1 lane3.1 gmed8 lane3.1< lane3.1< foot6', { n: 4, left: 1, right: 1 }, 1, 'foot turn lane lane turn gmed lane< lane< foot'],
+  ['foot1.8 lane3.1 cmed.6 lane3.1< foot1.8', { n: 2, left: 0, right: 1 }, 1, null], // no room
+]) {
+  const u = S(usual.replace(/(\D)\./g, '$10.')),
+    r = widened(u, a, d, true);
+  ok((say(r) || null) === want, `${usual} with ${JSON.stringify(a)} gives ${say(r)}, not ${want}`);
+  if (r) ok(Math.abs(width(r) - width(u)) < 0.02, `${usual} grows from ${width(u)} to ${width(r)} m`);
+}
+
+// a made-up divided road with lights at a cross road, and a small street that only meets one side
+const lat = -36.95, lon = 174.9, kx = 111320 * Math.cos((lat * Math.PI) / 180);
+const g = ([x, z]) => ({ lat: lat - z / 110540, lon: lon + x / kx });
+const els = [], ids = new Map();
+let n = 1;
+const nid = p => ids.get(p.join()) || ids.set(p.join(), n++).get(p.join());
+const way = (tags, ...p) => els.push({ type: 'way', id: n++, tags, nodes: p.map(nid), geometry: p.map(g) });
+const big = { highway: 'primary', name: 'Big Road', oneway: 'yes' };
+way({ ...big, lanes: '2' }, [-7, 430], [-7, 60]);
+way({ ...big, lanes: '3', 'turn:lanes': 'through|through|right' }, [-7, 60], [-7, 7], [-7, -7]);
+way({ ...big, lanes: '2' }, [-7, -7], [-7, -150], [-7, -430]);
+way({ ...big, lanes: '2' }, [7, -430], [7, -60]);
+way({ ...big, lanes: '3', 'turn:lanes': 'through|through|right' }, [7, -60], [7, -7], [7, 7]);
+way({ ...big, lanes: '2' }, [7, 7], [7, 430]);
+way({ highway: 'secondary', name: 'Cross Road', lanes: '2' }, [-200, 0], [-7, 0], [7, 0], [200, 0]);
+way({ highway: 'residential', name: 'Small Street' }, [-200, -150], [-7, -150]);
+els.push({ type: 'node', id: n++, ...g([0, 0]), tags: { highway: 'traffic_signals' } });
+
+const { st, geo, error } = readPlace(els, { lat: lat + 40 / 110540, lon: lon - 7 / kx, cc: 'nz' }); // the pin is on the road, 40 m north of the lights
+ok(!error, error);
+const W = width(st.ver.before[0].strips);
+ok(st.ver.before.length > 3, 'no turning lanes were read');
+for (const s of st.ver.before) ok(Math.abs(width(s.strips) - W) < 0.03, `the road is ${width(s.strips)} m wide at ${s.u}, and ${W} elsewhere`);
+ok(st.cross.find(c => c.name === 'Small Street')?.shut, 'the median has a gap at a street that only meets one side');
+ok(!st.cross.find(c => c.name === 'Cross Road')?.shut, 'the median blocks the cross road');
+st.real = addPlace('check-arterial', geo);
+const R = resolve(st), o = generate(R), c = R.cross.find(c => !c.minor);
+for (const d of [1, -1]) ok(R.layout(c.s - d * (c.hw + 10)).filter(q => q.t === 'turn' && q.d === d && q.w > 3).length === 1, `one turning lane towards ${d}`);
+ok(o.inst.signalnz0.m.length / 16 >= 4, 'no signals on the median');
+for (const k of ['pohutukawa', 'titoki', 'planetree'])
+  for (let i = 0, m = o.inst[k]?.m || []; i < m.length; i += 16) {
+    const q = R.path.nearest(m[i + 12], m[i + 14]), A = R.layout(q.s), on = A.find(l => q.x >= l.x0 && q.x < l.x1);
+    if (on && Math.abs(q.x) < R.bl && q.s > 0 && q.s < R.L) ok(on.h, `a ${k} stands in the road at ${q.s.toFixed(0)} m`);
+  }
+const sim = new Sim(R, 0), waiting = sim.veh.filter(q => q.t === 'turn');
+for (const q of waiting) ok(R.layout(q.s).some(l => l.t === 'turn' && q.x > l.x0 && q.x < l.x1), 'a car waiting to turn is outside its lane');
+console.log(bad ? `big roads: ${bad} problems` : 'big roads ok');
+process.exit(bad ? 1 : 0);

@@ -61,6 +61,7 @@ await Promise.race([document.fonts.load('700 40px Overpass').catch(() => {}), wa
 const view = new View(canvas, assets);
 Object.assign(view, { paused: true, unseen: true, motion: false });
 view.resize();
+await send('/note', `the builder is ready after ${Math.round(performance.now())} ms`);
 for (;;) {
   const job = await fetch('/job').then(r => r.json()).catch(() => null);
   if (!job) await wait(500);

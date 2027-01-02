@@ -21,6 +21,7 @@ const ALL = [
   ['suits'],
   ['view'],
   ['room'],
+  ['city'],
   ['bikes'],
   ['rails'],
   ['lapse'],
@@ -29,6 +30,7 @@ const ALL = [
   ['same'],
   ['cars'],
   ['fleet'],
+  ['trucks'],
   ['models'],
   ['people'],
   ['mapdata'],
@@ -38,11 +40,16 @@ const ALL = [
   ['spare'],
   ['tangents'],
   ['glare'],
+  ['arterial'],
   ['credits'],
   ['where'],
   ['area'],
   ['names'],
+<<<<<<< HEAD
   ['cameras'],
+=======
+  ['carparks'],
+>>>>>>> origin/main
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));

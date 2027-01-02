@@ -6,6 +6,16 @@ export default {
   pickup: ['anywhere', 'cars'],
   van: ['anywhere?', 'cars', 'a delivery van of no particular make'],
   truck: ['anywhere?', 'cars', 'a light truck of no particular make'],
+  truckbox: ['nz', 'freight', 'a delivery truck with a hard box'],
+  truckcurtain: ['nz', 'freight', 'a rigid truck with curtain sides'],
+  truckdeck: ['nz', 'freight', 'a flat deck with packed timber'],
+  trucksemi: ['nz', 'freight', 'a cab over its engine, with a curtain-sided semi-trailer on three axles'],
+  truckcontainer: ['nz', 'freight', 'the same with a 40 foot container'],
+  trucktractor: ['nz', 'freight', 'without its trailer'],
+  trailercurtain: ['nz', 'freight', 'left standing on its legs'],
+  trailerskeleton: ['nz', 'freight', 'for containers, empty'],
+  container20: 'anywhere', // 6.06 m
+  container40: 'anywhere', // 12.19 m
   compact: ['anywhere', 'cars', 'a small five-door hatchback of no particular make'],
   wagon: ['anywhere', 'cars', 'of no particular make'],
   mover: ['anywhere', 'cars', 'a people mover of no particular make'],

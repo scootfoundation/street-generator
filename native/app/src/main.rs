@@ -1,5 +1,6 @@
 //! The native app: today's editing screens in a window, with the street traced live in place of their 3D view.
-//!   street-app [--serve 8123]
+//!   street-app [--serve 8123] [--try "sample=dominion#preview"]
+//! --try: what would be in the address of the browser app, to open a street at once.
 //! With a folder of a written-down street, or --street, it shows that one street alone and nothing can be edited:
 //!   street-app <folder> | --street "st=dominion&v=after" [--measure [small]] [--serve 8123]
 //! --street builds the street with the browser app's own code and hands it over, in place of a folder.
@@ -239,7 +240,7 @@ fn main() {
     let desk = Desk::new(live.clone(), after("--keep"), !slow);
     let app = App { live: live.clone(), desk, web, alone: folder.is_some() || street.is_some() };
     if let Some(dir) = folder {
-        live.open(0, Parts::Folder(dir.clone()));
+        live.open(0, Parts::Folder(dir.clone()), || {});
     }
     if let Some(port) = after("--serve") {
         return serve(app, port.parse().unwrap());
@@ -251,7 +252,8 @@ fn main() {
     let at = if cfg!(windows) { "http://street.localhost/" } else { "street://localhost/" };
     // streets, and what was chosen last, are kept here, wherever the program itself is
     let mut kept = WebContext::new(dirs::data_local_dir().map(|d| d.join("Street generator")));
-    let editor = page(&app, &mut kept).with_url(street.map_or(at.to_string(), |s| format!("{at}?{}", s.replacen("st=", "street=", 1))));
+    let first = street.map(|s| s.replacen("st=", "street=", 1)).or_else(|| after("--try"));
+    let editor = page(&app, &mut kept).with_url(first.map_or(at.to_string(), |s| format!("{at}?{s}")));
     #[cfg(not(target_os = "linux"))]
     let _editor = editor.build(&window).unwrap();
     // a second page that builds streets, so that the first never has to wait. One dot, as a page that is hidden is slowed down
