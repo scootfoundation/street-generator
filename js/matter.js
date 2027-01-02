@@ -23,6 +23,8 @@ const KINDS = {
   stone: { draw: 'plaster', size: 3.4, gain: 1, relief: .8, rough: 1, wear: .9 },
   trim: { draw: 'trim', size: 2.4, gain: 1, relief: .8, rough: 1, wear: .8 },
   precast: { draw: 'precast', size: 4.8, gain: 1, relief: .8, rough: 1, wear: 1.1 },  // concrete panels, 4.8 m wide
+  tiltslab: { draw: 'tiltslab', size: 6, gain: 1, relief: .8, rough: 1, wear: .35 }, // painted concrete panels, 6 m wide, as on big stores and factories
+  tray: { draw: 'tray', size: 3, gain: 1, relief: 1, rough: 1, wear: .35 },          // painted metal wall sheet with square ribs 200 mm apart, running up the picture
   weather: { draw: 'boards', size: 2.6, gain: 1, relief: 1, rough: 1, wear: .7 },      // painted weatherboards, 162 mm apart
   tile: { draw: 'tiles', size: .9, gain: 1, relief: 1, rough: 1, wear: .35 },          // glazed tiles, 150 by 75 mm, as on old shopfronts
   lining: { draw: 'lining', size: 1.2, gain: 1, relief: 1, rough: 1, wear: .25 },      // painted boards with grooves between, 100 mm wide, under verandahs and eaves

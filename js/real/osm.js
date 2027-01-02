@@ -228,7 +228,7 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       const p = xz(e);
       if (t.natural === 'tree') trees.push(p);
       else if (t.highway === 'traffic_signals') signals.push(p);
-      else if (t.shop || t.amenity) shops.push(p);
+      else if (t.shop || t.amenity) shops.push(Object.assign(p, { sells: t.shop || t.amenity }));
       continue;
     }
     if (e.type === 'relation') {
@@ -934,6 +934,11 @@ export function readPlace(els, { lat, lon, cc = '', name = '', place = '', lengt
       ...(shop ? { shop: 1 } : {}),
       ...(/^~?\d{4}/.test(b.t.start_date || '') ? { yr: +b.t.start_date.match(/\d{4}/)[0] } : {}),
       ...(useOf(b.t) ? { use: useOf(b.t) } : {}),
+      ...(b.t.building === 'supermarket' ||
+      b.t.shop === 'supermarket' ||
+      (b.A > 500 && shops.some(p => p.sells === 'supermarket' && inside(b.r, ...p)))
+        ? { sells: 'food' }
+        : {}),
       ...(b.house || small ? { home: 1 } : {}),
     });
   }
