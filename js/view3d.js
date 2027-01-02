@@ -13,6 +13,7 @@ import { Sky } from './sky.js';
 import { railProps, tramBuild, tramPlace } from './tram.js';
 import { aklProps } from './places/auckland-props.js';
 import { AKL } from './places/auckland.js';
+import { roomFor } from './elbow-room.js';
 import { riders } from './figures.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
@@ -1243,6 +1244,7 @@ export class View {
         }
         const d = Math.hypot(x - c.x, z - c.z);
         if (d > 170) continue;
+        if (d < 0.8 && Math.abs(y + 0.9 - c.y) < 1.5) continue; // the camera is inside them
         sp.center.set(x, y + 0.9, z);
         if (d > 25 && !fr.intersectsSphere(sp)) continue;
         if (q.p.m.child && f0 > 17) continue;
@@ -1504,6 +1506,10 @@ export class View {
           : { back: 27, out: 1.5, y: 17, to: 15, x: 3.4, ty: 0 };
       p = W(n - d * k.back, -d * (S.bl - k.out), k.y);
       t = W(n + d * k.to, d * k.x, k.ty);
+    } else if (kind === 'eye' && !S.geo && S.st.place === 'auckland' && Math.abs(n - s) < 60) {
+      const k = AKL.eye;
+      p = W(n - d * k.back, d * k.x, k.y);
+      t = W(n + d * k.to, d * k.tx, k.ty);
     } else if (kind === 'eye') {
       p = W(s - d * 6, d > 0 ? fw.x0 * 0.35 + fw.x1 * 0.65 : -fw.x0 * 0.3 - fw.x1 * 0.7, 1.75);
       t = W(s + d * 24, 0, 2.6);
@@ -1513,6 +1519,7 @@ export class View {
     }
     this.cam.position.copy(p);
     this.ctl.target.copy(t);
+    if (this.sim) roomFor(this);
     this.ctl.home = () => this.look(kind, s);
     this.ctl.update();
     this.moved = true;
