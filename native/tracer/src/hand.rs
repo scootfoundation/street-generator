@@ -69,6 +69,9 @@ impl Hands {
 
     pub fn take(&mut self) -> Parts {
         self.whole = false;
+        // vendor/pathtracer.js works this table out from fixed numbers alone (EnergyTexture). To make it again after an
+        // update of that file: leave out `energy` in js/native.js once, and --keep has it, the one sheet of 32 x 32 x 31
+        self.given.entry("energy".into()).or_insert_with(|| include_bytes!("energy.bin").to_vec());
         Parts::Given(std::mem::take(&mut self.given))
     }
 }

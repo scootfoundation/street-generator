@@ -21,6 +21,7 @@ const ALL = [
   ['suits'],
   ['view'],
   ['room'],
+  ['city'],
   ['bikes'],
   ['rails'],
   ['lapse'],
