@@ -17,7 +17,7 @@ import { tramBuild, tramPlace } from './tram.js';
 import { AKL } from './places/auckland.js';
 import { drawRoadsigns } from './places/auckland-signart.js';
 import { openView, betweenLanes, insideOf, stepAside } from './elbow-room.js';
-import { keepInside, reachOf, riders } from './figures.js';
+import { atWheel, keepInside, reachOf, riders } from './figures.js';
 import { raiseSet } from './tables.js';
 import { addPoses, FRAMES, POSE } from './poses.js';
 import { heldBy, hold, emptyHands, fullHands, poseOf } from './carried.js';
@@ -43,7 +43,7 @@ import { startSkins, skinsReady } from './skinahead.js';
 import { drawnTextures, streetProps, whileWaiting } from './early.js';
 import { askForAll, noSurroundings } from './shaders.js';
 import { clearestSpot } from './first-look.js';
-import { inOtherClothes } from './wardrobe.js';
+import { inOtherClothes, inUniform } from './wardrobe.js';
 import { flowers } from './drift.js';
 import { reliefShading } from './relief.js';
 import { boxful } from './places/auckland-flax.js';
@@ -290,15 +290,14 @@ export async function loadAssets(progress) {
   performance.mark('street: files read');
   await skinsReady();
   out.people.sort((a, b) => (a.m.n < b.m.n ? -1 : 1));
-  out.people.push(
-    ...inOtherClothes(out.people, (canvas, like) => {
-      const t = new T.CanvasTexture(canvas);
-      t.flipY = like.flipY;
-      t.colorSpace = like.colorSpace;
-      t.anisotropy = like.anisotropy;
-      return t;
-    }),
-  );
+  const redrawn = (canvas, like) => {
+    const t = new T.CanvasTexture(canvas);
+    t.flipY = like.flipY;
+    t.colorSpace = like.colorSpace;
+    t.anisotropy = like.anisotropy;
+    return t;
+  };
+  out.people.push(...inOtherClothes(out.people, redrawn), ...inUniform(out.people, redrawn));
   await signFonts;
   return out;
 }
@@ -818,15 +817,24 @@ export class View {
         ...this.sim.veh.filter(v => v.k === 'rider').map(v => ({ v, r: v.r })),
         ...riders(this),
       ],
-      ad = this.as.people.filter(p => !p.m.child);
+      folk = this.as.people.filter(p => !p.m.job),
+      ad = folk.filter(p => !p.m.child),
+      drivers = this.as.people.filter(p => p.m.job === 'driver');
     this.crowd = this.as.people.map(p => ({ p, l: [] }));
     {
       const near = new Map(),
         path = S.path;
       let qi = 0; // nobody stands near someone who looks the same: everyone takes the look worn furthest from them
       for (const q of all) {
-        const kid = this.as.people.filter(p => p.m.child),
-          set = q.st?.child ? kid : q.in || q.v || q.st || q.w?.k || q.w?.by ? ad : this.as.people,
+        const kid = folk.filter(p => p.m.child),
+          set =
+            atWheel(q) && drivers.length
+              ? drivers
+              : q.st?.child
+                ? kid
+                : q.in || q.v || q.st || q.w?.k || q.w?.by
+                  ? ad
+                  : folk,
           p0 = q.st
             ? [q.st.x, q.st.z]
             : q.w
