@@ -242,11 +242,11 @@ export function city(o, R) {
   sheet(o, 'asphalt', C, -0.012);
   sheet(o, 'asphalt', S, 0.01);
   const clean = a => whole(grow(grow(a, -0.45), 0.45)); // without the splinters that lanes running close by cut off it
-  const walks = clean(minus(F, S));
+  const walks = minus(clean(plus(minus(F, S), own)), own); // a sliver beside the designed footpath stays, or it would be a crack
   sheet(o, 'flags', walks, 0.15);
   if (homes.length) sheet(o, 'turf', berm, 0.15);
   sheet(o, 'pavers', T, 0.03);
-  carparks(o, R, own, wide);
+  carparks(o, R, own, wide, plus(walks, berm, S, T, P));
   if (R.where.nzKit) {
     forecourtsAndRoofs(o, R, own, wide);
     driveThroughs(o, R);
