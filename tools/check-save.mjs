@@ -17,10 +17,19 @@ try {
     await p.route(/fonts\.googleapis/, r => r.abort()); await p.route(/js\/view3d\.js/, js(VIEW + REST)); await p.route(/js\/trace\.js/, js('export const able = async () => true'));
     await p.goto(`http://127.0.0.1:${srv.address().port}/?${app}&sample=first`); await p.waitForFunction('window.appReady?.view.S && document.getElementById("load").hidden');
     const save = async (button, want) => { n++; try { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }), p.click(button)]), name = d.suggestedFilename(), png = fs.readFileSync(await d.path()).subarray(1, 4).toString() === 'PNG'; if (name !== want || !png) throw Error(`saved ${name}, ${png ? 'a' : 'not a'} PNG`) } catch (e) { bad++; console.log(`FAIL ${app}: ${want}: ${e.message.split('\n')[0]}`) } };
-    for (const tod of ['day', 'dusk', 'night']) for (const shot of ['before', 'after', 'both']) {
+    for (const tod of ['day', 'golden', 'dusk', 'night']) for (const shot of ['before', 'after', 'both']) {
       if (shot !== 'both') await p.click(`[data-v=${shot}]`); await p.click('#go'); await p.selectOption('#rd', tod); await p.setChecked('#rb', shot === 'both'); await p.click('#rg'); await p.waitForSelector('#out:not([hidden])');
       const end = tod === 'day' ? '' : '-' + tod, name = v => `first-avenue-${v === 'before' ? 'today' : 'proposed'}${end}.png`; await save('#os', name(shot === 'before' ? 'before' : 'after')); if (shot === 'both') await save('#os2', name('before')); await p.click('#oc');
     }
+    // a picture is saved as it was made, unless its credit is asked for
+    const made = async () => { await p.click('#go'); await p.setChecked('#rb', false); await p.click('#rg'); await p.waitForSelector('#out:not([hidden])') };
+    const saved = async () => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }), p.click('#os')]); return fs.readFileSync(await d.path()).length };
+    await made(); n += 2;
+    const own = await p.evaluate(() => fetch(document.querySelector('#pic img').src).then(r => r.blob()).then(b => b.size)), clean = await saved();
+    await p.check('#ocr input'); const marked = await saved();
+    if (clean !== own) { bad++; console.log(`FAIL ${app}: the saved picture is not the one that was made`) }
+    if (marked === own) { bad++; console.log(`FAIL ${app}: no credit on the picture after asking for it`) }
+    if (!/CREDITS\.txt/.test(await p.textContent('#ocr [data-k=text]'))) { bad++; console.log(`FAIL ${app}: no credit to copy under the picture`) }
     await p.close();
   }
 } finally { await b.close(); srv.close() }

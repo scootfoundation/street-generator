@@ -21,7 +21,8 @@ export function sunOver(S, u) {
   if (at) return solar(at.lat, SUMMER(at.lat), 6 + u * 12.5);
   const f = S.path.at(S.L / 2);
   const az = Math.atan2(f.tx, f.tz) + 1.6 - u * 3.6;
-  const el = 0.28 + Math.sin(u * Math.PI) * 0.78;
+  const late = Math.min(1, Math.max(0, (u - 0.85) / 0.13)); // low enough at the end for golden hour
+  const el = 0.28 + Math.sin(u * Math.PI) * 0.78 - 0.12 * late * late;
   return [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
 }
 /** where the sun went down, for dusk pictures: Dominion Road shows a winter dusk, when it sets well north of west, in view up the street */

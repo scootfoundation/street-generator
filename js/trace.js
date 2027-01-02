@@ -8,6 +8,7 @@ import * as T from 'three';
 import { keep } from './keep.js';
 import { stage, watch } from './ledger.js';
 import { whole } from './whole.js';
+import { vivid } from './vivid.js';
 import { park, shed, fell, handOver, half, release, inBatches, workOnCard } from './spare.js';
 import { squeeze } from './rooms.js';
 import { glow, glowing, litRoom, shopRoom, windowRoom, LIT } from './glow.js';
@@ -861,14 +862,10 @@ function develop(px, W, H, { exposure = 0, tod = 'day', glare = 0.03, local = 0.
     }
     const m = z[0] * 0.2126 + z[1] * 0.7152 + z[2] * 0.0722,
       cool = (day ? 0.014 : 0) * (1 - m) * (1 - m) * m * 6,
-      warm = 0.03 * m * m * (1.35 - m);
+      warm = 0.03 * m * m * (1.35 - m),
+      gain = day ? vivid(z[0], z[1], z[2], 1 + punch * 0.28) : 0.62 + 0.46 * step(0, 0.4, m);
     for (let k = 0; k < 3; k++)
-      d[i * 4 + k] =
-        (m +
-          (z[k] - m) * (day ? 1 + punch * 0.28 : 0.62 + 0.46 * step(0, 0.4, m)) +
-          cool * [-0.3, 0.1, 1][k] +
-          warm * [0.6, 0.1, -1][k]) *
-        255;
+      d[i * 4 + k] = (m + (z[k] - m) * gain + cool * [-0.3, 0.1, 1][k] + warm * [0.6, 0.1, -1][k]) * 255;
     d[i * 4 + 3] = 255;
   }
   return o;

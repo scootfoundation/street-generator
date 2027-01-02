@@ -31,4 +31,24 @@ for (const n of ['', 'dominion'])
     if (!ok) bad++;
     console.log((n || 'new york').padEnd(10), look.padEnd(7), `${moving} people blurred, ${far} jumped, ${wrong} faults`, ok ? 'ok' : 'WRONG');
   }
+
+// Somebody standing still only softens, however near the camera, and a rider never moves apart from the bike: both once came out as headless ghosts.
+{
+  const view = { sim: { walk: [], cross: [], veh: [] }, S: {}, H: () => 0, cam: { position: {} } };
+  let most = 0;
+  let apart = 0;
+  for (let d = 1; d < 60; d += 0.5) {
+    const L = new Lapse(view, 'soft');
+    const still = { r: d * 0.137, st: { x: d, z: 1 } };
+    for (let k = 0; k < L.n; k++) {
+      L.k = k;
+      const [x, , z] = L.stir(still, 20, d, 0, 0, 0, 1, 0);
+      most = Math.max(most, Math.hypot(x, z));
+      if (L.stir({ r: 0.3, v: {} }, 0, d, 0, 0, 0, 1, 0).join() !== '0,0,0,1,0') apart++;
+    }
+  }
+  const ok = most < 0.05 && !apart; // a head is about 0.2 m across
+  if (!ok) bad++;
+  console.log('standing still: moves up to', most.toFixed(3), 'm, riders off their bikes', apart, ok ? 'ok' : 'WRONG');
+}
 process.exit(bad ? 1 : 0);

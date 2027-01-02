@@ -4,6 +4,7 @@ import { Plan } from './plan.js';
 import { Section } from './section.js';
 import { hasRealGround } from './ground.js';
 import { panel } from './share.js';
+import { creditBar, creditLink, creditText, toSave } from './credits.js';
 import { siteOf, known, fetchLandmarks } from './real/landmarks.js';
 import { fetchSurvey } from './around/survey.js';
 import { startSkins } from './skinahead.js';
@@ -483,6 +484,8 @@ function junctions({ cross, L }) {
     .sort((a, b) => Math.abs(a - L / 2) - Math.abs(b - L / 2));
   return l.length ? l : [L / 2];
 }
+/** what a real place borrows from elsewhere, or '' */
+const placeNote = () => (app.R.geo ? noteFor(regionAt(app.R.geo.lat, app.R.geo.lon)) : '');
 /** build the street on show. The skyline of a new place is fetched first (under a second), as a landmark close by would otherwise mean building everything twice */
 let waiting = '',
   asked = '';
@@ -510,16 +513,7 @@ function build3d() {
     waiting = '';
   }
   view.stale = false;
-  $('osm').hidden = !app.st.lots && !app.R.geo && app.st.place !== 'auckland';
-  const note = app.R.geo && noteFor(regionAt(app.R.geo.lat, app.R.geo.lon));
-  $('osm').textContent =
-    'Map data © OpenStreetMap contributors. ' +
-    (app.R.geo
-      ? 'Heights: Terrain Tiles'
-      : app.st.lots
-        ? 'Heights © LINZ, CC BY 3.0 NZ. Roofs and trees © LINZ, Auckland Council, CC BY 4.0'
-        : '') +
-    (note ? '. ' + note : '');
+  creditLink($('osm'), app.st, placeNote());
   if (view.rendering) return void (view.stale = true);
   view.resize();
   if (!make(app.R)) return;
@@ -656,7 +650,7 @@ $('go').onclick = async () => {
     m => m.able(),
     () => false,
   );
-  s.innerHTML = `<b style="font-size:17px">Render this view</b><label>Image width<select id="rw"><option value="1600">1600 px</option><option value="2400" selected>2400 px</option><option value="3600">3600 px</option></select></label><label>Shape<select id="rshape"><option value="1.7778" selected>Wide, 16:9</option><option value="1.5">Photo, 3:2</option><option value="1">Square</option><option value="">Same as the view on screen</option></select></label><label>Quality<select id="rq"><option value="draft">Draft</option><option value="good" selected>Good</option><option value="best">Best, slowest</option></select></label>${able ? `<label>Time of day<select id="rd"><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>` + box('rt', 1, 'Realistic light (path traced)') : ''}${blurChoice(able)}${box('rb', 0, 'Render today and proposed, to compare')}<button class="go" id="rg">Start render</button><span class="mut">${able ? 'Realistic light follows sun and sky light as it bounces around the street.' : 'This browser cannot path trace, so the street is lit with many sun and sky samples.'} The time depends on your graphics card.</span>`;
+  s.innerHTML = `<b style="font-size:17px">Render this view</b><label>Image width<select id="rw"><option value="1600">1600 px</option><option value="2400" selected>2400 px</option><option value="3600">3600 px</option></select></label><label>Shape<select id="rshape"><option value="1.7778" selected>Wide, 16:9</option><option value="1.5">Photo, 3:2</option><option value="1">Square</option><option value="">Same as the view on screen</option></select></label><label>Quality<select id="rq"><option value="draft">Draft</option><option value="good" selected>Good</option><option value="best">Best, slowest</option></select></label>${able ? `<label>Time of day<select id="rd"><option value="day">Day</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>` + box('rt', 1, 'Realistic light (path traced)') : ''}${blurChoice(able)}${box('rb', 0, 'Render today and proposed, to compare')}<button class="go" id="rg">Start render</button><span class="mut">${able ? 'Realistic light follows sun and sky light as it bounces around the street.' : 'This browser cannot path trace, so the street is lit with many sun and sky samples.'} The time depends on your graphics card.</span>`;
   $('rg').onclick = () => {
     const o = {
         shape: +$('rshape').value || 0,
@@ -807,14 +801,16 @@ function show(list, o) {
     p.onpointerdown = null;
   }
   const nm = slug(),
+    credit = creditText(app.st),
     sv = (k, b) => {
       b.onclick = async () => {
         await keep(
           `${nm}-${k === 'before' ? 'today' : 'proposed'}${o.traced && o.tod !== 'day' ? '-' + o.tod : ''}.png`,
-          shots[k].blob,
+          await toSave(shots[k].blob, credit),
         );
       };
     };
+  creditBar($('ocr'), credit);
   $('os').hidden = !canSave();
   sv(list.at(-1), $('os'));
   $('os2').hidden = !canSave() || list.length < 2;
@@ -833,7 +829,7 @@ function show(list, o) {
         ...shots,
         name: app.st.name,
         slug: nm,
-        credit: $('osm').hidden ? '' : $('osm').textContent,
+        credit: [credit, placeNote()].filter(Boolean).join('. '),
         keep: canSave() ? keep : null,
       });
   };
@@ -841,6 +837,7 @@ function show(list, o) {
 const sharing = on => {
   $('share').hidden = !on;
   $('pic').hidden = on;
+  $('ocr').hidden = on;
   $('osh').textContent = on ? 'Back to the slider' : 'Share';
   if (!on) onresize?.();
 };
