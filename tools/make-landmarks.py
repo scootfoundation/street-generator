@@ -178,6 +178,15 @@ disc=lambda x,z,r,n=10:([(x+r*math.cos(i/n*2*math.pi),z+r*math.sin(i/n*2*math.pi
 # the map has only Liberty's pedestal: a plain figure to stand on it. x, z, radius, foot, top, shape
 FIGURE={'Q9202':('#7fa796',[(0,0,5.4,46.9,58,''),(0,0,4.7,58,69,''),(0,0,3.9,69,77,''),(0,0,2.3,77,85,'d'),(2.6,2.6,1.1,72,89.5,''),(2.6,2.6,1.6,89.5,93,'p'),(-2.6,1.6,1.6,64,73,'')])}
 SQUARE={'Q37200':(230.3,146.6),'Q208358':(215.3,143.5),'Q216865':(53,260,-9,'#d9d6cd')} # plain pyramids: side, height, turned by, colour
+# Auckland's Sky Tower is mapped as a few pale rings, and its dark glass bands are what people know it by: modelled here, on the mapped spot and to its real height. [from, to, radius there, radius at the top, glass?] in metres
+SKY=[(0,168,6.2,5.8),(160,163,7.4,7.4),(168,176,5.8,8.6),(176,181,9,9.6,1),(181,182.5,10.4,11),(182.5,187,11,16.5),(187,191,16.6,17.4,1),(191,192.4,19,19),(192.4,196.5,14.6,14.2,1),(196.5,197.8,15.4,15.4),(197.8,202,12.4,12,1),(202,203.4,13,13),(203.4,214,9.4,7.6),(214,215.6,9.6,9.6),(215.6,224,6.4,5.8,1),(224,226,8.2,8.2),(226,246,4.1,3.6),(246,247.4,5.4,5.4),(247.4,272,2.7,2.4),(272,273,3.6,3.6),(273,300,1.7,1.4),(300,301,2.2,2.2),(301,328,.9,.5)]
+def skytower(x,z,pale='#aeb5b7',dark='#1c2932'):
+    r1=lambda P:[round(v*10) for p in P for v in p]
+    o=[[round(a*10),round(b*10),'f',round(t/r*1000),-1,'c',dark if g else pale,'',r1(disc(x,z,r,20)[0]),0] for a,b,r,t,*g in SKY]
+    for i in range(8): # the legs: thin fins that slope up to the shaft
+        a=i*math.pi/4; c,s=math.cos(a),math.sin(a); R=[(x+c*u-s*v,z+s*u+c*v) for u,v in((5,-1),(14,-1),(14,1),(5,1))]; R=R if area(R)>0 else R[::-1]
+        o.append([0,340,'s',338,(90+i*45)%360,'c',pale,'',r1(R),0])
+    return o
 def bake(k):
     d=K[k]
     if k in SKIP: return None,'skip'
@@ -211,6 +220,8 @@ def bake(k):
         p,j,c,c2=IRON[k]; r=max((b[1][0] for b in O),key=lambda r:abs(area(r)),default=None); e=max(((r[i-1],r[i]) for i in range(len(r))),key=lambda e:math.dist(*e)) if r else ((0,0),(1,0)); d['h']=p[-1][0]
         if r: c0=cen(r); d['lat']-=c0[1]/110540; d['lon']+=c0[0]/(111320*math.cos(la*math.pi/180))
         return [[0,p[-1][0]*10,'L',0,round(math.degrees(math.atan2(e[1][1]-e[0][1],e[1][0]-e[0][0]))),'m',c,c2,[round(v*10) for q in p for v in q[:2]],sum(1<<i for i,q in enumerate(p) if q[2])*1000+j]],'iron'
+    if d['n']=='Sky Tower' and -37<la<-36:
+        x,z=max((c for T,s,c in L if (num(T.get('height')) or 0)>280),key=lambda c:-math.hypot(*c)); return skytower(x,z),'model'
     top=lambda T:num(T.get('height')) or ((num(T.get('building:levels')) or 0)+(num(T.get('building:min_level')) or 0)*0)*3.5
     out=[];win=bool(WIN.search(t)) and not HOLY.search(t); gen='stone' if HOLY.search(t) else 'win' if win else 'conc'
     def put(T,s,y0,y1,sh,rh,c=None,m=None):
