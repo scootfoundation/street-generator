@@ -18,7 +18,7 @@ function bogie(X, z) {
   X.box(0, .32, z, 1.3, .2, 2.3, '#17191b');
 }
 /** a box of roof equipment with its edges taken off, a lid line and louvres along both sides */
-function gear(X, z, l, { w = .84, h = .36, y = DECK + .03, fans = 0, col = '#b3b8b8' } = {}) {
+function gear(X, z, l, { w = .74, h = .36, y = DECK + .03, fans = 0, col = '#b3b8b8' } = {}) {
   const e = .035, O = [[-w, 0], [w, 0], [w, h - e], [w - e, h], [-w + e, h], [-w, h - e]].map(p => new T.Vector2(...p));
   X.add(new T.ExtrudeGeometry(new T.Shape(O), { depth: l - .04, bevelEnabled: true, bevelThickness: .02, bevelSize: .0, bevelSegments: 1 }), col, new T.Matrix4().makeTranslation(0, y, z - l / 2 + .02));
   for (const s of [-1, 1]) { X.box(s * (w + .002), y + h * .74, z, .008, .01, l - .06, '#4b5154'); for (let k = -l / 2 + .16; k < l / 2 - .12; k += .11) X.box(s * (w + .004), y + h * .38, z + k, .014, h * .4, .05, '#555c5f') }
@@ -26,7 +26,7 @@ function gear(X, z, l, { w = .84, h = .36, y = DECK + .03, fans = 0, col = '#b3b
   for (const s of [-1, 1]) for (const k of [-.3, .3]) X.box(s * (w - .14), y + h + .006, z + k * l, .1, .014, .05, '#6b7275'); // lifting eyes
 }
 /** cables and a walkway along the roof */
-const along = (X, z0, z1) => { for (const s of [-1, 1]) { X.tube([s * .97, DECK + .06, z0], [s * .97, DECK + .06, z1], .022, '#2a2e30', 6); X.tube([s * .91, DECK + .05, z0], [s * .91, DECK + .05, z1], .014, '#c56a1c', 5) } };
+const along = (X, z0, z1) => { for (const s of [-1, 1]) { X.tube([s * .79, DECK + .03, z0], [s * .79, DECK + .03, z1], .018, '#2a2e30', 6) } };
 
 /** floor, ceiling, linings, seats in pairs facing along the tram, poles, straps and passengers between z0 and z1, leaving the doorways clear */
 function inside(X, z0, z1, doors) {
@@ -53,13 +53,13 @@ const neck = (X, a, c) => { const m = (a + c) / 2, l = Math.abs(c - a); X.box(0,
 const sides = (D, z) => { for (const s of [-1, 1]) D.add(new T.PlaneGeometry(.8, .15), '#fff', new T.Matrix4().makeRotationY(s * Math.PI / 2).setPosition(s * (HW - .062), 2.24, z)) };
 
 function cab(rear) { // 8.2 long behind z 4.1, nose towards +z
-  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(); front(F, back, doors, -2.6, rear); inside(S, back + .23, 2.15, doors); neck(S, back - .02, back + .23); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .74, col: '#a4aaaa' }); along(X, back + .3, .9);
-  for (const s of [-1, 1]) { X.tube([s * 1.2, 2.56, 2.62], [s * 1.44, 2.5, 2.74], .018, BLACK, 7); X.box(s * 1.45, 2.42, 2.76, .07, .2, .12, BLACK, 0, s * .2) } // cameras in place of mirrors
+  const back = -4.1, doors = [[1.3, .5]], F = new Sheets(), X = b(), S = b(), D = b(); front(F, back, doors, -2.6, rear); inside(S, back + .23, 2.15, doors); neck(S, back - .02, back + .23); bogie(X, -2.6); gear(X, -2.2, 2.7, { fans: 2 }); gear(X, .1, 1.3, { h: .3, w: .66, col: '#a4aaaa' }); along(X, back + .3, .9);
+  for (const s of [-1, 1]) { X.tube([s * 1.2, 2.56, 2.5], [s * 1.36, 2.55, 2.55], .02, BLACK, 7); X.box(s * 1.385, 2.52, 2.56, .07, .1, .17, BLACK, 0, s * .15) } // cameras in place of mirrors
   for (const s of [-1, 1]) { const a = [s * .12, 1.15, faceAt(.12, 1.15) + .03], c = [s * -.5, 1.9, faceAt(.5, 1.9) + .03]; if (s > 0) { X.tube(a, c, .011, '#1b1e20', 6); X.tube([c[0], 1.5, faceAt(.5, 1.5) + .012], [c[0], 2.26, faceAt(.5, 2.26) + .012], .011, '#1b1e20', 6) } } // the wiper
-  X.box(0, .2, 3.3, 1.5, .1, 1, '#17191b'); // under the nose
-  S.box(0, FL, 3.0, 2.1, .04, 1.6, '#33393c'); S.box(0, .86, 3.62, 1.7, .5, .34, '#23282b'); S.box(0, 1.1, 3.5, 1.6, .05, .5, '#1a1d1f', .22); for (const x of [-.45, 0, .45]) S.box(x, 1.2, 3.52, .32, .2, .03, '#14181a', -.5).box(x, 1.204, 3.503, .28, .16, .004, '#7fb7d6', -.5); S.box(0, 2.48, 2.75, 1.7, .03, 1, '#70777a'); // desk and screens
+  X.box(0, .2, 3.1, 1.3, .1, 1, '#17191b'); // under the nose
+  S.box(0, FL, 2.85, 1.9, .04, 1.3, '#33393c'); S.box(0, .86, 3.62, 1.7, .5, .34, '#23282b'); S.box(0, 1.1, 3.5, 1.6, .05, .5, '#1a1d1f', .22); for (const x of [-.45, 0, .45]) S.box(x, 1.2, 3.52, .32, .2, .03, '#14181a', -.5).box(x, 1.204, 3.503, .28, .16, .004, '#7fb7d6', -.5); S.box(0, 2.48, 2.75, 1.7, .03, 1, '#70777a'); // desk and screens
   for (const s of [-1, 1]) S.box(s * .8, 1.42, 2.2, .76, 2.16, .04, '#7f8688'); S.box(0, 2.3, 2.2, .86, .4, .04, '#7f8688'); S.box(0, .84, 2.62, .5, .1, .46, '#22272f').box(0, 1.22, 2.38, .48, .7, .09, '#22272f', -.1).box(0, 1.62, 2.34, .28, .18, .08, '#22272f', -.1); if (!rear) place(S, 0, -.06, 2.62, 2); // wall behind the driver, with its doorway, and the seat
-  D.add(new T.PlaneGeometry(1.15, .23), '#fff', new T.Matrix4().makeRotationX(-Math.atan2(nosed(2.42) - nosed(2.66), .24)).setPosition(0, 2.545, faceAt(0, 2.545) - .085)); S.box(0, 2.545, faceAt(0, 2.545) - .125, 1.36, .25, .05, '#0a0b0b', -.43); sides(D, -.2); // the sign, in its box behind the windscreen
+  D.add(new T.PlaneGeometry(1.06, .2), '#fff', new T.Matrix4().makeRotationX(-Math.atan2(nosed(2.48) - nosed(2.69), .21)).setPosition(0, 2.585, faceAt(0, 2.585) - .085)); S.box(0, 2.585, faceAt(0, 2.585) - .125, 1.3, .22, .05, '#0a0b0b', -.5); sides(D, -.2); // the sign, in its box behind the windscreen
   return [...F.parts({ gloss: X, plain: S }), { g: D.geo(), m: 'tramdest' }];
 }
 const nosed = y => faceAt(0, y);
@@ -87,7 +87,7 @@ const stopButton = () => { const B = b(); B.tube([0, 0, 0], [0, 1.16, 0], .038, 
 
 export function railProps(P) {
   P.stopbutton = stopButton();
-  P.tramCab = cab(); P.tramEnd = cab(true); P.tramMid = mid(5.2, [[0, .68]], { grille: [[-1.7, -.6], [.6, 1.7]], over: x => { gear(x, -1.1, 2, { fans: 1 }); gear(x, 1.15, 1.9, { h: .3, w: .78, col: '#a4aaaa' }) } }); P.tramBog = mid(5.8, [], { wheels: 0, over: x => { gear(x, -1.9, 1.3); gear(x, 2.05, .9, { h: .26, w: .7 }); panto(x) } }); P.tramshelter = shelter(); P.tramsign = stopsign(); P.tramtkt = ticket();
+  P.tramCab = cab(); P.tramEnd = cab(true); P.tramMid = mid(5.2, [[0, .68]], { grille: [[-1.7, -.6], [.6, 1.7]], over: x => { gear(x, -1.1, 2, { fans: 1 }); gear(x, 1.15, 1.9, { h: .3, w: .68, col: '#a4aaaa' }) } }); P.tramBog = mid(5.8, [], { wheels: 0, over: x => { gear(x, -1.9, 1.3); gear(x, 2.05, .9, { h: .26, w: .7 }); panto(x) } }); P.tramshelter = shelter(); P.tramsign = stopsign(); P.tramtkt = ticket();
   const g = new T.CylinderGeometry(.5, .5, 1, 6).rotateX(Math.PI / 2).translate(0, 0, .5); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); P.rod = [{ g, m: 'tint' }];
 }
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return wrap(c) };
