@@ -135,6 +135,7 @@ export function generate(R) {
       const n = Math.max(1, Math.ceil((sb - sa) / (shifts(sa, sb) ? 1 : 3)));
       for (let i = 0; i <= n; i++) rows.push(sa + ((sb - sa) * i) / n);
     }
+    const LOW = 0.0015; // tyre wear lies under the channel, which is at 0.003: at one height the channel goes black in finished pictures
     const wear = (q0, q1, i, at) => {
       const n = Math.max(1, Math.ceil((q1 - q0) / 4)),
         m = o.m('wear'),
@@ -144,7 +145,7 @@ export function generate(R) {
           r = at(s)[i];
         for (const u of [0, 1]) {
           const p = path.pos(s, u ? r.x1 : r.x0);
-          m.p.push(p[0], 0.003, p[1]);
+          m.p.push(p[0], LOW, p[1]);
           m.n.push(0, 1, 0);
           m.uv.push(u, s + i * 5);
           m.c.push(1, 1, 1);
