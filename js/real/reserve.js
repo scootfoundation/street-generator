@@ -19,6 +19,13 @@ export function housesAlong(walls, lots, onStreet, deep) {
   return front.length > 2 && plain.length > front.length * 0.7;
 }
 
+/** is it factories and yards along here? Their street is one chain too, or a little more */
+export function worksAlong(walls, lots, onStreet, deep) {
+  const front = walls.filter(b => b.A > 90 && b.q.some(q => onStreet(q.s) && Math.abs(q.x) < deep)),
+    yards = front.filter(b => /^(industrial|warehouse|factory)$/.test(b.t.building) || lots.some(l => l.use === 'industrial' && inside(l.p, ...b.r[0])));
+  return front.length > 1 && yards.length > front.length * 0.55;
+}
+
 /**
  * from the middle of the road to the front fences on one side.
  * wall: how far the houses stand, or null. kerb: how far the kerb is. quiet: a lane or shared street

@@ -162,6 +162,10 @@ struct Sheet { uint8_t* at; uint w, h, d, kind; };
 struct sampler { uint linear, wrap[3]; };
 struct level { float l; IN explicit level(float v) : l(v) {} };
 IN float from_srgb(uint8_t v) { const float c = v / 255.f; return c <= .04045f ? c / 12.92f : __builtin_powf((c + .055f) / 1.055f, 2.4f); }
+/// the same for a colour that is some whole number out of 255 already
+struct Light { float of[256]; Light() { for (int i = 0; i < 256; i++) of[i] = from_srgb(uint8_t(i)); } };
+static const Light LIGHT;
+IN float3 as_light(float3 c) { const int3 i = __builtin_convertvector(c * 255.f + .5f, int3); return float3{LIGHT.of[i.x & 255], LIGHT.of[i.y & 255], LIGHT.of[i.z & 255]}; }
 template <class T> struct Picture : Sheet {
   typedef typename Of<T, 4>::t Four;
   IN Four get(uint x, uint y, uint z) const {
@@ -250,6 +254,7 @@ struct World {
   const uint* which; // the number in the program of each thing in `top`
   const uint8_t* solid; // nothing to ask when a ray meets it
   uint count;
+  uint kinds; // how many shapes
   uint flat; // the one thing in `top` that is not a thing: all the small shapes that stand still, in one tree
 };
 /// the one this pixel is traced in: the street at one moment or another
@@ -404,6 +409,7 @@ World* street_open(const uint* geometry, const uint* shapes, uint n, const uint*
     const float still[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     w->all = rtcNewGeometry(w->rt, RTC_GEOMETRY_TYPE_INSTANCE);
     rtcSetGeometryInstancedScene(w->all, flat);
+    rtcReleaseScene(flat); // `all` keeps it
     stand(w->all, still);
     w->flat = m;
     rtcAttachGeometryByID(w->top, w->all, m);
@@ -412,13 +418,14 @@ World* street_open(const uint* geometry, const uint* shapes, uint n, const uint*
   w->which = which;
   w->solid = plain;
   w->count = m;
+  w->kinds = n;
   return w;
 }
 void street_slot(World* w, uint i, void* p) { w->slot[i] = p; }
 /// the same street at another moment: only what has moved is its own
 World* street_moment(const World* from, const uint* moved, const float* stands, uint n) {
   World* w = new World(*from);
-  w->things = new RTCGeometry[w->count];
+  w->things = new RTCGeometry[w->count]{};
   w->top = rtcNewScene(w->rt);
   rtcAttachGeometryByID(w->top, w->all, w->flat);
   for (uint i = 0, k = 0; i < w->count; i++) {
@@ -432,5 +439,22 @@ World* street_moment(const World* from, const uint* moved, const float* stands, 
   }
   rtcCommitScene(w->top);
   return w;
+}
+/// all: the street at each moment, the first of which the others were made from
+void street_close(World* const* all, uint n) {
+  const World* first = all[0];
+  for (uint k = n; k-- > 0;) {
+    World* w = all[k];
+    rtcReleaseScene(w->top);
+    for (uint i = 0; i < w->count; i++)
+      if (w->things[i] && (k == 0 || w->things[i] != first->things[i])) rtcReleaseGeometry(w->things[i]);
+    if (k) delete[] w->things, delete w;
+  }
+  for (uint i = 0; i < first->kinds; i++)
+    if (first->shapes[i]) rtcReleaseScene(first->shapes[i]);
+  rtcReleaseGeometry(first->all);
+  rtcReleaseDevice(first->rt);
+  delete[] first->things, delete[] first->shapes, delete[] first->shape, delete[] first->which, delete[] first->solid;
+  delete first;
 }
 }

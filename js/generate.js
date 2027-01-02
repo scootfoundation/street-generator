@@ -15,6 +15,7 @@ import { clutter } from './places/auckland-clutter.js';
 import { company } from './people.js';
 import { cutAtRails } from './rail-gap.js';
 import { dropKerbs } from './ramps.js';
+import { onDrive } from './street/yard-drives.js';
 import { furnish } from './places/auckland-seats.js';
 import { inUse } from './inuse.js';
 import { join } from './edges.js';
@@ -95,7 +96,7 @@ export function generate(R) {
   });
   {
     const paved = (s, x) => {
-      if (Math.abs(x) > bl - 0.05 || near(s, 2.2)) return false;
+      if (Math.abs(x) > bl - 0.05 || near(s, 2.2) || onDrive(R, s, x)) return false;
       if (near(s, 6.2)) {
         const p = path.pos(s, x);
         if (dip(p[0], p[1])) return false;

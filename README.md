@@ -46,6 +46,8 @@ Every push to `main` runs the checks and publishes to GitHub Pages at https://sc
 - `js/retail/` big stores, supermarkets, malls and rows of shops beside a car park, on their outlines from the map. `store.js` says which buildings are one (`storeKind`) and draws them, `fronts.js` finds the sides that face the parking, `signs.js` has the invented names and what each sells, and `skins.js` draws painted concrete panels and metal wall sheet, which sheds and factories can use too.
 - `js/places/auckland-seats.js`, `auckland-seat-props.js`: seats by the kerb and the mix of planted tubs.
 - `js/places/auckland-sheds.js`, `auckland-shed-shape.js`: industrial buildings of a real place on their own outlines: what kind each is and its offices, roller doors and glazing; and the roof and walls under it, for any outline. `tools/check-sheds.mjs` tries them on awkward shapes.
+- `js/places/auckland-yards.js`: the land round industrial sheds: planting, fences and gates, asphalt and concrete, parked cars and trucks, goods and containers. Its models are in `js/yard-props.js`, names in `auckland-trades.js`, and the truck crossings in `js/street/yard-drives.js`. `tools/check-yards.mjs` builds a street of factories and looks for anything standing in the wrong place.
+- `js/street-life.js`: how many people, buses and trucks there are among yards.
 - `js/places/parapet-backs.js`: the roof side of the walls that stand above an old shop's roof. `tools/check-roof-edges.mjs` fails if any building is hollow there.
 - `js/places/auckland-fronts.js`, `auckland-front-props.js`: above the verandahs, raised names and dates, sunk panels, casement windows with leaded glass.
 - `js/dairy.js`: the corner dairy, its crowded window. `js/big-cone.js`: the big plastic ice cream outside it.

@@ -7,15 +7,15 @@ For an agent's cloud machine, or GitHub's. Once, about 2 minutes:
     bash native/setup.sh tracer
     (cd native && cargo build --release -p street-render)
 
-Then, about a minute each at 1500 × 1000:
+Then, about a minute and a half each at 1500 × 1000:
 
     node native/picture.mjs "st=dominion&v=after&cam=207.6,9,1.7,215,3,1.9&fov=40&people=soft" out.png
 
 - The options are those of `dev.html` (`st`, `v`, `cam` or `p`, `fov`, `l`, `s`, `sun`, `hills`), with `people=soft` for people blurred as they walk, and `tod=dusk` or `night`.
 - It uses your own `js/` as it is, so change a model and run it again: nothing to build.
-- `--n 4` is 15 s quicker and a little smoother in mirrored glass; the usual 8 is close to 160 samples of the browser's. `--w 3000` for a larger one.
+- `--n 8` is half a minute quicker, and a little softer in mirrored glass. The usual 16 is close to 160 samples spread evenly. `--w 3000` for a larger one.
 - `--keep <folder>` writes the street down. Give that folder in place of the options and only the tracing is done again.
-- It takes up to 2.5 GB, and the browser beside it about as much, for its first half minute. It uses every core: two at once take twice as long each.
+- It takes up to 2.5 GB, and 3.3 GB together with the browser beside it. It uses every core: two at once take twice as long each.
 - If it fails, `--say` shows all that it and the page print. What it took to make quick is in `FASTER.md`.
 
 ## What is where

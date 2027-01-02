@@ -1,4 +1,4 @@
-//! From light to a picture: the app's own finishing steps (js/trace.js, js/guides.js, js/glint.js, js/vivid.js) for daylight,
+//! From light to a picture: the app's own finishing steps (js/trace.js, js/guides.js, js/glint.js, js/vivid.js) for day, dusk and night,
 //! with Intel's Open Image Denoise run as it is meant to be, on the card.
 use half::f16;
 use libloading::{Library, Symbol};
@@ -404,14 +404,45 @@ pub fn exposure(key: f32, l: &mut [f32], held: Option<f32>) -> f32 {
     exposure
 }
 
-/// film response, by day. held: the exposure of the picture before, which this one only moves towards
-fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) {
-    let px = veil(px, w, h, 0.02, 400.0);
+/// the light a picture is finished for
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum When {
+    Day,
+    Dusk,
+    Night,
+}
+
+impl When {
+    pub fn named(s: Option<&str>) -> When {
+        match s {
+            Some("dusk") => When::Dusk,
+            Some("night") => When::Night,
+            _ => When::Day,
+        }
+    }
+
+    /// by lamplight the exposure goes by the usual brightness alone, and only part of the way, so that the picture stays dark
+    fn by_lamps(self, key: f32) -> f32 {
+        let (e, k) = if self == When::Dusk { (2.7, 0.06f32) } else { (3.6, 0.015) };
+        e * (k / key).powf(0.35)
+    }
+}
+
+/// film response. held: the exposure of the picture before, which this one only moves towards
+fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>, when: When) -> (Vec<u8>, f32) {
+    let day = when == When::Day;
+    let (glare, top) = if day { (0.02, 400.0) } else { (0.06, 90.0) };
+    let px = veil(px, w, h, glare, top);
     let lum = |p: &Rgb| p[0] * 0.2126 + p[1] * 0.7152 + p[2] * 0.0722;
     let key = (px.par_iter().map(|p| lum(p).clamp(0.004, 4.0).ln() as f64).sum::<f64>() / px.len() as f64).exp() as f32;
     let mut l: Vec<f32> = px.iter().step_by(7).map(lum).collect();
-    let exposure = exposure(key, &mut l, held);
-    let local = even(&px, w, h, 0.2);
+    let exposure = if day { exposure(key, &mut l, held) } else { when.by_lamps(key) };
+    let local = even(&px, w, h, if when == When::Dusk { 0.12 } else { 0.2 });
+    let (red, blue) = match when {
+        When::Day => (0.985, 1.05),
+        When::Dusk => (0.93, 1.12),
+        When::Night => (0.97, 1.1),
+    };
     const M: [Rgb; 3] = [[0.8424, 0.0784, 0.0792], [0.0423, 0.8786, 0.0791], [0.0424, 0.0784, 0.8792]];
     const I: [Rgb; 3] = [[1.1969, -0.098, -0.099], [-0.0529, 1.1519, -0.0989], [-0.053, -0.098, 1.1511]];
     let f = |x: f32| {
@@ -424,7 +455,7 @@ fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) 
         .into_par_iter()
         .flat_map_iter(|i| {
             let e = exposure * local[i];
-            let p = [px[i][0] * e * 0.985, px[i][1] * e, px[i][2] * e * 1.05];
+            let p = [px[i][0] * e * red, px[i][1] * e, px[i][2] * e * blue];
             let c: Rgb = std::array::from_fn(|k| {
                 let v = (M[k][0] * p[0] + M[k][1] * p[1] + M[k][2] * p[2]).max(1e-10);
                 f(((v.log2() + 12.47393) / 16.5).clamp(0.0, 1.0))
@@ -436,9 +467,14 @@ fn develop(px: &[Rgb], w: usize, h: usize, held: Option<f32>) -> (Vec<u8>, f32) 
                 y + punch * 2.6 * y * (1.0 - y) * if y < 0.36 { y - 0.36 } else { (y - 0.36) * (1.1 - 0.45 * y) }
             });
             let m = lum(&z);
-            let cool = 0.014 * (1.0 - m) * (1.0 - m) * m * 6.0;
+            let cool = (if day { 0.014 } else { 0.0 }) * (1.0 - m) * (1.0 - m) * m * 6.0;
             let warm = 0.03 * m * m * (1.35 - m);
-            let gain = vivid(z, 1.0 + punch * 0.28);
+            let gain = if day {
+                vivid(z, 1.0 + punch * 0.28)
+            } else {
+                let t = (m / 0.4).clamp(0.0, 1.0);
+                0.62 + 0.46 * t * t * (3.0 - 2.0 * t)
+            };
             (0..3).map(move |k| ((m + (z[k] - m) * gain + cool * [-0.3, 0.1, 1.0][k] + warm * [0.6, 0.1, -1.0][k]) * 255.0).round().clamp(0.0, 255.0) as u8)
         })
         .collect();
@@ -453,6 +489,7 @@ pub struct How<'a> {
     pub sky: &'a [f32],             // behind the street: 4 numbers a pixel, top row first
     pub what: For,
     pub held: Option<f32>,
+    pub when: When,
 }
 
 /// from light to a picture, 3 bytes a pixel, and the exposure it was given
@@ -493,6 +530,7 @@ pub fn picture(colour: &[u32], ends: &[u32], how: &How, mut cleaner: Option<&mut
         });
     };
     // with few samples an edge against the sky is stair-stepped, so there the sky goes in first and the cleaning smooths it
+    let day = how.when == When::Day;
     let few = how.what != For::Good;
     if few {
         sky(&mut px);
@@ -505,17 +543,20 @@ pub fn picture(colour: &[u32], ends: &[u32], how: &How, mut cleaner: Option<&mut
     lap("grain cleaned");
     if !few {
         px.par_iter_mut().zip(&raw).for_each(|(p, r)| {
-            if r[1] > 60.0 && p[0].max(p[1]).max(p[2]) > 30.0 {
+            let bright = if day { r[1] } else { r[0].min(r[1]).min(r[2]) };
+            if bright > 60.0 && p[0].max(p[1]).max(p[2]) > 30.0 {
                 *p = *r;
             }
         });
     }
-    glint(&mut px, w);
+    if day {
+        glint(&mut px, w);
+    }
     if !few {
         sky(&mut px);
     }
     lap("glints");
-    let o = develop(&px, w, h, how.held);
+    let o = develop(&px, w, h, how.held, how.when);
     lap("developed");
     o
 }

@@ -6,6 +6,7 @@ import { spread } from './crossing.js';
 import { waiting } from './places/auckland-road.js';
 import { slips } from './street/slip-lanes.js';
 import { waitingToTurn } from './places/auckland-arterial.js';
+import { crowd, traffic } from './street-life.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { bikeLine } from './bike-line.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
@@ -41,6 +42,7 @@ export class Sim {
     // no bus route runs down a back street: on a real street the carriageway has to be wide enough for two to pass
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
     if (akl && R.geo && (carriageway < 6 || quiet)) kinds[0][0] = 'van';
+    const mix = traffic(R, kinds);
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
       for (const q of R.layout(s)) {
@@ -66,7 +68,7 @@ export class Sim {
           p += gap * (q.t === 'bike' ? 0.25 + r() * r() * 2.4 : 0.55 + r() * 0.9) + (q.t === 'bus' ? 15 : 3)
         ) {
           const z = r();
-          const K = kinds.find(a => z < a[1] && !(shared && a[0] === 'bus'))[0];
+          const K = mix.find(a => z < a[1] && !(shared && a[0] === 'bus'))[0];
           this.veh.push({
             k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K,
             t: q.t,
@@ -112,7 +114,7 @@ export class Sim {
             });
           }
     mixed(R, this.veh);
-    const n = Math.round((hi - lo) * (quiet ? 0.02 : homes ? 0.05 : 0.2 + busy * 0.62));
+    const n = Math.round((hi - lo) * (quiet ? 0.02 : homes ? 0.05 : (0.2 + busy * 0.62) * crowd(R)));
     for (let i = 0; i < n; i++)
       this.walk.push({
         side: r() < 0.5 ? -1 : 1,
@@ -130,7 +132,7 @@ export class Sim {
     for (const c of R.cross)
       if (!c.ghost && !c.minor)
         for (const e of [-1, 1])
-          for (let i = 0; i < 4 + busy * 8; i++)
+          for (let i = 0; i < (4 + busy * 8) * crowd(R); i++)
             this.cross.push({
               c,
               e,

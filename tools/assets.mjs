@@ -18,8 +18,8 @@ export async function assets() {
   const add = (names, from, kind = '') => {
     for (const n of names) if (!found.has(kind + n)) found.set(kind + n, from);
   };
-  const [{ makeProps }, { aklProps }, { railProps }, { MATTER }, { SETS }, M, { building }, { AKL_PATTERNS }, { generate }, { truckProps }] = await Promise.all(
-    ['geoms.js', 'places/auckland-props.js', 'tram.js', 'matter.js', 'signs.js', 'model.js', 'buildings.js', 'places/auckland.js', 'generate.js', 'trucks.js'].map(load),
+  const [{ makeProps }, { aklProps }, { railProps }, { MATTER }, { SETS }, M, { building }, { AKL_PATTERNS }, { generate }, { truckProps }, { yardProps }] = await Promise.all(
+    ['geoms.js', 'places/auckland-props.js', 'tram.js', 'matter.js', 'signs.js', 'model.js', 'buildings.js', 'places/auckland.js', 'generate.js', 'trucks.js', 'yard-props.js'].map(load),
   );
   const props = makeProps();
   add(Object.keys(props), 'js/geoms.js');
@@ -28,7 +28,8 @@ export async function assets() {
   aklProps(props);
   add(Object.keys(props), 'js/places/auckland-props.js');
   truckProps(props);
-  add(Object.getOwnPropertyNames(props), 'js/trucks.js'); // those made when asked are not among the keys
+  yardProps(props);
+  add(Object.getOwnPropertyNames(props), 'js/trucks.js or js/yard-props.js'); // those made when asked are not among the keys
   add(Object.keys(JSON.parse(text('assets/cars.json')).cars), 'assets/cars.json');
   add(Object.keys(JSON.parse(text('assets/buses.json')).cars), 'assets/buses.json');
   add(JSON.parse(text('assets/trees.json')).map(t => t.n), 'assets/trees.json');
