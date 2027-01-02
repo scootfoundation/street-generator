@@ -75,8 +75,9 @@ fn main() {
 
     let (colour, guides) = e.picture();
     let sky = behind(&mut e.parts, &e.scene, w, h);
+    let when = when(&e.scene);
     drop(e);
-    last(&colour, &guides, &sky, w, h, &out, t0);
+    last(&colour, &guides, &sky, w, h, &out, when, t0);
 }
 
 /// the sky was written down at one size: for another, every so many dots of it
@@ -107,15 +108,19 @@ fn on_processor(parts: Parts, out: &str, w: u32, h: u32, n: u32, still: bool, t0
     let t = Instant::now();
     let sky = behind(&mut e.parts, &e.scene, w, h);
     say!("{:7.2}s  sky: {:.2}s", t0.elapsed().as_secs_f32(), t.elapsed().as_secs_f32());
-    last(e.sheet(1), e.sheet(24), &sky, w, h, out, t0);
+    last(e.sheet(1), e.sheet(24), &sky, w, h, out, when(&e.scene), t0);
+}
+
+fn when(scene: &serde_json::Value) -> finish::When {
+    finish::When::named(scene["tod"].as_str())
 }
 
 #[allow(clippy::too_many_arguments)]
-fn last(colour: &[u32], guides: &[u32], sky: &[f32], w: u32, h: u32, out: &str, t0: Instant) {
+fn last(colour: &[u32], guides: &[u32], sky: &[f32], w: u32, h: u32, out: &str, when: finish::When, t0: Instant) {
     let t = Instant::now();
     let mut cleaner = finish::Denoiser::new().map_err(|e| say!("NO DENOISER: {e}")).ok();
     say!("         grain is cleaned on {}", cleaner.as_ref().map_or("nothing", |c| c.on));
-    let how = finish::How { w: w as usize, h: h as usize, halfway: None, sky, what: finish::For::Good, held: None };
+    let how = finish::How { w: w as usize, h: h as usize, halfway: None, sky, what: finish::For::Good, held: None, when };
     let (rgb, exposure) = finish::picture(colour, guides, &how, cleaner.as_mut(), true);
     say!("         exposure {exposure:.3}");
     finish::save(out, w as usize, h as usize, &rgb);

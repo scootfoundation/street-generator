@@ -1083,7 +1083,7 @@ async function draw(
     follow(S, 1e9);
     native ? native.placed(P, S) : P.updateTransforms();
   };
-  if (native) return native.take(R, P, { air, cam, N, moment });
+  if (native) return native.take(R, P, { air, cam, N, moment, tod });
   const carry = await handOver(R, P);
   // in a long exposure only people move, and nobody carries a light, so the list of lights need not be made again at every moment
   if (v.lapse) P._updateEmissiveTriangles = () => {};
