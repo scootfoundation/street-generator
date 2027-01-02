@@ -824,6 +824,7 @@ export class View {
           }
           (near.get(p) || near.set(p, []).get(p)).push(p0);
         }
+        q.looks = p.m.n;
         this.crowd.find(c => c.p === p).l.push(q);
       }
     }

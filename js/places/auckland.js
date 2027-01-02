@@ -976,7 +976,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       }
       if (!far && rnd() < 0.36) {
         const t = P(f, u + uw * 0.5, Y, 0.78);
-        inst('cafe', f, u + uw * 0.5, Y, 0.78, 1, 1, 1);
+        o.at('cafe', t[0], t[1], t[2], f.ux, f.uz); // the chairs along the wall
         const h = Math.atan2(f.ux, f.uz);
         for (const g of [-1, 1])
           if (rnd() < 0.75)
@@ -1009,7 +1009,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
       return iron.map((v, i) => (v * 0.85 + 0.04) * k * (1 - r) + RUST[i] * (0.7 + n * 0.6) * r);
     };
   const cap = (f, u, W) => {
-    box(f, u, Y + VY, 0, W, 0.1, dep, [0.7, 0.7, 0.67]);
+    box(f, u, Y + VY, 0, W, 0.1, dep - 0.03, [0.7, 0.7, 0.67]); // stops short of the front board's face, or it shows through as a broken pale line
     box(
       f,
       u,
@@ -1059,7 +1059,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
   function verandah(f, W, k) {
     // suspended over the footpath, hung from rods
     const z = Y + VY;
-    box(f, W / 2, z, 0, W, 0.1, dep, [0.7, 0.7, 0.67]);
+    box(f, W / 2, z, 0, W, 0.1, dep - 0.03, [0.7, 0.7, 0.67]);
     if (far) {
       box(f, W / 2, z + 0.1, 0, W - 0.1, 0.02, dep - 0.05, iron);
       box(f, W / 2, z - 0.12, dep - 0.06, W, 0.74, 0.07, vf);
@@ -1572,7 +1572,7 @@ function shops(o, { O, U, N, w, d, q, k: lean = 0, rnd, openL, openR, far, walk 
         box(F, (i * w) / n, top, -dr * 0.45, 0.55, 2.3, 1, brick ? base : BRICK[0]);
         box(F, (i * w) / n, top + 2.3, -dr * 0.45 - 0.05, 0.65, 0.12, 1.1, trim);
       }
-  inst('hvac', F, w * 0.3, top + 0.2, -dr + 2, 0.7, 0.7, 0.7, [0.7, 0.71, 0.72]);
+  if (!openL && !openR) inst('hvac', F, w * 0.3, top + 0.2, -dr + 2, 0.7, 0.7, 0.7, [0.7, 0.71, 0.72]); // on a corner it would stick out through the slanted side wall
   // lean-to and yard behind
   if ((!far || rnd() < 0.6) && !(Math.abs(lean) > 0.04 && (openL || openR))) {
     const e = Math.min(d - 0.5, dr + 4.5),

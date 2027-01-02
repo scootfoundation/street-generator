@@ -3,7 +3,7 @@ import * as T from 'three';
 import { Bld } from './geoms.js';
 import { canvas } from './textures.js';
 import { BILLS } from './inuse.js';
-const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, at = (x, y, z, sx = 1, sy = sx, sz = sx) => new T.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z), one = B => [{ g: B.geo(), m: 'plain' }], ball = new T.IcosahedronGeometry(1, 1);
+const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, at = (x, y, z, sx = 1, sy = sx, sz = sx) => new T.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z), one = B => [{ g: B.geo(), m: 'plain' }], ball = new T.SphereGeometry(1, 8, 6);
 /** everything stands on y = 0 with its back to the shop (-z) and its front to the street (+z) */
 export function wares() {
   const P = {}, W = '#8b6c47', W2 = '#a5835a', S = '#8f9698'; let r = rng(31); const of = l => l[r() * l.length | 0], crate = (B, x, y, z, w, d, h, c, t = 0) => { for (const e of [-1, 1]) for (let i = 0; i < 2; i++) { B.box(x, y + h * (.28 + i * .44), z + e * d / 2, w, h * .36, .014, c, t); B.box(x + e * w / 2, y + h * (.28 + i * .44), z, .014, h * .36, d, c, t) } B.box(x, y + .01, z, w, .015, d, c, t) };
