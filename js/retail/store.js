@@ -9,7 +9,7 @@ import { hex } from '../street/out.js';
 import { brandOf, hatch, tower } from './fast.js';
 import { fronts } from './fronts.js';
 import { P, bar, level, sheet, sign, solid } from './pieces.js';
-import { FUEL, LONG, SELLS, designs } from './signs.js';
+import { FUEL, LONG, SELLS, centreAt, designs } from './signs.js';
 import { sitesFor } from './sites.js';
 
 const H = a => a.map(hex);
@@ -40,7 +40,7 @@ export function storeKind(b, R) {
   if (b.home || b.lv > 3 || (b.k && b.lv > 2) || !R.where.nzKit || !R.area) return;
   const kind = R.area.at(b.c.x, b.c.z),
     A = Math.abs(area(b.p));
-  if (kind !== 'mall' && !(kind === 'shops' && b.shop && A > 900)) return;
+  if (kind !== 'mall' && !(kind === 'shops' && A > 900)) return;
   if (A < 240) return;
   if (b.use === 'mall' || A > 12000) return 'mall';
   if (b.sells === 'food') return 'food';
@@ -74,6 +74,7 @@ function build(o, { b, kind, ring, faces, main, near, geo }) {
   const s = {
     o,
     kind,
+    middle: [b.c.x, b.c.z],
     geo,
     near,
     pick,
@@ -193,7 +194,7 @@ function hall(s, f, main) {
       mid = u0 + w * (0.38 + s.r() * 0.24),
       a = mid - wide / 2,
       b = mid + wide / 2,
-      d = mall ? nameFor(s, main && !i ? 'centre' : s.r() < 0.4 ? 'food' : 'big') : nameFor(s, s.kind === 'food' && main && !i ? 'food' : 'big'),
+      d = mall ? (main && !i ? centreAt(...s.middle).long : nameFor(s, s.r() < 0.4 ? 'food' : 'big')) : nameFor(s, s.kind === 'food' && main && !i ? 'food' : 'big'),
       trade = SELLS[d]?.trade || 'clothes',
       film = trade === 'market' || s.r() < 0.3; // the windows beside the doors are covered from inside, as shelves stand there
     gate(s, f, a, b, d, trade, deep);

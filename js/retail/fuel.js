@@ -3,13 +3,13 @@
 // over its walkways. No renderer in here.
 import { flat, island } from '../carpark/build.js';
 import { carparkLand } from '../carpark/places.js';
-import { inside, minus, poly } from '../real/geom.js';
+import { box, inside, minus, poly } from '../real/geom.js';
 import { corners } from '../carpark/plan.js';
 import { addSign } from '../signs.js';
 import { hash } from '../noise.js';
 import { CARS, hex } from '../street/out.js';
 import { P, bar, facesOf, level, sheet, sign, solid } from './pieces.js';
-import { FUEL, LONG, PYLON } from './signs.js';
+import { FUEL, LONG, PYLON, centreAt } from './signs.js';
 import { roadside, sitesFor } from './sites.js';
 
 const WHITE = hex('#e6e5df'),
@@ -33,6 +33,14 @@ export function forecourtsAndRoofs(o, R, own, wide) {
     if (free(q)) station(o, q, far(q) < 170);
     const at = roadside(geo, q.x, q.z, { taken });
     if (at) pylon(o, at, PYLON.fuel + (q.n % FUEL.length), { w: 2.2, foot: 0.9, side: hex(FUEL[q.n % FUEL.length][1]) });
+  }
+  for (const b of geo.bld) {
+    if (b.use !== 'mall') continue;
+    const c = box(b.p),
+      at = c && c.A > 3000 && roadside(geo, c.x, c.z, { taken, reach: 220 });
+    if (!at || path.nearest(at.x, at.z).d > 260) continue;
+    const q = centreAt(c.x, c.z);
+    pylon(o, at, q.pylon, { w: 3, foot: 1.3, side: hex(q.side) });
   }
   for (const q of roofs) if (/mall|shops|offices|industrial/.test(R.area.at(q.x, q.z)) && free(q) && far(q) < 250) shelter(o, q, geo);
 }

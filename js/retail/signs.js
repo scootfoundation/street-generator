@@ -74,5 +74,10 @@ export const RETAIL = {
 export const LONG = { fuel: NAMES.length + CENTRES.length, fast: NAMES.length + CENTRES.length + FUEL.length };
 /** by design number: what it sells and the size of shop it belongs to */
 export const SELLS = NAMES.map(n => ({ trade: n[6], size: n[7] }));
+/** which of the centres' names a mall with its middle at x, z has: an index for its long board and its tall sign */
+export const centreAt = (x, z) => {
+  const k = Math.floor(Math.abs(x * 1.3 + z * 0.7)) % CENTRES.length;
+  return { long: NAMES.length + k, pylon: PYLON.centre + k, side: CENTRES[k][3] };
+};
 /** the designs for one size of shop: big, food, small or centre */
 export const designs = size => (size === 'centre' ? CENTRES.map((_, i) => NAMES.length + i) : SELLS.flatMap((s, i) => (s.size === size ? [i] : [])));
