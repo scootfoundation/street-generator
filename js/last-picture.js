@@ -2,15 +2,17 @@
 // live view, and nobody looks at the street again afterwards. These let go of what only those need.
 import { release } from './spare.js';
 
-const shrink = image => {
+/** lets go of a drawing's pixels */
+export const shrink = image => {
   if (image?.getContext) image.width = image.height = 0;
 };
 
-/** the live street's shapes, once the picture has its own. Where everything stands is kept, as people and traffic still move */
+/** the live street's shapes and the pictures only it wears, once the picture has its own. Where everything stands is kept, as people and traffic still move */
 export function dropLive(view, S) {
   const own = new Set();
   const arrays = g => [...Object.values(g.attributes), g.index].filter(a => a?.array);
   S.traverse(m => m.geometry && arrays(m.geometry).forEach(a => own.add(a.array.buffer)));
+  dropPictures(view, S);
   view.world.traverse(m => {
     if (!m.geometry) return;
     for (const a of arrays(m.geometry)) {
@@ -22,13 +24,19 @@ export function dropLive(view, S) {
   });
 }
 
-/** every surface picture: the card has them all on its one large sheet by now */
-export function dropPictures(view, S) {
-  const scrap = root =>
-    root.traverse(m => {
-      for (const q of [m.material].flat()) for (const k in q || {}) if (q[k]?.isTexture) shrink(q[k].image);
-    });
-  scrap(S);
-  scrap(view.scene);
-  for (const k in view.M) for (const j in view.M[k]) if (view.M[k][j]?.isTexture) shrink(view.M[k][j].image);
+const images = materials => {
+  const found = new Set();
+  for (const q of materials) for (const k in q || {}) if (q[k]?.isTexture && q[k].image) found.add(q[k].image);
+  return found;
+};
+const worn = root => {
+  const all = new Set();
+  root.traverse(m => [m.material].flat().forEach(q => all.add(q)));
+  return all;
+};
+
+/** the surface pictures that only the live view uses. Those the finished picture uses too go as the card takes them, see inBatches() */
+function dropPictures(view, S) {
+  const needed = images(worn(S));
+  for (const i of images([...worn(view.scene), ...Object.values(view.M)])) if (!needed.has(i)) shrink(i);
 }
