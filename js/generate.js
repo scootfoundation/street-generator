@@ -4,7 +4,7 @@ import { TYPES, rng, armOf } from './model.js';
 import { roadWear } from './roadwear.js';
 import { aged, leanAll } from './offtrue.js';
 import { slabs, services } from './footway.js';
-import { gutter, seam, drains } from './edges.js';
+import { gutter, seam, join, drains } from './edges.js';
 import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
 import { liftAll, makeGround } from './ground.js';
@@ -96,6 +96,11 @@ export function generate(R) {
     const rows = []; { const n = Math.max(1, Math.ceil((sb - sa) / (shifts(sa, sb) ? 1 : 3))); for (let i = 0; i <= n; i++) rows.push(sa + (sb - sa) * i / n) }
     const wear = (q0, q1, i, at) => { const n = Math.max(1, Math.ceil((q1 - q0) / 4)), m = o.m('wear'), b = m.p.length / 3; for (let k = 0; k <= n; k++) { const s = q0 + (q1 - q0) * k / n, r = at(s)[i]; for (const u of [0, 1]) { const p = path.pos(s, u ? r.x1 : r.x0); m.p.push(p[0], .003, p[1]); m.n.push(0, 1, 0); m.uv.push(u, s + i * 5); m.c.push(1, 1, 1) } } for (let k = 0; k < n; k++) { const a = b + k * 2; m.i.push(a, a + 1, a + 3, a, a + 3, a + 2) } };
     T.forEach((q, i) => { if (/lane|bus/.test(q.t) && q.w > 2) { wear(sa, sb, i, at) } });
+    { // where setts at road level meet asphalt: along both sides, and across an end
+      const set = q => !!q && (q.t === 'track' || q.level || !!cr && q.t === 'plat'), road = q => !!q && !set(q) && (cr ? !/bike/.test(q.t) || !q.h : !q.h && /asphalt|bus|bike/.test(SURF[q.t])) /* islands stop at a junction, where the road takes over */, lay = (q, n) => join(o, q.map(([s, x]) => { const p = path.pos(s, x); return [p[0], p[1]] }), q.map(([s, x]) => { const [a, b] = n(s), p = path.pos(s, x), e = path.pos(s + a, x + b), l = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1; return [(e[0] - p[0]) / l, (e[1] - p[1]) / l] }));
+      T.forEach((q, i) => { if (set(q)) for (const d of [-1, 1]) if (road(T[i + d]) && q.w > .3 && T[i + d].w > .3) lay(rows.map(s => [s, d < 0 ? at(s)[i].x0 : at(s)[i].x1]), () => [0, -d]) });
+      for (const [s, d] of [[sa, 1], [sb, -1]]) { const out = s - d * .05; if (out < S0 || out > S1) continue; const near_ = layout(out); T.forEach((q, i) => { const r = at(s)[i]; if (!set(q) || r.x1 - r.x0 < .3) return; const m = (r.x0 + r.x1) / 2, n = near_.find(l => m >= l.x0 && m < l.x1), x = cross.find(c => Math.abs(out - c.s) < c.hw); if (road(n) || n?.h && x && n.t !== 'plat') lay([[s, r.x0], [s, r.x1]], () => [d, 0]) }) }
+    }
     if (cr) { T.forEach((q, i) => { if (q.t === 'plat') grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); if (q.t === 'track') { grid('track', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const c = { at, i, line, sa, sb, T, W, o, near: () => true }; STRIPS.trackbed(c); STRIPS.track(c) } if (q.t === 'bike') { grid('bike', rows, s => { const r = at(s)[i]; return [r.x0, r.x1] }, 0); const r = at(mid)[i]; for (let s = sa + 1.4; s < sb - 1; s += 2.6) decal(3, s, (r.x0 + r.x1) / 2, Math.min(1.7, r.w * .8), 1.3, q.d) } }); continue }
     const c0 = cross.find(c => Math.abs(sa - c.s - c.hw) < .05), c1 = cross.find(c => Math.abs(sb - c.s + c.hw) < .05);
     // raised blocks
@@ -181,7 +186,8 @@ export function generate(R) {
     isle = false; for (const side of [-1, 1]) { // street lights, always present
       const E = s => { const A = at(s), B = side < 0 ? blocks[0] : blocks.at(-1); if (!B || (side < 0 ? B.a !== 0 : B.b !== A.length - 1)) return null; return side < 0 ? A[B.b].x1 - .55 : A[B.a].x0 + .55 };
       loop(34, side < 0 ? akl ? 31 : 6 : 23, s => { const x = E(s); if (x != null) lampAt(s, x, side) }, 5.4);
-      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c && !c.minor) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); if (akl) aklNames(o, R, s, x, side); else if (!R.geo) { const e = dir(s, side < 0 ? 1 : -1); namePlates(o, W(s, x, .15), e, [-e[1], e[0]], R.cross.indexOf(c)) } const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
+      if (c0 || c1) for (const [c, s, d] of [[c0, sa + 1.2, 1], [c1, sb - 1.2, -1]]) if (c && !c.minor) { const x = E(s); if (x != null) { placeSide(akl ? AKL.signal : 'signal', s, x, .15, side < 0 ? 1 : -1); place(akl ? 'signalpednz' : 'signalped', s, x, .15, -d); // faces the people crossing the side street
+        if (akl) aklNames(o, R, s, x, side); else if (!R.geo) { const e = dir(s, side < 0 ? 1 : -1); namePlates(o, W(s, x, .15), e, [-e[1], e[0]], R.cross.indexOf(c)) } const s8 = s + d * 7.4, x8 = E(s8); if (x8 != null && !akl) placeSide('bin', s8, x8 + side * .25, .15, side); } }
       if (!R.geo && !T.some(q => q.t === 'peak' || q.t === 'plat' || q.t === 'furn' && (q.x0 > 0) === (side > 0)) && blocks.length) loop(17, 3, s => { const x = E(s); if (x != null && !T.some(q => /plaza|green|dine/.test(q.t) && (q.x0 > 0) === (side > 0))) { if (ny) { grid('soil', [s - .7, s + .7], () => [x - .5, x + .5], .158); if (chance(s, side, 24) < .6) strew('treeguard', s, x, -side, .93, 1, .155); if (chance(s, side, 25) < .45) strew(chance(s, side, 26) < .5 ? 'rubbish' : 'rubbish2', s + 3.4, x, -side, 1, 1, .15) } tree(s, x, .14, .8) } }, 8);
     }
   }
