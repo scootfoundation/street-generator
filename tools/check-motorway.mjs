@@ -74,8 +74,8 @@ const sim = new Sim(R, 0);
 ok(!sim.walk.length, 'people walk along a motorway');
 ok(sim.veh.length > 30, 'there is next to no traffic');
 // the same with a road over it: the deck clears the traffic, its ends meet the land, and the street itself stays where it was
-way({ highway: 'secondary', name: 'Over Road', lanes: '2' }, [-300, -60], [-45, -60]);
-way({ highway: 'secondary', name: 'Over Road', lanes: '2', bridge: 'yes', layer: '1' }, [-45, -60], [45, -60]);
+way({ highway: 'secondary', name: 'Over Road', lanes: '2' }, [-300, -60], [-75, -60]);
+way({ highway: 'secondary', name: 'Over Road', lanes: '2', bridge: 'yes', layer: '1' }, [-75, -60], [45, -60]);
 way({ highway: 'secondary', name: 'Over Road', lanes: '2' }, [45, -60], [300, -60]);
 const two = readPlace(els, { lat, lon: lon - 6 / kx, cc: 'nz' });
 two.st.real = addPlace('check-motorway-bridge', two.geo);
@@ -86,6 +86,25 @@ ok(overbridges(R2).length === 1, `${overbridges(R2).length} bridges, not one`);
 ok(b.y > 5.5 && b.y < 9, `the bridge is ${b.y} m up`);
 for (const p of [b.p[0], b.p.at(-1)]) ok(Math.abs(o2.G.H(...p) - b.y) < 0.4, `the land at its end is at ${o2.G.H(...p).toFixed(1)} m, and the deck at ${b.y.toFixed(1)}`);
 for (let s = 0; s < R2.L; s += 20) for (const x of [-R2.bl + 2, 0, R2.bl - 2]) ok(Math.abs(o2.G.H(...R2.path.pos(s, x))) < 0.6, `the motorway is lifted at ${s} m`);
+// the ramp beside it: level from side to side, no cliff along it, and no column in it
+const ramp = two.geo.roads.find(r => r.slip === 2).p;
+let prev = null;
+for (let i = 1; i < ramp.length; i++)
+  for (let k = 0; k <= 10; k++) {
+    const [a, b] = [ramp[i - 1], ramp[i]],
+      l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      v = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
+      p = [a[0] + v[0] * l * (k / 10), a[1] + v[1] * l * (k / 10)],
+      [h, m, q] = [-1.7, 0, 1.7].map(w => o2.G.H(p[0] - v[1] * w, p[1] + v[0] * w));
+    ok(Math.abs(h - q) < 0.35, `the ramp leans by ${Math.abs(h - q).toFixed(1)} m at ${p.map(Math.round)}`);
+    if (prev) ok(Math.abs(m - prev.m) < 0.13 * Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1]) + 0.1, `the ramp jumps ${(m - prev.m).toFixed(1)} m at ${p.map(Math.round)}`);
+    prev = { m, p };
+    for (let j = 0, c = o2.mesh.precast; j < c.p.length; j += 3)
+      if (c.p[j + 1] - m < 3 && Math.hypot(c.p[j] - p[0], c.p[j + 2] - p[1]) < 1.7) {
+        ok(false, `something stands in the ramp at ${p.map(Math.round)}`);
+        break;
+      }
+  }
 let low = 9;
 for (const k of ['precast', 'asphalt'])
   for (let i = 0, m = o2.mesh[k]; i < m.p.length; i += 3) {
