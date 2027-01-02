@@ -4,6 +4,7 @@ import { AKL, AKL_SURF, aklTree } from '../places/auckland.js';
 import { MWAY_SURF } from '../places/auckland-motorway-types.js';
 import { ART_SURF } from '../places/auckland-arterial.js';
 import { FOLDS, dropped } from '../ramps.js';
+import { SHARED_SURF } from './shared.js';
 import { RAIL_SURF } from '../lightrail.js';
 import { armOf } from '../model.js';
 import { builtNew } from '../built.js';
@@ -117,6 +118,7 @@ export function makeTools(o, R, rnd) {
     ...AKL_SURF,
     ...ART_SURF,
     ...MWAY_SURF,
+    ...SHARED_SURF,
   };
   const built = builtNew(R, SURF);
   /** is there grass behind the kerb at s, x? */

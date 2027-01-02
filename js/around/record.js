@@ -7,6 +7,7 @@ import { wings } from './wings.js';
 import { look } from './regions.js';
 import { plant } from './plant.js';
 import { plansFor } from '../carpark/places.js';
+import { sitesFor } from '../retail/sites.js';
 
 export const REACH = 1640; // how far surroundings are drawn, which is how far the real ground is known
 
@@ -19,15 +20,15 @@ function raise(w, lv, h, big, L, r) {
   return { ...w, eave, rise, big, lv, roof: (big ? L.big : L.roof)(r()) };
 }
 
-/** geo: what osm.js read round a pin. drawn: which of geo.bld something else draws */
-export function fromMap(geo, reg, rnd, drawn = () => false) {
+/** geo: what osm.js read round a pin. drawn: which of geo.bld something else draws. isShed(x, z, b): whether a large building there is a shed, without rows of windows */
+export function fromMap(geo, reg, rnd, drawn = () => false, isShed = () => false) {
   const L = look(reg),
     plans = plansFor(geo),
     bld = [];
   for (const b of geo.bld) {
     const w = wings(b.p);
     if (!w) continue;
-    bld.push({ ...raise(w, b.lv, b.h, w.area > 420 || !!b.shop || b.lv > 3, L, rnd), known: b.k, near: drawn(b) });
+    bld.push({ ...(isShed(w.x, w.z, b) && { shed: 1 }), ...raise(w, b.lv, b.h, w.area > 420 || !!b.shop || b.lv > 3, L, rnd), known: b.k, near: drawn(b) });
   }
   const rec = {
     reg,
@@ -36,6 +37,7 @@ export function fromMap(geo, reg, rnd, drawn = () => false) {
     land: [
       ...geo.green.map(g => ({ k: g.wood ? 'wood' : 'park', p: g.p })),
       ...geo.water.map(g => ({ k: 'water', p: g.p })),
+      ...sitesFor(geo).stations.map(q => ({ k: 'paved', p: q.land })),
       ...(geo.lots || []).map((g, i) => ({ k: g.k, p: g.p, plan: plans[i] })),
     ],
     bld,

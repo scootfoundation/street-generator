@@ -9,6 +9,7 @@ import { areaOf } from './area.js';
 import { whereIs } from './where.js';
 import { MWAY_TYPES } from './places/auckland-motorway-types.js';
 import { ART_TYPES } from './places/auckland-arterial.js';
+import { SHARED_TYPES } from './street/shared.js';
 import { AKL_TYPES, AKL_PRESETS, AKL_PATTERNS, dominion } from './places/auckland.js';
 
 export const TYPES = {
@@ -29,6 +30,7 @@ export const TYPES = {
   ...AKL_TYPES,
   ...ART_TYPES,
   ...MWAY_TYPES,
+  ...SHARED_TYPES,
 };
 const S = s =>
   s.split(' ').map(q => {

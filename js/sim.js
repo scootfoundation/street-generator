@@ -8,7 +8,7 @@ import { isMotorway } from './places/auckland-motorway-types.js';
 import { roundX } from './street/roundabouts.js';
 import { slips } from './street/slip-lanes.js';
 import { waitingToTurn } from './places/auckland-arterial.js';
-import { crowd, traffic } from './street-life.js';
+import { crowd, spacing, traffic } from './street-life.js';
 import { pairUp, ways, giveWay } from './people.js';
 import { bikeLine } from './bike-line.js';
 import { TRAM, tramFree, seedTrams } from './lightrail.js';
@@ -58,7 +58,8 @@ export class Sim {
     const carriageway = A.filter(q => /lane|bus|park|track|turn/.test(q.t)).reduce((w, q) => w + q.w, 0);
     if (akl && R.geo && (carriageway < 6 || quiet)) kinds[0][0] = 'van';
     if (fast) kinds.splice(0, kinds.length, ...FAST);
-    const mix = traffic(R, kinds);
+    const mix = traffic(R, kinds),
+      thin = spacing(R);
     const seen = new Set();
     for (const s of [5, R.L * 0.3, R.L / 2, R.L * 0.7, R.L - 5])
       for (const q of R.layout(s)) {
@@ -66,15 +67,17 @@ export class Sim {
           k = q.t === 'track' ? 'track' + q.d : q.t + Math.round(x / 2.2) + q.d;
         if (!/lane|^bus|bike|track/.test(q.t) || q.w < 1.2 || seen.has(k)) continue;
         seen.add(k);
-        const gap =
-          q.t === 'lane'
+        const shared = q.t === 'slane';
+        const gap = shared
+          ? 70 - busy * 40
+          : q.t === 'lane'
             ? fast
               ? 27
               : quiet
                 ? 190
                 : homes
                   ? 48
-                  : 26 - busy * 13
+                  : (26 - busy * 13) * thin
             : q.t === 'bus' || q.t === 'track'
               ? 150
               : 17 - busy * 9;
@@ -84,7 +87,7 @@ export class Sim {
           p += gap * (q.t === 'bike' ? 0.25 + r() * r() * 2.4 : 0.55 + r() * 0.9) + (q.t === 'bus' ? 15 : 3)
         ) {
           const z = r();
-          const K = mix.find(a => z < a[1])[0];
+          const K = mix.find(a => z < a[1] && !(shared && a[0] === 'bus'))[0];
           this.veh.push({
             k: q.t === 'track' ? 'tram' : q.t === 'bus' ? 'bus' : q.t === 'bike' ? 'rider' : K,
             t: q.t,
@@ -92,8 +95,8 @@ export class Sim {
             s: p,
             s0: p,
             x,
-            v: q.t === 'bike' ? 4 + r() * 1.5 : 7.5 + r() * 1.5,
-            vm: q.t === 'bike' ? 4 + r() * 2 : 7.5 + r() * 2,
+            v: q.t === 'bike' ? 4 + r() * 1.5 : (7.5 + r() * 1.5) * (shared ? 0.4 : 1),
+            vm: q.t === 'bike' ? 4 + r() * 2 : (7.5 + r() * 2) * (shared ? 0.4 : 1),
             len:
               q.t === 'track'
                 ? TRAM.len

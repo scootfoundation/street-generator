@@ -5,10 +5,11 @@ import { painted } from './sign-paint.js';
 import { plateLetters } from './places/auckland-fronts.js';
 import { ALSO, MORE } from './places/auckland-signs.js';
 import { RETAIL } from './retail/signs.js';
+import { pylonLooks } from './retail/pylon-art.js';
 import { asHanging } from './places/auckland-hung.js';
 import { TRADES } from './places/auckland-trades.js';
 export const SHEET = 2048;
-export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8] }; // cell width, height, how many in a row
+export const KINDS = { long: [1024, 144, 2], hang: [400, 144, 5], tall: [126, 340, 16], round: [204, 204, 10], street: [256, 60, 8], pylon: [341, 682, 6] }; // cell width, height, how many in a row
 const laid = {};
 /** how a place's sheet is laid out: { where each kind's rows start, tall: how high the sheet is } */
 export function layoutOf(place) {
@@ -91,6 +92,8 @@ const LOOK = {
   badge: (c, w, h, { t, p, k, i, ring }) => { rect(c, 0, 0, w, h, p[0]); const m = w / 2; if (ring) { disc(c, m, m, w * .44, p[2], w * .03); disc(c, m, m, w * .31, p[2], w * .012) } if (i) icon(c, i, m, m - (t[0] && !ring ? h * .1 : 0), w * (ring ? .46 : .5), p[1]); if (t[0]) ring ? arc(c, k[0], t[0], m, m, w * .345, w * .082, p[2]) : put(c, k[0], t[0], m, i ? h * .78 : m, w * .72, h * (i ? .16 : .5), p[1]) }
 };
 function arc(c, k, s, x, y, r, z, col) { c.save(); c.font = `${z}px ${fam(k)}`; c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const g = [...s], ws = g.map(q => c.measureText(q).width + z * .14), tot = ws.reduce((a, b) => a + b, 0) / r; let a = -tot / 2; for (let i = 0; i < g.length; i++) { const d = ws[i] / r; c.save(); c.translate(x, y); c.rotate(a + d / 2); c.fillText(g[i], 0, -r); c.restore(); a += d } c.restore() }
+
+Object.assign(LOOK, pylonLooks({ put, rect }));
 
 /** [layout, texts, fonts, colours, years out in the weather 0-1, extras] */
 const AKL = {

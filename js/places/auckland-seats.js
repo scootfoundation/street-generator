@@ -58,6 +58,10 @@ export function furnish(o, R) {
     o.inst.benchnz = o.inst.bench; // New York's, on platforms and in the middle of the road
     delete o.inst.bench;
   }
+  if (o.inst.bin) {
+    for (let i = 0, m = o.inst.bin.m; i < m.length; i += 16) o.put('binnz', m.slice(i, i + 16)); // and its bins
+    delete o.inst.bin;
+  }
   if (outside(R)) seats(o, R);
   tubs(o);
 }

@@ -169,7 +169,7 @@ function signal(heads, arm, people = true) {
 }
 
 /** a flat LED street light at the end of an arm that points along +z. Its glass is the colour glow.js knows as a lamp */
-function led(B, y, z, k = 1) {
+export function led(B, y, z, k = 1, c = '#9ea4a6') {
   const g = new T.BoxGeometry(0.3 * k, 0.08, 0.66 * k, 4, 1, 6);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -179,7 +179,7 @@ function led(B, y, z, k = 1) {
     if (p.getY(i) > 0) p.setY(i, 0.05 - 0.05 * t * t);
   }
   g.computeVertexNormals();
-  B.add(g, '#9ea4a6', M(0, y, z + 0.3 * k));
+  B.add(g, c, M(0, y, z + 0.3 * k));
   B.box(0, y - 0.043, z + 0.38 * k, 0.2 * k, 0.012, 0.36 * k, '#f5f2df');
   B.add(new T.CylinderGeometry(0.036, 0.04, 0.075, 10), '#4b5154', M(0, y + 0.07, z + 0.14 * k)); // the cell that turns it on at dusk
 }
