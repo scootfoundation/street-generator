@@ -2,6 +2,7 @@
 // plus lists of placed objects (instances) by name. No renderer in here.
 import { TYPES, rng, armOf } from './model.js';
 import { roadWear } from './roadwear.js';
+import { gutter, seam, drains } from './edges.js';
 import { building, backdrop } from './buildings.js';
 import { namePlates } from './signs.js';
 import { liftAll, makeGround } from './ground.js';
@@ -23,7 +24,8 @@ export class Out {
     for (const k in this.mesh) { const p = this.mesh[k].p; for (let i = a[k] || 0; i < p.length; i += 3) p[i + 1] += h - G.H(p[i], p[i + 2]) } for (const k in this.inst) { const q = this.inst[k]; q.fix ||= new Map(); for (let i = b[k] || 0; i < q.cell.length; i++) q.fix.set(i, h) } for (const p of this.people.slice(n)) p.y += h - G.H(p.x, p.z);
   }
   /** a building: level with the ground at its front (or its middle), on a base that runs down to the low side */
-  seat({ O, U, N, w, d, k = 0 }, fn, mid) { // k: how far the side walls lean along the street per metre of depth; the base follows them
+  seat({ O, U, N, w, d, k = 0, openL, openR }, fn, mid) { // k: how far the side walls lean along the street per metre of depth; the base follows them
+    if (!mid) for (const [a, b, n] of [[[0, 0], [w, 0], N], ...(openR ? [[[w, 0], [w, d], U]] : []), ...(openL ? [[[0, d], [0, 0], [-U[0], -U[1]]]] : [])]) { const P = [a, b].map(([x, z]) => [O[0] + U[0] * (x + z * k) - N[0] * z, O[1] + U[1] * (x + z * k) - N[1] * z]); seam(this, P, [n, n], .156, 'grime', .7) } // dirt gathers on the footway along the foot of a wall
     const G = this.G; if (!G) return fn(); const lean = mid ? 0 : k, top = mid ? .02 : .15, at = (a, b) => [O[0] + U[0] * (a + b * lean) - N[0] * b, O[1] + U[1] * (a + b * lean) - N[1] * b], C = [at(0, 0), at(w, 0), at(w, d), at(0, d)], h = C.map(p => G.H(...p)), y = mid ? (h[0] + h[1] + h[2] + h[3]) / 4 : (h[0] + h[1]) / 2, lo = Math.min(...h) - y - .3;
     this.fixed(y, () => { fn(); const ns = [N, U, [-N[0], -N[1]], [-U[0], -U[1]]]; for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], l = i % 2 ? d : w; this.quad('plaster', [a[0], lo, a[1]], [b[0], lo, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], [ns[i][0], 0, ns[i][1]], [0, lo, l, lo, l, top, 0, top], [.34, .33, .31]) } });
   }
@@ -56,9 +58,14 @@ export function generate(R) {
     rows.forEach(r => { const X = xs(r); for (let j = 0; j < n; j++) { let s = r; if (sEnd0) s = Math.max(s, sEnd0(X[j])); if (sEnd1) s = Math.min(s, sEnd1(X[j])); const x = xs(s)[j], p = path.pos(s, x); m.p.push(p[0], y, p[1]); m.n.push(0, 1, 0); m.uv.push(x, s); m.c.push(...(col || [1, 1, 1])) } });
     for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = b + i * n + j; m.i.push(a, a + 1, a + n + 1, a, a + n + 1, a + n) }
   }
+  let chan = true; // separators between lanes have no channel, footways do
   // kerb: stone top plus vertical face along a polyline of [s,x]; the raised side is on the right
   function kerb(pts, y1, y0 = -.02, wd = .17, mat = 'kerb') {
     const P = pts.map(q => path.pos(q[0], q[1])), N = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] });
+    if (wd && y0 < 0 && mat === 'kerb') { // a street kerb, not the edging of a bed
+      gutter(o, P, N, y1, { channel: akl && chan, narrow: !chan });
+      for (const { s, side } of drains(Math.min(...pts.map(q => q[0])) + 1, Math.max(...pts.map(q => q[0])) - 1)) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((a[0] - s) * (b[0] - s) > 0 || Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 4) continue; const x = a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]), r = b[0] > a[0] ? 1 : -1; if (x * side > 0 && (x > 0) === (r < 0)) decal(6, s, x - side * .19, .36, .62, 1); break }
+    }
     let u = 0; for (let i = 0; i < P.length - 1; i++) {
       const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-4) continue; const n = N[i], n2 = N[i + 1], t = y1 + .004;
       const A = [a[0], t, a[1]], B = [b[0], t, b[1]], A2 = [a[0] + n[0] * wd, t, a[1] + n[1] * wd], B2 = [b[0] + n2[0] * wd, t, b[1] + n2[1] * wd];
@@ -102,9 +109,10 @@ export function generate(R) {
       const round = s => { const [a, b] = ends(s); return Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)) }, g0 = B.s0 + (e0 ? round(B.s0) : 0), g1 = B.s1 - (e1 ? round(B.s1) : 0), edge = (k, r) => [...new Set([...rows, g0, g1])].filter(s => s >= g0 - 1e-6 && s <= g1 + 1e-6) /* straight kerb starts where the rounded end stops, however narrow the strip */.sort((a, b) => a - b).map(s => [s, ends(s)[k]]);
       const cap = (sE, e) => { const [a, b] = ends(sE), r = Math.min(RAD, (b - a) / (lk && rk ? 2 : 1)), x = []; if (lk) for (let k = 0; k <= 8; k++) x.push(a + r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(a); if (rk) for (let k = 8; k >= 0; k--) x.push(b - r * (1 - Math.cos(k / 8 * Math.PI / 2))); else x.push(b); return x.map(v => [e(v), v]) };
       for (const [k, road, t] of [[0, -1, lk && T[B.a - 1]], [1, 1, rk && T[B.b + 1]]]) if (t && /lane|park|bus|bike|buf/.test(t.t)) gutterLeaves(strew, g0, g1, s => ends(s)[k], road, akl ? .5 : .85, akl ? .3 : 0);
-      if (lk) kerb(edge(0), .15); if (rk) kerb(edge(1).reverse(), .15);
+      chan = B.a === 0 || B.b === T.length - 1; if (lk) kerb(edge(0), .15); if (rk) kerb(edge(1).reverse(), .15);
       if (e1) kerb(cap(B.s1, e1), .15); else { const [a, b] = ends(B.s1); kerb([[B.s1, a], [B.s1, b]], .15, -.02, 0) }
       if (e0) kerb(cap(B.s0, e0).reverse(), .15); else { const [a, b] = ends(B.s0); kerb([[B.s0, b], [B.s0, a]], .15, -.02, 0) }
+      chan = true;
       // kerb around planting beds
       for (let i = B.a; i <= B.b; i++) if (T[i].t === 'green') { const f = s => s >= B.s0 + .3 && s <= B.s1 - .3, rs = [B.s0 + (isl ? 2 : .3), ...rows, B.s1 - (isl ? 2 : .3)].filter(f).sort((a, b) => a - b); if (i > B.a) kerb(rs.map(s => [s, at(s)[i].x0]), .2, .1, .12); if (i < B.b) kerb(rs.map(s => [s, at(s)[i].x1]).reverse(), .2, .1, .12) }
     }
