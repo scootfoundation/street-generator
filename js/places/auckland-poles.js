@@ -104,6 +104,11 @@ const PLAIN = [
   { x: 0, y: 3.25, z: 0.42, turn: 0, side: 1 },
   { x: 0, y: 3.25, z: -0.42, turn: Math.PI, side: 1 },
 ];
+/** on the end of a median: seen only by traffic along its own road, so the one on a side road goes by that road's lights */
+const MEDIAN = [
+  { x: -0.25, y: 3.25, z: 0, turn: -Q, arrow: 1 },
+  { x: 0.25, y: 3.25, z: 0, turn: Q, arrow: 1 },
+];
 const PED = { x: 0, y: 2.33, z: 0.3 };
 
 /** the two lamps for people crossing, and the push button under them */
@@ -142,7 +147,7 @@ function paintedPole(h) {
   return B.geo();
 }
 
-function signal(heads, arm) {
+function signal(heads, arm, people = true) {
   const B = new Bld();
   B.add(new T.CylinderGeometry(0.15, 0.17, 0.03, 14), '#77777a', M(0, 0.01, 0));
   for (const h of heads) {
@@ -156,7 +161,7 @@ function signal(heads, arm) {
   } else {
     B.tube([0, 3.9, 0], [0, TOP.names, 0], 0.03, STEEL, 10);
   }
-  walk(B, true);
+  if (people) walk(B, true);
   return [
     { g: B.geo(), m: 'plain' },
     { g: paintedPole(TOP.signal), m: 'tint' },
@@ -234,6 +239,8 @@ function powerpole() {
 export function poleProps(P) {
   P.signalnz = signal(ARM, true);
   P.signalnz0 = signal(PLAIN, false);
+  P.signalmid = signal(MEDIAN, false, false);
+  P.signalmidside = signal(MEDIAN, false, false);
   P.siglampnz = column10(3.98);
   P.lampnz = column10(0);
   P.signpost = signpost();
@@ -252,5 +259,8 @@ export function poleProps(P) {
       .map(h => ({ ...h, g: rightArrow(h.k), c: RED, at: [0.15 * (h.k || 1), row(0) * (h.k || 1), 0.182 * (h.k || 1)] }));
   P.signalnz.lit = lit(ARM, lens, ped(1), arrows(ARM));
   P.signalnz0.lit = lit(PLAIN, lens, ped(1), arrows(PLAIN));
+  P.signalmid.lit = lit(MEDIAN, lens, [], arrows(MEDIAN));
+  const side = MEDIAN.map(h => ({ ...h, side: 1 }));
+  P.signalmidside.lit = lit(side, lens, [], arrows(side));
   P.signalpednz.lit = lit([], null, ped(0));
 }
