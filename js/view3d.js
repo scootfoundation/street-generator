@@ -463,6 +463,7 @@ export class View {
   }
   /** taller buildings further off, asked for only once the street is up. Without them the street is still complete */
   horizon(at) {
+    if (!this.S.st.real) return; // Dominion Road has them in the app's own files
     const S = this.S,
       add = l => {
         const far = clearOf(l, S.sky);
@@ -500,6 +501,7 @@ export class View {
     if (!at) return;
     if (!known(at)) await fetchLandmarks(at);
     await this.sky3;
+    if (!st.real) return;
     await Promise.race([fetchHorizon(at), new Promise(r => setTimeout(r, 12000))]); // a picture is worth a short wait
     await this.far3;
   }
